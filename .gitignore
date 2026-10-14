@@ -1,0 +1,5 @@
+/filesystem/*.m1v
+/filesystem/*.seek
+/filesystem/*.wav64
+/build
+*.z64

@@ -1,0 +1,5 @@
+{
+  "imageName": "libdragon-ffmpeg",
+  "vendorDirectory": "libdragon",
+  "vendorStrategy": "manual"
+}
