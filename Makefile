@@ -27,6 +27,11 @@ build:
 emulate: build
 	$(ARES) $(OUT_Z64)
 
+# Run the ROM in ares until it prints DONE, then print the frame-log summary.
+.PHONY: ares-test
+ares-test: build
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_Z64)
+
 .PHONY: program
 program: build
 	$(ECPPROG) -d s:0x0403:0x6010:FT5YLSVU -I B -o 8M $(OUT_Z64)

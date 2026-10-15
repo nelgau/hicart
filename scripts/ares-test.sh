@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+#
+# Run a ROM in ares until it prints DONE, then print its frame-log summary.
+#
+#   scripts/ares-test.sh [rom.z64]        (default: hicart.z64)
+#
+# Environment:
+#   ARES          ares binary (default: ares)
+#   ARES_TIMEOUT  seconds to wait for DONE (default: 300; 10 loops take ~90 s)
+#   ARES_LOG      where to keep ares's output (default: build/ares-<rom>.log)
+#
+# The ROM's debug output (debug_init_emulog) shows up on ares's stdout, which
+# is what we watch. On Linux with no DISPLAY, a private Xvfb is started so
+# this runs headless; elsewhere the ares window opens normally.
+#
+# Exit status: 0 if DONE was seen, 1 on timeout, assertion or crash.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROM="${1:-$ROOT/hicart.z64}"
+ARES="${ARES:-ares}"
+TIMEOUT="${ARES_TIMEOUT:-300}"
+LOG="${ARES_LOG:-$ROOT/build/ares-$(basename "$ROM" .z64).log}"
+
+if [ ! -f "$ROM" ]; then
+    echo "[ares-test] no such ROM: $ROM" >&2
+    exit 1
+fi
+mkdir -p "$(dirname "$LOG")"
+
+XVFB_PID=
+ARES_PID=
+cleanup() {
+    for pid in $ARES_PID $XVFB_PID; do
+        kill "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    done
+}
+trap cleanup EXIT
+
+# Headless Linux: bring our own X server, and keep audio off the host.
+if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}" ]; then
+    display=:99
+    if ! pgrep -f "Xvfb $display" >/dev/null; then
+        Xvfb "$display" -screen 0 1280x960x24 >/dev/null 2>&1 &
+        XVFB_PID=$!
+        sleep 1
+    fi
+    export DISPLAY=$display
+    export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-dummy}"
+fi
+
+echo "[ares-test] $(basename "$ROM"), log: $LOG"
+"$ARES" --system "Nintendo 64" --no-file-prompt --setting Input/Defocus=Allow \
+    "$ROM" > "$LOG" 2>&1 &
+ARES_PID=$!
+
+status=1
+start=$SECONDS
+while :; do
+    if grep -q '^DONE' "$LOG"; then
+        status=0
+        break
+    fi
+    if grep -q 'ASSERTION FAILED\|^Backtrace:' "$LOG"; then
+        echo "[ares-test] ROM crashed or asserted:" >&2
+        grep -A20 'ASSERTION FAILED\|^Backtrace:' "$LOG" | head -40 >&2
+        break
+    fi
+    if ! kill -0 "$ARES_PID" 2>/dev/null; then
+        echo "[ares-test] ares exited before DONE" >&2
+        tail -20 "$LOG" >&2
+        break
+    fi
+    if [ $((SECONDS - start)) -ge "$TIMEOUT" ]; then
+        echo "[ares-test] timed out after ${TIMEOUT}s waiting for DONE" >&2
+        break
+    fi
+    sleep 1
+done
+
+echo "[ares-test] $((SECONDS - start)) s"
+# The summary: long holds (L<loop> f<frame> held <vblanks>), totals, histogram.
+grep -E '^(L[0-9]+ f[0-9]+ +held |n=[0-9]+ loops=|held 0:)' "$LOG" || true
+exit $status
