@@ -3,6 +3,38 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## Parked: hardware work for after Montreal (back Nov 18)
+
+No hardware changes until then (Nelson's call). Emulator-side work continues.
+Each item says what it needs and why it's worth doing.
+
+- **Respond before CMD12 completes** (MCU firmware only). `sd_read` in
+  `firmware/mcu/src/sd.c` sends CMD18, then CMD12 with an R1B busy wait,
+  and only then responds. The data is already in the SD buffer before
+  CMD12. Respond as soon as the last block lands, then send CMD12 before
+  handling the next command (report any CMD12 error on the next command).
+  Measure first: time the two `sd_op_cmd` calls separately to see how much
+  of the 342 µs fixed cost comes after the data.
+- **Cold-read penalty.** The first command after idle is slower. Measure how
+  much slower and after how long idle, to decide whether a keep-alive read
+  is worth it.
+- **Faster PI timings.** Still at the Mario 64 defaults (`0x80371240`). DMA
+  is ~5 MB/s and the PI bus is now the bottleneck. Find the fastest settings
+  the cart handles reliably.
+- **SD buffer in PI domain 2.** That would let the buffer get its own
+  timings without affecting ROM.
+- **Sector-progress register** (gateware). Expose to the N64 how many
+  sectors have landed in the buffer, so it can DMA sector 0 while 1..n are
+  still arriving. The SD writer already tracks its address on the MCU side.
+  The `sd_read_dma(handle, dst, first, n)` shape already allows for it.
+
+Not parked, because it's N64-side software and testable in emulation: splitting
+`cmd_send` into `cmd_start` / `cmd_busy` / `cmd_finish`. `cmd_start` must
+assert that BUSY is clear, because the mailbox gateware silently drops a
+command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
+when the doorbell reaches the MCU domain, so the args must not be touched
+while busy.
+
 ## 2026-10-14 (evening): Slice count, and how little margin we have
 
 **Problem.** Nelson ran `make media` on his laptop (Docker, amd64 emulation
