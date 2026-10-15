@@ -336,5 +336,10 @@ justified with the frame log and traces.
   interface already allows it.
 - **Pre-decoding neighbors:** needs two decoders alive, which means managing
   the RSP quantization matrices (uploaded only at the sequence header).
+- **Fragmentation under flipping:** open and close clips a few hundred times
+  and watch `mem_probe`'s fragmented number. Holes from identical clips should
+  be reused exactly; if fragmentation grows anyway, go allocate-once
+  everywhere, or arenas (which would need libdragon's decoders to accept an
+  allocator, an invasive change).
 - **Decode-ahead with slack:** spend idle frames decoding into
   `buffered_pics` so spikes at f26/f71 have frames to cover them.
