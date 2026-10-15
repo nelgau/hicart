@@ -47,7 +47,7 @@ while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 **Change.** Groundwork for the streaming work, no behavior change:
 - Frame log moved out of `main.c` into `frame_log.c/.h`.
 - Mailbox soak test removed (nothing called it; it's in history and in hicart).
-- `hi_video_play` split into `player_open` / `player_sync` /
+- `hi_video_play` moved to `player.c/.h` and split into `player_open` / `player_sync` /
   `player_loop_point` / `player_present` / `player_close` around a
   `player_t`, with named constants. Same calls in the same order, and the
   same heap allocations in the same order (where pl_mpeg's buffer lands
