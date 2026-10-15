@@ -48,6 +48,11 @@ if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}" ]; then
         sleep 1
     fi
     export DISPLAY=$display
+fi
+
+# Keep audio off the host on Linux, even with a display already set: on a
+# machine without a sound device ares otherwise hangs at startup in ALSA.
+if [ "$(uname -s)" = Linux ]; then
     export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-dummy}"
 fi
 
