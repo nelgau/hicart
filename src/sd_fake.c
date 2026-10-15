@@ -52,17 +52,26 @@ static struct {
     uint32_t dmas, dmas_512;
     uint64_t dma_bytes, dma_ticks;
     uint32_t trace;                     // FNV-1a over every request, in order
+    uint32_t set;                       // sum of per-request hashes, any order
 } stats = { .trace = 2166136261u };
 
-// Fold one request into the trace fingerprint. Two runs that issue exactly
-// the same reads and DMAs, in the same order, print the same trace value;
-// this is how refactors prove they didn't change the I/O behavior.
+// Fold one request into the fingerprints, which is how refactors prove they
+// didn't change the I/O behavior:
+//
+//   trace  same requests in the same order. Audio and video both read the
+//          card, and how their requests interleave depends on timing, so
+//          this can change when only code layout did.
+//   set    same requests, in any order. Interleaving doesn't affect it; a
+//          request added, dropped or changed does.
 static void trace_add(uint32_t tag, uint32_t a, uint32_t b) {
     uint32_t w[3] = { tag, a, b };
     const uint8_t *p = (const uint8_t *)w;
+    uint32_t h = 2166136261u;
     for (int i = 0; i < (int)sizeof(w); i++) {
         stats.trace = (stats.trace ^ p[i]) * 16777619u;
+        h = (h ^ p[i]) * 16777619u;
     }
+    stats.set += h;
 }
 
 static void sd_fake_open(void) {
@@ -149,5 +158,5 @@ void sd_fake_report(void) {
         TICKS_TO_MS(stats.read_ticks));
     printf("fake SD: dmas=%lu (512B:%lu) bytes=%llu dma=%llu ms\n",
         stats.dmas, stats.dmas_512, stats.dma_bytes, TICKS_TO_MS(stats.dma_ticks));
-    printf("fake SD: trace=%08lx\n", stats.trace);
+    printf("fake SD: trace=%08lx set=%08lx\n", stats.trace, stats.set);
 }
