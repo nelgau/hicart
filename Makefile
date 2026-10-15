@@ -37,6 +37,20 @@ run: program
 	curl -sS "http://${IBOOT_N64}/?s=0" > /dev/null
 	curl -sS "http://${IBOOT_N64}/?s=1" > /dev/null
 
+# Media encoding runs in its own image (Dockerfile.media), not the libdragon
+# toolchain image. Outputs land in filesystem/ and media/MANIFEST.txt; commit both.
+MEDIA_IMAGE = hi-player-media
+DOCKER ?= docker
+
+.PHONY: media-image
+media-image:
+	$(DOCKER) build --platform linux/amd64 -t $(MEDIA_IMAGE) - < Dockerfile.media
+
+.PHONY: media
+media: media-image
+	$(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
+		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) scripts/encode-media.sh
+
 .PHONY: libdragon-install
 libdragon-install:
 	$(LIBDRAGON_CLI) install

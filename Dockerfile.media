@@ -1,0 +1,17 @@
+# Media encoding environment, separate from the libdragon toolchain image.
+#
+# Encoding is a deliberate step (`make media`): its outputs are committed to
+# filesystem/ and the ROM build only packs them. Pinning the OS pins ffmpeg:
+# Ubuntu 24.04 ships ffmpeg 6.1.1, and different ffmpeg versions produce
+# different MPEG-1 bitstreams (and different decode timing on the console).
+#
+# Always build/run as linux/amd64 so encodes are byte-identical everywhere
+# (ffmpeg's SIMD paths differ between x86 and ARM).
+
+FROM --platform=linux/amd64 ubuntu:24.04
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg build-essential git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work
