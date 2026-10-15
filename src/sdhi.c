@@ -1,39 +1,28 @@
 #include <libdragon.h>
 #include <fatfs/ff.h>
 #include <fatfs/diskio.h>
-#include "cmd.h"
-#include "regs.h"
-
-#define SD_CARD_PRESENT         (1u << 0)
-#define SD_CARD_READY           (1u << 1)
+#include "sd_card.h"
 
 static char *sdhi_prefix = "sdhi:/";
 static int sdhi_vol_id = -1;
 
-static void sdhi_dma_rd(void *dram, uint32_t cart, uint32_t size)
-{
-    data_cache_hit_writeback_invalidate(dram, size);
-    dma_read_raw_async(dram, cart, size);
-    dma_wait();
-}
-
 static int sdhi_disk_initialize(void)
 {
-    if (cmd_send(CMD_SD_INIT, 0, 0, NULL)) {
+    if (sd_init()) {
         return STA_NOINIT;
     }
     return 0;
 }
 
 static int sdhi_disk_status(void) {
-    uint32_t result;
-    if (cmd_send(CMD_SD_STATUS, 0, 0, &result))	{
+    uint32_t status;
+    if (sd_status(&status)) {
         return STA_NOINIT;
     }
-    if (!(result & SD_CARD_PRESENT)) {
+    if (!(status & SD_CARD_PRESENT)) {
         return STA_NODISK | STA_NOINIT;
     }
-    if (!(result & SD_CARD_READY)) {
+    if (!(status & SD_CARD_READY)) {
         return STA_NOINIT;
     }
     return 0;
@@ -57,19 +46,20 @@ static int sdhi_disk_read(uint8_t* buff, int64_t sector, int count)
     while (count > 0) {
         n = count < SD_BUFFER_SECTORS ? count : SD_BUFFER_SECTORS;
 
-        uint32_t result;
-        if (cmd_send(CMD_SD_READ, sector, n, &result)) {
+        sd_read_t r;
+        sd_read_start(&r, sector, n);
+        if (sd_read_wait(&r)) {
             return RES_ERROR;
         }
 
         if ((uintptr_t)buff & 7) {
             for (i = 0; i < n; i++) {
-                sdhi_dma_rd(sdhi_bounce, SD_BUFFER_BASE + 512 * i, 512);
+                sd_read_dma(&r, sdhi_bounce, i, 1);
                 memcpy(buff, sdhi_bounce, 512);
                 buff += 512;
             }
         } else {
-            sdhi_dma_rd(buff, SD_BUFFER_BASE, 512 * n);
+            sd_read_dma(&r, buff, 0, n);
             buff += 512 * n;
         }
 

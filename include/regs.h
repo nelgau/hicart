@@ -8,7 +8,6 @@
 #define REG_ARG2            (REG_BASE + 0x0C)
 #define REG_RESULT          (REG_BASE + 0x10)
 
-#define SD_BUFFER_BASE      0x1FFF0000
-#define SD_BUFFER_SECTORS   64
+#define SD_BUFFER_BASE      0x1FFF0000      // SD_BUFFER_SECTORS: see sd_card.h
 
 #endif
