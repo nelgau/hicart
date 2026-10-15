@@ -223,8 +223,7 @@ void wav64_open_reader(wav64_t *wav, const wav64_reader_t *reader);
 ```c
 typedef enum { VIDEO_FRAME, VIDEO_NEED_DATA, VIDEO_END } video_status_t;
 
-video_t        *video_open_push(video_codec_t *codec, const video_parms_t *parms,
-                                const void *initial, size_t initial_len);
+video_t        *video_open_push(video_codec_t *codec, const video_parms_t *parms);
 size_t          video_push(video_t *v, const void *bytes, size_t len);
 void            video_push_end(video_t *v);         // no more bytes coming
 video_status_t  video_decode_next(video_t *v);      // name open, see below
@@ -235,11 +234,17 @@ video_status_t  video_decode_next(video_t *v);      // name open, see below
   and `video_next_frame()` becomes `return video_decode_next(v) ==
   VIDEO_FRAME;`. File-mode callers can never see NEED_DATA, so nothing
   existing changes.
-- **Header at open:** `mpeg1_open` decodes the sequence header immediately so
-  `video_get_info()` works (the player needs width, height and frame rate to
-  set up the blitter and fps limiter). Push mode keeps that: open takes the
-  clip's first bytes, which we always have loaded before playing, decodes the
-  header right there, and behaves like today.
+- **Video as a stream transformation (Nelson's framing):** bytes in one end,
+  frames out the other. Push-mode open takes no bytes. Until the sequence
+  header has been pushed, asking for a frame returns NEED_DATA, the same
+  state as "no picture yet". The clip's info (size, aspect, colorspace,
+  frame rate) becomes known when the stream reveals it, and the player
+  configures the blitter and fps limiter when the first FRAME arrives.
+  That's also exactly what a flip needs, since frame rate differs per clip.
+  Two ways to expose it, to pick while writing the patch: `video_get_info()`
+  is documented as valid once the first FRAME has come out, or
+  `video_get_info()` itself reports "not yet" the way frames do. File mode
+  keeps today's eager open (header decoded in `mpeg1_open`).
 
 **Proof step 1 changed nothing:** the existing ROMs use only the old entry
 points, so the hardware path must still give `skips=2, held 4+:9`. A
@@ -294,8 +299,10 @@ justified with the frame log and traces.
 - wav64: three read strategies (file, ROM, user); ROM is its own async
   strategy using the existing ticket contract.
 - Video: FRAME / NEED_DATA / END from a new call, with `video_next_frame()`
-  as a compatible wrapper; push-mode open takes the initial bytes.
+  as a compatible wrapper. Push-mode open takes no bytes; the clip's info
+  arrives with the first FRAME, which is when the player configures itself.
 - `hi_` prefix for our side; libdragon style for the fork additions.
+- `wav64_reader_t` is public in `wav64.h` (hi-player builds its own).
 - Keep A and B upstream-able.
 
 ## Still open
@@ -304,9 +311,8 @@ justified with the frame log and traces.
    libdragon's existing verbs (`video_next_frame_status()`)?
 2. **Starting numbers:** prefetch transfer size and blocking minimum. Proposal:
    start at 8 sectors each, then sweep with the fake card.
-3. **wav64 helper name and where the strategy struct lives** (public in
-   `wav64.h`, or `wav64_internal.h` with a small public constructor): decide
-   while writing the patch, by what reads most like the rest of libdragon.
+3. **How push-mode info is exposed:** "valid after the first FRAME", or
+   `video_get_info()` reporting "not yet". Decide while writing the patch.
 
 ## Parked ideas
 
