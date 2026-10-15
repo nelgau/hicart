@@ -27,13 +27,186 @@ Each item says what it needs and why it's worth doing.
   sectors have landed in the buffer, so it can DMA sector 0 while 1..n are
   still arriving. The SD writer already tracks its address on the MCU side.
   The `sd_read_dma(handle, dst, first, n)` shape already allows for it.
+- **Functional simulation of the cart in ares** (emulator work, not
+  hardware, but a bigger project). Add the mailbox and the SD buffer to
+  ares as a device, with the MCU's command handling behind it, so the cart
+  build itself (`cmd.c`, `sd_cart.c`) runs in emulation. That would test the
+  mailbox protocol and the real backend, which the behavioral simulation
+  (2026-10-15) deliberately skips. Keep it alongside the fake: the fake
+  stays the quick, protocol-free instrument for streaming designs.
 
 Not parked, because it's N64-side software and testable in emulation: splitting
 `cmd_send` into `cmd_start` / `cmd_busy` / `cmd_finish`. `cmd_start` must
 assert that BUSY is clear, because the mailbox gateware silently drops a
 command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
-while busy.
+while busy. (Done on branch `fake-sd`, see 2026-10-15.)
+
+## 2026-10-15: Simulated SD card for ares (branch `fake-sd`)
+
+**Why.** No hardware until mid-November, so we need an instrument for SD
+streaming designs: an emulator build that runs the real driver path (FatFs,
+`sdhi_disk_read`) against a simulated card that times like the real one.
+
+**The seam is the SD card, not the mailbox.** The mailbox is a hardware
+transport (ping, future commands). The fake is a *behavioral simulation* of
+the SD card: it reproduces the card's effects as the N64 sees them (what
+lands in the SD buffer, and when) and never sees a command ID. Top to
+bottom:
+
+- FatFs → `src/sdhi.c` (disk callbacks). Calls `sd_init`, `sd_status` and
+  the read handle, never the mailbox. `sdhi_disk_read` behaves exactly as
+  before: 64-sector chunks, bounce buffer for destinations that aren't
+  8-byte aligned.
+- `include/sd_card.h` / `src/sd_card.c`: the SD card API. `sd_init()`,
+  `sd_status(&bits)`, and a handle for one read: `sd_read_start(r, sector,
+  count)`, `sd_read_ready(r)` (non-blocking), `sd_read_wait(r)`,
+  `sd_read_dma(r, dst, first, n)`. Bool returns mean "error", throughout.
+  `sd_card.c` enforces every rule, in shared code that both builds run, so
+  the cart and the fake can't drift:
+  - one read (or other card command) in flight: starting a read, init or
+    status while the device is busy asserts;
+  - a read is 1..`SD_BUFFER_SECTORS` (64) sectors;
+  - no DMA before the read finished, or after it failed;
+  - no DMA from a superseded read (each handle carries a sequence number;
+    the buffer only holds the latest read);
+  - the DMA'd sectors lie inside the read; the destination is 8-byte aligned.
+- `include/sd_dev.h`: six device primitives with SD-card semantics: init,
+  status, start a read of n sectors at sector s into the buffer, busy, did
+  the last read fail, DMA bytes out of the buffer at an offset. They don't
+  check anything; `sd_card.c` already has. Exactly one backend is linked:
+  - `src/sd_cart.c`: the cart. `cmd_start` / `cmd_busy` / `cmd_finish`
+    (`cmd.c`, which keeps its own BUSY assert) and PI DMA from the SD buffer.
+  - `src/sd_fake.c`: the simulated card, emulator builds only.
+- The fake build doesn't compile or link `cmd.c`, `sd_cart.c` or `soak.c`
+  (the soak test pings the mailbox), so nothing in it references `cmd_*` or
+  `CMD_*` (checked with `nm`).
+
+**Timing model of the simulated card.**
+
+- A read of n sectors is busy for 342 + 52.8·n µs from its start (the
+  hardware fit below). Then the "buffer" holds sectors [s, s+n).
+- DMA out of the buffer is a real PI DMA from the image in ROM at
+  s·512 + offset, same cache handling as the cart. Same PI domain and
+  settings as the real buffer, so ares times it like the real thing.
+- Init and status complete immediately (never measured; only init is slow
+  on hardware, and it runs once at mount). Status reports present, and
+  ready only after init, like the MCU, so FatFs takes the same init path it
+  takes after a cold boot. A read before init fails.
+- One fake-only assert: a read past the end of the stored image (the image
+  is trimmed, below). It's about the image, not a rule of the card.
+
+Checked in ares that a doubled `sd_read_start` and a DMA from a superseded
+read both assert (from `sd_card.c`).
+
+**The image** (`sdimg/sd.img`, committed, 1.8 MB). Built by
+`scripts/make-sd-image.sh`, which `make media` now runs after encoding (its
+hash is in `media/MANIFEST.txt`; `Dockerfile.media` gains mtools and
+dosfstools). FAT32 with 32 KiB clusters, holding everything in
+`filesystem/`. Cluster size matters: FatFs reads at most one cluster per
+`disk_read`, so it sets the size of each SD read. 32 KiB is what SDHC
+cards ship with, and equals the 64-sector buffer. FAT32 needs at least
+65525 clusters, so the volume is nominally 4 GiB; everything after the last
+used cluster is zeros and is trimmed. Fixed volume ID, timestamps from a
+fixed epoch, sorted copy order: two builds at different times gave the same
+sha256. No partition table (real cards have an MBR; that only costs one read
+at mount). It's committed rather than built at ROM time because it's small
+and this keeps mtools/dosfstools out of the toolchain image.
+
+**Why not DFS for the image.** DFS packs files at 2-byte alignment (the
+image landed at PI `0x1005e77e`), so every 512-byte DMA would straddle two PI
+pages, unlike the page-aligned real buffer, and ares charges a page latency
+for each page touched. Instead `make build-fake` appends the image to the
+ROM with `n64tool --align 4096` and the fake finds it with
+`rompak_search_ext(".img")`. That's a libdragon private API (we declare its
+prototype ourselves); if it ever changes, the fake asserts at mount. The
+fake ROM's DFS is the normal one.
+
+**How to run.**
+
+- `make ares-test`: cart build (`rom:/`), 10 loops, prints summary.
+- `make ares-test-fake`: builds `hicart-fake.z64` and does the same.
+  `make emulate-fake` just opens it in ares.
+- `scripts/ares-test.sh <rom>` waits for the new `DONE` line (timeout
+  `ARES_TIMEOUT`, default 300 s), fails on assert or crash, and prints the
+  summary. On Linux without a display it starts Xvfb. It relies on ares
+  printing the ROM's debug output to stdout, which is verified on Linux ares
+  v148 only.
+
+**Results** (ares, 10 loops, committed media):
+
+| build | skips | held 1 / 2 / 3 / 4+ | loop point | SD reads (1-sector / 64-sector) | SD busy | DMAs (512 B) | DMA time |
+|---|---|---|---|---|---|---|---|
+| cart build (`rom:/`) | 3 | 0 / 989 / 637 / 10 | held 5 | — | — | — | — |
+| fake SD | 28 | 3 / 943 / 625 / 40 | held 6 | 7561 (7377 / 144) | 3582 ms | 13601 (13517) | 2143 ms |
+| fake SD, audio from ROM (scratch experiment) | 5 | 26 / 960 / 619 / 29 | held 6 | 258 (74 / 144) | 699 ms | 6298 (6214) | 1218 ms |
+
+In the fake run, the 4+ holds are the 9 loop points (held 6), plus f26 and
+f107 held 4 in every loop the ROM lists (it prints the first 20), plus f0
+in most loops shown and one f27. That matches what Nelson saw on hardware reading
+from SD: the loop point held ~7 and refill stalls around f26/f107 (pl_mpeg
+refills 128 KB at a time). Same places, slightly smaller loop-point hold.
+ares is deterministic: the same ROM gives identical numbers run to run. An
+earlier version of this branch (fake seam at the mailbox, same timing) gave
+`skips=29, 4+:34` and 7564 reads: the same picture, moved by code layout
+(see below).
+
+**What the fake shows.**
+
+1. **Audio streaming is 97% of SD reads.** wav64 can't DMA from a file
+   that isn't in DFS, so it falls back to `lseek` + `read` per mixer
+   refill, and FatFs (`FF_FS_TINY`, one shared sector window) turns most of
+   those into a 1-sector read at ~395 µs each. Reading the audio from ROM
+   drops reads from 7561 to 258 and simulated busy time from 3.6 s to 0.7 s
+   over ~66 s of playback. Skips drop from 28 to 5, but the f26/f107 stalls
+   stay (every loop, and nothing else): those are the video refills.
+2. **Video refills are mostly bounce-buffer DMA.** pl_mpeg's destination
+   isn't 8-byte aligned, so each 64-sector read is DMA'd out one sector at a
+   time through the bounce buffer: 99% of DMAs are 512 B. A 128 KB refill is
+   ~15 ms of SD busy plus ~33 ms of 512-byte DMAs, about 3 vblanks.
+3. Obvious levers, all testable here now: buffer audio in bigger reads (or
+   keep it in ROM), give pl_mpeg an aligned destination (or bounce in larger
+   pieces), and overlap the SD wait with decoding using the read handle.
+
+**Cart-build ROM no longer matches the old baseline exactly**
+(`skips=2`, `1:1 … 3:638 4+:9`). The difference is one startup frame:
+`L0 f0 held 4`, one more skip, and one fewer 1-vblank hold; the 9 loop
+points are unchanged. It's code layout, not behavior. The commit that only
+splits `cmd_send` still gives the exact baseline. On an earlier version of
+this branch I added a never-executed padding function to a commit that
+matched the baseline, sized so libdragon's code landed at the same addresses
+as on the branch head: same result, `L0 f0 held 4`, `skips=3`. So moving
+libdragon's code by a few hundred bytes is enough to change the startup
+frame, and any baseline compare across code changes has this noise. Linking
+our objects after libdragon would make it go away for app-only changes; not
+done.
+
+**Where the fake is less faithful than it looks.**
+
+- ares's PI DMA has a ~32 µs fixed cost against ~5 µs on hardware
+  (reference table below). The bounce path does one DMA per sector, so the
+  fake overstates its cost by ~27 µs per sector, about 25%. 64-sector DMAs
+  are barely affected.
+- No cold-read penalty, no init time, no card-to-card variation.
+- I don't know your card's format. If it's exFAT (SDXC, >32 GB) it likely
+  has 128 KiB clusters, and FatFs would issue different reads. Worth
+  checking (`diskutil info` / `minfo`) and matching in `make-sd-image.sh`.
+
+**Not verified.** `make media` in Docker (Docker Hub is blocked here; the
+script ran natively on the same Ubuntu 24.04 / ffmpeg 6.1.1, reproduced every
+committed hash, and produced the `sd.img` hash in the manifest).
+`ares-test.sh` on macOS.
+
+**Open questions for Nelson.**
+
+- Names: `sd_card.h` (`sd_init`, `sd_status`, `sd_read_*`), `sd_dev.h`
+  (`sd_dev_*`), `sd_cart.c` / `sd_fake.c`. Bool-means-error everywhere
+  (following `cmd_send`) reads oddly in `if (sd_init())`.
+- Keep the `sd_read_t` handle? It's where async designs and the
+  sector-progress register would go, but nothing overlaps yet.
+- The rompak private API vs. DFS and its 2-byte alignment (above).
+- Is FAT32 with 32 KiB clusters what your card has?
+- Functional simulation of the cart in ares (parked, above).
 
 ## 2026-10-14 (evening): Slice count, and how little margin we have
 
