@@ -110,6 +110,9 @@ int main(void)
     }
     printf("n=%d loops=%d skips=%d back=%d\n", frn, loops, skips, back);
     printf("held 0:%d 1:%d 2:%d 3:%d 4+:%d\n", hist[0], hist[1], hist[2], hist[3], hist[4]);
+
+    // End marker for scripts/ares-test.sh: everything above is the summary.
+    printf("DONE\n");
 }
 
 void hi_video_play(const char *video_fn)
