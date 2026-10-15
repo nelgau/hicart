@@ -15,7 +15,6 @@
 
 #include "sdhi.h"
 #include "frame_log.h"
-#include "soak.h"
 
 #ifdef HI_FAKE_SD
 #include "sd_fake.h"

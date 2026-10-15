@@ -11,7 +11,7 @@ SRCS = $(wildcard $(SOURCE_DIR)/*.c)
 
 # Sources that belong to one build only. The cart build talks to the MCU
 # mailbox; the fake-SD build must not (it simulates the SD card instead).
-CART_ONLY_SRCS = $(addprefix $(SOURCE_DIR)/,cmd.c sd_cart.c soak.c)
+CART_ONLY_SRCS = $(addprefix $(SOURCE_DIR)/,cmd.c sd_cart.c)
 FAKE_ONLY_SRCS = $(addprefix $(SOURCE_DIR)/,sd_fake.c)
 
 OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(BUILD_DIR)/%.o,$(filter-out $(FAKE_ONLY_SRCS),$(SRCS)))
