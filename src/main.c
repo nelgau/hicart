@@ -75,17 +75,65 @@ int main(void)
     printf("DONE\n");
 }
 
-void hi_video_play(const char *video_fn)
-{
-    int buffered_pics = 4;
-    video_t *video = video_open(video_fn, &(video_parms_t){ .buffered_pics = buffered_pics });
-    video_info_t info = video_get_info(video);
+// ---------------------------------------------------------------------------
+// Player: one clip (video + its audio), played in a loop.
+//
+// Each pass of the loop is:
+//
+//   1. player_sync     audio is the clock; the sync controller decides
+//                      whether this frame is skipped (behind) or the video
+//                      jumps (way behind).
+//   2. advance         video_next_frame() moves to the next frame; at the end
+//                      of the clip, player_loop_point restarts video and
+//                      audio together (or stops after PLAYER_LOOPS).
+//   3. player_present  wait for a free framebuffer (decoding ahead while we
+//                      wait), blit the frame, show it.
+//
+// mixer_try_play() runs around these steps to keep the audio buffers full.
+// Where data comes from (ROM, or SD through FatFs) is hidden in video_open()
+// and wav64_load(); that's the boundary the streaming work will replace.
+// ---------------------------------------------------------------------------
+
+// How many times the clip plays before hi_video_play() returns.
+// scripts/ares-test.sh and the frame-log baselines assume 10.
+#define PLAYER_LOOPS            10
+
+// Decoded pictures the video codec may queue ahead of display.
+#define PLAYER_BUFFERED_PICS    4
+
+// Mixer channel used for the clip's audio.
+#define PLAYER_AUDIO_CH         0
+
+typedef struct {
+    video_t *video;
+    video_sync_t *vsync;
+    yuv_blitter_t yuv;
+    wav64_t *audio;
+
+    int frame_idx;      // frame of the clip being decoded/shown
+    int loop_idx;       // completed passes through the clip
+} player_t;
+
+// "dir/clip.m1v" -> "dir/clip.wav64" (the media pipeline writes them in pairs).
+static void audio_filename(char *dst, size_t size, const char *video_fn) {
+    const char *ext = strrchr(video_fn, '.');
+    assertf(ext, "video filename has no extension: %s", video_fn);
+    size_t base_len = ext - video_fn;
+    assertf(base_len + sizeof(".wav64") <= size, "video filename too long: %s", video_fn);
+    memcpy(dst, video_fn, base_len);
+    strcpy(dst + base_len, ".wav64");
+}
+
+static void player_open(player_t *p, const char *video_fn) {
+    *p = (player_t){0};
+
+    p->video = video_open(video_fn, &(video_parms_t){ .buffered_pics = PLAYER_BUFFERED_PICS });
+    video_info_t info = video_get_info(p->video);
 
     bool vi_16bpp = display_get_bitdepth() == 2;
 
     yuv_init();
-    yuv_blitter_t yuv;
-    yuv = yuv_blitter_new_fmv(
+    p->yuv = yuv_blitter_new_fmv(
         info.width, info.height,
         display_get_width(), display_get_height(),
         &(yuv_fmv_parms_t){
@@ -99,104 +147,124 @@ void hi_video_play(const char *video_fn)
     // Engage the fps limiter to ensure proper video pacing.
     display_set_fps_limit(info.framerate);
 
-    // Try to find audio file with same name but .wav64 extension
-    const char *ext = strrchr(video_fn, '.');
-    assertf(ext, "Audio filename not specified for video playback");
-    // Create audio filename
-    const char *audio_fn = alloca(strlen(video_fn) + 7);
-    size_t base_len = ext - video_fn;
-    strncpy((char*)audio_fn, video_fn, base_len);
-    strcpy((char*)audio_fn + base_len, ".wav64");
+    char audio_fn[256];
+    audio_filename(audio_fn, sizeof(audio_fn), video_fn);
+    p->audio = wav64_load(audio_fn, NULL);
 
-    // Load audio
-    wav64_t* audio = wav64_load(audio_fn, NULL);
+    mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
+    p->vsync = video_sync_create(p->video, NULL);
+}
 
-    int frame_idx = 0;
-    int loop_idx = 0;
-    bool abort = false;
+static void player_close(player_t *p) {
+    rspq_wait();
 
-    mixer_ch_play(0, &audio->wave);
-    video_sync_t *vsync = video_sync_create(video, NULL);
+    mixer_ch_stop(PLAYER_AUDIO_CH);
+    wav64_close(p->audio);
 
-    while (!abort) {
-        bool skip_render = false;
+    yuv_blitter_free(&p->yuv);
+    yuv_close();
 
+    video_sync_destroy(p->vsync);
+    video_close(p->video);
+
+    display_set_fps_limit(0);
+}
+
+// Step 1. Returns true if this frame should be decoded but not shown.
+static bool player_sync(player_t *p) {
+    if (!mixer_ch_playing(PLAYER_AUDIO_CH)) {
+        return false;
+    }
+
+    double master_time_sec = mixer_ch_get_pos(PLAYER_AUDIO_CH) / (double)p->audio->wave.frequency;
+    video_sync_action_t a = video_sync_step(p->vsync, master_time_sec, p->frame_idx);
+
+    if (a.kind == VIDEO_SYNC_SKIP_NEXT) {
+        frame_log_skip(p->frame_idx);
+        return true;
+    }
+
+    if (a.kind == VIDEO_SYNC_SEEK_AND_RENDER) {
+        // libdragon's MPEG-1 codec implements neither seek nor seekfast, so
+        // for our clips video_seek returns -1 and nothing happens here (the
+        // .seek files aren't even loaded). Kept for codecs that can seek.
+        int new_idx = video_seek(p->video, a.seek_frame);
+        if (new_idx >= 0) {
+            frame_log_seek(new_idx, p->frame_idx);
+            p->frame_idx = new_idx;
+        }
+    }
+    return false;
+}
+
+// End of the clip: restart video and audio together. Returns false once the
+// clip has played PLAYER_LOOPS times.
+static bool player_loop_point(player_t *p) {
+    frame_log_loop(p->frame_idx);
+
+    p->frame_idx = 0;
+    p->loop_idx++;
+
+    if (p->loop_idx >= PLAYER_LOOPS) {
+        return false;
+    }
+
+    video_rewind(p->video);
+    mixer_ch_stop(PLAYER_AUDIO_CH);
+    mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
+    video_sync_reset(p->vsync, p->frame_idx);
+    return true;
+}
+
+// Step 3. Show the current frame.
+static void player_present(player_t *p) {
+    // Wait for a free framebuffer. While none is free, keep decoding ahead
+    // into the codec's picture queue; once the queue is full, block.
+    surface_t *disp = display_try_get();
+    while (disp == NULL) {
+        if (!video_poll(p->video)) {
+            disp = display_get();
+            break;
+        }
+        disp = display_try_get();
+    }
+
+    rdpq_attach(disp, NULL);
+
+    yuv_frame_t frame = video_get_frame(p->video);
+    yuv_blitter_run(&p->yuv, &frame);
+
+    rdpq_detach_show();
+    frame_log_show(p->frame_idx);
+}
+
+void hi_video_play(const char *video_fn)
+{
+    player_t p;
+    player_open(&p, video_fn);
+
+    while (true) {
         mixer_try_play();
 
-        if (mixer_ch_playing(0)) {
-            // Decide what to do next based on the sync controller
-            double master_time_sec = mixer_ch_get_pos(0) / (double)audio->wave.frequency;
-            video_sync_action_t a = video_sync_step(vsync, master_time_sec, frame_idx);
+        bool skip_render = player_sync(&p);
 
-            if (a.kind == VIDEO_SYNC_SKIP_NEXT) {
-                // Skip rendering this frame
-                skip_render = true;
-                frame_log_skip(frame_idx);
-            } else if (a.kind == VIDEO_SYNC_SEEK_AND_RENDER) {
-                // Seek to the target frame and render it.
-                int new_idx = video_seek(video, a.seek_frame);
-                if (new_idx >= 0) {
-                    frame_log_seek(new_idx, frame_idx);
-                    frame_idx = new_idx;
-                }
-            }
-        }
-
-        if (!video_next_frame(video)) {
-            frame_log_loop(frame_idx);
-
-            frame_idx = 0;
-            loop_idx++;
-
-            bool loop = loop_idx < 10;
-            // bool loop = true;
-
-            if (loop) {
-                video_rewind(video);
-                mixer_ch_stop(0);
-                mixer_ch_play(0, &audio->wave);
-                video_sync_reset(vsync, frame_idx);
+        // Step 2. At the end of the clip, loop (and start the pass over)
+        // or stop.
+        if (!video_next_frame(p.video)) {
+            if (player_loop_point(&p)) {
                 continue;
-            } else {
-                break;
             }
+            break;
         }
 
         mixer_try_play();
 
         if (!skip_render) {
-            surface_t *disp = display_try_get();
-            while (disp == NULL) {
-                if (!video_poll(video)) {
-                    disp = display_get();
-                    break;
-                }
-                disp = display_try_get();
-            }
-
-            rdpq_attach(disp, NULL);
-
-            // Get the next video frame and feed it into our previously set up blitter.
-            yuv_frame_t frame = video_get_frame(video);
-            yuv_blitter_run(&yuv, &frame);
-
-            rdpq_detach_show();
-            frame_log_show(frame_idx);
+            player_present(&p);
         }
 
-        frame_idx++;
+        p.frame_idx++;
     }
 
-    rspq_wait();
-
-    mixer_ch_stop(0);
-    wav64_close(audio);
-
-    yuv_blitter_free(&yuv);
-    yuv_close();
-
-    video_sync_destroy(vsync);
-    video_close(video);
-
-    display_set_fps_limit(0);
+    player_close(&p);
 }
