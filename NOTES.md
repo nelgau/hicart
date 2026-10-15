@@ -82,6 +82,10 @@ Opus and ULC compile but weren't exercised (our audio is VADPCM).
   5/20/100 µs delay at load, with no I/O, moves it back to 2. That startup
   skip is sensitive to start timing, like the slice counts: treat ±1 skip
   at startup as noise, and use the traces for proof.
+- Built-in readers own their state (allocated in `fdreader_make`, freed by
+  their `close`), so `internal_open` takes only `(wav, reader, name, parms)`
+  and knows nothing about files. One ~16-byte allocation per sound.
+  Verified unchanged.
 
 ## 2026-10-15 (afternoon): Memory, measured (branch `mem-probe`)
 
