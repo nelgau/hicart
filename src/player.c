@@ -12,6 +12,7 @@
 
 #include "frame_log.h"
 #include "player.h"
+#include "mem_probe.h"
 
 // ---------------------------------------------------------------------------
 // Player: one clip (video + its audio), played in a loop.
@@ -139,6 +140,7 @@ static bool player_sync(player_t *p) {
 // clip has played PLAYER_LOOPS times.
 static bool player_loop_point(player_t *p) {
     frame_log_loop(p->frame_idx);
+    mem_probe("playing");
 
     p->frame_idx = 0;
     p->loop_idx++;
@@ -180,6 +182,7 @@ void hi_video_play(const char *video_fn)
 {
     player_t p;
     player_open(&p, video_fn);
+    mem_probe("clip open");
 
     while (true) {
         mixer_try_play();
@@ -205,4 +208,5 @@ void hi_video_play(const char *video_fn)
     }
 
     player_close(&p);
+    mem_probe("clip closed");
 }

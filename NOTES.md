@@ -42,6 +42,34 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-15 (afternoon): Memory, measured (branch `mem-probe`)
+
+**ares was emulating 8 MB.** Its Expansion Pak setting defaults to on, so
+every run before this had twice the RAM a stock console has. Alex's console
+may not have the pak, so `scripts/ares-test.sh` now passes
+`--setting Nintendo64/ExpansionPak=false` unless `ARES_EXPANSION_PAK=1`.
+Playback numbers are identical at 4 MB (`skips=2, held 4+:9`).
+
+**Heap at 4 MB** (`mem_probe`, printed after the frame-log summary; the
+heap is 3,460 KB, the rest is code, data and stack):
+
+| point | used | free |
+|---|---|---|
+| boot | 1 KB | 3,459 KB |
+| subsystems (RDPQ, YUV, audio, mixer, codecs) | 158 KB | 3,301 KB |
+| display (2 × 320×240 × 32 bpp) | 758 KB | 2,701 KB |
+| clip open (decoder pictures, 128 KB bitstream buffer, audio, blitter) | 1,535 KB | 1,924 KB |
+| peak while playing | 1,560 KB | **1,900 KB** |
+| clip closed | 787 KB | 2,672 KB, of which 773 KB in holes |
+
+**Takeaways.**
+- About 1.9 MB is free during playback; the streams need roughly 250 KB.
+  Plenty of room without the Expansion Pak.
+- Closing a clip leaves 773 KB of free memory in holes (`fragmented`), not
+  one block. Opening and closing a decoder per flip would fragment the heap
+  over time. **Allocate decoders and stream buffers once and reuse them
+  across clips.**
+
 ## 2026-10-15 (late morning): Tidy the player; how to prove a refactor (branch `tidy-player`)
 
 **Change.** Groundwork for the streaming work, no behavior change:

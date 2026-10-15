@@ -16,6 +16,7 @@
 #include "sdhi.h"
 #include "frame_log.h"
 #include "player.h"
+#include "mem_probe.h"
 
 #ifdef HI_FAKE_SD
 #include "sd_fake.h"
@@ -40,6 +41,7 @@ int main(void)
 {
     debug_init_emulog();
     debug_init_usblog();
+    mem_probe("boot");
 
     dfs_init(DFS_DEFAULT_LOCATION);
     sdhi_init();
@@ -53,8 +55,10 @@ int main(void)
 
     video_register_codec(&mpeg1_codec);
     video_register_codec(&h264_codec);
+    mem_probe("subsystems");
 
     display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    mem_probe("display");
 
     frame_log_init();
 
@@ -65,6 +69,7 @@ int main(void)
     console_init();
 
     frame_log_print_summary();
+    mem_probe_print();
 
 #ifdef HI_FAKE_SD
     sd_fake_report();
