@@ -14,6 +14,7 @@
 #include <rdpq_attach.h>
 
 #include "sdhi.h"
+#include "frame_log.h"
 #include "soak.h"
 
 #ifdef HI_FAKE_SD
@@ -37,35 +38,6 @@ void hi_video_play(const char *video_fn);
 // which means we can use the real frequency of the audio track.
 #define AUDIO_HZ 32000.0f
 
-static volatile uint32_t vblank_count = 0;
-
-void hi_vblank_handler(void *arg) {
-    vblank_count++;
-}
-
-#define LOG_MAX				4096
-
-#define EV_SKIP_RENDER      0
-#define EV_SEEK             1
-#define EV_SHOW             2
-#define EV_LOOP             3
-
-typedef struct {
-    uint32_t vblank;
-    uint16_t idx;
-    uint16_t from;
-    uint8_t ev;
-} fr_t;
-
-static fr_t frlog[LOG_MAX];
-static int frn;
-
-static inline void frlog_add(uint8_t ev, int idx, int from) {
-    if (frn < 4096) {
-        frlog[frn++] = (fr_t){ vblank_count, idx, from, ev };
-    }
-}
-
 int main(void)
 {
     debug_init_emulog();
@@ -86,7 +58,7 @@ int main(void)
 
     display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
 
-    vi_install_vblank_handler(hi_vblank_handler, NULL);
+    frame_log_init();
 
     hi_video_play(HI_MEDIA_PREFIX "2013-06-21.huXPjbKqlra.m1v");
 
@@ -94,34 +66,7 @@ int main(void)
 
     console_init();
 
-    int hist[5] = {0};          // frames held 0,1,2,3,4+ vblanks (0 = never actually displayed)
-    int skips = 0, back = 0, loops = 0, shown = 0;
-    bool have_prev = false, loop_since = false;
-    uint32_t prev_vb = 0; uint16_t prev_idx = 0;
-
-    for (int i = 0; i < frn; i++) {
-        fr_t *e = &frlog[i];
-        switch (e->ev) {
-        case EV_SHOW:
-            if (have_prev) {
-                uint32_t h = e->vblank - prev_vb;      // how long prev frame was on screen
-                hist[h >= 4 ? 4 : h]++;
-                if (h >= 4 && shown < 20) {
-                    printf("L%d f%-3u held %lu%s\n", loops, prev_idx, h, loop_since ? " LOOP" : "");
-                    shown++;
-                }
-            }
-            prev_vb = e->vblank; prev_idx = e->idx; have_prev = true; loop_since = false;
-            break;
-        case EV_SKIP_RENDER: skips++; break;
-        case EV_SEEK:
-            if (e->idx < e->from) back++; else skips += e->idx - e->from;
-            break;
-        case EV_LOOP: loops++; loop_since = true; break;
-        }
-    }
-    printf("n=%d loops=%d skips=%d back=%d\n", frn, loops, skips, back);
-    printf("held 0:%d 1:%d 2:%d 3:%d 4+:%d\n", hist[0], hist[1], hist[2], hist[3], hist[4]);
+    frame_log_print_summary();
 
 #ifdef HI_FAKE_SD
     sd_fake_report();
@@ -187,19 +132,19 @@ void hi_video_play(const char *video_fn)
             if (a.kind == VIDEO_SYNC_SKIP_NEXT) {
                 // Skip rendering this frame
                 skip_render = true;
-                frlog_add(EV_SKIP_RENDER, frame_idx, frame_idx);
+                frame_log_skip(frame_idx);
             } else if (a.kind == VIDEO_SYNC_SEEK_AND_RENDER) {
                 // Seek to the target frame and render it.
                 int new_idx = video_seek(video, a.seek_frame);
                 if (new_idx >= 0) {
-                    frlog_add(EV_SEEK, new_idx, frame_idx);
+                    frame_log_seek(new_idx, frame_idx);
                     frame_idx = new_idx;
                 }
             }
         }
 
         if (!video_next_frame(video)) {
-            frlog_add(EV_LOOP, 0, frame_idx);
+            frame_log_loop(frame_idx);
 
             frame_idx = 0;
             loop_idx++;
@@ -237,7 +182,7 @@ void hi_video_play(const char *video_fn)
             yuv_blitter_run(&yuv, &frame);
 
             rdpq_detach_show();
-            frlog_add(EV_SHOW, frame_idx, 0);
+            frame_log_show(frame_idx);
         }
 
         frame_idx++;
