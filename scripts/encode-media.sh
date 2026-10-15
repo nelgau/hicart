@@ -19,7 +19,15 @@ TOOLS_DIR="$ROOT/build-media"
 MANIFEST="$SRC_DIR/MANIFEST.txt"
 
 # Encoder settings: keep in one place, they are recorded in the manifest.
-VIDEOCONV_FLAGS=(--codec mpeg1 -w 224 --quality 70 --quick --seek 5)
+#
+# The -threads pin is required for reproducibility. ffmpeg's mpeg1video
+# encoder splits each picture into one slice per thread, and by default the
+# thread count follows the CPU count (cores + 1). Without the pin, a 2-core
+# machine and a 14-core machine produce different bitstreams from identical
+# inputs and tools. The slice count is capped at the number of macroblock
+# rows, so 16 means "one slice per macroblock row" for any height up to
+# 256 px (14 slices at 224). See NOTES.md, 2026-10-14.
+VIDEOCONV_FLAGS=(--codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts "-threads 16")
 
 # --- Build the conversion tools from the submodule ------------------------
 
@@ -56,7 +64,7 @@ done
     echo
     echo "ffmpeg:     $(ffmpeg -version | head -1)"
     echo "libdragon:  $(git -C "$LIBDRAGON" rev-parse HEAD 2>/dev/null || echo unknown)"
-    echo "platform:   $(uname -m), $(. /etc/os-release && echo "$PRETTY_NAME")"
+    echo "platform:   $(uname -m), $(. /etc/os-release && echo "$NAME $VERSION_ID")"
     echo "flags:      ${VIDEOCONV_FLAGS[*]}"
     echo
     echo "## sources"

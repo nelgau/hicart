@@ -3,13 +3,13 @@
 
 ffmpeg:     ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
 libdragon:  c6d815ef90b45451460599544aac9a68e72b2f25
-platform:   x86_64, Ubuntu 24.04.4 LTS
-flags:      --codec mpeg1 -w 224 --quality 70 --quick --seek 5
+platform:   x86_64, Ubuntu 24.04
+flags:      --codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts -threads 16
 
 ## sources
 c1bdccfacc13d197a0b7662f2235a3fde7c02b4247e2e49d14a8f1e2dd49e43f  2013-06-21.huXPjbKqlra.mp4
 
 ## outputs
-f583978dcd00cdb0469f4f385a0d40c663d2cc08d29d4b9c8bcbc20942e57436  2013-06-21.huXPjbKqlra.m1v
+6b1606bdf3963e9b4607de39e912a7b49e641510502024c22c70e1253260cdf7  2013-06-21.huXPjbKqlra.m1v
 c38112351033851d3477e9d9a9a694f3227afa9fa9d1cf5416aeb0a86515240f  2013-06-21.huXPjbKqlra.wav64
-78dd2958aeec9a07ee591534e868f0189ca80dfed6e50be22d200382edd0c973  2013-06-21.huXPjbKqlra.seek
+35320375aceef9ef36de199f30d21cd3a2f835f137faaa192942344f88d63827  2013-06-21.huXPjbKqlra.seek

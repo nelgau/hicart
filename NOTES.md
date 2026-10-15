@@ -3,6 +3,61 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-10-14 (evening): Slice count, and how little margin we have
+
+**Problem.** Nelson ran `make media` on his laptop (Docker, amd64 emulation
+on Apple Silicon). Same ffmpeg package, same libdragon commit, same source
+hash, but a different `.m1v` (and therefore `.seek`).
+
+**Cause.** `videoconv64` doesn't set `-threads`. ffmpeg's mpeg1video encoder
+splits each picture into one slice per thread, and the default thread count
+is cores + 1, capped at the number of macroblock rows (14 at 224 px).
+Re-encoding here with `--ffmpeg-opts "-threads N"` for N = 1..17:
+
+- N = 3 (this 2-core workspace's default) reproduces our committed `f583978d`.
+- N ≥ 14 reproduces Nelson's `6b1606bd` exactly, so his Docker VM has ≥ 13
+  cores.
+- Every other byte of the pipeline matched across machines, including under
+  emulation. The `.wav64` stays the same except that it embeds the video's
+  seek points, so it shifts only when keyframe offsets do (seen at N = 1).
+
+**Correction to the entry below.** That entry blamed ffmpeg 4.4.2 vs 6.1.1
+for the original 2-vs-6 skips difference. With 6.1.1 at 14 slices, ares
+gives `skips=2, 4+:9`, exactly Nelson's original numbers. His libdragon
+container almost certainly also ran 14 slices. The ffmpeg version did
+change the bitstream, but slice count alone explains the timing gap.
+
+**Is slice count a lever?** No. 10 loops in ares, from ROM:
+
+| threads | slices | skips | held 4+ | mid-clip stalls (4+ minus 9 loop points) |
+|---|---|---|---|---|
+| 1 | 1 | 11 | 34 | 25 |
+| 2 | 2 | 2 | 9 | 0 |
+| 3 | 3 | 6 | 14 | 5 |
+| 5 | 5 | 4 | 19 | 10 |
+| 7 | 7 | 2 | 9 | 0 |
+| 10 | 10 | 2 | 9 | 0 |
+| 12 | 12 | 2 | 9 | 0 |
+| 13 | 13 | 2 | 9 | 0 |
+| 14 | 14 | 2 | 9 | 0 |
+
+Not monotonic. The high-motion frames (f26/f27/f71/f107) sit right at the
+decode deadline, and tiny differences in where the encoder spends bits push
+them over or not. Picking a "lucky" slice count would be overfitting to one
+clip. The real fix is margin in the player (decode ahead into the output
+queue when there's slack, so a spike has buffered frames to cover it), and
+this table is a good regression test for that.
+
+**Decision.** Pin `-threads 16` (one slice per macroblock row, the
+conventional MPEG layout; 14 slices at 224 px). This reproduces Nelson's
+local output byte for byte. The manifest now records `Ubuntu 24.04` rather
+than the point release, so it doesn't diff between 24.04.4 and 24.04.5.
+
+**Still floating.** `ubuntu:24.04` is a moving tag. If a future point
+release ships a new ffmpeg build, the version line in the manifest changes
+and the hashes may too. The manifest is the detector; pin by digest if that
+ever bites.
+
 ## 2026-10-14: Media pipeline (branch `media-pipeline`)
 
 **Problem.** Nelson's build and Claude's build of the same commit ran
@@ -26,7 +81,7 @@ with slightly different decode cost at the high-motion frames f26/f27/f71.
   (`Makefile.libdragon`) no longer runs ffmpeg; it packs `filesystem/`.
 - `make clean` no longer deletes `filesystem/*` (it's source now).
 - The libdragon toolchain image no longer needs ffmpeg, so
-  `Dockerfile.ffmpeg` / the `libdragon-ffmpeg` image are now optional.
+  `Dockerfile.libdragon-ffmpeg` / the `libdragon-ffmpeg` image are now optional.
   Left in place for now; switch `.libdragon/config.json` back to the plain
   image whenever convenient.
 
@@ -39,12 +94,14 @@ with slightly different decode cost at the high-motion frames f26/f27/f71.
   the earlier build.
 - ROM built from committed files, 10 loops in ares:
   `skips=6 back=0, held 1:1 2:980 3:638 4+:14`, loop point held 5 every
-  loop. Identical to the earlier run.
+  loop. Identical to the earlier run. (Superseded: see the evening entry
+  above. Now `skips=2, 4+:9` with 14 slices.)
 
 **To check on Nelson's laptop.**
 1. `make media` builds the image and reproduces the hashes in
    `media/MANIFEST.txt` (amd64 emulation on Apple Silicon; slower, fine).
-2. `make build` + ares gives the numbers above.
+   First attempt: m1v/seek mismatch, caused by slice count (evening entry).
+2. `make build` + ares gives `skips=2, 4+:9`.
 
 ## Reference: SD read timing model (measured 2026-10-14, hardware)
 
