@@ -81,6 +81,7 @@ while :; do
 done
 
 echo "[ares-test] $((SECONDS - start)) s"
-# The summary: long holds (L<loop> f<frame> held <vblanks>), totals, histogram.
-grep -E '^(L[0-9]+ f[0-9]+ +held |n=[0-9]+ loops=|held 0:)' "$LOG" || true
+# The summary: long holds (L<loop> f<frame> held <vblanks>), totals, histogram,
+# and in fake-SD builds what the simulated card saw.
+grep -E '^(L[0-9]+ f[0-9]+ +held |n=[0-9]+ loops=|held 0:|fake SD: )' "$LOG" || true
 exit $status

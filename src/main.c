@@ -16,7 +16,19 @@
 #include "sdhi.h"
 #include "soak.h"
 
+#ifdef HI_FAKE_SD
+#include "sd_fake.h"
+#endif
+
 void hi_video_play(const char *video_fn);
+
+// Where the media lives. The fake-SD emulator build (-DHI_FAKE_SD) reads it
+// through FatFs and the SD card driver, from a simulated card (src/sd_fake.c).
+#ifdef HI_FAKE_SD
+#define HI_MEDIA_PREFIX "sdhi:/"
+#else
+#define HI_MEDIA_PREFIX "rom:/"
+#endif
 
 // Maximum target audio frequency.
 //
@@ -76,7 +88,7 @@ int main(void)
 
     vi_install_vblank_handler(hi_vblank_handler, NULL);
 
-    hi_video_play("rom:/2013-06-21.huXPjbKqlra.m1v");
+    hi_video_play(HI_MEDIA_PREFIX "2013-06-21.huXPjbKqlra.m1v");
 
     display_close();
 
@@ -110,6 +122,10 @@ int main(void)
     }
     printf("n=%d loops=%d skips=%d back=%d\n", frn, loops, skips, back);
     printf("held 0:%d 1:%d 2:%d 3:%d 4+:%d\n", hist[0], hist[1], hist[2], hist[3], hist[4]);
+
+#ifdef HI_FAKE_SD
+    sd_fake_report();
+#endif
 
     // End marker for scripts/ares-test.sh: everything above is the summary.
     printf("DONE\n");

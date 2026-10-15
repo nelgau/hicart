@@ -1,0 +1,138 @@
+// SD card backend for emulator builds (make build-fake): a behavioral
+// simulation of the card. It reproduces the card's effects as the N64 sees
+// them (what lands in the SD buffer, and when) without modeling the MCU
+// mailbox or its protocol. All the rules (one read in flight, DMA only from
+// the latest successful read, ranges, alignment) are checked above it, in
+// src/sd_card.c, by the same code the cart build runs. See sd_dev.h.
+//
+// The card's contents are a FAT image (sdimg/sd.img) that the build appends
+// to the ROM, 4 KiB aligned like the real SD buffer, so DMA out of the
+// "buffer" is a real PI DMA.
+//
+// Timing. A read of n sectors is busy for 342 + 52.8 n us from its start, the
+// fit measured on hardware (NOTES.md, 2026-10-14). DMA is real, from ROM,
+// which ares times like a DMA from the SD buffer (same PI domain and
+// settings). Init and status complete immediately (never measured). Like the
+// real card, status reports ready only after init, and a read before init
+// fails.
+
+#include <stdio.h>
+#include <libdragon.h>
+#include "sd_card.h"
+#include "sd_dev.h"
+#include "sd_fake.h"
+
+// libdragon's ROM table of contents. Private API (rompak_internal.h), but it
+// is the only way to find a file n64tool appended with --align. DFS packs
+// files at 2-byte alignment, so every 512-byte DMA would straddle two PI
+// pages, unlike the page-aligned real buffer, and ares charges an extra page
+// latency for that.
+pi_addr_t rompak_search_ext(const char *ext, size_t *size);
+
+#define SD_FAKE_IMAGE_EXT           ".img"
+
+#define SD_FAKE_READ_FIXED_NS       342000
+#define SD_FAKE_READ_SECTOR_NS      52800
+
+static struct {
+    pi_addr_t rom;          // the image in ROM (0 until first use)
+    uint32_t sectors;       // sectors stored in the image
+    bool ready;             // initialized
+
+    uint64_t t_done;        // when the current read finishes (get_ticks)
+    bool error;             // the last read failed
+    uint32_t buf_sector;    // first sector of the last read; the buffer holds
+                            // it from offset 0
+} card;
+
+static struct {
+    uint32_t reads, sectors;
+    uint32_t reads_1, reads_full;       // 1 sector; SD_BUFFER_SECTORS sectors
+    uint64_t read_ticks;                // simulated busy time
+    uint32_t dmas, dmas_512;
+    uint64_t dma_bytes, dma_ticks;
+} stats;
+
+static void sd_fake_open(void) {
+    if (card.rom) {
+        return;
+    }
+
+    size_t size = 0;
+    card.rom = rompak_search_ext(SD_FAKE_IMAGE_EXT, &size);
+    assertf(card.rom, "fake SD: no *%s in the ROM (build with make build-fake)",
+        SD_FAKE_IMAGE_EXT);
+    assertf(size > 0 && size % 512 == 0, "fake SD: bad image size %u", size);
+    card.sectors = size / 512;
+
+    debugf("fake SD: image at PI 0x%08lx, %lu sectors\n",
+        (uint32_t)card.rom, card.sectors);
+}
+
+bool sd_dev_init(void) {
+    sd_fake_open();
+    card.ready = true;
+    return false;
+}
+
+bool sd_dev_status(uint32_t *status) {
+    if (status) {
+        *status = SD_CARD_PRESENT | (card.ready ? SD_CARD_READY : 0);
+    }
+    return false;
+}
+
+void sd_dev_read_start(uint32_t sector, uint32_t count) {
+    uint64_t now = get_ticks();
+    card.t_done = now;
+    card.error = !card.ready;
+    if (card.error) {
+        return;
+    }
+
+    // Not a protocol rule: the trimmed image just ends early.
+    assertf(sector < card.sectors && count <= card.sectors - sector,
+        "fake SD: read of sectors [%lu, %lu) past the end of the image (%lu sectors)",
+        sector, sector + count, card.sectors);
+
+    uint64_t busy = (SD_FAKE_READ_FIXED_NS + (uint64_t)SD_FAKE_READ_SECTOR_NS * count)
+                    * TICKS_PER_SECOND / 1000000000;
+    card.t_done = now + busy;
+    card.buf_sector = sector;
+
+    stats.reads++;
+    stats.sectors += count;
+    stats.reads_1 += count == 1;
+    stats.reads_full += count == SD_BUFFER_SECTORS;
+    stats.read_ticks += busy;
+}
+
+bool sd_dev_busy(void) {
+    return get_ticks() < card.t_done;
+}
+
+bool sd_dev_read_error(void) {
+    return card.error;
+}
+
+void sd_dev_dma(void *dram, uint32_t offset, uint32_t len) {
+    pi_addr_t src = card.rom + card.buf_sector * 512 + offset;
+
+    uint64_t t0 = get_ticks();
+    data_cache_hit_writeback_invalidate(dram, len);
+    dma_read_raw_async(dram, src, len);
+    dma_wait();
+
+    stats.dmas++;
+    stats.dmas_512 += len == 512;
+    stats.dma_bytes += len;
+    stats.dma_ticks += get_ticks() - t0;
+}
+
+void sd_fake_report(void) {
+    printf("fake SD: reads=%lu sectors=%lu (1:%lu %d:%lu) busy=%llu ms\n",
+        stats.reads, stats.sectors, stats.reads_1, SD_BUFFER_SECTORS, stats.reads_full,
+        TICKS_TO_MS(stats.read_ticks));
+    printf("fake SD: dmas=%lu (512B:%lu) bytes=%llu dma=%llu ms\n",
+        stats.dmas, stats.dmas_512, stats.dma_bytes, TICKS_TO_MS(stats.dma_ticks));
+}

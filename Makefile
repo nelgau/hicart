@@ -12,6 +12,7 @@ LIBDRAGON_MAKE = $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
 
 BITSTREAM = fpga/top.bit
 OUT_Z64 = hicart.z64
+OUT_FAKE_Z64 = hicart-fake.z64
 
 .DEFAULT_GOAL := build
 
@@ -31,6 +32,20 @@ emulate: build
 .PHONY: ares-test
 ares-test: build
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_Z64)
+
+# Emulator-only build that streams from a simulated SD card (src/sd_fake.c,
+# sdimg/sd.img) through the real FatFs + SD card driver. Not for the cart.
+.PHONY: build-fake
+build-fake:
+	$(LIBDRAGON_MAKE) fake
+
+.PHONY: emulate-fake
+emulate-fake: build-fake
+	$(ARES) $(OUT_FAKE_Z64)
+
+.PHONY: ares-test-fake
+ares-test-fake: build-fake
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FAKE_Z64)
 
 .PHONY: program
 program: build
