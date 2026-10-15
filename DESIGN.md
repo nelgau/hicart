@@ -1,6 +1,7 @@
 # Streaming design
 
-Draft, 2026-10-15. For Nelson to mark up before any of it is built.
+Draft 2, 2026-10-15, after Nelson's first review. Decisions from that review
+are folded in; the remaining open items are at the end.
 
 ## Goal
 
@@ -9,24 +10,50 @@ within ~100–200 ms, ordinary clips hold no frame for 4+ vblanks, the loop
 point is invisible, A/V stays within ~40 ms, hammering the button can't break
 it, and it survives a long soak.
 
-## Constraints (measured or read from code)
+## Rules the design must hold to
+
+1. **Never assume a clip fits in RAM.** Memory per playing clip is bounded by
+   runway (how far ahead we keep data), not by clip length. Clips can be
+   much longer than a Vine.
+2. **Don't bake today's hardware into the design.** Where the cart has a
+   limit (one SD buffer, one read at a time), the device layer reports it
+   and the loader works within it, so the gateware can change underneath.
+3. **Frames are small.** The largest picture in this clip is 10.7 KB; even at
+   a few times the bitrate, a picture stays small next to our buffers. So
+   per-frame working memory stays small.
+
+## Facts today (measured or read from code)
 
 - **4 MB of RAM.** Assume no Expansion Pak.
 - **One SD operation at a time.** The mailbox drops a command written while
   busy. A read of n sectors takes 342 + 52.8·n µs.
-- **One 64-sector SD buffer, always filled from offset 0.** A read's data
-  must be DMA'd out before the next read starts.
+- **One SD buffer of 64 sectors, always filled from offset 0.** Today a
+  read's data must be DMA'd out before the next read starts. (A split buffer
+  is an easy future gateware/firmware change; the loader treats "buffer
+  slots" as a device property, 1 for now.)
 - **One PI DMA engine,** about 100 µs per 512 bytes from the cart. The CPU is
-  free while it runs, but every PI user (SD buffer, ROM/DFS, audio from ROM)
+  free while it runs; every PI user (SD buffer, ROM/DFS, audio from ROM)
   takes turns.
-- **Clips are small.** This Vine is 578 KB of video (about 88 KB/s, largest
-  picture 10.7 KB, largest two in a row 19 KB) plus 107 KB of mono 32 kHz
-  VADPCM audio (about 18 KB/s). The design must not assume a clip fits in
-  RAM.
+- **This clip:** 578 KB of video (about 88 KB/s, largest picture 10.7 KB) plus
+  107 KB of mono 32 kHz VADPCM audio (about 18 KB/s).
 - **Codecs read in different patterns.** wav64's codecs read forward with
   small local jumps (stereo VADPCM alternates between two nearby spots;
-  Opus/ULC use seek tables on a seek). MPEG-1 reads strictly forward. All of
-  them jump back to 0 at a loop.
+  Opus/ULC use seek tables on a seek). MPEG-1 reads strictly forward. All
+  jump back to 0 at a loop.
+
+### Transfer cost
+
+One SD command plus its DMA costs about 342 + 152.8·n µs for n sectors:
+
+| sectors | time | throughput |
+|---|---|---|
+| 1 | 0.5 ms | 1.0 MB/s |
+| 8 (4 KB) | 1.6 ms | 2.6 MB/s |
+| 16 (8 KB) | 2.8 ms | 2.9 MB/s |
+| 64 (32 KB) | 10.1 ms | 3.2 MB/s |
+
+We need about 106 KB/s for one clip. Small transfers keep ~25× headroom
+while keeping any single blocking wait short, so big transfers buy little.
 
 ## What's wrong today (fake SD card, 10 loops)
 
@@ -44,28 +71,28 @@ it, and it survives a long soak.
 
 ```
             SD card (fake in ares, real on the cart)
-                │  one read at a time, 64-sector buffer
+                │  device reports: buffer slots, max sectors per read
                 ▼
   ┌──────────────────────────────┐
-  │ loader                       │  once per frame: pick the stream with the
-  │  - owns the SD card          │  least runway, start/finish one chunk read.
-  │  - per-stream traces, stats  │  Blocking reads jump the queue.
-  └──────────────┬───────────────┘
-                 │ 32 KB chunks, DMA'd straight into cache slots
+  │ loader                       │  hi_loader_poll(): finish a transfer if
+  │  - owns the SD card          │  done, then start the next one for the
+  │  - per-stream traces, stats  │  stream with the least runway. Blocking
+  └──────────────┬───────────────┘  reads jump the queue.
+                 │ transfers of 1..64 sectors, DMA'd straight into cache units
        ┌─────────┴──────────┐
        ▼                    ▼
   ┌─────────┐          ┌─────────┐
-  │ stream  │          │ stream  │   one per open file: a small chunk cache
-  │ (.m1v)  │          │ (.wav64)│   (slots labeled by chunk index), a read
-  └────┬────┘          └────┬────┘   position, and a loop flag
-       │ hi_stream_read      │ hi_stream_read_all
+  │ stream  │          │ stream  │   one per open file: a cache of 4 KB units
+  │ (.m1v)  │          │ (.wav64)│   (each labeled with its place in the
+  └────┬────┘          └────┬────┘   file), a read position, a loop flag
+       │ hi_stream_try_read  │ hi_stream_read
        │ (never blocks)      │ (blocks: services the loader for this stream)
        ▼                    ▼
   video adapter        audio adapter
-  push bytes into      wav64 read-at callback
-  pl_mpeg (append      (mixer can't say "no data",
-  mode); "not yet"     so audio may block; it's kept
-  = hold the frame     seconds ahead so it rarely does)
+  push bytes into      wav64 read-at strategy
+  pl_mpeg; NEED_DATA   (mixer can't say "no data",
+  = hold the frame     so audio may block; it's kept
+                       seconds ahead so it rarely does)
        │                    │
        ▼                    ▼
    libdragon MPEG-1     libdragon wav64 + mixer
@@ -73,114 +100,151 @@ it, and it survives a long soak.
 
 ### Stream
 
-A stream is one open file seen through a chunk cache: a few slots (say
-8 × 32 KB), each labeled with the chunk of the file it holds. Reading at an
-offset asks "is that chunk loaded?":
+A stream is one open file seen through a small cache. Three sizes are
+separate on purpose:
+
+- **Cache unit: 4 KB** (8 sectors). What the cache tracks; each unit is
+  labeled with its offset in the file.
+- **Transfer:** what one SD command fetches. Any contiguous run of missing
+  units, up to the device's maximum (64 sectors today). Prefetch transfers
+  start at 8–16 sectors; the fake card decides.
+- **Blocking read:** the units covering the bytes requested, at least a
+  configurable minimum (the bytes right after a miss are almost always
+  needed next, and the minimum spreads the 342 µs fixed cost).
+
+Reading at an offset asks "is that unit loaded?":
 
 - **Hit:** copy the bytes out.
-- **Miss, non-blocking** (`hi_stream_read`): return 0, "not yet".
-- **Miss, blocking** (`hi_stream_read_all`): ask the loader for exactly that
-  chunk now, servicing it in place until it lands. No reverse prefetch.
+- **Miss, `hi_stream_try_read`:** return 0, "not yet". Never blocks.
+- **Miss, `hi_stream_read`:** ask the loader for those units now, servicing it
+  in place until they land. No reverse prefetch.
 
-Eviction drops the chunk furthest behind the read position (slack behind is
-automatic). Prefetch is forward from the read position. A **looping** stream
-keeps prefetching from offset 0 after the end, so the rewind at the loop
-point is a hit. A neighbor clip is just a stream that has its first chunks
-loaded and hasn't started playing.
+(The names follow libdragon: `display_try_get()` doesn't block,
+`display_get()` does.)
 
-Slots are 8-byte aligned and chunks are whole sectors, so loads DMA straight
-into the cache: no bounce buffer, no FatFs window in the data path.
+Eviction drops the unit furthest behind the read position, which keeps some
+slack behind it automatically. Prefetch is forward from the read position.
+A **looping** stream keeps prefetching from offset 0 after the end, so the
+rewind at the loop point is a hit. A **neighbor** clip is a stream that has
+its first units loaded and hasn't started playing.
+
+**Size comes from runway, not clip length:** video at 88 KB/s with ~1 s of
+runway is ~96 KB; audio at 18 KB/s with ~2 s is ~40 KB. Under ~150 KB per
+playing clip, a fraction of that per neighbor.
+
+Units are 8-byte aligned and transfers are whole sectors, so loads DMA
+straight into the cache: no bounce buffer, no FatFs window in the data path.
 
 ### Loader
 
-The only code that talks to the SD card. Once per frame (`hi_loader_poll`):
-if a read finished, DMA it into its slot; then pick the next chunk for the
-stream with the **least runway** (milliseconds of playback loaded ahead of its
-read position) and start it.
+The only code that talks to the SD card. `hi_loader_poll()` is safe to call
+any number of times: each call finishes a transfer if one is done (DMA into
+its units), then starts the next one for the stream with the **least runway**
+(milliseconds of playback loaded ahead of its read position).
 
-- **Step 1 is synchronous:** a chunk read and its DMA happen inside the poll
-  (about 10 ms for 32 KB). The loader only does that on frames with slack, and
-  the fake card will tell us whether that's enough.
-- **Later, if needed, async:** start the SD read, return, and collect it on
-  the next poll; overlap the DMA too. Needs one owner of the PI, which the
-  loader already is.
-- **Blocking requests jump the queue.** They still wait for an in-flight read
-  and its DMA (worst case about 20 ms with 32 KB chunks; smaller chunks shrink
-  that).
-- **Where the file's sectors are:** from FatFs, chunk by chunk (or fast seek's
+- **Where to call it:** once per frame at minimum, and in idle time, for
+  example inside `player_present`'s wait for a free framebuffer, which
+  currently just spins.
+- **Step 1 is synchronous:** each transfer and its DMA happen inside the
+  poll. One operation per call first; a deadline version ("keep going while
+  time remains") is a later refinement.
+- **Later, if needed, async:** start the SD read, return, collect it on a later
+  poll; overlap the DMA too. Needs one owner of the PI, which the loader
+  already is.
+- **Blocking requests jump the queue.** They still wait for an in-flight
+  transfer and its DMA, which small transfers keep short (about 3 ms worst
+  case with 8-sector transfers).
+- **Where the file's sectors are:** from FatFs, unit by unit (or fast seek's
   compact cluster table; a contiguous file is one entry).
-- **Instrumentation:** a per-stream trace fingerprint (each stream's chunk
-  loads are deterministic even though the interleaving between streams
-  isn't), and a counter of blocking reads (a health metric; it should stay
-  near zero).
+- **Instrumentation:** a trace fingerprint per stream (each stream's loads are
+  deterministic even though the interleaving between streams isn't), and a
+  counter of blocking reads (a health metric; should stay near zero).
 
 ### Audio adapter
 
-wav64 gets its bytes through a read-at callback (see libdragon change A). Our
-callback calls `hi_stream_read_all`. Audio is the only consumer allowed to
-block, because the mixer has no way to say "no data". It's also tiny, so the
-loader keeps it seconds ahead and blocking is a safety net, not the plan.
+wav64 gets its bytes through a read-at strategy (libdragon change A). Ours
+calls `hi_stream_read`. Audio is the only consumer allowed to block, because
+the mixer has no way to say "no data"; it's tiny, so the loader keeps it
+seconds ahead and blocking is a safety net, not the plan.
 
 ### Video adapter
 
-pl_mpeg in append mode with a 32 KB buffer (three of this clip's largest
+pl_mpeg in push mode with a 32 KB buffer (three of this clip's largest
 pictures; assert if a clip needs more instead of letting pl_mpeg `realloc`).
-Each frame: copy whatever the stream has into pl_mpeg, then ask for a frame.
-pl_mpeg already refuses to decode a picture until the next picture's start
-code is in the buffer, so "not yet" is native. We hold the current frame and
-try again next frame. The copy means no one ever holds a pointer into the
+Each frame: copy whatever `hi_stream_try_read` gives into the decoder, then
+ask for a frame. pl_mpeg already refuses to decode a picture until the next
+picture's start code is in the buffer, so NEED_DATA is native; we hold the
+current frame and try again. The copy means no one holds a pointer into the
 cache, so there are no locks.
 
-## libdragon changes (step 1: behavior-preserving)
+## libdragon changes (step 1: behavior-preserving, upstream-shaped)
 
-Both are additions; existing functions keep their exact code paths.
+Both are additions in libdragon's own style (naming, doc comments, preview
+markers). Existing functions keep their behavior; old entry points become
+thin wrappers over the new ones.
 
-**A. wav64 read-at callback.** Every codec reads through
-`lseek(current_fd, off)` + `read(current_fd, dst, n)`: about eight such pairs
-across raw, VADPCM, Opus and ULC, plus a few header reads at open, plus a
-ROM-address shortcut. Replace each pair with one helper and let the
-caller supply the strategy:
+### A. wav64 read strategies
+
+Today every codec reads with `lseek(current_fd, off)` + `read(current_fd,
+dst, n)` (about eight such pairs across raw, VADPCM, Opus and ULC, plus a few
+header reads at open), and two of them also special-case files in ROM: they
+start an async PI DMA and leave its ticket on the sample buffer.
+
+That async part is already a clean contract: **a sample buffer may have one
+DMA in flight (`dma_ticket`); whoever touches its memory waits first**, and
+`wave.async_read` tells the mixer it may request samples early so the DMA
+overlaps mixing. What's messy is that the codecs implement it inline. So:
 
 ```c
 typedef struct {
-    int  (*read_at)(void *ctx, uint32_t offset, void *dst, int len);
+    // Read len bytes at offset into dst. Returns a DMA ticket if the data is
+    // still in flight (async strategies only), or 0 if it's already there.
+    uint32_t (*read_at)(void *ctx, uint32_t offset, void *dst, int len);
     void (*close)(void *ctx);
     void *ctx;
-    uint32_t pi_base;   // optional: data is also at this PI address (0 = no)
+    bool async;     // may return tickets; sets wave.async_read
 } wav64_reader_t;
 
 void wav64_open_reader(wav64_t *wav, const wav64_reader_t *reader);
 ```
 
-`wav64_open(fn)` becomes "build the default file reader (lseek+read, with
-`pi_base` from the DFS ioctl as today) and call `wav64_open_reader`". The ROM
-shortcut becomes a declared capability of the default reader instead of a
-special case inside the codecs.
+- **One helper for the codecs:** waits for the sample buffer's previous ticket,
+  calls the strategy, stores any new ticket. The codecs lose their ROM
+  branches and ticket juggling.
+- **Three strategies:** *file* (`lseek` + `read`, synchronous), *ROM* (async PI
+  DMA, with the "alignments differ, fall back to `read()`" logic inside it),
+  and *user* (ours, synchronous, over a stream).
+- **`wav64_open(fn)`** picks file or ROM exactly as today (ROM when the DFS
+  ioctl reports an address) and calls `wav64_open_reader`. ROM games keep the
+  same async behavior and performance.
 
-**B. MPEG-1 push mode.** `mpeg1_open` hardwires FILE mode, and the codec
-interface takes a filename. Add a way to open with no file and feed bytes:
+### B. MPEG-1 push mode and frame status
 
 ```c
-video_t *video_open_push(video_codec_t *codec, const video_parms_t *parms);
-size_t   video_push(video_t *v, const void *bytes, size_t len);
-void     video_push_end(video_t *v);              // no more bytes
+typedef enum { VIDEO_FRAME, VIDEO_NEED_DATA, VIDEO_END } video_status_t;
+
+video_t        *video_open_push(video_codec_t *codec, const video_parms_t *parms,
+                                const void *initial, size_t initial_len);
+size_t          video_push(video_t *v, const void *bytes, size_t len);
+void            video_push_end(video_t *v);         // no more bytes coming
+video_status_t  video_decode_next(video_t *v);      // name open, see below
 ```
 
-Two details the current API hides:
+- **Frame status:** `video_next_frame()` returns false for both "end" and, in
+  push mode, "not enough data yet". The new call returns the three states,
+  and `video_next_frame()` becomes `return video_decode_next(v) ==
+  VIDEO_FRAME;`. File-mode callers can never see NEED_DATA, so nothing
+  existing changes.
+- **Header at open:** `mpeg1_open` decodes the sequence header immediately so
+  `video_get_info()` works (the player needs width, height and frame rate to
+  set up the blitter and fps limiter). Push mode keeps that: open takes the
+  clip's first bytes, which we always have loaded before playing, decodes the
+  header right there, and behaves like today.
 
-- **"No frame" is ambiguous.** `video_next_frame` returns false for both "end
-  of stream" and, in push mode, "not enough data yet". We need a third state:
-  either `video_next_frame` keeps its meaning and a new `video_has_ended(v)`
-  disambiguates, or a new call returns FRAME / NEED_DATA / END. (Open
-  question below.)
-- **Header at open.** `mpeg1_open` forces the sequence header to be decoded
-  immediately. In push mode the caller pushes at least the first chunk before
-  asking for `video_get_info`, or open becomes lazy.
-
-**How we prove step 1 changed nothing:** the existing ROMs use only the old
-entry points, so the hardware path must still give `skips=2, held 4+:9`. A
-video-only fake-SD trace must be unchanged for B, and an audio-only one
-(video from ROM) for A.
+**Proof step 1 changed nothing:** the existing ROMs use only the old entry
+points, so the hardware path must still give `skips=2, held 4+:9`. A
+video-only fake-SD trace (audio from ROM) must be unchanged for B, and an
+audio-only one (video from ROM) for A.
 
 ## Memory budget (4 MB)
 
@@ -190,13 +254,12 @@ video-only fake-SD trace must be unchanged for B, and an audio-only one
 | framebuffers, 2 × 320×240 × 32 bpp | 614 KB | display_init |
 | MPEG-1 pictures, (3 + 4 buffered) × 75 KB | 527 KB | pl_mpeg sizing at 224×224 |
 | pl_mpeg bitstream buffer | 128 KB → 32 KB | step 3 |
-| everything else (heap, stacks, mixer, RSP queues) | ? | measure |
-| **left for streams** | **about 2 MB** | estimate, measure first |
+| everything else (heap, stacks, mixer, RSP queues) | ? | measure (step 0) |
+| streams: playing clip + two neighbor heads | ~250 KB | runway-sized, above |
 
-A stream with 8 × 32 KB slots is 256 KB. Current clip (video + audio) plus
-the heads of two neighbors fits with room to spare. Two easy wins if needed:
-16-bit framebuffers (saves 307 KB; the YUV blitter already dithers) and
-`buffered_pics` 2 instead of 4 (saves 150 KB).
+About 2 MB is spoken for before streams, so there's plenty of room. Easy wins
+if we ever need more: 16-bit framebuffers (saves 307 KB; the YUV blitter
+already dithers) and `buffered_pics` 2 instead of 4 (saves 150 KB).
 
 ## Plan
 
@@ -204,28 +267,46 @@ Each step is its own branch, measured with the fake card, and proven or
 justified with the frame log and traces.
 
 0. **Measure memory.** Print `sys_get_heap_stats` after init, after open, and
-   during playback. Replace the estimates above.
+   during playback; replace the estimates above.
 1. **libdragon A and B.** Additions only; same numbers as today.
-2. **Exercise the hooks with the simplest source:** a whole file read into RAM
-   (this clip fits). Proves the adapters before any cache exists. Expect the
-   audio single-sector reads and the 128 KB refill stall to disappear.
-3. **Streams + loader, synchronous.** A test mode that reads a clip through the
+2. **Exercise the new hooks with the simplest source:** a whole file read into
+   RAM (this clip fits; that's fine for a test, not a design assumption).
+   Proves the adapters before any cache exists. Expect the audio
+   single-sector reads and the 128 KB refill stall to disappear.
+3. **Streams + loader, synchronous.** A test mode reads a clip through the
    cache and compares it byte for byte with FatFs. Then switch audio, then
-   video, to streams.
+   video, to streams. Tune unit, transfer and blocking-minimum sizes with the
+   fake card.
 4. **Neighbors and flipping.** Joypad flips between clips; measure flip
    latency.
-5. **Then, only if the numbers say so:** async loader, continuous-feed loop.
+5. **Then, only if the numbers say so:** async loader, deadline-driven polls,
+   continuous-feed loop.
 
-## Open questions for Nelson
+## Decided (2026-10-15 review)
 
-1. **Tri-state frames:** `video_has_ended()` next to the existing bool, or a
-   new FRAME / NEED_DATA / END call?
-2. **Naming:** `hi_` prefix for our side (stream, loader), and plain libdragon
-   style for the fork additions?
-3. **Chunk size:** start at 32 KB (64 sectors, one full SD buffer)? Smaller
-   chunks shorten the worst-case block; bigger ones cut per-command overhead.
-4. **Upstreaming:** keep A and B shaped so they could be offered to libdragon
-   later?
+- Primary rule: never assume a clip fits; size by runway.
+- The single SD buffer is a device property, not a design assumption.
+- Cache unit 4 KB; transfers 1..64 sectors; blocking reads cover the request
+  plus a configurable minimum.
+- `hi_stream_try_read` (non-blocking) / `hi_stream_read` (blocking).
+- `hi_loader_poll` callable any number of times; one operation per call
+  first.
+- wav64: three read strategies (file, ROM, user); ROM is its own async
+  strategy using the existing ticket contract.
+- Video: FRAME / NEED_DATA / END from a new call, with `video_next_frame()`
+  as a compatible wrapper; push-mode open takes the initial bytes.
+- `hi_` prefix for our side; libdragon style for the fork additions.
+- Keep A and B upstream-able.
+
+## Still open
+
+1. **Name of the status call:** `video_decode_next()`? Something closer to
+   libdragon's existing verbs (`video_next_frame_status()`)?
+2. **Starting numbers:** prefetch transfer size and blocking minimum. Proposal:
+   start at 8 sectors each, then sweep with the fake card.
+3. **wav64 helper name and where the strategy struct lives** (public in
+   `wav64.h`, or `wav64_internal.h` with a small public constructor): decide
+   while writing the patch, by what reads most like the rest of libdragon.
 
 ## Parked ideas
 
@@ -233,8 +314,11 @@ justified with the frame log and traces.
   the end, so the decoder never restarts. Kills the loop stall if pl_mpeg and
   the wrapper accept a repeated sequence header. Experiment, don't assume.
 - **Split SD buffer:** an extra mailbox argument for the buffer offset turns
-  one 64-sector buffer into two 32-sector halves, so reads and DMAs can
-  pipeline (gateware/firmware; after Montreal).
+  one 64-sector buffer into two halves, so transfers and DMAs can pipeline
+  (gateware/firmware; after Montreal).
+- **Async stream strategy for audio:** DMA straight from the SD buffer into
+  sample buffers using the same ticket contract. Not needed now; the
+  interface already allows it.
 - **Pre-decoding neighbors:** needs two decoders alive, which means managing
   the RSP quantization matrices (uploaded only at the sequence header).
 - **Decode-ahead with slack:** spend idle frames decoding into
