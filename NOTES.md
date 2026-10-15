@@ -42,6 +42,36 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-15 (afternoon): wav64 read strategies (libdragon change A)
+
+Fork branch `wav64-reader` (nelgau/libdragon, commit a7045e4, on top of
+`hi-player`). Step 1 of DESIGN.md, part A.
+
+- Every codec read (raw, VADPCM, Opus, ULC) goes through `wav64_io_seek` /
+  `wav64_io_read` / `wav64_io_dma_async` instead of `lseek`/`read` on the fd
+  and ROM special cases.
+- Behind them, a public `wav64_reader_t`: `seek` + `read` (cursor, like
+  lseek + read), optional `close`, optional `dma_async` (returns a DMA
+  ticket, or 0 to fall back to seek + read). Built-in file and ROM readers;
+  `wav64_load_reader()` for ours.
+- **Deviation from DESIGN.md:** a seek/read cursor instead of pure read-at.
+  Opus reads frame after frame relying on the fd's hidden position, and the
+  open path peeks and seeks back, so a cursor makes the conversion
+  one-for-one (and provable). Our streams read at a position too.
+- Side effect, ROM path only: when the ROM reader can't DMA (mismatched
+  parity), the raw codec now waits for the buffer's previous DMA before
+  reading through the cache. VADPCM already did this; it closes a latent
+  race and can't affect our files.
+
+**Proof (ares, 4 MB):**
+
+| | before | after |
+|---|---|---|
+| hardware path (audio from ROM: async DMA + attack cache) | `skips=2, held 4+:9` | identical |
+| audio-only fake SD (video from ROM) | 7,223 reads, `trace=8fb86cd5 set=7fef8576` | identical |
+
+Opus and ULC compile but weren't exercised (our audio is VADPCM).
+
 ## 2026-10-15 (afternoon): Memory, measured (branch `mem-probe`)
 
 **ares was emulating 8 MB.** Its Expansion Pak setting defaults to on, so
