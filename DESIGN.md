@@ -18,7 +18,10 @@ it, and it survives a long soak.
 2. **Don't bake today's hardware into the design.** Where the cart has a
    limit (one SD buffer, one read at a time), the device layer reports it
    and the loader works within it, so the gateware can change underneath.
-3. **Frames are small.** The largest picture in this clip is 10.7 KB; even at
+3. **Us and Alex first.** We do what's right for this player. We'd like to
+   contribute back to libdragon, but never at the cost of our design; fork
+   changes are provisional until the player has used them for real.
+4. **Frames are small.** The largest picture in this clip is 10.7 KB; even at
    a few times the bitrate, a picture stays small next to our buffers. So
    per-frame working memory stays small.
 
@@ -251,28 +254,34 @@ points, so the hardware path must still give `skips=2, held 4+:9`. A
 video-only fake-SD trace (audio from ROM) must be unchanged for B, and an
 audio-only one (video from ROM) for A.
 
-## Memory budget (4 MB)
+## Memory budget (4 MB, measured)
 
-| | size | source |
+Measured with `mem_probe` in ares at 4 MB (ares defaults to the 8 MB
+Expansion Pak; `ares-test.sh` now turns it off). The heap is 3,460 KB; the
+rest is code, data and stack.
+
+| point | heap used | free |
 |---|---|---|
-| code + data + bss | 576 KB | `size hicart.elf` |
-| framebuffers, 2 × 320×240 × 32 bpp | 614 KB | display_init |
-| MPEG-1 pictures, (3 + 4 buffered) × 75 KB | 527 KB | pl_mpeg sizing at 224×224 |
-| pl_mpeg bitstream buffer | 128 KB → 32 KB | step 3 |
-| everything else (heap, stacks, mixer, RSP queues) | ? | measure (step 0) |
-| streams: playing clip + two neighbor heads | ~250 KB | runway-sized, above |
+| subsystems (RDPQ, YUV, audio, mixer, codecs) | 158 KB | 3,301 KB |
+| display (2 × 320×240 × 32 bpp) | 758 KB | 2,701 KB |
+| clip open (pictures, 128 KB bitstream buffer, audio, blitter) | 1,535 KB | 1,924 KB |
+| peak while playing | 1,560 KB | **1,900 KB** |
 
-About 2 MB is spoken for before streams, so there's plenty of room. Easy wins
-if we ever need more: 16-bit framebuffers (saves 307 KB; the YUV blitter
-already dithers) and `buffered_pics` 2 instead of 4 (saves 150 KB).
+Streams for the playing clip plus two neighbor heads need roughly 250 KB,
+so there's plenty of room. If we ever need more: 16-bit framebuffers save
+300 KB, `buffered_pics` 2 instead of 4 saves 150 KB, and the bitstream
+buffer drops from 128 to 32 KB in step 3.
+
+**Allocate once.** Closing a clip leaves 773 KB of free memory in holes.
+Opening and closing decoders per flip would fragment the heap over time, so
+decoders and stream buffers are allocated once and reused across clips.
 
 ## Plan
 
 Each step is its own branch, measured with the fake card, and proven or
 justified with the frame log and traces.
 
-0. **Measure memory.** Print `sys_get_heap_stats` after init, after open, and
-   during playback; replace the estimates above.
+0. **Measure memory.** Done: see the budget above (branch `mem-probe`).
 1. **libdragon A and B.** Additions only; same numbers as today.
 2. **Exercise the new hooks with the simplest source:** a whole file read into
    RAM (this clip fits; that's fine for a test, not a design assumption).
