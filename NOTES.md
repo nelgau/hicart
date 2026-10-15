@@ -72,6 +72,17 @@ Fork branch `wav64-reader` (nelgau/libdragon, commit a7045e4, on top of
 
 Opus and ULC compile but weren't exercised (our audio is VADPCM).
 
+**Follow-ups (Nelson's review):**
+- `internal_open` split into front doors (`open_by_name`, `wav64_loadfd`,
+  `wav64_load_reader`) and a core that only knows readers. Verified
+  unchanged.
+- The core seeks to 0 before the header instead of requiring readers to
+  start there. Audio-only trace unchanged (no SD I/O). The hardware path
+  moved from `skips=2` to `skips=3` (stalls identical), but adding a
+  5/20/100 µs delay at load, with no I/O, moves it back to 2. That startup
+  skip is sensitive to start timing, like the slice counts: treat ±1 skip
+  at startup as noise, and use the traces for proof.
+
 ## 2026-10-15 (afternoon): Memory, measured (branch `mem-probe`)
 
 **ares was emulating 8 MB.** Its Expansion Pak setting defaults to on, so
