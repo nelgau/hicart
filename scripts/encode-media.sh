@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Encode every video in media/ into filesystem/ and record how it was done.
+# Encode every video in media/ into filesystem/, build the fake SD card image
+# (sdimg/sd.img) from the result, and record how it was done.
 #
 # Normally run inside the media image via `make media`. It builds videoconv64
 # and audioconv64 from the libdragon submodule (so the encoder always matches
@@ -17,6 +18,7 @@ SRC_DIR="$ROOT/media"
 OUT_DIR="$ROOT/filesystem"
 TOOLS_DIR="$ROOT/build-media"
 MANIFEST="$SRC_DIR/MANIFEST.txt"
+SD_IMAGE="$ROOT/sdimg/sd.img"
 
 # Encoder settings: keep in one place, they are recorded in the manifest.
 #
@@ -56,6 +58,10 @@ for src in "${sources[@]}"; do
     "$VIDEOCONV" -o "$OUT_DIR" "${VIDEOCONV_FLAGS[@]}" "$src"
 done
 
+# --- Fake SD card image (emulator builds only) ----------------------------
+
+"$ROOT/scripts/make-sd-image.sh" "$OUT_DIR" "$SD_IMAGE"
+
 # --- Manifest -------------------------------------------------------------
 
 {
@@ -66,12 +72,17 @@ done
     echo "libdragon:  $(git -C "$LIBDRAGON" rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "platform:   $(uname -m), $(. /etc/os-release && echo "$NAME $VERSION_ID")"
     echo "flags:      ${VIDEOCONV_FLAGS[*]}"
+    echo "mtools:     $(mcopy --version | head -1)"
+    echo "dosfstools: $(mkfs.fat --help 2>&1 | grep -m1 '^mkfs.fat [0-9]')"
     echo
     echo "## sources"
     (cd "$SRC_DIR" && sha256sum -- *.mp4)
     echo
     echo "## outputs"
     (cd "$OUT_DIR" && sha256sum -- *.m1v *.wav64 *.seek)
+    echo
+    echo "## fake SD image (scripts/make-sd-image.sh)"
+    (cd "$ROOT" && sha256sum -- "${SD_IMAGE#$ROOT/}")
 } > "$MANIFEST"
 
 echo "[media] wrote $MANIFEST"
