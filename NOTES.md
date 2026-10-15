@@ -42,6 +42,45 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-15 (late morning): Tidy the player; how to prove a refactor (branch `tidy-player`)
+
+**Change.** Groundwork for the streaming work, no behavior change:
+- Frame log moved out of `main.c` into `frame_log.c/.h`.
+- Mailbox soak test removed (nothing called it; it's in history and in hicart).
+- `hi_video_play` split into `player_open` / `player_sync` /
+  `player_loop_point` / `player_present` / `player_close` around a
+  `player_t`, with named constants. Same calls in the same order, and the
+  same heap allocations in the same order (where pl_mpeg's buffer lands
+  decides the bounce-buffer path, so it affects the I/O).
+
+**How we proved it.** The fake card now prints two fingerprints of its
+requests: `trace` (ordered) and `set` (any order).
+
+- Hardware path (`rom:/`): `skips=2, held 4+:9`, exactly the original
+  baseline. The extra startup frame seen on `fake-sd` is gone, more evidence
+  it was code-layout noise.
+- Fake SD, audio and video both from the card: the counts and fingerprints
+  move between builds even when the logic is identical. Audio and video
+  requests interleave by timing, and with `FF_FS_TINY` FatFs reloads its one
+  shared sector window differently, so even the number of reads shifts by a
+  few (7,564 vs 7,561). Adding the fingerprint code alone changed the frame
+  log of the baseline commit. **With two consumers on the card, the I/O
+  trace is not a stable oracle.**
+- Strict check: a temporary build (not committed) of the baseline and the
+  refactor with audio from `rom:/`, so only video touches the card. Both
+  issued the identical 258 reads: `trace=0eadfd26 set=40801921`. Frame logs
+  differ by two held frames (timing noise).
+
+**Lesson for the streaming work.** To prove a refactor of one consumer, take
+the other consumer off the card. The new loader also changes this: once one
+scheduler decides the order of reads, interleaving stops being an accident
+of decode timing.
+
+**Also found.** libdragon's MPEG-1 codec implements neither `seek` nor
+`seekfast`, so `video_seek` returns -1 and the `.seek` files we generate
+aren't loaded for MPEG-1. The sync controller's SEEK_AND_RENDER path is a
+no-op for our clips.
+
 ## 2026-10-15: Simulated SD card for ares (branch `fake-sd`)
 
 **Why.** No hardware until mid-November, so we need an instrument for SD
