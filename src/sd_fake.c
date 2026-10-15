@@ -51,7 +51,19 @@ static struct {
     uint64_t read_ticks;                // simulated busy time
     uint32_t dmas, dmas_512;
     uint64_t dma_bytes, dma_ticks;
-} stats;
+    uint32_t trace;                     // FNV-1a over every request, in order
+} stats = { .trace = 2166136261u };
+
+// Fold one request into the trace fingerprint. Two runs that issue exactly
+// the same reads and DMAs, in the same order, print the same trace value;
+// this is how refactors prove they didn't change the I/O behavior.
+static void trace_add(uint32_t tag, uint32_t a, uint32_t b) {
+    uint32_t w[3] = { tag, a, b };
+    const uint8_t *p = (const uint8_t *)w;
+    for (int i = 0; i < (int)sizeof(w); i++) {
+        stats.trace = (stats.trace ^ p[i]) * 16777619u;
+    }
+}
 
 static void sd_fake_open(void) {
     if (card.rom) {
@@ -100,6 +112,7 @@ void sd_dev_read_start(uint32_t sector, uint32_t count) {
     card.t_done = now + busy;
     card.buf_sector = sector;
 
+    trace_add('R', sector, count);
     stats.reads++;
     stats.sectors += count;
     stats.reads_1 += count == 1;
@@ -123,6 +136,7 @@ void sd_dev_dma(void *dram, uint32_t offset, uint32_t len) {
     dma_read_raw_async(dram, src, len);
     dma_wait();
 
+    trace_add('D', offset, len);
     stats.dmas++;
     stats.dmas_512 += len == 512;
     stats.dma_bytes += len;
@@ -135,4 +149,5 @@ void sd_fake_report(void) {
         TICKS_TO_MS(stats.read_ticks));
     printf("fake SD: dmas=%lu (512B:%lu) bytes=%llu dma=%llu ms\n",
         stats.dmas, stats.dmas_512, stats.dma_bytes, TICKS_TO_MS(stats.dma_ticks));
+    printf("fake SD: trace=%08lx\n", stats.trace);
 }
