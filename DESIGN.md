@@ -409,7 +409,9 @@ the two tracks having the same length). Instead:
    console. Retiming happens at encode time (30 → 25 drops frames or
    interpolates; 25 → 30 duplicates), not at playback. That makes the
    tightest budget **NTSC at 30 fps, 33.3 ms a frame**: engineer against
-   it, with the hardest clip we have (a busy 30 fps Vine, coming), measuring
+   it, with the hardest clips we have (2016-05-01.ixWOBgjwE76 and
+   2016-02-03.iJvmp96PD3z: decode alone is ~19 ms a frame, see NOTES
+   2026-10-16 late afternoon), measuring
    where a frame's time goes (decode, blit, audio, loader, waiting) before
    choosing (2) or neighbor pre-decode. With per-region encodes the target
    can be stricter than "no frame held 4+": every frame held exactly 2.

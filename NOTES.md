@@ -42,6 +42,46 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (late afternoon): ten more Vines, and what they cost to decode
+
+Branch `media-vines`. Nelson picked ten 30 fps Vines (2014-2017: busy,
+flickery, calm) into `media/`; `scripts/encode-media.sh` encoded them with
+the usual settings (the 2013 clip's outputs kept their hashes; same ffmpeg,
+6.1.1-3ubuntu5). These are the NTSC set: 30 fps as recorded. PAL encodes
+(25 fps) come with the retiming decision (DESIGN "Still open" 3).
+
+**Decode cost** (a throwaway benchmark ROM in ares: each clip decoded flat
+out from RAM, `buffered_pics` 1, `rspq_wait` per frame; decode only, no
+blit, audio or loader), ms per frame, first frame listed apart:
+
+| clip | mean | p95 | worst | > 33.3 | worst 4 in a row | first |
+|---|---|---|---|---|---|---|
+| 2016-02-03.iJvmp96PD3z | 19.1 | 25.3 | 36.1 | 1 | 29.4 | 65.5 |
+| 2016-05-01.ixWOBgjwE76 | 18.6 | 28.9 | 33.5 | 1 | 31.0 | 54.1 |
+| 2014-05-11.MgpLzxVK7WH | 18.2 | 26.4 | 28.6 | 0 | 28.2 | 55.9 |
+| 2015-11-17.iuzDTwTeaQX | 17.0 | 25.8 | 29.5 | 0 | 25.1 | 54.7 |
+| 2015-01-10.OpUK2KHMMdA | 16.4 | 24.0 | 35.5 | 2 | 31.0 | 47.4 |
+| 2015-11-23.izrBBVvWQb5 | 16.3 | 22.6 | 34.8 | 1 | 26.9 | 63.0 |
+| 2017-01-16.53EOTgtWJj0 | 14.9 | 23.3 | 26.1 | 0 | 19.0 | 45.8 |
+| 2017-01-16.533p0Zx6qm0 | 14.7 | 24.0 | 26.6 | 0 | 21.5 | 40.9 |
+| 2015-11-09.elexwJPJhqJ | 14.4 | 22.8 | 27.0 | 0 | 20.8 | 41.2 |
+| 2015-11-25.izEMVOi7uPJ | 13.8 | 21.3 | 23.4 | 0 | 17.9 | 49.1 |
+| 2013-06-21 (25 fps) | 19.6 | 28.1 | 32.0 | 0 | 27.5 | 66.1 |
+
+Every clip decodes inside the 30 fps budget (33.3 ms) with ~14-19 ms to
+spare on average; a few single frames go over, but no 4 in a row do (the
+player's queue is 4). A flip pays 41-66 ms for the first frame. Bytes per
+picture only loosely predict cost (correlation 0.65). **Hard:**
+2016-05-01.ixWOBgjwE76 (heaviest stretch, 10 I-frames in 3 s) and
+2016-02-03.iJvmp96PD3z (highest mean, worst frame). **Typical:**
+2015-11-23.izrBBVvWQb5. **Calm:** 2015-11-25.izEMVOi7uPJ. (The benchmark
+printed with `printf` at first; buffered output never reached ares's log,
+which looked like a hang. Use `debugf`.)
+
+Tests unchanged: frame logs at 60 and 50 Hz, fake SD trace `e20e58ad`, stream
+test output identical. The ROM build is now 5.9 MB (media in `rom:/`), the
+fake-SD build 13 MB (with the 7 MB card).
+
 ## 2026-10-16 (afternoon): ares at 50 Hz, like Alex's console
 
 Branch `pal-test`. Alex's N64 is PAL; every ares run so far was 60 Hz.
