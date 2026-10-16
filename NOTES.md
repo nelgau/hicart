@@ -42,6 +42,51 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (morning): the loop plan, queue depth, frames that know their index
+
+**Plan (talked through with Nelson this morning; DESIGN "Loop").** The
+decoder loops itself (`video_set_loop`), each frame carries its index, the
+player takes a frame first and then asks the sync controller what to do
+with it, and audio *starts* (not restarts) when frame 0 is shown, every
+pass including the first. The fork's video API is ours now: change it
+cleanly and update libdragon's own callers, no compatibility wrappers.
+
+**Queue depth** (temporary probe, 4 loops): at `buffered_pics = 4` the
+queue holds 3 waiting pictures plus the one on screen (`plm_video_out_full`
+counts the current one). It sat at 3, i.e. full, for 602 of 664 frames.
+At the end of every pass it drains 3 → 2 → 1 → 0 over the last three
+frames (nothing left to decode), so frame 0 starts cold; at the start of a
+pass it takes ~7 frames to refill. With the decoder looping, 3 waiting
+frames are 120 ms of cushion against the 66 ms the first I + P costs.
+
+**Frame API** (fork branch `frame-api`, nelgau/libdragon 613b18c):
+`video_status_t video_next_frame(video_t *v, video_frame_t *frame)`,
+where `video_frame_t` is the picture (`yuv_frame_t yuv`) plus `int index`.
+Replaces `bool video_next_frame`, `video_next_frame_status` and
+`video_get_frame`. The index is tagged as each picture enters pl_mpeg's
+output queue, so it travels with pictures decoded ahead; h264 gets a
+count kept by `video.c`. `fmv.c` updated; the videoplayer example builds
+(its media download is blocked here). Player: takes the frame from
+`video_next_frame` and passes it to `player_present`; the frame log
+records `frame.index`.
+
+**Proof.**
+- The player asserts `frame.index == frame_idx` on every frame: held for
+  all 1,660 frames, 10 loops, both ROMs (skips included).
+- Every picture identical: 1,650, `hash=ea5993a9`.
+- Hardware path `skips=3, held 4+:9`; fake SD `skips=2, held 4+:9`,
+  `trace=e20e58ad`, both the same as the RAM-source runs (the hardware
+  path's skips=2/3 is the usual noise).
+- h264's counted index is untested at runtime (no h264 media here).
+
+**Faster test runs.** ares paces itself to its audio output; emulated time
+doesn't depend on it. `scripts/ares-test.sh` now runs unpaced
+(`Audio/Blocking=false`; `ARES_REALTIME=1` restores pacing): a 10-loop run
+went from 80 s to 59 s with an identical frame log, and building plus
+running both ROMs takes 100 s. This workspace has 2 cores, so two
+independent runs can go side by side; more needs a bigger machine (after
+Montreal, with the bench).
+
 ## 2026-10-15 (bedtime): where the loop stall goes
 
 Reference for step 3 first: with the RAM source nothing touches storage

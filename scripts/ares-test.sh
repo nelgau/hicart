@@ -10,6 +10,9 @@
 #   ARES_LOG      where to keep ares's output (default: build/ares-<rom>.log)
 #   ARES_EXPANSION_PAK  1 to emulate the 8 MB Expansion Pak (default: 0, a
 #                 stock 4 MB console, which is what the player must fit in)
+#   ARES_REALTIME 1 to keep ares paced to real time by its audio output
+#                 (default: 0, run as fast as the host allows; results are
+#                 identical, since the ROM only sees emulated time)
 #
 # The ROM's debug output (debug_init_emulog) shows up on ares's stdout, which
 # is what we watch. On Linux with no DISPLAY, a private Xvfb is started so
@@ -60,8 +63,16 @@ fi
 
 echo "[ares-test] $(basename "$ROM"), log: $LOG"
 if [ "${ARES_EXPANSION_PAK:-0}" = 1 ]; then pak=true; else pak=false; fi
+# ares paces itself to its audio output by default. Emulated time doesn't
+# depend on it, so the test runs unpaced (2026-10-16: 80 s -> 59 s for 10
+# loops, same frame log).
+blocking=false
+if [ "${ARES_REALTIME:-0}" = 1 ]; then
+    blocking=true
+fi
+
 "$ARES" --system "Nintendo 64" --no-file-prompt --setting Input/Defocus=Allow \
-    --setting Nintendo64/ExpansionPak=$pak \
+    --setting Nintendo64/ExpansionPak=$pak --setting Audio/Blocking=$blocking \
     "$ROM" > "$LOG" 2>&1 &
 ARES_PID=$!
 

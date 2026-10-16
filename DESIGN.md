@@ -310,6 +310,33 @@ justified with the frame log and traces.
 5. **Then, only if the numbers say so:** async loader, deadline-driven polls,
    continuous-feed loop.
 
+## Loop (decided 2026-10-16)
+
+Feeding the decoder a looped byte stream felt wrong (the source would
+misdescribe the content, and someone would have to rediscover the
+boundary), and so did looping audio and video separately (it depends on
+the two tracks having the same length). Instead:
+
+- **The decoder loops itself:** `video_set_loop(v, true)`, like
+  `wav64_set_loop`. At the end of the data it asks the reader to rewind and
+  keeps decoding, so its queue never drains (the queue is full in steady
+  state: 3 pictures waiting, 120 ms, against the 66 ms the first I + P
+  costs). Without loop mode, END works as before.
+- **Frames carry their index** (done: `video_frame_t`, frame-api). The
+  index is tagged when a picture enters the queue, so the boundary travels
+  with the pictures decoded ahead. Index 0 *is* the loop event. With
+  looping, the index must restart at the first picture of the new pass
+  (not at the rewind: the old pass's final P comes out after it).
+- **The player takes a frame, then syncs:** `video_next_frame` first, then
+  the sync controller decides show or drop using the frame's own index.
+  The player's own frame counter goes away.
+- **Audio starts when frame 0 is shown**, every pass including the first
+  (today it starts at open, before the first decode). Audio is the clock
+  between those points. The seam's A/V offset (audio already queued vs. the
+  vblank frame 0 lands on) gets measured against the 40 ms target.
+- **To check, not assume:** the seam is clean (the final P comes out, the
+  end-of-stream flush doesn't fire while looping, the first GOP is closed).
+
 ## Decided (2026-10-15 review)
 
 - Primary rule: never assume a clip fits; size by runway.
@@ -352,9 +379,9 @@ justified with the frame log and traces.
   "okay for now", 2026-10-15.
 - **Loop stall:** every frame held 4+ vblanks is the last frame before a
   loop. Measured 2026-10-15 (NOTES): it's all decoding frame 0 from a cold
-  decoder (I + P, 66.5 ms); rewind and audio restart are microseconds. The
-  continuous-feed loop above is the fix to try; first decide how the player
-  finds the start of a pass.
+  decoder (I + P, 66.5 ms); rewind and audio restart are microseconds.
+  Being fixed: see "Loop" below (decided 2026-10-16 instead of continuous
+  feed).
 - **Split SD buffer:** an extra mailbox argument for the buffer offset turns
   one 64-sector buffer into two halves, so transfers and DMAs can pipeline
   (gateware/firmware; after Montreal).

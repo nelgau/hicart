@@ -23,7 +23,7 @@
 //   1. player_sync     audio is the clock; the sync controller decides
 //                      whether this frame is skipped (behind) or the video
 //                      jumps (way behind).
-//   2. advance         video_next_frame_status() moves to the next frame; at
+//   2. advance         video_next_frame() moves to the next frame; at
 //                      the end of the clip, player_loop_point restarts video
 //                      and audio together (or stops after PLAYER_LOOPS).
 //   3. player_present  wait for a free framebuffer (decoding ahead while we
@@ -163,8 +163,8 @@ static bool player_loop_point(player_t *p) {
     return true;
 }
 
-// Step 3. Show the current frame.
-static void player_present(player_t *p) {
+// Step 3. Show a frame.
+static void player_present(player_t *p, video_frame_t *frame) {
     // Wait for a free framebuffer. While none is free, keep decoding ahead
     // into the codec's picture queue; once the queue is full, block.
     surface_t *disp = display_try_get();
@@ -178,11 +178,10 @@ static void player_present(player_t *p) {
 
     rdpq_attach(disp, NULL);
 
-    yuv_frame_t frame = video_get_frame(p->video);
-    yuv_blitter_run(&p->yuv, &frame);
+    yuv_blitter_run(&p->yuv, &frame->yuv);
 
     rdpq_detach_show();
-    frame_log_show(p->frame_idx);
+    frame_log_show(frame->index);
 }
 
 void hi_video_play(const char *video_fn)
@@ -200,8 +199,9 @@ void hi_video_play(const char *video_fn)
         // or stop. If the reader has no data yet, hold the current frame and
         // keep the audio going. (The RAM source always has data; with
         // streams, this is where the loader gets polled.)
+        video_frame_t frame;
         video_status_t st;
-        while ((st = video_next_frame_status(p.video)) == VIDEO_NEED_DATA) {
+        while ((st = video_next_frame(p.video, &frame)) == VIDEO_NEED_DATA) {
             mixer_try_play();
         }
         if (st == VIDEO_END) {
@@ -211,10 +211,15 @@ void hi_video_play(const char *video_fn)
             break;
         }
 
+        // The decoder now says which frame this is. Until the loop is
+        // reordered to use that directly, it must agree with our count.
+        assertf(frame.index == p.frame_idx, "frame index %d, player expected %d",
+            frame.index, p.frame_idx);
+
         mixer_try_play();
 
         if (!skip_render) {
-            player_present(&p);
+            player_present(&p, &frame);
         }
 
         p.frame_idx++;
