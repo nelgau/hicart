@@ -42,6 +42,40 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-15 (bedtime): where the loop stall goes
+
+Reference for step 3 first: with the RAM source nothing touches storage
+during playback, so `skips=2, held 4+:9` is the I/O ceiling. Streams over
+the cache should reproduce it exactly; any difference is the cost of
+streaming. (Not the ceiling for the player: the loop stall and the two
+skips are scheduling, not I/O.)
+
+Timed the loop point (temporary patch, hardware path, 4 loops, all three
+loops within 1%):
+
+| step | time |
+|---|---|
+| last show → END returned | 113 µs |
+| `video_rewind` | 90 µs |
+| audio stop + play | 45 µs |
+| **decode frame 0** | **66.5 ms** |
+| present frame 0 | 1.1-1.5 ms |
+| show-to-show across the loop | 68.2-68.7 ms (≈ 4.1 vblanks) |
+
+So the stall is entirely decoding frame 0 from a cold decoder. With B
+pictures, pl_mpeg outputs the first I picture only once the next reference
+(a P) is decoded too, so that's two pictures (I + P) back to back, with no
+decode-ahead to hide them: the queue drained during the last frames, while
+the player polled the decoder ~169 times with nothing left to decode. For
+comparison, `next_frame_status` averages 0.75 ms during playback, because
+decode-ahead hides the cost.
+
+This is the case for the parked continuous-feed loop: the reader wraps to
+offset 0 instead of ending, so the decoder runs straight into the next
+pass and decodes its I and P during those idle polls. Open question: how
+the player knows where a pass starts (frame count from the media pipeline,
+or the GOP time code going back to 0).
+
 ## 2026-10-15 (late night): the player reads through readers (DESIGN step 2)
 
 Branch `ram-source`. The player now opens video with `video_open_reader`

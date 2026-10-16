@@ -351,11 +351,10 @@ justified with the frame log and traces.
   would see too little). Costs `mpeg1.c` a little MPEG-1 knowledge. Nelson:
   "okay for now", 2026-10-15.
 - **Loop stall:** every frame held 4+ vblanks is the last frame before a
-  loop (held 5; noticed 2026-10-15 while fixing the last picture).
-  Probably rewind, audio restart and the first I picture's decode landing
-  on one frame.
-  Measure where the time goes before choosing (decode-ahead across the loop,
-  continuous feed, or restarting audio differently).
+  loop. Measured 2026-10-15 (NOTES): it's all decoding frame 0 from a cold
+  decoder (I + P, 66.5 ms); rewind and audio restart are microseconds. The
+  continuous-feed loop above is the fix to try; first decide how the player
+  finds the start of a pass.
 - **Split SD buffer:** an extra mailbox argument for the buffer offset turns
   one 64-sector buffer into two halves, so transfers and DMAs can pipeline
   (gateware/firmware; after Montreal).
