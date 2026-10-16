@@ -421,7 +421,7 @@ the two tracks having the same length). Instead:
      the sync drops a vblank every ~312 frames (~12.5 s): measured, 6 frames
      held 1 vblank over 10 loops, at events 313, 628, 943, 1259, 1574 (and
      the first frame). A 30 fps clip on NTSC would drop one about every
-     ~180 frames. To have none: encode at the console's real rate (24.96
+     ~172 frames (5.7 s). To have none: encode at the console's real rate (24.96
      and 29.913 fps, the audio resampled to match, a 0.16% / 0.29% change),
      or at playback, run the audio a hair slow (`mixer_ch_set_freq` scaled
      by refresh / (2 × fps)) so the audio clock is the display's. Open.
