@@ -42,6 +42,28 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (late afternoon): the Vines live on the card only
+
+Branch `sd-media`. Decided with Nelson: no media in `rom:/`. The config
+flash is a W25Q128 (16 MB), and the game gets its upper half, 8 MB; with
+media packed in, the cart ROM was already 5.9 MB with eleven clips. Now:
+
+- **`sdcard/`** holds the encoded Vines (what goes on the card);
+  `scripts/encode-media.sh` writes there and `make-sd-image.sh` builds
+  `sdimg/sd.img` from it.
+- **`filesystem/`** is the ROM's own assets (title screens, the 404 easter
+  egg, a "can't read the card" screen): needed in the first second, before
+  the card is up. Empty for now.
+- **Every build opens the Vines from `sdhi:/`** (`HI_MEDIA_PREFIX`). The
+  cart build reaches the card through the MCU, so it no longer plays
+  anything in ares; `make emulate` and `make ares-test` now run the fake-SD
+  ROM (the `-fake` targets are gone).
+
+Proof: `sd.img` rebuilt from `sdcard/` is byte-identical (`8dc8d6ac`), and a
+full `encode-media.sh` rerun changes nothing (manifest, encodes, card).
+Fake-SD frame logs at 60 and 50 Hz, trace `e20e58ad` and the stream test
+are unchanged. ROM sizes: cart 393 KB (was 5.9 MB), fake SD 7.7 MB.
+
 ## 2026-10-16 (late afternoon): ten more Vines, and what they cost to decode
 
 Branch `media-vines`. Nelson picked ten 30 fps Vines (2014-2017: busy,

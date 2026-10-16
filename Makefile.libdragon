@@ -18,8 +18,10 @@ OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(BUILD_DIR)/%.o,$(filter-out $(FAKE_ONLY_SR
 
 N64_C_AND_CXX_FLAGS += -I$(INCLUDE_DIR)
 
-# Media is encoded separately (`make media`, see scripts/encode-media.sh) and
-# committed. The ROM build only packs whatever is in filesystem/.
+# filesystem/ is the ROM's own assets (title screens and the like), packed
+# into every ROM. The Vines are not in it: they live on the SD card (sdcard/,
+# encoded by `make media`, see scripts/encode-media.sh), and every build reads
+# them from sdhi:/.
 DFS_FILES = $(wildcard $(FILESYSTEM_DIR)/*)
 
 .PHONY: all
@@ -39,7 +41,8 @@ $(BUILD_DIR)/hicart.elf: $(OBJS)
 # from sdhi:/ through FatFs and the SD card driver (sd_card.c), with the card
 # itself simulated by sd_fake.c. The card image, sdimg/sd.img, is appended to
 # the ROM as its own file, 4 KiB aligned like the real SD buffer (DFS would
-# only align it to 2 bytes). The DFS is the normal one.
+# only align it to 2 bytes). The DFS is the normal one. This is the build to
+# run in ares: the cart build talks to the cart's MCU, which ares doesn't have.
 FAKE_BUILD_DIR = $(BUILD_DIR)/fake
 FAKE_OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(FAKE_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
 SD_IMAGE = sdimg/sd.img

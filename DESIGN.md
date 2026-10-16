@@ -340,6 +340,12 @@ the two tracks having the same length). Instead:
   the stream (GOP time code + temporal reference), not a count. Still to
   measure: the A/V offset at the seam.
 
+## Decided (2026-10-16)
+
+- **The Vines live on the SD card only** (Nelson). `rom:/` holds the
+  player's own assets; every build reads media from `sdhi:/`. So streams
+  need no ROM backend.
+
 ## Decided (2026-10-15 review)
 
 - Primary rule: never assume a clip fits; size by runway.

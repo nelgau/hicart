@@ -25,27 +25,22 @@ clean:
 build:
 	$(LIBDRAGON_MAKE) all
 
-.PHONY: emulate
-emulate: build
-	$(ARES) $(OUT_Z64)
-
-# Run the ROM in ares until it prints DONE, then print the frame-log summary.
-.PHONY: ares-test
-ares-test: build
-	ARES="$(ARES)" scripts/ares-test.sh $(OUT_Z64)
-
 # Emulator-only build that streams from a simulated SD card (src/sd_fake.c,
 # sdimg/sd.img) through the real FatFs + SD card driver. Not for the cart.
+# It's the one to run in ares: the cart build (`build`) reads the Vines from
+# the cart's SD card through its MCU, which ares doesn't have.
 .PHONY: build-fake
 build-fake:
 	$(LIBDRAGON_MAKE) fake
 
-.PHONY: emulate-fake
-emulate-fake: build-fake
+.PHONY: emulate
+emulate: build-fake
 	$(ARES) $(OUT_FAKE_Z64)
 
-.PHONY: ares-test-fake
-ares-test-fake: build-fake
+# Run the fake-SD ROM in ares until it prints DONE, then print the frame-log
+# summary. ARES_REGION=PAL for a 50 Hz console (see scripts/ares-test.sh).
+.PHONY: ares-test
+ares-test: build-fake
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FAKE_Z64)
 
 # Stream test (fake SD): reads the media through streams and compares every
@@ -69,7 +64,8 @@ run: program
 	curl -sS "http://${IBOOT_N64}/?s=1" > /dev/null
 
 # Media encoding runs in its own image (Dockerfile.media), not the libdragon
-# toolchain image. Outputs land in filesystem/ and media/MANIFEST.txt; commit both.
+# toolchain image. Outputs land in sdcard/, sdimg/sd.img and media/MANIFEST.txt;
+# commit all three.
 MEDIA_IMAGE = hi-player-media
 DOCKER ?= docker
 

@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 #
-# Encode every video in media/ into filesystem/, build the fake SD card image
-# (sdimg/sd.img) from the result, and record how it was done.
+# Encode every video in media/ into sdcard/ (the files that go on the SD
+# card), build the fake SD card image (sdimg/sd.img) from them, and record how
+# it was done.
 #
 # Normally run inside the media image via `make media`. It builds videoconv64
 # and audioconv64 from the libdragon submodule (so the encoder always matches
 # the libdragon commit we're on), encodes, and writes media/MANIFEST.txt.
 #
-# The manifest lives in media/, not filesystem/, because everything in
-# filesystem/ gets packed into the ROM.
+# The Vines live only on the card: filesystem/ is the ROM's own assets (title
+# screens and the like), and everything there is packed into the ROM. The
+# manifest lives in media/, next to the sources.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LIBDRAGON="${LIBDRAGON:-$ROOT/libdragon}"
 SRC_DIR="$ROOT/media"
-OUT_DIR="$ROOT/filesystem"
+OUT_DIR="$ROOT/sdcard"
 TOOLS_DIR="$ROOT/build-media"
 MANIFEST="$SRC_DIR/MANIFEST.txt"
 SD_IMAGE="$ROOT/sdimg/sd.img"

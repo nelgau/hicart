@@ -26,13 +26,11 @@
 #include "stream_test.h"
 #endif
 
-// Where the media lives. The fake-SD emulator build (-DHI_FAKE_SD) reads it
-// through FatFs and the SD card driver, from a simulated card (src/sd_fake.c).
-#ifdef HI_FAKE_SD
+// Where the media lives: on the SD card, for every build. The cart build
+// reaches the card through the MCU; the fake-SD emulator build (-DHI_FAKE_SD)
+// through a simulated card (src/sd_fake.c). rom:/ is for the player's own
+// assets.
 #define HI_MEDIA_PREFIX "sdhi:/"
-#else
-#define HI_MEDIA_PREFIX "rom:/"
-#endif
 
 // Maximum target audio frequency.
 //

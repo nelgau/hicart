@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
 # Build the fake SD card for emulator builds: a FAT32 image holding every
-# file in filesystem/, written to sdimg/sd.img. Byte-identical on every
+# file in sdcard/, written to sdimg/sd.img. Byte-identical on every
 # machine (fixed volume ID, fixed timestamps, fixed file order).
 #
 # Called by scripts/encode-media.sh (`make media`), which records its hash in
 # media/MANIFEST.txt. Needs mtools and dosfstools. Can also be run alone.
 #
-# The image is NOT in filesystem/ (everything there is packed into the normal
-# ROM). Only the fake-SD build (`make build-fake`) appends it to its ROM.
+# Only the fake-SD build (`make build-fake`) appends the image to its ROM; on
+# the cart, the same files are on the real card.
 #
 # Layout. FatFs reads at most one cluster per disk_read() call, so cluster
 # size sets how many sectors each SD read asks for, which dominates SD
@@ -21,7 +21,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC_DIR="${1:-$ROOT/filesystem}"
+SRC_DIR="${1:-$ROOT/sdcard}"
 OUT="${2:-$ROOT/sdimg/sd.img}"
 
 # Fixed inputs: recorded here so they never depend on the machine or clock.
