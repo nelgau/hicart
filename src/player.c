@@ -13,6 +13,7 @@
 #include "frame_log.h"
 #include "player.h"
 #include "mem_probe.h"
+#include "ram_file.h"
 
 // ---------------------------------------------------------------------------
 // Player: one clip (video + its audio), played in a loop.
@@ -22,15 +23,17 @@
 //   1. player_sync     audio is the clock; the sync controller decides
 //                      whether this frame is skipped (behind) or the video
 //                      jumps (way behind).
-//   2. advance         video_next_frame() moves to the next frame; at the end
-//                      of the clip, player_loop_point restarts video and
-//                      audio together (or stops after PLAYER_LOOPS).
+//   2. advance         video_next_frame_status() moves to the next frame; at
+//                      the end of the clip, player_loop_point restarts video
+//                      and audio together (or stops after PLAYER_LOOPS).
 //   3. player_present  wait for a free framebuffer (decoding ahead while we
 //                      wait), blit the frame, show it.
 //
 // mixer_try_play() runs around these steps to keep the audio buffers full.
-// Where data comes from (ROM, or SD through FatFs) is hidden in video_open()
-// and wav64_load(); that's the boundary the streaming work will replace.
+// Video and audio read their bytes through libdragon readers
+// (video_reader_t, wav64_reader_t). For now the readers hand out a copy of
+// the whole file in RAM (ram_file.c, DESIGN.md step 2); step 3 swaps in
+// streams over a cache.
 // ---------------------------------------------------------------------------
 
 // How many times the clip plays before hi_video_play() returns.
@@ -66,7 +69,10 @@ static void audio_filename(char *dst, size_t size, const char *video_fn) {
 static void player_open(player_t *p, const char *video_fn) {
     *p = (player_t){0};
 
-    p->video = video_open(video_fn, &(video_parms_t){ .buffered_pics = PLAYER_BUFFERED_PICS });
+    // Our clips are MPEG-1 (scripts/encode-media.sh), so the codec is fixed.
+    video_reader_t video_reader = hi_ram_file_video_reader(video_fn);
+    p->video = video_open_reader(&mpeg1_codec, &video_reader,
+        &(video_parms_t){ .buffered_pics = PLAYER_BUFFERED_PICS });
     video_info_t info = video_get_info(p->video);
 
     bool vi_16bpp = display_get_bitdepth() == 2;
@@ -88,7 +94,8 @@ static void player_open(player_t *p, const char *video_fn) {
 
     char audio_fn[256];
     audio_filename(audio_fn, sizeof(audio_fn), video_fn);
-    p->audio = wav64_load(audio_fn, NULL);
+    wav64_reader_t audio_reader = hi_ram_file_wav64_reader(audio_fn);
+    p->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
 
     mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
     p->vsync = video_sync_create(p->video, NULL);
@@ -190,8 +197,14 @@ void hi_video_play(const char *video_fn)
         bool skip_render = player_sync(&p);
 
         // Step 2. At the end of the clip, loop (and start the pass over)
-        // or stop.
-        if (!video_next_frame(p.video)) {
+        // or stop. If the reader has no data yet, hold the current frame and
+        // keep the audio going. (The RAM source always has data; with
+        // streams, this is where the loader gets polled.)
+        video_status_t st;
+        while ((st = video_next_frame_status(p.video)) == VIDEO_NEED_DATA) {
+            mixer_try_play();
+        }
+        if (st == VIDEO_END) {
             if (player_loop_point(&p)) {
                 continue;
             }

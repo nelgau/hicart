@@ -299,7 +299,8 @@ justified with the frame log and traces.
 2. **Exercise the new hooks with the simplest source:** a whole file read into
    RAM (this clip fits; that's fine for a test, not a design assumption).
    Proves the adapters before any cache exists. Expect the audio
-   single-sector reads and the 128 KB refill stall to disappear.
+   single-sector reads and the 128 KB refill stall to disappear. Done
+   2026-10-15 (`ram_file.c`): they did; fake SD now plays like ROM.
 3. **Streams + loader, synchronous.** A test mode reads a clip through the
    cache and compares it byte for byte with FatFs. Then switch audio, then
    video, to streams. Tune unit, transfer and blocking-minimum sizes with the

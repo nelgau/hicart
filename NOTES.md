@@ -42,6 +42,39 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-15 (late night): the player reads through readers (DESIGN step 2)
+
+Branch `ram-source`. The player now opens video with `video_open_reader`
+and audio with `wav64_load_reader`, and decodes with
+`video_next_frame_status` (on NEED_DATA it holds the frame and keeps the
+audio going). The readers come from `src/ram_file.c`: the whole file read
+into RAM at open, freed by the reader's close. Readers only, no second
+path (Nelson's pick); step 3 swaps the RAM copy for streams. A clip that
+doesn't fit asserts with its size.
+
+**Proof.**
+- Every picture identical to file mode: 1,650 pictures, `hash=ea5993a9`.
+- Hardware path: `n=1660 skips=2, held 4+:9` (one run gave skips=3, the
+  usual ±1 timing noise). The 9 long holds are still the loop point, now 4
+  vblanks instead of 5 (rewind no longer refills a 128 KB file buffer).
+
+**Fake SD, both consumers on the card** (was the bad case):
+
+| | before (main) | RAM source |
+|---|---|---|
+| frame log | `skips=28, held 4+:36` | `skips=2, held 4+:9` (same as ROM) |
+| SD reads | 7,561 (7,377 single-sector) | 29 (20 of 64 sectors), all at open |
+| card busy | 3,582 ms | 80 ms |
+
+As DESIGN predicted: the audio single-sector reads and the refill stalls are
+gone. The first version read 1 KB at a time (677 reads, newlib's FILE
+buffer); `setvbuf(_IONBF)` makes the one big `fread` reach FatFs whole.
+
+**Memory (4 MB).** Clip open 1,535 → 2,109 KB used (+686 KB of files, −96 KB
+because the video buffer is 32 KB instead of file mode's 128 KB); peak 2,133
+KB, 1.3 MB free. Closing leaves 1,347 KB in holes (was 773): the
+fragmentation experiment matters more once clips flip.
+
 ## 2026-10-15 (night): the last picture, fixed
 
 Fork branch `mpeg1-tail` (nelgau/libdragon f6d69fe, one commit on top of
