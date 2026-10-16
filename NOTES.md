@@ -42,6 +42,58 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (late morning): the invisible loop
+
+Fork branch `video-loop` (nelgau/libdragon 67f2a75, three commits: frame
+index from the stream, the free-buffer fix, looping), hi-player branch
+`video-loop`. The loop plan from this morning, built.
+
+**Result** (hardware path and fake SD, 10 passes):
+
+| | before | now |
+|---|---|---|
+| frame log | `skips=2-3, held 4+:9` | `skips=0, held 4+:0` |
+| held 1 / 2 / 3 vblanks | 5 / 988 / 644 | 0 / 1001 / 648 |
+
+Every frame is shown, each for 2 or 3 vblanks (25 fps on 60 Hz), across
+every loop. The skips went too: they came from the audio starting at open,
+~66 ms before the first frame.
+
+**What changed.**
+- Decoder: `video_set_loop` (MPEG-1, reader mode). At the end of the data
+  it rewinds the reader and keeps decoding; the repeated header is skipped.
+- Frame index from the stream: GOP time code + temporal reference, parsed
+  as the decoder goes. Our clip has 2 GOPs (0:00:00:00 closed, 0:00:04:03
+  open). Equal to the count on all 1,660 frames (player assert, before the
+  rewrite).
+- Player: take a frame, then sync on its own index, then show; frame 0
+  starts a pass and showing it starts the audio (every pass, including the
+  first). The player's frame counter and loop point are gone.
+
+**Bug found on the way** (Nelson: "if it feels wrong, bring it back"; I
+fixed it because it's one line, but it's worth a look). With the decoder
+looping, the queue was mostly *empty* (0 pictures waiting 659 of 1,660
+times, against 3 waiting 90% of the time before), though nothing was
+held. Counting why `video_poll` stopped: "no free output buffer" 947 times.
+Watching the buffers at each pass start: the three references migrate,
+pass by pass, from buffers 0-2 into the extra buffers 3-6 (`ref=07` → `0e`
+→ `1a` → `58` → `70`), and `plm_video_find_free_b_buffer` only searched
+3 and up, so the base buffers were lost for good. Rewinding (which unlocks
+everything) hid it. Fix: any buffer that's neither a reference nor locked
+is free. After: the queue is full 1,587 of 1,660 times (96%).
+
+**Proof.**
+- Every picture identical to file mode, 1,650 of them (`hash=ea5993a9`),
+  indices 0..164 repeating. Same with a reader whose `try_read` alternates
+  "not yet" and 2 KB (NEED_DATA everywhere, including mid-GOP-header).
+- Fake SD `trace=e20e58ad`, unchanged (reads only at open).
+- Each fork commit checked on its own: with the first two (no looping)
+  and the old player, playback is unchanged (`skips=2-3, held 4+:9`) and
+  the stream-derived index equals the player's count on every frame.
+- Not checked yet: the A/V offset at the seam (audio starts when frame 0
+  is submitted; it appears at the next vblank, and the mixer has buffered
+  audio). Needs a way to measure against the 40 ms target.
+
 ## 2026-10-16 (morning): the loop plan, queue depth, frames that know their index
 
 **Plan (talked through with Nelson this morning; DESIGN "Loop").** The

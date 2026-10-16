@@ -310,7 +310,7 @@ justified with the frame log and traces.
 5. **Then, only if the numbers say so:** async loader, deadline-driven polls,
    continuous-feed loop.
 
-## Loop (decided 2026-10-16)
+## Loop (decided 2026-10-16, built the same day: `video-loop`)
 
 Feeding the decoder a looped byte stream felt wrong (the source would
 misdescribe the content, and someone would have to rediscover the
@@ -334,8 +334,10 @@ the two tracks having the same length). Instead:
   (today it starts at open, before the first decode). Audio is the clock
   between those points. The seam's A/V offset (audio already queued vs. the
   vblank frame 0 lands on) gets measured against the 40 ms target.
-- **To check, not assume:** the seam is clean (the final P comes out, the
-  end-of-stream flush doesn't fire while looping, the first GOP is closed).
+- **Checked:** the seam is clean (all 165 frames every pass, pictures
+  identical to file mode, the first GOP is closed). The index comes from
+  the stream (GOP time code + temporal reference), not a count. Still to
+  measure: the A/V offset at the seam.
 
 ## Decided (2026-10-15 review)
 
@@ -377,11 +379,8 @@ the two tracks having the same length). Instead:
   `has_header` on a partial buffer instead would lose it (its one-time scan
   would see too little). Costs `mpeg1.c` a little MPEG-1 knowledge. Nelson:
   "okay for now", 2026-10-15.
-- **Loop stall:** every frame held 4+ vblanks is the last frame before a
-  loop. Measured 2026-10-15 (NOTES): it's all decoding frame 0 from a cold
-  decoder (I + P, 66.5 ms); rewind and audio restart are microseconds.
-  Being fixed: see "Loop" below (decided 2026-10-16 instead of continuous
-  feed).
+- **Loop stall:** fixed 2026-10-16 (see "Loop" and NOTES): no frame held 4+
+  vblanks, no skips.
 - **Split SD buffer:** an extra mailbox argument for the buffer offset turns
   one 64-sector buffer into two halves, so transfers and DMAs can pipeline
   (gateware/firmware; after Montreal).

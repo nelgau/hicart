@@ -18,16 +18,20 @@
 // ---------------------------------------------------------------------------
 // Player: one clip (video + its audio), played in a loop.
 //
-// Each pass of the loop is:
+// The decoder loops by itself (video_set_loop): it never reaches the end,
+// it keeps decoding ahead across the loop, and each frame says where it is
+// in the clip (video_frame_t::index). Each step of the main loop is:
 //
-//   1. player_sync     audio is the clock; the sync controller decides
-//                      whether this frame is skipped (behind) or the video
-//                      jumps (way behind).
-//   2. advance         video_next_frame() moves to the next frame; at
-//                      the end of the clip, player_loop_point restarts video
-//                      and audio together (or stops after PLAYER_LOOPS).
+//   1. take a frame    video_next_frame(). Frame 0 starts a pass:
+//                      player_pass_start counts it (and stops after
+//                      PLAYER_LOOPS).
+//   2. player_sync     audio is the clock; the sync controller decides,
+//                      from the frame's own index, whether to show it or
+//                      drop it (behind). Frame 0 is always shown.
 //   3. player_present  wait for a free framebuffer (decoding ahead while we
-//                      wait), blit the frame, show it.
+//                      wait), blit the frame, show it. Showing frame 0
+//                      starts the audio: frame 0 and the first sample begin
+//                      together, every pass.
 //
 // mixer_try_play() runs around these steps to keep the audio buffers full.
 // Video and audio read their bytes through libdragon readers
@@ -52,8 +56,8 @@ typedef struct {
     yuv_blitter_t yuv;
     wav64_t *audio;
 
-    int frame_idx;      // frame of the clip being decoded/shown
-    int loop_idx;       // completed passes through the clip
+    int passes;         // passes started (frame 0 taken)
+    int last_index;     // index of the last frame taken (for the loop marker)
 } player_t;
 
 // "dir/clip.m1v" -> "dir/clip.wav64" (the media pipeline writes them in pairs).
@@ -73,6 +77,7 @@ static void player_open(player_t *p, const char *video_fn) {
     video_reader_t video_reader = hi_ram_file_video_reader(video_fn);
     p->video = video_open_reader(&mpeg1_codec, &video_reader,
         &(video_parms_t){ .buffered_pics = PLAYER_BUFFERED_PICS });
+    video_set_loop(p->video, true);
     video_info_t info = video_get_info(p->video);
 
     bool vi_16bpp = display_get_bitdepth() == 2;
@@ -97,7 +102,7 @@ static void player_open(player_t *p, const char *video_fn) {
     wav64_reader_t audio_reader = hi_ram_file_wav64_reader(audio_fn);
     p->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
 
-    mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
+    // The audio doesn't start here: it starts when frame 0 is shown.
     p->vsync = video_sync_create(p->video, NULL);
 }
 
@@ -116,54 +121,40 @@ static void player_close(player_t *p) {
     display_set_fps_limit(0);
 }
 
-// Step 1. Returns true if this frame should be decoded but not shown.
-static bool player_sync(player_t *p) {
-    if (!mixer_ch_playing(PLAYER_AUDIO_CH)) {
+// Step 1 (frame 0 only). Returns false once the clip has played
+// PLAYER_LOOPS times.
+static bool player_pass_start(player_t *p) {
+    if (p->passes > 0) {
+        frame_log_loop(p->last_index);
+        mem_probe("playing");
+    }
+    if (p->passes == PLAYER_LOOPS) {
+        return false;
+    }
+    p->passes++;
+    return true;
+}
+
+// Step 2. Returns true if this frame should be dropped (not shown).
+static bool player_sync(player_t *p, const video_frame_t *frame) {
+    // Frame 0 is always shown: showing it is what starts the audio clock.
+    if (frame->index == 0 || !mixer_ch_playing(PLAYER_AUDIO_CH)) {
         return false;
     }
 
     double master_time_sec = mixer_ch_get_pos(PLAYER_AUDIO_CH) / (double)p->audio->wave.frequency;
-    video_sync_action_t a = video_sync_step(p->vsync, master_time_sec, p->frame_idx);
+    video_sync_action_t a = video_sync_step(p->vsync, master_time_sec, frame->index);
 
+    // SEEK_AND_RENDER (way behind) would need video_seek, which libdragon's
+    // MPEG-1 codec doesn't implement; such a frame is just shown.
     if (a.kind == VIDEO_SYNC_SKIP_NEXT) {
-        frame_log_skip(p->frame_idx);
+        frame_log_skip(frame->index);
         return true;
-    }
-
-    if (a.kind == VIDEO_SYNC_SEEK_AND_RENDER) {
-        // libdragon's MPEG-1 codec implements neither seek nor seekfast, so
-        // for our clips video_seek returns -1 and nothing happens here (the
-        // .seek files aren't even loaded). Kept for codecs that can seek.
-        int new_idx = video_seek(p->video, a.seek_frame);
-        if (new_idx >= 0) {
-            frame_log_seek(new_idx, p->frame_idx);
-            p->frame_idx = new_idx;
-        }
     }
     return false;
 }
 
-// End of the clip: restart video and audio together. Returns false once the
-// clip has played PLAYER_LOOPS times.
-static bool player_loop_point(player_t *p) {
-    frame_log_loop(p->frame_idx);
-    mem_probe("playing");
-
-    p->frame_idx = 0;
-    p->loop_idx++;
-
-    if (p->loop_idx >= PLAYER_LOOPS) {
-        return false;
-    }
-
-    video_rewind(p->video);
-    mixer_ch_stop(PLAYER_AUDIO_CH);
-    mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
-    video_sync_reset(p->vsync, p->frame_idx);
-    return true;
-}
-
-// Step 3. Show a frame.
+// Step 3. Show a frame. Frame 0 starts the audio.
 static void player_present(player_t *p, video_frame_t *frame) {
     // Wait for a free framebuffer. While none is free, keep decoding ahead
     // into the codec's picture queue; once the queue is full, block.
@@ -177,11 +168,15 @@ static void player_present(player_t *p, video_frame_t *frame) {
     }
 
     rdpq_attach(disp, NULL);
-
     yuv_blitter_run(&p->yuv, &frame->yuv);
-
     rdpq_detach_show();
     frame_log_show(frame->index);
+
+    if (frame->index == 0) {
+        mixer_ch_stop(PLAYER_AUDIO_CH);
+        mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
+        video_sync_reset(p->vsync, 0);
+    }
 }
 
 void hi_video_play(const char *video_fn)
@@ -193,36 +188,29 @@ void hi_video_play(const char *video_fn)
     while (true) {
         mixer_try_play();
 
-        bool skip_render = player_sync(&p);
-
-        // Step 2. At the end of the clip, loop (and start the pass over)
-        // or stop. If the reader has no data yet, hold the current frame and
-        // keep the audio going. (The RAM source always has data; with
-        // streams, this is where the loader gets polled.)
+        // Step 1. If the reader has no data yet, keep the current frame on
+        // screen and the audio going. (The RAM source always has data; with
+        // streams, this is where the loader gets polled.) The video loops,
+        // so it never ends.
         video_frame_t frame;
         video_status_t st;
         while ((st = video_next_frame(p.video, &frame)) == VIDEO_NEED_DATA) {
             mixer_try_play();
         }
-        if (st == VIDEO_END) {
-            if (player_loop_point(&p)) {
-                continue;
-            }
+        assertf(st == VIDEO_FRAME, "looping video ended");
+
+        if (frame.index == 0 && !player_pass_start(&p)) {
             break;
         }
+        p.last_index = frame.index;
 
-        // The decoder now says which frame this is. Until the loop is
-        // reordered to use that directly, it must agree with our count.
-        assertf(frame.index == p.frame_idx, "frame index %d, player expected %d",
-            frame.index, p.frame_idx);
+        bool drop = player_sync(&p, &frame);
 
         mixer_try_play();
 
-        if (!skip_render) {
+        if (!drop) {
             player_present(&p, &frame);
         }
-
-        p.frame_idx++;
     }
 
     player_close(&p);
