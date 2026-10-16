@@ -13,6 +13,7 @@ LIBDRAGON_MAKE = $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
 BITSTREAM = fpga/top.bit
 OUT_Z64 = hicart.z64
 OUT_FAKE_Z64 = hicart-fake.z64
+OUT_STREAM_TEST_Z64 = hicart-stream-test.z64
 
 .DEFAULT_GOAL := build
 
@@ -46,6 +47,16 @@ emulate-fake: build-fake
 .PHONY: ares-test-fake
 ares-test-fake: build-fake
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FAKE_Z64)
+
+# Stream test (fake SD): reads the media through streams and compares every
+# byte with FatFs. Prints STREAM lines, then STREAM TEST PASSED/FAILED.
+.PHONY: build-stream-test
+build-stream-test:
+	$(LIBDRAGON_MAKE) stream-test
+
+.PHONY: ares-test-stream
+ares-test-stream: build-stream-test
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_STREAM_TEST_Z64)
 
 .PHONY: program
 program: build

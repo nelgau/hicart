@@ -93,6 +93,11 @@ static fat_disk_t fat_disk_sdhi =
     .disk_ioctl = sdhi_disk_ioctl,
 };
 
+int sdhi_volume(void) {
+    assertf(sdhi_vol_id >= 0, "sdhi: not mounted");
+    return sdhi_vol_id;
+}
+
 bool sdhi_init(void) {
     sdhi_vol_id = fat_mount(sdhi_prefix, &fat_disk_sdhi, FAT_MOUNT_DEFERRED);
     if (sdhi_vol_id < 0) {

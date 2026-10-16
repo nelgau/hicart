@@ -42,6 +42,50 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (midday): streams, step 3 part 1 (cache + loader, tested)
+
+Branch `streams`. `src/hi_stream.c` (`include/hi_stream.h`): a file on the
+SD card through a small cache of 4 KB units, and the loader. Nothing uses it
+yet; the player still reads from RAM.
+
+**Decided with Nelson this morning:** 8-sector transfers and an 8-sector
+blocking minimum to start; the file's place on the card mapped once at open
+(any number of pieces; don't assume contiguous); memory allocated once (one
+pool for 4 streams × 32 units, reused by every open). **A file is a circle**
+(Nelson): prefetch past the end continues from the start, so a decoder that
+loops finds the start cached, and no one tells the stream it loops.
+`video_set_loop` stays the only place looping is decided.
+
+**How.** At open, walk the cluster chain once through FatFs (`f_lseek` into
+each cluster, read `fil.clust`) and keep it as runs of sectors; after that
+no FatFs in the data path, and units DMA straight from the SD buffer into
+the cache. `hi_stream_try_read` copies what's cached (0 = not yet, never
+touches the card); `hi_stream_read` loads what's missing first.
+`hi_loader_poll` does at most one transfer, for the stream with the least
+runway (ms cached ahead of its read position), synchronous for now.
+Eviction drops the unit furthest behind the read position; the window is
+as many units as the cache holds, going round the circle.
+
+**Proof: stream-test ROM** (`make ares-test-stream`; fake SD). Reads each
+file three ways and compares every byte with FatFs: blocking reads of odd
+sizes twice round; 300 blocking reads at random offsets; and try_read fed
+by `hi_loader_poll`, three times round, rewinding at the end like a looping
+decoder. Files: our .m1v and .wav64 (1 piece each) and `frag.bin`, which
+`scripts/make-stream-test-image.sh` puts in 4 pieces on a copy of the card
+(clusters 26, 28, 30, 32-33; mtools needed its FAT32 next-free hint reset
+to reuse the holes). All PASSED. With the loader feeding try_read, each
+file is read once per pass (e.g. the .m1v: 3,507 sectors for 3 passes of
+1,129), only the very first read misses, and the start was already cached
+at every rewind (2 of 2, all three files).
+
+Normal ROMs unchanged (`skips=0, held 4+:0`, trace `e20e58ad`).
+
+**Next (part 2):** stream readers for wav64 and video, the player polling
+the loader (Nelson: wake the video side only when there's something new),
+then sweep the sizes with the fake card. Open question: the ROM build
+reads media from `rom:/`, not the SD card; streams need a ROM backend there,
+or the hardware build moves to the card.
+
 ## 2026-10-16 (late morning): reader_blocking gone
 
 Fork branch `open-fill`. The parked idea, done (Nelson: the repeated

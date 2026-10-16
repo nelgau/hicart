@@ -1,0 +1,142 @@
+#include <stdio.h>
+#include <malloc.h>
+#include <libdragon.h>
+
+#include "hi_stream.h"
+#include "stream_test.h"
+
+// Reads files through streams and compares every byte with the same file read
+// through FatFs (DESIGN.md step 3: prove the cache before anything uses it).
+// Built into the stream-test ROM only (make stream-test); see stream_test.h.
+
+static uint32_t rng = 12345;
+static uint32_t next_rand(void) {
+    rng = rng * 1103515245u + 12345u;
+    return rng >> 8;
+}
+
+static uint8_t *read_reference(const char *name, uint32_t *size) {
+    char path[128];
+    snprintf(path, sizeof(path), "sdhi:/%s", name);
+    FILE *f = fopen(path, "rb");
+    assertf(f, "stream test: can't open %s", path);
+    setvbuf(f, NULL, _IONBF, 0);
+    fseek(f, 0, SEEK_END);
+    *size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *data = malloc(*size);
+    assertf(data, "stream test: no memory for %s", name);
+    size_t n = fread(data, 1, *size, f);
+    assertf(n == *size, "stream test: short read on %s", name);
+    fclose(f);
+    return data;
+}
+
+static int check(const char *what, const uint8_t *got, const uint8_t *want, uint32_t offset, int len) {
+    for (int i = 0; i < len; i++) {
+        if (got[i] != want[offset + i]) {
+            printf("STREAM FAIL %s: byte %lu is %02x, want %02x\n", what, offset + i, got[i], want[offset + i]);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void report(const char *what, hi_stream_t *s) {
+    hi_stream_stats_t st = hi_stream_stats(s);
+    printf("STREAM %s: extents=%lu transfers=%lu sectors=%lu blocking=%lu try_misses=%lu trace=%08lx\n",
+        what, st.extents, st.transfers, st.sectors, st.blocking, st.try_misses, st.trace);
+}
+
+static int test_file(const char *name) {
+    uint32_t size;
+    uint8_t *ref = read_reference(name, &size);
+    uint8_t *buf = malloc(16 * 1024);
+    int fails = 0;
+
+    // 1. Blocking reads: in order, with odd sizes, twice round the file.
+    {
+        hi_stream_t *s = hi_stream_open(name, NULL);
+        assertf(hi_stream_size(s) == size, "stream test: %s size %lu, FatFs says %lu",
+            name, hi_stream_size(s), size);
+        for (int pass = 0; pass < 2; pass++) {
+            uint32_t off = 0;
+            while (off < size) {
+                int len = 1 + next_rand() % 9000;
+                int n = hi_stream_read(s, off, buf, len);
+                int want = size - off < (uint32_t)len ? (int)(size - off) : len;
+                if (n != want) {
+                    printf("STREAM FAIL %s read: %d bytes at %lu, want %d\n", name, n, off, want);
+                    fails++;
+                    break;
+                }
+                fails += check(name, buf, ref, off, n);
+                off += n;
+            }
+        }
+        report("read", s);
+        hi_stream_close(s);
+    }
+
+    // 2. Blocking reads at random offsets (like a codec seeking around).
+    {
+        hi_stream_t *s = hi_stream_open(name, NULL);
+        for (int i = 0; i < 300 && !fails; i++) {
+            uint32_t off = next_rand() % size;
+            int len = 1 + next_rand() % 6000;
+            int n = hi_stream_read(s, off, buf, len);
+            fails += check(name, buf, ref, off, n);
+        }
+        report("random", s);
+        hi_stream_close(s);
+    }
+
+    // 3. Non-blocking reads fed by the loader, three times round the file,
+    //    rewinding at the end like a looping decoder. After the first pass,
+    //    the start should already be cached when the reader comes round.
+    {
+        hi_stream_t *s = hi_stream_open(name, NULL);
+        int wrap_hits = 0, wraps = 0;
+        for (int pass = 0; pass < 3 && !fails; pass++) {
+            uint32_t off = 0;
+            bool first = true;
+            while (off < size && !fails) {
+                int len = 1 + next_rand() % 3000;
+                int n = hi_stream_try_read(s, off, buf, len);
+                if (first && pass > 0) {
+                    wraps++;
+                    wrap_hits += n > 0;
+                }
+                first = false;
+                if (n == 0) {
+                    if (!hi_loader_poll()) {
+                        printf("STREAM FAIL %s: miss at %lu but the loader had nothing to do\n", name, off);
+                        fails++;
+                    }
+                    continue;
+                }
+                fails += check(name, buf, ref, off, n);
+                off += n;
+                // Some prefetch in between, as the player would.
+                hi_loader_poll();
+            }
+        }
+        printf("STREAM %s: start cached at %d of %d rewinds\n", name, wrap_hits, wraps);
+        report("try_read", s);
+        hi_stream_close(s);
+    }
+
+    free(buf);
+    free(ref);
+    printf("STREAM %s %s (%lu bytes)\n", name, fails ? "FAILED" : "ok", size);
+    return fails;
+}
+
+int hi_stream_selftest(const char **names, int count) {
+    int fails = 0;
+    for (int i = 0; i < count; i++) {
+        fails += test_file(names[i]);
+    }
+    printf("STREAM TEST %s\n", fails ? "FAILED" : "PASSED");
+    return fails;
+}

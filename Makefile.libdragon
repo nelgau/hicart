@@ -59,5 +59,33 @@ $(FAKE_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
 	@echo "    [CC] $< (fake SD)"
 	$(CC) -c $(CFLAGS) -o $@ $<
 
+# Stream-test ROM: the fake-SD build compiled with -DHI_STREAM_TEST into
+# build/stream-test/. Instead of playing, it reads the media through streams
+# (src/hi_stream.c) and compares every byte with FatFs (src/stream_test.c).
+# Its card is sd.img plus a deliberately fragmented file
+# (scripts/make-stream-test-image.sh).
+STREAM_TEST_BUILD_DIR = $(BUILD_DIR)/stream-test
+STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
+
+$(STREAM_TEST_IMAGE): $(SD_IMAGE) scripts/make-stream-test-image.sh
+	scripts/make-stream-test-image.sh $(SD_IMAGE) $@
+STREAM_TEST_OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(STREAM_TEST_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
+
+.PHONY: stream-test
+stream-test: hicart-stream-test.z64
+
+hicart-stream-test.z64: N64_ROM_TITLE="Home Invader 64 ST"
+hicart-stream-test.z64: N64_TOOLFILES += --align 4096 $(STREAM_TEST_IMAGE)
+hicart-stream-test.z64: $(BUILD_DIR)/hicart.dfs $(STREAM_TEST_IMAGE)
+
+$(BUILD_DIR)/hicart-stream-test.elf: $(STREAM_TEST_OBJS)
+
+$(STREAM_TEST_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD -DHI_STREAM_TEST
+$(STREAM_TEST_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $< (stream test)"
+	$(CC) -c $(CFLAGS) -o $@ $<
+
 -include $(wildcard $(BUILD_DIR)/*.d)
 -include $(wildcard $(FAKE_BUILD_DIR)/*.d)
+-include $(wildcard $(STREAM_TEST_BUILD_DIR)/*.d)

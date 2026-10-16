@@ -127,8 +127,9 @@ Reading at an offset asks "is that unit loaded?":
 
 Eviction drops the unit furthest behind the read position, which keeps some
 slack behind it automatically. Prefetch is forward from the read position.
-A **looping** stream keeps prefetching from offset 0 after the end, so the
-rewind at the loop point is a hit. A **neighbor** clip is a stream that has
+**A file is a circle** (Nelson, 2026-10-16): prefetch past the end continues
+from offset 0, so a decoder that loops finds the start cached when it
+rewinds, and the stream never needs to be told it loops. A **neighbor** clip is a stream that has
 its first units loaded and hasn't started playing.
 
 **Size comes from runway, not clip length:** video at 88 KB/s with ~1 s of

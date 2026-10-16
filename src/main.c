@@ -22,6 +22,10 @@
 #include "sd_fake.h"
 #endif
 
+#ifdef HI_STREAM_TEST
+#include "stream_test.h"
+#endif
+
 // Where the media lives. The fake-SD emulator build (-DHI_FAKE_SD) reads it
 // through FatFs and the SD card driver, from a simulated card (src/sd_fake.c).
 #ifdef HI_FAKE_SD
@@ -52,6 +56,22 @@ int main(void)
 
     audio_init(AUDIO_HZ, 4);
     mixer_init(8);
+
+#ifdef HI_STREAM_TEST
+    {
+        // The stream-test ROM: check streams against FatFs instead of playing.
+        console_init();
+        const char *names[] = {
+            "2013-06-21.huXPjbKqlra.m1v",
+            "2013-06-21.huXPjbKqlra.wav64",
+            "frag.bin",     // in 4 pieces on the card (make-stream-test-image.sh)
+        };
+        hi_stream_selftest(names, 3);
+        sd_fake_report();
+        printf("DONE\n");
+        return 0;
+    }
+#endif
 
     video_register_codec(&mpeg1_codec);
     video_register_codec(&h264_codec);

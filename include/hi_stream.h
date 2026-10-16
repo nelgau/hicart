@@ -1,0 +1,69 @@
+#ifndef __HI_STREAM_H
+#define __HI_STREAM_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+// Streams: a file on the SD card seen through a small cache, and the loader
+// that fills the caches (DESIGN.md, "Stream" and "Loader").
+//
+// A stream's cache is a set of 4 KB units, each labeled with its place in
+// the file. Reads are at an offset:
+//
+//   hi_stream_try_read  copies what's cached from the offset on; 0 means
+//                       "not yet". Never touches the card.
+//   hi_stream_read      blocks: loads what's missing (at least a minimum),
+//                       then copies.
+//
+// The loader is the only code that talks to the card. Each hi_loader_poll()
+// does at most one transfer, for the stream with the least runway (playback
+// time cached ahead of its read position). A file is a circle: prefetching
+// past its end continues from its start, so a decoder that loops finds the
+// start already cached when it rewinds.
+//
+// Memory is allocated once, on first use, for HI_STREAM_MAX streams of up
+// to HI_STREAM_MAX_UNITS units each, and reused by every open after that.
+
+#define HI_STREAM_UNIT          4096    // bytes per cache unit
+#define HI_STREAM_MAX           4       // streams open at once
+#define HI_STREAM_MAX_UNITS     32      // units per stream (128 KB)
+
+typedef struct hi_stream_s hi_stream_t;
+
+typedef struct {
+    int units;              // cache size, in units (default 16, max HI_STREAM_MAX_UNITS)
+    uint32_t byte_rate;     // playback rate in bytes/s, for runway (default 64 KB/s)
+} hi_stream_parms_t;
+
+// Open a file on the SD card (a name on the sdhi:/ volume, without the
+// prefix). Asserts if it can't be opened or no stream is free.
+hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms);
+void hi_stream_close(hi_stream_t *s);
+
+uint32_t hi_stream_size(hi_stream_t *s);
+
+// Copy up to len bytes at offset from the cache. Returns the number of bytes
+// copied: everything cached contiguously from offset, 0 if the unit at
+// offset isn't cached yet (or offset is at the end). Never blocks.
+int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
+
+// Copy len bytes at offset (fewer at the end of the file), loading what's
+// missing first. Returns the number of bytes copied.
+int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
+
+// Do at most one transfer: prefetch for the stream with the least runway.
+// Returns true if it did one. Safe to call any number of times, anywhere.
+bool hi_loader_poll(void);
+
+typedef struct {
+    uint32_t transfers;         // SD reads
+    uint32_t sectors;           // sectors read
+    uint32_t blocking;          // transfers done for hi_stream_read misses
+    uint32_t try_misses;        // hi_stream_try_read calls that returned 0
+    uint32_t extents;           // contiguous runs of the file on the card
+    uint32_t trace;             // FNV-1a over this stream's transfers, in order
+} hi_stream_stats_t;
+
+hi_stream_stats_t hi_stream_stats(hi_stream_t *s);
+
+#endif
