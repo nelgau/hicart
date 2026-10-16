@@ -10,6 +10,7 @@
 #include <rdpq.h>
 #include <rdpq_attach.h>
 
+#include "frame_budget.h"
 #include "frame_log.h"
 #include "player.h"
 #include "mem_probe.h"
@@ -154,29 +155,47 @@ static bool player_sync(player_t *p, const video_frame_t *frame) {
     return false;
 }
 
+// Keep the audio buffers full (timed as FB_AUDIO).
+static void player_mix(void) {
+    fb_phase_t old = frame_budget_enter(FB_AUDIO);
+    mixer_try_play();
+    frame_budget_enter(old);
+}
+
 // Step 3. Show a frame. Frame 0 starts the audio.
 static void player_present(player_t *p, video_frame_t *frame) {
     // Wait for a free framebuffer. While none is free, keep decoding ahead
-    // into the codec's picture queue; once the queue is full, block.
+    // into the codec's picture queue; once the queue is full, block. That
+    // block is the loop's free time (FB_IDLE).
     surface_t *disp = display_try_get();
     while (disp == NULL) {
-        if (!video_poll(p->video)) {
+        frame_budget_enter(FB_AHEAD);
+        bool decoded = video_poll(p->video);
+        frame_budget_enter(FB_OTHER);
+        if (!decoded) {
+            frame_budget_enter(FB_IDLE);
             disp = display_get();
+            frame_budget_enter(FB_OTHER);
             break;
         }
         disp = display_try_get();
     }
 
+    frame_budget_enter(FB_BLIT);
     rdpq_attach(disp, NULL);
     yuv_blitter_run(&p->yuv, &frame->yuv);
     rdpq_detach_show();
+    frame_budget_enter(FB_OTHER);
     frame_log_show(frame->index);
 
     if (frame->index == 0) {
+        frame_budget_enter(FB_AUDIO);
         mixer_ch_stop(PLAYER_AUDIO_CH);
         mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
         video_sync_reset(p->vsync, 0);
+        frame_budget_enter(FB_OTHER);
     }
+    frame_budget_frame();
 }
 
 void hi_video_play(const char *video_fn)
@@ -185,8 +204,9 @@ void hi_video_play(const char *video_fn)
     player_open(&p, video_fn);
     mem_probe("clip open");
 
+    frame_budget_start();
     while (true) {
-        mixer_try_play();
+        player_mix();
 
         // Step 1. If the reader has no data yet, keep the current frame on
         // screen and the audio going. (The RAM source always has data; with
@@ -194,9 +214,11 @@ void hi_video_play(const char *video_fn)
         // so it never ends.
         video_frame_t frame;
         video_status_t st;
+        frame_budget_enter(FB_NEXT);
         while ((st = video_next_frame(p.video, &frame)) == VIDEO_NEED_DATA) {
-            mixer_try_play();
+            player_mix();
         }
+        frame_budget_enter(FB_OTHER);
         assertf(st == VIDEO_FRAME, "looping video ended");
 
         if (frame.index == 0 && !player_pass_start(&p)) {
@@ -206,7 +228,7 @@ void hi_video_play(const char *video_fn)
 
         bool drop = player_sync(&p, &frame);
 
-        mixer_try_play();
+        player_mix();
 
         if (!drop) {
             player_present(&p, &frame);

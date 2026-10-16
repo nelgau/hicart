@@ -42,6 +42,45 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (evening): the frame budget, measured in the player
+
+Branch `frame-budget`. Streams part 2, step 1: before the player reads
+through streams, where does a frame's time go? `src/frame_budget.c`: the
+player loop is always in one phase (other, next, ahead, idle, blit, audio),
+each switch charges the time since the last one to the phase being left
+(CPU counter; RSP and RDP run alongside), and the summary prints per-frame
+averages plus the spread of **idle** (blocked in `display_get` with the
+picture queue full: the loop's free time) and **busy** (everything else).
+`HI_CLIP=<name>` picks the clip at build time (default: the 2013 clip, so
+the baselines hold; a stamp makes the switch rebuild `main.o`).
+
+Fake-SD build, still reading from RAM, ares at 60 Hz, 10 loops, ms per frame:
+
+| clip | fps | held 1 / 2 / 3 / 4+ | skips | ahead | idle | idle p5 | audio | blit | next |
+|---|---|---|---|---|---|---|---|---|---|
+| 2013-06-21 | 25 | 0 / 1002 / 647 / 0 | 0 | 21.3 | 17.2 | 2.7 | 0.9 | 0.1 | 0.5 |
+| 2016-05-01.ixWOBgjwE76 | 30 | 6 / 933 / 0 / 0 | 0 | 20.2 | 11.6 | 1.0 | 0.8 | 0.1 | 0.7 |
+| 2016-02-03.iJvmp96PD3z | 30 | 9 / 1680 / 0 / 0 | 0 | 21.1 | 10.9 | 3.0 | 0.8 | 0.1 | 0.5 |
+| 2015-11-25.izEMVOi7uPJ | 30 | 9 / 1460 / 0 / 0 | 0 | 16.2 | 15.9 | 10.2 | 0.8 | 0.1 | 0.3 |
+
+(The 2013 row is the same at 50 Hz, where it holds 2 vblanks a frame; the
+frame logs and trace are unchanged by the instrumentation.)
+
+- **The hardest Vines play perfectly at 30 fps on NTSC:** every frame 2
+  vblanks, except the short frames from the 59.826 Hz drift (one per ~172
+  frames, as predicted), and no skips.
+- **About a third of the frame is free on average** (11 ms of 33.3 for the
+  hardest clips), but on the thinnest 5% only 1-3 ms: the picture queue
+  covers those.
+- **Decoding is the frame** (16-21 ms in `video_poll`); audio is under 1 ms,
+  queueing the blit 0.1 ms.
+- **The cache question isn't about speed:** an idle loader poll (16-65 µs
+  for 1-4 streams of 16 units) is under 1% of the free time, and the worst
+  case measured (4 × 32, 195 µs) under 2%. So set vs watermark is a choice
+  for simplicity (Nelson), not performance.
+- **Neighbor pre-decode:** a clip's first frame is 41-66 ms of decode, about
+  4-6 frames' worth of the hardest clip's free time each.
+
 ## 2026-10-16 (late afternoon): the Vines live on the card only
 
 Branch `sd-media`. Decided with Nelson: no media in `rom:/`. The config

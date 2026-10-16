@@ -408,6 +408,9 @@ the two tracks having the same length). Instead:
      updated on load, read and eviction).
    - Decide with the frame budget (3) in hand. To compare on numbers, the
      timing code goes into the stream-test ROM as a `POLL` line.
+   - **Frame budget measured** (NOTES 2026-10-16 evening): the hardest
+     clips leave ~11 ms of 33.3 free per frame, so an idle poll is under 1%
+     of it (under 2% at 4 × 32). Not a speed question: simplicity decides.
 3. **The frame budget, per region** (Nelson, 2026-10-16). The cart must play
    smoothly on both: Alex's N64 is **PAL** (50 Hz). The plan, from a few
    weeks ago: **an encode per region**, chosen at boot by `get_tv_type()`:

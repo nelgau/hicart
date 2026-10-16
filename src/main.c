@@ -15,6 +15,7 @@
 
 #include "sdhi.h"
 #include "frame_log.h"
+#include "frame_budget.h"
 #include "player.h"
 #include "mem_probe.h"
 
@@ -31,6 +32,13 @@
 // through a simulated card (src/sd_fake.c). rom:/ is for the player's own
 // assets.
 #define HI_MEDIA_PREFIX "sdhi:/"
+
+// The clip to play, by name in sdcard/ (without the extension). The build
+// can pick another: make -f Makefile.libdragon fake HI_CLIP=<name>. The
+// frame-log baselines in NOTES.md are for the default.
+#ifndef HI_CLIP
+#define HI_CLIP "2013-06-21.huXPjbKqlra"
+#endif
 
 // Maximum target audio frequency.
 //
@@ -84,13 +92,14 @@ int main(void)
 
     frame_log_init();
 
-    hi_video_play(HI_MEDIA_PREFIX "2013-06-21.huXPjbKqlra.m1v");
+    hi_video_play(HI_MEDIA_PREFIX HI_CLIP ".m1v");
 
     display_close();
 
     console_init();
 
     frame_log_print_summary();
+    frame_budget_print_summary();
     mem_probe_print();
 
 #ifdef HI_FAKE_SD
