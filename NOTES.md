@@ -42,6 +42,85 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-15 (evening): MPEG-1 reader mode (libdragon change B, second try)
+
+Fork branch `mpeg1-reader` (nelgau/libdragon 0fd2a5f, two commits on top of
+`hi-player`). Replaces the push version (fork branch `mpeg1-push`, kept for
+reference, not merged).
+
+**Why not push.** Push worked, but with no bytes at open, `video_get_info`
+was only valid after the first frame. The player had to decode frame 0
+early and remember not to decode another (a "pending frame" flag), right
+where loops and flips happen. Passing the first bytes to open didn't feel
+right either, because then the caller has to know the header is at the front.
+Nelson: "We almost want something like a reader for video." pl_mpeg
+already pulls its data through a load callback (an `fread` in file mode), so
+a reader is file mode with a different source, the same move as wav64's
+reader. Push had turned the decoder's existing pull around.
+
+**What it is.**
+- `video_open_reader(codec, reader, parms)`. `video_reader_t` has `read`
+  (may block; used only at open, to decode the header), `try_read` (never
+  blocks; used while decoding), `rewind`, optional `close`. Both reads
+  return bytes, or `VIDEO_READ_END`; `try_read` can also return 0 for "not
+  yet", so "no data yet" and "end of stream" can't be confused.
+- Open blocks for the header, like file mode, so info is valid right after
+  open in both modes. No pending frame.
+- `video_next_frame_status` (FRAME / NEED_DATA / END); `video_next_frame`
+  wraps it. h264 untouched.
+- Fixed 32 KiB buffer (`reader_buffer_size`); asserts instead of hanging if a
+  picture can't fit.
+- Rewind: the reader goes back to 0; the decoder keeps the header it already
+  decoded and skips it, so a loop never needs a blocking read.
+- `try_read` is called at a clean point: pl_mpeg checks that the whole next
+  picture is in the buffer before decoding it, so the callback only runs
+  between pictures (Nelson caught that I'd overstated this).
+- Side fix: pl_mpeg reads an optional `LD_SAR` aspect tag (videoconv64
+  writes it for non-square pixels) by seeking back to 0, which ring buffers
+  skipped. Reader mode now reads it too. Our clips don't have it.
+
+**Don't rescan (Nelson's concern).** Each retry rescanned the whole partial
+picture for the next start code: busy waiting, since the answer can only
+change when bytes arrive. Two fixes in a separate commit:
+- Gate: after NEED_DATA, the next call asks the reader directly and returns
+  NEED_DATA at once unless new bytes arrived.
+- Resume: a failed scan remembers how far it got, and the next one continues
+  from there (`plm_buffer_has_start_code_resume`). Same result as a full
+  scan.
+
+**Proof.**
+- File mode: hardware path `skips=2, held 4+:9`; video-only fake SD
+  `trace=0eadfd26`. Unchanged after each commit.
+- Reader mode (temporary test: clip in RAM; blocking read hands out 64 bytes
+  per call, so the header takes 3 reads; `try_read` alternates "not yet" with
+  2 KB): ~1,800 NEED_DATA per run. All 1,640 pictures hashed (Y plane, after
+  `rspq_wait`, uncached): identical to file mode except the last picture of
+  each pass, as with push. Same after the gate and resume.
+- Scanning (temporary counter): 12.6 MB scanned over 10 passes of the 578 KB
+  clip before, 5.78 MB after, i.e. each byte exactly once, like file mode.
+  Time in NEED_DATA calls: 1.73 s before, 1.28 s after. The rest is the scan
+  itself, about 0.2 µs per byte; file mode pays the same inside frame calls.
+- `LD_SAR`: a copy of the clip with `LD_SAR=4:3` prepended reads as aspect
+  1.3333 in reader mode, pictures identical.
+
+**Last picture, new clues** (bug still parked):
+- Nelson has seen it on screen: "a horizontal stripe of one or two
+  macroblocks high" at the bottom of the last frame. Our encode has one
+  slice per macroblock row, so it looks like the last slice or two never
+  get decoded.
+- In reader mode the wrong last picture alternates between two hashes from
+  pass to pass: the undecoded rows show whatever an earlier picture left in
+  that buffer.
+- The missing 165th picture: at end of stream, `plm_video_poll` flushes the
+  final reference picture only if the last decoded picture was I or P. Our
+  stream ends with a B, so the final P is never emitted.
+
+**Direction check.** This one feels right: audio and video take data the
+same way, the decoder pulls exactly as it always did, and the waiting policy
+lives in our player. Small choices to revisit if they chafe: `rewind`
+instead of wav64's `seek` (the decoder only ever goes back to 0), and the
+reader type isn't shared with wav64 (Nelson: not yet).
+
 ## 2026-10-15 (afternoon): wav64 read strategies (libdragon change A)
 
 Fork branch `wav64-reader` (nelgau/libdragon, commit a7045e4, on top of

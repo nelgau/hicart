@@ -92,10 +92,10 @@ while keeping any single blocking wait short, so big transfers buy little.
        │ (never blocks)      │ (blocks: services the loader for this stream)
        ▼                    ▼
   video adapter        audio adapter
-  push bytes into      wav64 read-at strategy
-  pl_mpeg; NEED_DATA   (mixer can't say "no data",
-  = hold the frame     so audio may block; it's kept
-                       seconds ahead so it rarely does)
+  video_reader_t;      wav64 reader
+  pl_mpeg pulls;       (mixer can't say "no data",
+  NEED_DATA = hold     so audio may block; it's kept
+  the frame            seconds ahead so it rarely does)
        │                    │
        ▼                    ▼
    libdragon MPEG-1     libdragon wav64 + mixer
@@ -172,13 +172,18 @@ seconds ahead and blocking is a safety net, not the plan.
 
 ### Video adapter
 
-pl_mpeg in push mode with a 32 KB buffer (three of this clip's largest
-pictures; assert if a clip needs more instead of letting pl_mpeg `realloc`).
-Each frame: copy whatever `hi_stream_try_read` gives into the decoder, then
-ask for a frame. pl_mpeg already refuses to decode a picture until the next
-picture's start code is in the buffer, so NEED_DATA is native; we hold the
-current frame and try again. The copy means no one holds a pointer into the
-cache, so there are no locks.
+A `video_reader_t` over the stream (libdragon change B): `read` is
+`hi_stream_read` (used only at open, for the header), `try_read` is
+`hi_stream_try_read`. pl_mpeg has a 32 KB buffer (three of this clip's
+largest pictures; it asserts if a clip needs more instead of growing) and
+pulls from the reader when it runs short. It refuses to decode a picture until
+the next picture's start code is in the buffer, so NEED_DATA is native: we
+hold the current frame and try again. The decoder copies the bytes, so no one
+holds a pointer into the cache and there are no locks.
+
+On NEED_DATA, the player can retry until its present deadline (polling the
+loader in between), then hold. Runway is what keeps this rare; the frame log
+says whether it's enough.
 
 ## libdragon changes (step 1: behavior-preserving, upstream-shaped)
 
@@ -221,33 +226,39 @@ void wav64_open_reader(wav64_t *wav, const wav64_reader_t *reader);
   ioctl reports an address) and calls `wav64_open_reader`. ROM games keep the
   same async behavior and performance.
 
-### B. MPEG-1 push mode and frame status
+### B. MPEG-1 reader mode and frame status
+
+(Done 2026-10-15, see NOTES. A first version pushed bytes into the decoder;
+it's replaced by this one.)
 
 ```c
 typedef enum { VIDEO_FRAME, VIDEO_NEED_DATA, VIDEO_END } video_status_t;
 
-video_t        *video_open_push(video_codec_t *codec, const video_parms_t *parms);
-size_t          video_push(video_t *v, const void *bytes, size_t len);
-void            video_push_end(video_t *v);         // no more bytes coming
-video_status_t  video_decode_next(video_t *v);      // name open, see below
+typedef struct video_reader_s {
+    void *ctx;
+    int (*read)(void *ctx, void *dst, int len);      // may block; open only
+    int (*try_read)(void *ctx, void *dst, int len);  // never blocks; 0 = not yet
+    int (*rewind)(void *ctx);
+    void (*close)(void *ctx);                         // optional
+} video_reader_t;                                     // reads: VIDEO_READ_END at the end
+
+video_t        *video_open_reader(video_codec_t *codec, const video_reader_t *reader,
+                                  const video_parms_t *parms);
+video_status_t  video_next_frame_status(video_t *v);
 ```
 
-- **Frame status:** `video_next_frame()` returns false for both "end" and, in
-  push mode, "not enough data yet". The new call returns the three states,
-  and `video_next_frame()` becomes `return video_decode_next(v) ==
+- **Frame status:** `video_next_frame()` returns false for both "end" and,
+  with a reader, "no data yet". The new call returns the three states, and
+  `video_next_frame()` becomes `return video_next_frame_status(v) ==
   VIDEO_FRAME;`. File-mode callers can never see NEED_DATA, so nothing
   existing changes.
-- **Video as a stream transformation (Nelson's framing):** bytes in one end,
-  frames out the other. Push-mode open takes no bytes. Until the sequence
-  header has been pushed, asking for a frame returns NEED_DATA, the same
-  state as "no picture yet". The clip's info (size, aspect, colorspace,
-  frame rate) becomes known when the stream reveals it, and the player
-  configures the blitter and fps limiter when the first FRAME arrives.
-  That's also exactly what a flip needs, since frame rate differs per clip.
-  Two ways to expose it, to pick while writing the patch: `video_get_info()`
-  is documented as valid once the first FRAME has come out, or
-  `video_get_info()` itself reports "not yet" the way frames do. File mode
-  keeps today's eager open (header decoded in `mpeg1_open`).
+- **The decoder pulls, as it always did:** pl_mpeg gets its bytes through a
+  load callback (an `fread` in file mode). Reader mode installs one that asks
+  the reader. Video and audio take data the same way.
+- **Info valid after open, in both modes:** open blocks (through `read`)
+  until the header is decoded. That's the only blocking read.
+- **Video as a stream transformation (Nelson's framing):** still bytes in one
+  end, frames out the other; the decoder asks for the bytes it needs.
 
 **Proof step 1 changed nothing:** the existing ROMs use only the old entry
 points, so the hardware path must still give `skips=2, held 4+:9`. A
@@ -307,27 +318,29 @@ justified with the frame log and traces.
   first.
 - wav64: three read strategies (file, ROM, user); ROM is its own async
   strategy using the existing ticket contract.
-- Video: FRAME / NEED_DATA / END from a new call, with `video_next_frame()`
-  as a compatible wrapper. Push-mode open takes no bytes; the clip's info
-  arrives with the first FRAME, which is when the player configures itself.
+- Video: a `video_reader_t` the decoder pulls from (blocking read at open
+  only, for the header, so info is valid after open); FRAME / NEED_DATA /
+  END from `video_next_frame_status()`, with `video_next_frame()` as a
+  compatible wrapper. Retries scan only new bytes.
 - `hi_` prefix for our side; libdragon style for the fork additions.
 - `wav64_reader_t` is public in `wav64.h` (hi-player builds its own).
 - Keep A and B upstream-able.
 
 ## Still open
 
-1. **Name of the status call:** `video_decode_next()`? Something closer to
-   libdragon's existing verbs (`video_next_frame_status()`)?
-2. **Starting numbers:** prefetch transfer size and blocking minimum. Proposal:
+1. **Starting numbers:** prefetch transfer size and blocking minimum. Proposal:
    start at 8 sectors each, then sweep with the fake card.
-3. **How push-mode info is exposed:** "valid after the first FRAME", or
-   `video_get_info()` reporting "not yet". Decide while writing the patch.
 
 ## Parked ideas
 
-- **Continuous-feed loop:** keep pushing the file's bytes from offset 0 after
-  the end, so the decoder never restarts. Kills the loop stall if pl_mpeg and
-  the wrapper accept a repeated sequence header. Experiment, don't assume.
+- **Continuous-feed loop:** the reader wraps around to offset 0 instead of
+  reporting the end, so the decoder never restarts. Kills the loop stall if
+  pl_mpeg accepts a repeated sequence header mid-stream. Experiment, don't
+  assume. Interacts with the last-picture bug below.
+- **Last picture of a stream decodes wrong** (found 2026-10-15, see NOTES):
+  the bottom one or two macroblock rows aren't decoded (Nelson has seen the
+  stripe), and the final P is never shown because the stream ends with a B.
+  One bad frame per loop, at the loop point: matters for "invisible loop".
 - **Split SD buffer:** an extra mailbox argument for the buffer offset turns
   one 64-sector buffer into two halves, so transfers and DMAs can pipeline
   (gateware/firmware; after Montreal).
