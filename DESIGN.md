@@ -182,8 +182,10 @@ hold the current frame and try again. The decoder copies the bytes, so no one
 holds a pointer into the cache and there are no locks.
 
 On NEED_DATA, the player can retry until its present deadline (polling the
-loader in between), then hold. Runway is what keeps this rare; the frame log
-says whether it's enough.
+loader in between), then hold. Retries are cheap (the decoder's scan
+resumes), but the scheduler should only wake the video side when its stream
+has new bytes to consume (Nelson). Runway is what keeps this rare; the
+frame log says whether it's enough.
 
 ## libdragon changes (step 1: behavior-preserving, upstream-shaped)
 

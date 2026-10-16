@@ -44,8 +44,8 @@ while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
 ## 2026-10-15 (evening): MPEG-1 reader mode (libdragon change B, second try)
 
-Fork branch `mpeg1-reader` (nelgau/libdragon 0fd2a5f, two commits on top of
-`hi-player`). Replaces the push version (fork branch `mpeg1-push`, kept for
+Fork branch `mpeg1-reader` (nelgau/libdragon b4c8f8b, three commits on top
+of `hi-player`). Replaces the push version (fork branch `mpeg1-push`, kept for
 reference, not merged).
 
 **Why not push.** Push worked, but with no bytes at open, `video_get_info`
@@ -81,12 +81,14 @@ reader. Push had turned the decoder's existing pull around.
 
 **Don't rescan (Nelson's concern).** Each retry rescanned the whole partial
 picture for the next start code: busy waiting, since the answer can only
-change when bytes arrive. Two fixes in a separate commit:
-- Gate: after NEED_DATA, the next call asks the reader directly and returns
-  NEED_DATA at once unless new bytes arrived.
-- Resume: a failed scan remembers how far it got, and the next one continues
-  from there (`plm_buffer_has_start_code_resume`). Same result as a full
-  scan.
+change when bytes arrive. Fix: a failed scan remembers how far it got, and
+the next one continues from there (`plm_buffer_has_start_code_resume`).
+Same result as a full scan. I first also added a gate (after NEED_DATA, ask
+the reader directly and skip the decoder unless bytes arrived), counting
+delivered bytes on the side. Nelson found the counter hacky; with resume,
+a retry with no new bytes is already almost free, so the gate is gone
+(third commit). Nelson: gating, i.e. waking the video "process" only when
+there's something to consume, belongs in our scheduler.
 
 **Proof.**
 - File mode: hardware path `skips=2, held 4+:9`; video-only fake SD
@@ -98,8 +100,9 @@ change when bytes arrive. Two fixes in a separate commit:
   each pass, as with push. Same after the gate and resume.
 - Scanning (temporary counter): 12.6 MB scanned over 10 passes of the 578 KB
   clip before, 5.78 MB after, i.e. each byte exactly once, like file mode.
-  Time in NEED_DATA calls: 1.73 s before, 1.28 s after. The rest is the scan
-  itself, about 0.2 µs per byte; file mode pays the same inside frame calls.
+  Time in NEED_DATA calls: 1.73 s before; 1.28 s with gate and resume; 1.19 s
+  with resume alone (same bytes scanned). What's left is the scan itself,
+  about 0.2 µs per byte; file mode pays the same inside frame calls.
 - `LD_SAR`: a copy of the clip with `LD_SAR=4:3` prepended reads as aspect
   1.3333 in reader mode, pictures identical.
 
