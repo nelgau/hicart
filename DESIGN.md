@@ -338,7 +338,7 @@ justified with the frame log and traces.
 - **Continuous-feed loop:** the reader wraps around to offset 0 instead of
   reporting the end, so the decoder never restarts. Kills the loop stall if
   pl_mpeg accepts a repeated sequence header mid-stream. Experiment, don't
-  assume. Interacts with the last-picture bug below.
+  assume.
 - **Drop `reader_blocking` (MPEG-1 reader mode):** open fills the buffer
   itself with blocking reads until the whole sequence header is in it (start
   code `00 00 01 B3` plus at most 136 bytes), decodes the header with no load
@@ -349,10 +349,12 @@ justified with the frame log and traces.
   `has_header` on a partial buffer instead would lose it (its one-time scan
   would see too little). Costs `mpeg1.c` a little MPEG-1 knowledge. Nelson:
   "okay for now", 2026-10-15.
-- **Last picture of a stream decodes wrong** (found 2026-10-15, see NOTES):
-  the bottom one or two macroblock rows aren't decoded (Nelson has seen the
-  stripe), and the final P is never shown because the stream ends with a B.
-  One bad frame per loop, at the loop point: matters for "invisible loop".
+- **Loop stall:** every frame held 4+ vblanks is the last frame before a
+  loop (held 5; noticed 2026-10-15 while fixing the last picture).
+  Probably rewind, audio restart and the first I picture's decode landing
+  on one frame.
+  Measure where the time goes before choosing (decode-ahead across the loop,
+  continuous feed, or restarting audio differently).
 - **Split SD buffer:** an extra mailbox argument for the buffer offset turns
   one 64-sector buffer into two halves, so transfers and DMAs can pipeline
   (gateware/firmware; after Montreal).

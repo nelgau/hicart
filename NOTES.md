@@ -42,6 +42,61 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-15 (night): the last picture, fixed
+
+Fork branch `mpeg1-tail` (nelgau/libdragon f6d69fe, one commit on top of
+`hi-player`). Three end-of-stream bugs in pl_mpeg.
+
+**Where exactly.** Dumped the last picture and compared it with ffmpeg's
+decode, macroblock by macroblock: only the bottom row is wrong, and only from
+its second macroblock on (row 13: `64 10 17 16 14 26 31 20 13 18 22 19 22
+19` dB). That's Nelson's stripe: our encode has one slice per row, and the
+last slice is 7 bytes of data with nothing after it (no end code). The
+stream ends, in decoding order, with that B picture.
+
+**Why.**
+1. `plm_buffer_showbits` (libdragon's 64-bit VLC fast path; upstream reads
+   bit by bit) returned 0 for all 64 bits when fewer than 64 were left, so
+   the whole last slice was decoded from zeros. Its first macroblock came
+   out right by luck (a still corner of the picture).
+2. `plm_buffer_peek_non_zero(23)`, the "more macroblocks in this slice?"
+   test, returned FALSE when fewer than 23 bits were left, so the slice
+   ended early (also upstream).
+3. The end-of-stream flush only output the last reference picture if the
+   last decoded picture was I or P (also upstream). Ours ends with a B,
+   whose backward reference (the final P) is the last frame to show: never
+   output, hence 164 pictures against ffmpeg's 165.
+
+**Fix.** Past the end of the data, bits read as 0 (1 and 2), which is what
+`plm_buffer_read` already does; always flush the pending reference (3).
+Each step measured separately (2 loops, last pictures vs ffmpeg): 1 alone
+fixes macroblocks 1-8 of the row; 1+2 the whole row (picture 56.4 dB, the
+row 58); 1+2+3 adds the final P (56.4 dB).
+
+**Proof.**
+- All 10 passes, file mode: pictures 0-162 of every pass byte-identical to
+  before; the last B and the final P now each have one hash on every pass
+  (before, the bad rows showed whatever was left in the buffer).
+- Reader mode now gives exactly the same pictures as file mode, last ones
+  included (`hash=ea5993a9` in both).
+- Video-only fake SD: `trace=0eadfd26`, unchanged.
+- New frame-log baseline (it's a fix, so it moves): hardware path
+  `n=1660 loops=10 skips=2, held 4+:9` (was n=1650: 165 frames per pass).
+
+**Also learned.**
+- I was wrong earlier (on the unmerged push branch) that zero-padding the
+  file didn't help: 16 zero bytes after the stream fix 1 and 2 on the old
+  decoder. A media-pipeline fix was possible, but it wouldn't have
+  recovered the final P.
+- Reader mode had a latent version of bug 1 mid-stream: if data stopped
+  within 8 bytes after a picture's last slice, that picture could decode
+  wrong. Fixed by the same change.
+- **All 9 frames held 4+ vblanks are the loop point**: the last frame
+  before each loop is held 5 vblanks (`L1 f164 held 5 LOOP` ... `L9`).
+  That's the loop stall, and it's now the whole gap to "no frames held
+  4+". (It was there before too, on f163.) Next target.
+- Upstreaming 2 and 3 (pl_mpeg) and 1 (libdragon): Nelson's call.
+
 ## 2026-10-15 (evening): MPEG-1 reader mode (libdragon change B, second try)
 
 Fork branch `mpeg1-reader` (nelgau/libdragon b4c8f8b, three commits on top
