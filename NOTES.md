@@ -63,10 +63,13 @@ frames are 120 ms of cushion against the 66 ms the first I + P costs.
 `video_status_t video_next_frame(video_t *v, video_frame_t *frame)`,
 where `video_frame_t` is the picture (`yuv_frame_t yuv`) plus `int index`.
 Replaces `bool video_next_frame`, `video_next_frame_status` and
-`video_get_frame`. The index is tagged as each picture enters pl_mpeg's
-output queue, so it travels with pictures decoded ahead; h264 gets a
-count kept by `video.c`. `fmv.c` updated; the videoplayer example builds
-(its media download is blocked here). Player: takes the frame from
+`video_get_frame`. The codec owns the whole frame, index included
+(Nelson: one source of truth; a first version had `video.c` count frames
+for codecs without an index hook, which would go wrong as soon as a codec
+loops on its own). MPEG-1: the index is tagged as each picture enters
+pl_mpeg's output queue, so it travels with pictures decoded ahead. h264:
+counted inside `h264.c`. `fmv.c` updated; the videoplayer example builds
+and links (its media download is blocked here). Player: takes the frame from
 `video_next_frame` and passes it to `player_present`; the frame log
 records `frame.index`.
 
@@ -77,7 +80,9 @@ records `frame.index`.
 - Hardware path `skips=3, held 4+:9`; fake SD `skips=2, held 4+:9`,
   `trace=e20e58ad`, both the same as the RAM-source runs (the hardware
   path's skips=2/3 is the usual noise).
-- h264's counted index is untested at runtime (no h264 media here).
+- **Nelson to check (likely in Montreal):** the videoplayer example
+  (h264, through `fmv.c`: playback, pause, seek, loop). Neither runs here;
+  both compile and link.
 
 **Faster test runs.** ares paces itself to its audio output; emulated time
 doesn't depend on it. `scripts/ares-test.sh` now runs unpaced
