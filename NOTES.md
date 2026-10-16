@@ -42,6 +42,31 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (afternoon): ares at 50 Hz, like Alex's console
+
+Branch `pal-test`. Alex's N64 is PAL; every ares run so far was 60 Hz.
+`ARES_REGION=PAL` makes `scripts/ares-test.sh` pass ares
+`--setting Boot/Prefer=PAL`: our ROMs are region free (header byte 0x3E is
+0), so ares's preference picks the console. (A `P` region byte alone
+didn't do it here; I didn't dig into why.) `main.c` now prints a `TV:`
+line, so every log says which console it ran on.
+
+Results, both ROMs (ROM and fake SD), 10 loops:
+
+| console | TV line | held 1 | held 2 | held 3 | 4+ |
+|---|---|---|---|---|---|
+| default | NTSC, 59.826 Hz | 0 | 1001 / 1002 | 648 / 647 | 0 |
+| PAL | PAL, 49.920 Hz | 6 | 1643 | 0 | 0 |
+
+Same `skips=0`, same fake SD trace. At 50 Hz our 25 fps clip is 2 vblanks a
+frame, except 6 frames held 1: PAL's real refresh is 49.920 Hz, so 2
+vblanks are 40.06 ms against a 40 ms frame, and the sync drops a vblank
+every ~312 frames (events 313, 628, 943, 1259, 1574, plus the first frame).
+Options in DESIGN "Still open" 3 (encode at the console's real rate, or
+scale the audio rate at playback). Nelson's plan stands: an encode per
+region (25 fps PAL, 30 fps NTSC), so NTSC at 30 fps is the budget to
+design against.
+
 ## 2026-10-16 (midday): streams, step 3 part 1 (cache + loader, tested)
 
 Branch `streams`. `src/hi_stream.c` (`include/hi_stream.h`): a file on the

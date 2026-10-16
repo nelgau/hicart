@@ -10,6 +10,9 @@
 #   ARES_LOG      where to keep ares's output (default: build/ares-<rom>.log)
 #   ARES_EXPANSION_PAK  1 to emulate the 8 MB Expansion Pak (default: 0, a
 #                 stock 4 MB console, which is what the player must fit in)
+#   ARES_REGION   PAL to boot the ROM as a PAL console (50 Hz), like Alex's
+#                 (default: ares's preference, NTSC). Our ROMs are region
+#                 free, so ares's boot preference picks the console.
 #   ARES_REALTIME 1 to keep ares paced to real time by its audio output
 #                 (default: 0, run as fast as the host allows; results are
 #                 identical, since the ROM only sees emulated time)
@@ -70,9 +73,14 @@ blocking=false
 if [ "${ARES_REALTIME:-0}" = 1 ]; then
     blocking=true
 fi
+region=()
+if [ -n "${ARES_REGION:-}" ]; then
+    region=(--setting "Boot/Prefer=$ARES_REGION")
+fi
 
 "$ARES" --system "Nintendo 64" --no-file-prompt --setting Input/Defocus=Allow \
     --setting Nintendo64/ExpansionPak=$pak --setting Audio/Blocking=$blocking \
+    ${region[@]+"${region[@]}"} \
     "$ROM" > "$LOG" 2>&1 &
 ARES_PID=$!
 

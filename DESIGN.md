@@ -402,17 +402,29 @@ the two tracks having the same length). Instead:
      updated on load, read and eviction).
    - Decide with the frame budget (3) in hand. To compare on numbers, the
      timing code goes into the stream-test ROM as a `POLL` line.
-3. **The frame budget: design for 30 fps, on a 50 Hz console** (Nelson,
-   2026-10-16). Our clip is 25 fps; some Vines will be 30 fps, so engineer
-   against the hardest clip: get a 30 fps Vine into the media set, then
-   measure where a frame's time goes (decode, blit, audio, loader, waiting)
-   before choosing (2) or neighbor pre-decode. On average a 30 fps frame
-   has 33.3 ms on either region. But Alex's N64 is **PAL, 50 Hz**, and every
-   ares run so far has been 60 Hz. At 50 Hz, 25 fps is exactly 2 vblanks a
-   frame (40 ms), while 30 fps can't divide evenly: frames alternate 2, 2, 1
-   vblanks, so some are on screen for only 20 ms (the decode-ahead queue
-   absorbs that for decoding, but the cadence is visible). So: run the
-   tests at 50 Hz too, and restate "no frame held 4+ vblanks" per region.
+3. **The frame budget, per region** (Nelson, 2026-10-16). The cart must play
+   smoothly on both: Alex's N64 is **PAL** (50 Hz). The plan, from a few
+   weeks ago: **an encode per region**, chosen at boot by `get_tv_type()`:
+   25 fps for PAL, 30 fps for NTSC, so every frame is 2 vblanks on either
+   console. Retiming happens at encode time (30 → 25 drops frames or
+   interpolates; 25 → 30 duplicates), not at playback. That makes the
+   tightest budget **NTSC at 30 fps, 33.3 ms a frame**: engineer against
+   it, with the hardest clip we have (a busy 30 fps Vine, coming), measuring
+   where a frame's time goes (decode, blit, audio, loader, waiting) before
+   choosing (2) or neighbor pre-decode. With per-region encodes the target
+   can be stricter than "no frame held 4+": every frame held exactly 2.
+   - **ares at 50 Hz:** `ARES_REGION=PAL scripts/ares-test.sh ...` (our ROMs
+     are region free; ares's boot preference picks the console). The log's
+     `TV:` line says which.
+   - **The consoles aren't exactly 50 / 60 Hz:** libdragon reports 49.920
+     and 59.826 Hz. So a 25 fps clip on PAL runs 0.064 ms a frame long, and
+     the sync drops a vblank every ~312 frames (~12.5 s): measured, 6 frames
+     held 1 vblank over 10 loops, at events 313, 628, 943, 1259, 1574 (and
+     the first frame). A 30 fps clip on NTSC would drop one about every
+     ~180 frames. To have none: encode at the console's real rate (24.96
+     and 29.913 fps, the audio resampled to match, a 0.16% / 0.29% change),
+     or at playback, run the audio a hair slow (`mixer_ch_set_freq` scaled
+     by refresh / (2 × fps)) so the audio clock is the display's. Open.
 
 ## Parked ideas
 

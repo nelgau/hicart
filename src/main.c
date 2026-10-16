@@ -79,6 +79,10 @@ int main(void)
 
     display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
     mem_probe("display");
+    // Which console this is, so every log says (Alex's is PAL).
+    tv_type_t tv = get_tv_type();
+    debugf("TV: %s, %.3f Hz\n", tv == TV_PAL ? "PAL" : tv == TV_MPAL ? "MPAL" : "NTSC",
+        vi_get_refresh_rate());
 
     frame_log_init();
 
