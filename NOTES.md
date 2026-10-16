@@ -56,6 +56,19 @@ Same frame log (`skips=0, held 4+:0`), same trace, every picture identical,
 also with 64-byte blocking reads at open plus the 0 / 2 KB `try_read`; an
 LD_SAR=4:3 copy of the clip reads as aspect 1.3333.
 
+After lunch, reviewing it with Nelson: the "is the whole header here?"
+check moved into pl_mpeg (`plm_video_header_in_buffer`, fork 6d65418),
+sharing its 136-byte constant with `plm_video_decode_sequence_header`, so
+the bitstream knowledge stays in the bitstream library (Nelson). Why not
+just retry `plm_video_has_header` on partial data: it looks for LD_SAR only
+once, and a failed scan moves the read position. How long open blocks is
+the reader's choice (`read` may return as little as one byte), so on a
+flip that's the stream reader's call, in hi-player, not the fork's.
+Rechecked: frame log and trace unchanged, and the same per-picture hash
+(`bb5aa614` over 1,651 pictures, a new hash patch, so not comparable to
+the earlier `ea5993a9`) on main's libdragon, on this branch, with the
+stingy reader, and with the LD_SAR copy (aspect 1.3333).
+
 ## 2026-10-16 (late morning): the invisible loop
 
 Fork branch `video-loop` (nelgau/libdragon 67f2a75, three commits: frame
