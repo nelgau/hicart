@@ -339,6 +339,16 @@ justified with the frame log and traces.
   reporting the end, so the decoder never restarts. Kills the loop stall if
   pl_mpeg accepts a repeated sequence header mid-stream. Experiment, don't
   assume. Interacts with the last-picture bug below.
+- **Drop `reader_blocking` (MPEG-1 reader mode):** open fills the buffer
+  itself with blocking reads until the whole sequence header is in it (start
+  code `00 00 01 B3` plus at most 136 bytes), decodes the header with no load
+  callback installed (so pl_mpeg can't ask for more), and only then installs
+  the try_read callback. The callback then has one mode and `read` appears in
+  exactly one visible loop. Open still waits only for the header. The LD_SAR
+  tag comes before the header, so it's in the buffer too; calling
+  `has_header` on a partial buffer instead would lose it (its one-time scan
+  would see too little). Costs `mpeg1.c` a little MPEG-1 knowledge. Nelson:
+  "okay for now", 2026-10-15.
 - **Last picture of a stream decodes wrong** (found 2026-10-15, see NOTES):
   the bottom one or two macroblock rows aren't decoded (Nelson has seen the
   stripe), and the final P is never shown because the stream ends with a B.
