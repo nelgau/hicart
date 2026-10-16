@@ -42,6 +42,20 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (late morning): reader_blocking gone
+
+Fork branch `open-fill`. The parked idea, done (Nelson: the repeated
+"blocking or not" choice in the load callback felt wrong once looping
+lived there too). Open reads with the blocking read until the whole
+sequence header (start code + at most 136 bytes) is in the buffer, decodes
+it with no load callback installed, and only then installs the callback,
+which only ever uses `try_read`. LD_SAR comes before the header, so it's
+read too.
+
+Same frame log (`skips=0, held 4+:0`), same trace, every picture identical,
+also with 64-byte blocking reads at open plus the 0 / 2 KB `try_read`; an
+LD_SAR=4:3 copy of the clip reads as aspect 1.3333.
+
 ## 2026-10-16 (late morning): the invisible loop
 
 Fork branch `video-loop` (nelgau/libdragon 67f2a75, three commits: frame
