@@ -20,8 +20,8 @@
 // A contiguous run of the file on the card.
 typedef struct {
     uint32_t offset;            // file offset of its first byte (cluster aligned)
-    uint32_t sector;            // card sector holding that byte
-    uint32_t sectors;
+    uint32_t start;             // card sector holding that byte
+    uint32_t count;             // sectors in the run
 } extent_t;
 
 #define SLOT_EMPTY              (-1)
@@ -54,16 +54,16 @@ static uint8_t *pool;           // HI_STREAM_MAX * HI_STREAM_MAX_UNITS units, al
 // --------------------------------------------------------------------------
 // Opening: where the file is on the card
 
-static void add_extent(hi_stream_t *s, uint32_t offset, uint32_t sector, uint32_t sectors) {
+static void add_extent(hi_stream_t *s, uint32_t offset, uint32_t start, uint32_t count) {
     if (s->num_ext > 0) {
         extent_t *e = &s->ext[s->num_ext - 1];
-        if (e->sector + e->sectors == sector) {
-            e->sectors += sectors;
+        if (e->start + e->count == start) {
+            e->count += count;
             return;
         }
     }
     assertf(s->num_ext < MAX_EXTENTS, "stream: file in more than %d pieces", MAX_EXTENTS);
-    s->ext[s->num_ext++] = (extent_t){ offset, sector, sectors };
+    s->ext[s->num_ext++] = (extent_t){ offset, start, count };
 }
 
 // Walk the file's cluster chain once, through FatFs, and keep it as a list of
@@ -220,7 +220,7 @@ static int load(hi_stream_t *s, uint32_t unit, int n) {
         n = MAX_TRANSFER_UNITS;
     }
     const extent_t *e = extent_of(s, unit * HI_STREAM_UNIT);
-    uint32_t extent_end = e->offset + e->sectors * 512;
+    uint32_t extent_end = e->offset + e->count * 512;
 
     slot_t *dst[MAX_TRANSFER_UNITS];
     int k = 0;
@@ -242,7 +242,7 @@ static int load(hi_stream_t *s, uint32_t unit, int n) {
         return 0;
     }
 
-    uint32_t sector = e->sector + (unit * HI_STREAM_UNIT - e->offset) / 512;
+    uint32_t sector = e->start + (unit * HI_STREAM_UNIT - e->offset) / 512;
     sd_read_t r;
     sd_read_start(&r, sector, sectors);
     bool err = sd_read_wait(&r);

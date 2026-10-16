@@ -363,6 +363,56 @@ the two tracks having the same length). Instead:
 
 1. **Starting numbers:** prefetch transfer size and blocking minimum. Proposal:
    start at 8 sectors each, then sweep with the fake card.
+2. **The stream cache's implementation** (reviewing `streams` with Nelson,
+   2026-10-16). The interface is right (Nelson): open, close, size,
+   `try_read`, `read`, `hi_loader_poll`, stats. How the cache is kept
+   isn't settled, and we'll come back to it, maybe the same day, once more
+   of part 2 is in.
+   - **Today, a set:** any unit in any slot. `find` scans the slots;
+     `first_missing` and `runway_ms` call `find` for every unit of the
+     window; `victim` picks the slot furthest behind. Good for any access
+     pattern: seek away and back, and what was cached is still there.
+   - **Measured** (stream-test ROM in ares, CPU timing approximate; an
+     idle poll = every window cached, nothing to load, the steady state):
+
+     | streams × units | idle poll | poll that loads |
+     |---|---|---|
+     | 1 × 16 | 16 µs | 1.70 ms |
+     | 2 × 16 | 32 µs | 1.77 ms |
+     | 4 × 16 | 65 µs | 1.86 ms |
+     | 4 × 32 | 195 µs | 2.23 ms |
+
+     The cost is streams × window × slots: doubling the units triples it.
+     Most of a loading poll is the synchronous SD wait (the fake card's
+     model of it); async is the lever for that one.
+   - **Nelson:** confirming there's nothing to do should be free, or
+     virtually free; and once `hi_loader_poll` keeps working until a
+     deadline, finding the next job has to be cheap too. He's leaning
+     that way.
+   - **Option: a ring with a watermark.** The cache holds one run
+     `[lo, hi)` going round the circle; a unit's slot is arithmetic; the
+     first missing unit is `hi` and the runway is `hi − pos`; `lo`
+     advances only when a load needs its slot (the same eviction as today
+     for forward readers, no tuning). Loses: after seeking away and back,
+     the old run is gone (reloads; still correct). Our consumers read
+     forward and wrap.
+   - **Option: keep the set, and keep its reductions incrementally**
+     (Nelson: denormalizing is fine when a reduction is expensive to
+     recompute and cheap to update, e.g. a count of units cached ahead,
+     updated on load, read and eviction).
+   - Decide with the frame budget (3) in hand. To compare on numbers, the
+     timing code goes into the stream-test ROM as a `POLL` line.
+3. **The frame budget: design for 30 fps, on a 50 Hz console** (Nelson,
+   2026-10-16). Our clip is 25 fps; some Vines will be 30 fps, so engineer
+   against the hardest clip: get a 30 fps Vine into the media set, then
+   measure where a frame's time goes (decode, blit, audio, loader, waiting)
+   before choosing (2) or neighbor pre-decode. On average a 30 fps frame
+   has 33.3 ms on either region. But Alex's N64 is **PAL, 50 Hz**, and every
+   ares run so far has been 60 Hz. At 50 Hz, 25 fps is exactly 2 vblanks a
+   frame (40 ms), while 30 fps can't divide evenly: frames alternate 2, 2, 1
+   vblanks, so some are on screen for only 20 ms (the decode-ahead queue
+   absorbs that for decoding, but the cadence is visible). So: run the
+   tests at 50 Hz too, and restate "no frame held 4+ vblanks" per region.
 
 ## Parked ideas
 

@@ -86,6 +86,16 @@ then sweep the sizes with the fake card. Open question: the ROM build
 reads media from `rom:/`, not the SD card; streams need a ROM backend there,
 or the hardware build moves to the card.
 
+**Reviewed with Nelson after lunch.** The interface is right; the
+implementation stays open (DESIGN "Still open" 2: set vs a ring with a
+watermark, or the set with incremental reductions). Measured the loader's
+bookkeeping: an idle poll costs 16 µs (1 stream × 16 units) to 195 µs
+(4 × 32), growing as streams × window × slots; Nelson: an idle poll should
+be virtually free. Also from the review: design against 30 fps clips, and
+Alex's N64 is PAL (50 Hz) while ares has run at 60 Hz (DESIGN "Still open"
+3). Extent fields renamed `start` / `count` (were `sector` / `sectors`);
+stream test unchanged.
+
 ## 2026-10-16 (late morning): reader_blocking gone
 
 Fork branch `open-fill`. The parked idea, done (Nelson: the repeated
