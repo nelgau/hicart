@@ -55,9 +55,18 @@ int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 // missing first. Returns the number of bytes copied.
 int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 
-// Do at most one transfer: prefetch for the stream with the least runway.
-// Returns true if it did one. Safe to call any number of times, anywhere.
+// One step of the loader, never waiting: if a transfer is in flight, land
+// it once the card has finished it; otherwise start one, for the stream with
+// the least runway. Returns true if it did either. Safe to call any number of
+// times, anywhere: it's how the loader moves forward.
 bool hi_loader_poll(void);
+
+// Is a transfer in flight?
+bool hi_loader_busy(void);
+
+// Wait for the transfer in flight, if any, and land it. Blocking reads and
+// opening a stream (FatFs reads the card) do this first.
+void hi_loader_finish(void);
 
 typedef struct {
     uint32_t transfers;         // SD reads
@@ -70,11 +79,14 @@ typedef struct {
 
 hi_stream_stats_t hi_stream_stats(hi_stream_t *s);
 
-// The loader's own cost, split by outcome: polls that started a transfer
-// (and waited for it) and polls that found nothing to do (the scan alone).
+// The loader's own cost, split by outcome: polls that did something (started
+// a transfer, or landed one) and polls that found nothing to do (including
+// waiting on the card). dropped: transfers whose stream closed or seeked
+// while they were in flight.
 typedef struct {
     uint32_t loaded, idle;              // polls
     uint64_t loaded_ticks, idle_ticks;  // time in them (TICKS_READ)
+    uint32_t dropped;
 } hi_loader_stats_t;
 
 hi_loader_stats_t hi_loader_stats(void);

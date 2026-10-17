@@ -109,7 +109,7 @@ static int test_file(const char *name) {
                 }
                 first = false;
                 if (n == 0) {
-                    if (!hi_loader_poll()) {
+                    if (!hi_loader_poll() && !hi_loader_busy()) {
                         printf("STREAM FAIL %s: miss at %lu but the loader had nothing to do\n", name, off);
                         fails++;
                     }

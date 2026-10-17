@@ -49,6 +49,7 @@ struct hi_stream_s {
 };
 
 static hi_stream_t streams[HI_STREAM_MAX];
+static hi_loader_stats_t loader_stats;
 static uint8_t *pool;           // HI_STREAM_MAX * HI_STREAM_MAX_UNITS units, allocated once
 
 // --------------------------------------------------------------------------
@@ -99,6 +100,9 @@ static void map_file(hi_stream_t *s, const char *name) {
 }
 
 hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
+    // Opening maps the file through FatFs, which reads the card: nothing
+    // may be in flight.
+    hi_loader_finish();
     if (!pool) {
         pool = memalign(16, HI_STREAM_MAX * HI_STREAM_MAX_UNITS * HI_STREAM_UNIT);
         assertf(pool, "stream: out of memory for the cache");
@@ -125,7 +129,12 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     return s;
 }
 
+static bool in_flight_for(hi_stream_t *s);
+
 void hi_stream_close(hi_stream_t *s) {
+    if (in_flight_for(s)) {
+        hi_loader_finish();
+    }
     s->open = false;
 }
 
@@ -205,11 +214,21 @@ static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
     }
 }
 
-// Extend the run at hi by up to n units, with one SD read and one DMA:
-// stops early at the end of the file, the end of a contiguous run on the
-// card, the end of the slots (so the DMA is one piece), or when the run is
-// full of units the reader hasn't passed. Returns the number loaded.
-static int load(hi_stream_t *s, int n) {
+// A transfer: k units at the end of a stream's run, one SD read and one DMA.
+typedef struct {
+    hi_stream_t *s;
+    uint32_t seq;               // the run's hi when it was planned: its first unit
+    uint32_t first;             // the first unit's place in the file
+    int k;
+    uint32_t sector, sectors;
+} transfer_t;
+
+// Plan extending the run at hi by up to n units, claiming the room (dropping
+// units behind the reader): stops early at the end of the file, the end of a
+// contiguous run on the card, the end of the slots (so the DMA is one
+// piece), or when the run is full of units the reader hasn't passed. Returns
+// the number of units (0: nothing to load).
+static int plan(hi_stream_t *s, int n, transfer_t *t) {
     if (n > MAX_TRANSFER_UNITS) {
         n = MAX_TRANSFER_UNITS;
     }
@@ -240,19 +259,37 @@ static int load(hi_stream_t *s, int n) {
     if (k == 0) {
         return 0;
     }
-
-    uint32_t sector = e->start + (first * HI_STREAM_UNIT - e->offset) / 512;
-    sd_read_t rd;
-    sd_read_start(&rd, sector, sectors);
-    bool err = sd_read_wait(&rd);
-    assertf(!err, "stream: SD read of %lu sectors at %lu failed", sectors, sector);
-    sd_read_dma(&rd, slot_data(s, s->hi), 0, sectors);
-    s->hi += k;
-
-    s->stats.transfers++;
-    s->stats.sectors += sectors;
-    trace_add(s, first, k);
+    *t = (transfer_t){
+        .s = s, .seq = s->hi, .first = first, .k = k,
+        .sector = e->start + (first * HI_STREAM_UNIT - e->offset) / 512,
+        .sectors = sectors,
+    };
     return k;
+}
+
+// The card's data is in the SD buffer: DMA it into the run and extend it.
+static void land(const transfer_t *t, sd_read_t *rd) {
+    hi_stream_t *s = t->s;
+    sd_read_dma(rd, slot_data(s, t->seq), 0, t->sectors);
+    s->hi += t->k;
+    s->stats.transfers++;
+    s->stats.sectors += t->sectors;
+    trace_add(s, t->first, t->k);
+}
+
+// Load synchronously: plan, read, wait, land. For blocking reads, with no
+// transfer in flight (see hi_loader_finish). Returns the units loaded.
+static int load(hi_stream_t *s, int n) {
+    transfer_t t;
+    if (!plan(s, n, &t)) {
+        return 0;
+    }
+    sd_read_t rd;
+    sd_read_start(&rd, t.sector, t.sectors);
+    bool err = sd_read_wait(&rd);
+    assertf(!err, "stream: SD read of %lu sectors at %lu failed", t.sectors, t.sector);
+    land(&t, &rd);
+    return t.k;
 }
 
 // Milliseconds of playback cached ahead of the read position.
@@ -316,10 +353,16 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
         if (done == len) {
             break;
         }
-        // Missing: the unit at offset + done, which is hi (the run continues
-        // up to it, or starts over at the reader). Load from there, at least
-        // the minimum, and enough for the rest of the request if it fits in
-        // one transfer.
+        // Missing. A transfer in flight might be bringing it: land that
+        // first (the card does one read at a time anyway).
+        if (hi_loader_busy()) {
+            hi_loader_finish();
+            continue;
+        }
+        // Still missing: the unit at offset + done, which is hi (the run
+        // continues up to it, or starts over at the reader). Load from
+        // there, at least the minimum, and enough for the rest of the
+        // request if it fits in one transfer.
         reader_seq(s);
         uint32_t last = (offset + len - 1) / HI_STREAM_UNIT;
         int want = last - (offset + done) / HI_STREAM_UNIT + 1;
@@ -334,13 +377,57 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
 // --------------------------------------------------------------------------
 // The loader
 
-static hi_loader_stats_t loader_stats;
-
 hi_loader_stats_t hi_loader_stats(void) {
     return loader_stats;
 }
 
+// One transfer in flight at most: the card does one read at a time, and its
+// buffer holds only the latest read.
+static struct {
+    bool busy;
+    transfer_t t;
+    sd_read_t rd;
+} flight;
+
+bool hi_loader_busy(void) {
+    return flight.busy;
+}
+
+static bool in_flight_for(hi_stream_t *s) {
+    return flight.busy && flight.t.s == s;
+}
+
+// The read in flight has finished: land it, unless its stream was closed or
+// its run started over (a seek) in the meantime; then the data is dropped.
+static void flight_land(void) {
+    bool err = sd_read_wait(&flight.rd);
+    assertf(!err, "stream: SD read of %lu sectors at %lu failed", flight.t.sectors, flight.t.sector);
+    hi_stream_t *s = flight.t.s;
+    if (s->open && s->hi == flight.t.seq) {
+        land(&flight.t, &flight.rd);
+    } else {
+        loader_stats.dropped++;
+    }
+    flight.busy = false;
+}
+
+void hi_loader_finish(void) {
+    if (flight.busy) {
+        flight_land();
+    }
+}
+
 static bool loader_poll(void) {
+    // A transfer in flight: land it once the card is done; until then,
+    // there's nothing to do.
+    if (flight.busy) {
+        if (!sd_read_ready(&flight.rd)) {
+            return false;
+        }
+        flight_land();
+        return true;
+    }
+
     hi_stream_t *best = NULL;
     uint32_t best_runway = 0;
     for (int i = 0; i < HI_STREAM_MAX; i++) {
@@ -357,7 +444,13 @@ static bool loader_poll(void) {
     if (!best) {
         return false;
     }
-    return load(best, PREFETCH_UNITS) > 0;
+    // Start the read and return: a later poll lands it.
+    if (!plan(best, PREFETCH_UNITS, &flight.t)) {
+        return false;
+    }
+    sd_read_start(&flight.rd, flight.t.sector, flight.t.sectors);
+    flight.busy = true;
+    return true;
 }
 
 bool hi_loader_poll(void) {

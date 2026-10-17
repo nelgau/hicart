@@ -42,6 +42,54 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (night): the loader stops waiting for the card
+
+Branch `async-loader`, built while Nelson rested on the couch; for review.
+DESIGN "Still open" 7 is the design; this is its first piece.
+
+**1. The framebuffer wait no longer blocks.** It spins, pumping the mixer
+when neither decode-ahead nor the loader has work (Nelson: async
+completions and the mixer need attention at any time). A poll that finds
+nothing is now charged to the phase it came from
+(`frame_budget_relabel`), so "idle" still means free time. Frame logs and
+stream traces unchanged; idle 15.9 and 10.5 ms a frame as before. (While
+spinning, the loader's count of idle polls measures the spin, not a cost.)
+
+**2. The card read is asynchronous.** One transfer in flight at most (the
+card does one read at a time; its buffer holds only the latest). A poll
+either starts one (planning it at `hi` and claiming room, then
+`sd_read_start`) or, once `sd_read_ready`, lands it (the DMA, still
+synchronous, then `hi` moves). A blocking read that misses lands what's in
+flight first; opening a stream does too (FatFs reads the card); a transfer
+whose stream closed or seeked meanwhile is dropped when it lands
+(`hi_loader_stats.dropped`).
+
+| | sync | async read |
+|---|---|---|
+| load, 2013 (ms/frame) | 1.69 | 0.88 |
+| load, 2016-05-01 | 1.58 | 0.83 |
+| idle p5, 2016-05-01 | 0.00 | 0.68 |
+| a poll that worked | ~1,590 µs | ~420 µs (start ~20, land ~820: the DMA) |
+
+Same units loaded in the same order (every stream trace identical), same
+frame logs, 0 dropped; video `try_misses` go up (3 -> 161, 65 -> 483) since
+data lands a poll later, always covered. Stream test passes byte for byte;
+its "start cached at rewind" went from 2/2 to 0/2: the test reads flat out
+with one poll per read, and a transfer now takes two polls, so it outruns
+the prefetch.
+
+**Next: async DMA** (step B): start it, keep the ticket, land when
+`dma_finished`; that's most of the remaining ~0.85 ms. Needs an async
+variant of `sd_read_dma` in both backends.
+
+**Build fix: `-MP`.** Removing `ram_file.h` left `.d` files that still
+listed it, so `make` refused to build those objects ("No rule to make
+target"), and my build check (grepping for "error") missed make's `***`
+line: the stream-test runs after `ram_file` was removed may have used a
+stale ROM (the stream code didn't change in that branch). `CFLAGS += -MP`
+gives every header an empty rule, so this can't happen again; on a machine
+that built before, one `make clean` clears the old `.d` files.
+
 ## 2026-10-16 (evening): bigger transfers? Not while synchronous
 
 With the watermark in, `PREFETCH_UNITS` swept (no code change kept), 10

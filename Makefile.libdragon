@@ -18,6 +18,11 @@ OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(BUILD_DIR)/%.o,$(filter-out $(FAKE_ONLY_SR
 
 N64_C_AND_CXX_FLAGS += -I$(INCLUDE_DIR)
 
+# n64.mk writes dependency files with -MMD; -MP adds an empty rule for each
+# header, so removing a header doesn't break the next build ("No rule to
+# make target") while old .d files still mention it.
+CFLAGS += -MP
+
 # filesystem/ is the ROM's own assets (title screens and the like), packed
 # into every ROM. The Vines are not in it: they live on the SD card (sdcard/,
 # encoded by `make media`, see scripts/encode-media.sh), and every build reads
