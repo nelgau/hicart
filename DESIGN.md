@@ -466,22 +466,43 @@ shared picture pool would free ~300 KB if memory gets tight; held in
 reserve.) "Ready" is pre-roll in the tape sense: rolled up to speed
 before it's needed.
 
-**A Vine** stores one fact, **playing**; everything else is asked.
+**A Vine** produces pictures and sound, and consumes time (Nelson). It
+stores one fact, **playing**; everything else is asked.
 
     vine_open(slot, clip)    streams, decoder and audio onto the clip; not playing, at the start
     vine_close(v)            the slot is free again
     vine_work(v)             one bounded step: decode a little ahead, if there's room; did anything?
     vine_ready(v)            K pictures waiting, and the audio's beginning cached
-    vine_start(v, speaker)   play my audio on the speaker, looping; my clock reads what it has heard
-    vine_stop(v)             give the speaker back; back to my start, kept ready
+    vine_sound(v)            my audio, for the loop to play on the speaker (looping)
+    vine_start(v)            I'm playing: start my clock fresh
+    vine_stop(v)             I'm not: back to my start, kept ready
     vine_head(v)             the picture due now (playing), or my frozen one (not)
-    vine_advance(v)          once per frame, when playing: by my clock, let go of what's past
+    vine_advance(v, heard, appears_at)
+                             once per frame, when playing: show the newest picture
+                             whose time has come, by the timing handed in
 
-Not in a Vine: drawing, the mixer channel, the card, neighbors.
+Not in a Vine: drawing, the speaker (the mixer channel), the card,
+neighbors.
 
 **The speaker** is the patch bay: which deck's sound reaches the
-speakers. `vine_start` patches a deck in; its counter then reads how much
-of its sound has come out (the heard clock).
+speakers, and how much of it has come out (the heard clock). The loop owns
+it: it plays the playing Vine's sound on it, and each frame it hands the
+Vine two numbers, what's heard now (from the speaker) and when the next
+picture will appear (from the renderer). So the Vine holds neither, and
+can be tested with made-up timings.
+
+**The rule `vine_advance` applies** (Nelson: are there really three
+states?): at each moment a new picture could go on screen, show the newest
+picture whose time has come, its time measured at the moment it will
+appear, plus one offset dial (known at runtime; set until the clapperboard
+clip says it's right). Holding (nothing newer is due: the current picture
+repeats) and skipping (several came due: only the newest is shown, the
+older are let go) are what the rule does, not states. Any frame rate on
+any refresh comes out of it: 24 fps on 60 Hz gives 3,2,3,2; 30 on 50
+gives 2,2,1; 25 on 50 gives 2. It replaces libdragon's `video_sync`
+(moving averages, recovery, keyframe seeks), which assumes time and index
+only go up; we never decode slower than real time, so letting go of
+what's past is enough to catch up.
 
 **One frame of the loop:**
 
@@ -493,15 +514,16 @@ of its sound has come out (the heard clock).
         pump(); vine_work(most useful Vine);
     }
     draw(heads of the visible Vines); show();      // the renderer
-    vine_advance(playing);
+    vine_advance(playing, speaker_heard(), renderer_appears_at());
 
 Serving work in priority order batches it by decoder, which is also the
 cheap way to take turns (NOTES, "two decoders side by side": about 1%
 grouped against 3% every slice).
 
-**A flip:** `vine_stop(current)`; when the new Vine is ready (normally
-already), `vine_start(new, speaker)`. The carousel decides which clip
-goes in which slot.
+**A flip:** stop the speaker and `vine_stop(current)`; when the new Vine is
+ready (normally already), play `vine_sound(new)` on the speaker and
+`vine_start(new)`, together. The carousel decides which clip goes in which
+slot.
 
 **A picture has two holders** (Nelson: "the Vine borrows it from the
 decoder, and the RDP borrows it from the Vine"). The Vine holds it until
@@ -516,8 +538,13 @@ pictures.)
 
 **Still open, each inside one operation:**
 1. *The seam*, in `vine_advance`: comparing the head with the set point
-   across the wrap (the video's length is known from the first pass; or a
-   way that needs only "same pass or the next").
+   across the wrap. Candidate (talked through, not yet built): two bits,
+   which pass the sound is in (flips when the heard position goes down)
+   and which pass the head is in (flips when its index goes down); never
+   more than one pass apart. Same pass: compare indices. Head in the next
+   pass, sound not: hold. Sound in the next pass, head not: let go. Needs
+   the audio's loop length (in the wav64 header, known at open), never the
+   video's.
 2. *`vine_open` onto a new clip without reallocating the decoder* (fork:
    can a decoder be pointed at a new reader and keep its buffers?).
 3. *K*, the depth that counts as ready: measured, likely 2 or 3.
