@@ -140,7 +140,7 @@ stream structs are small: 1 KB of heap went to the two new ones).
   interleave, timing, as seen all day.
 - PAL: identical, card trace included (e59cb29e, 5db41d5b).
 - With every picture hashed (the slow build): pictures 941/1d600477 and
-  held counts (0:5:932:3:2) identical; the video stream ends 1-4
+  held counts (0:5:932:2:0) identical; the video stream ends 1-4
   transfers short of main's (776 against 777-780 across runs) and the
   frame events differ. Logged transfer by transfer (a TEMP patch in both
   builds): the branch's 776 are exactly main's first 776, same units, same
