@@ -355,7 +355,13 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
     return done;
 }
 
-bool hi_loader_poll(void) {
+static hi_loader_stats_t loader_stats;
+
+hi_loader_stats_t hi_loader_stats(void) {
+    return loader_stats;
+}
+
+static bool loader_poll(void) {
     hi_stream_t *best = NULL;
     uint32_t best_runway = 0;
     for (int i = 0; i < HI_STREAM_MAX; i++) {
@@ -373,4 +379,18 @@ bool hi_loader_poll(void) {
         return false;
     }
     return load(best, first_missing(best), PREFETCH_UNITS) > 0;
+}
+
+bool hi_loader_poll(void) {
+    uint32_t t0 = TICKS_READ();
+    bool loaded = loader_poll();
+    uint32_t dt = TICKS_READ() - t0;
+    if (loaded) {
+        loader_stats.loaded++;
+        loader_stats.loaded_ticks += dt;
+    } else {
+        loader_stats.idle++;
+        loader_stats.idle_ticks += dt;
+    }
+    return loaded;
 }

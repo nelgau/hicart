@@ -16,6 +16,7 @@
 #include "sdhi.h"
 #include "frame_log.h"
 #include "frame_budget.h"
+#include "hi_stream.h"
 #include "player.h"
 #include "mem_probe.h"
 
@@ -100,6 +101,12 @@ int main(void)
 
     frame_log_print_summary();
     frame_budget_print_summary();
+    {
+        hi_loader_stats_t ls = hi_loader_stats();
+        printf("loader: %lu polls loaded, %lu us each, %.2f ms total | %lu polls idle, %lu us each, %.2f ms total\n",
+            ls.loaded, ls.loaded ? (unsigned long)TICKS_TO_US(ls.loaded_ticks / ls.loaded) : 0UL, TICKS_TO_US(ls.loaded_ticks) / 1000.0,
+            ls.idle, ls.idle ? (unsigned long)TICKS_TO_US(ls.idle_ticks / ls.idle) : 0UL, TICKS_TO_US(ls.idle_ticks) / 1000.0);
+    }
     mem_probe_print();
 
 #ifdef HI_FAKE_SD

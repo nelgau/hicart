@@ -66,4 +66,13 @@ typedef struct {
 
 hi_stream_stats_t hi_stream_stats(hi_stream_t *s);
 
+// The loader's own cost, split by outcome: polls that started a transfer
+// (and waited for it) and polls that found nothing to do (the scan alone).
+typedef struct {
+    uint32_t loaded, idle;              // polls
+    uint64_t loaded_ticks, idle_ticks;  // time in them (TICKS_READ)
+} hi_loader_stats_t;
+
+hi_loader_stats_t hi_loader_stats(void);
+
 #endif

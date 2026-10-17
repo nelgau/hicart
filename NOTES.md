@@ -42,6 +42,27 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (evening): what the loader's time is made of
+
+Branch `loader-split`. Step 4 starts by asking where the loader's ~2.4 ms a
+frame goes. The cost model (342 µs + 152.8 µs a sector) predicts ~1.5 ms;
+the rest was unexplained. `hi_loader_poll` now counts and times its polls
+by outcome (`hi_loader_stats`, printed after the run):
+
+| clip | polls that loaded | polls that found nothing |
+|---|---|---|
+| 2013 | 1,723 × 1,721 µs = 1.80 ms/frame | 24,932 × 43 µs = 0.66 ms/frame |
+| 2016-05-01 | 918 × 1,724 µs = 1.68 ms/frame | 13,977 × 43 µs = 0.65 ms/frame |
+
+**About 15 polls a frame find nothing to do, at 43 µs each: 0.65 ms a
+frame, over a quarter of the loader's time.** That's the set's scans
+(`first_missing` and `runway_ms` call `find` for every unit of every
+window), now run on every pass of the wait loop. Nelson's concern about
+idle polls, measured: making "nothing to do" cost ~nothing is worth more
+than bigger transfers could ever win back (at most ~0.3 ms a frame, the
+fixed costs). A loading poll is 1,721 µs against the model's 1,564 for 8
+sectors: ~160 µs of bookkeeping on top of the card.
+
 ## 2026-10-16 (evening): the video streams too; the RAM copy is gone
 
 Branch `video-stream`. Streams part 2, step 3. The player's video reads
