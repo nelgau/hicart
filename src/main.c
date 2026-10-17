@@ -29,6 +29,10 @@
 #include "stream_test.h"
 #endif
 
+#ifdef HI_TWO_DECODERS
+#include "two_decoders.h"
+#endif
+
 // Where the media lives: on the SD card, for every build. The cart build
 // reaches the card through the MCU; the fake-SD emulator build (-DHI_FAKE_SD)
 // through a simulated card (src/sd_fake.c). rom:/ is for the player's own
@@ -86,6 +90,18 @@ int main(void)
     video_register_codec(&mpeg1_codec);
     video_register_codec(&h264_codec);
     mem_probe("subsystems");
+
+#ifdef HI_TWO_DECODERS
+    {
+        // The two-decoders ROM: two video decoders taking turns, checked
+        // against each decoded alone, instead of playing.
+        console_init();
+        hi_two_decoders_test();
+        sd_fake_report();
+        printf("DONE\n");
+        return 0;
+    }
+#endif
 
     display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
     mem_probe("display");

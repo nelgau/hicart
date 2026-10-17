@@ -14,6 +14,7 @@ BITSTREAM = fpga/top.bit
 OUT_Z64 = hicart.z64
 OUT_FAKE_Z64 = hicart-fake.z64
 OUT_STREAM_TEST_Z64 = hicart-stream-test.z64
+OUT_TWO_DEC_Z64 = hicart-two-decoders.z64
 
 .DEFAULT_GOAL := build
 
@@ -52,6 +53,17 @@ build-stream-test:
 .PHONY: ares-test-stream
 ares-test-stream: build-stream-test
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_STREAM_TEST_Z64)
+
+# Two decoders (fake SD): two video decoders taking turns, every picture
+# checked against the clip decoded alone; memory and time per picture.
+# Prints TD lines, then TWO DECODERS PASSED/FAILED.
+.PHONY: build-two-decoders
+build-two-decoders:
+	$(LIBDRAGON_MAKE) two-decoders
+
+.PHONY: ares-test-two-decoders
+ares-test-two-decoders: build-two-decoders
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_TWO_DEC_Z64)
 
 .PHONY: program
 program: build

@@ -94,6 +94,33 @@ $(STREAM_TEST_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
 	@echo "    [CC] $< (stream test)"
 	$(CC) -c $(CFLAGS) -o $@ $<
 
+# Two-decoders ROM: the fake-SD build compiled with -DHI_TWO_DECODERS into
+# build/two-decoders/. Instead of playing, it opens two video decoders and
+# decodes them in turns, checking every picture against the same clip decoded
+# alone (src/two_decoders.c). Its card is sd.img plus qmat.m1v, the hard clip
+# with another quantization matrix (scripts/make-two-decoders-image.sh).
+TWO_DEC_BUILD_DIR = $(BUILD_DIR)/two-decoders
+TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
+
+$(TWO_DEC_IMAGE): $(SD_IMAGE) scripts/make-two-decoders-image.sh
+	scripts/make-two-decoders-image.sh $(SD_IMAGE) $@
+TWO_DEC_OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(TWO_DEC_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
+
+.PHONY: two-decoders
+two-decoders: hicart-two-decoders.z64
+
+hicart-two-decoders.z64: N64_ROM_TITLE="Home Invader 64 2D"
+hicart-two-decoders.z64: N64_TOOLFILES += --align 4096 $(TWO_DEC_IMAGE)
+hicart-two-decoders.z64: $(BUILD_DIR)/hicart.dfs $(TWO_DEC_IMAGE)
+
+$(BUILD_DIR)/hicart-two-decoders.elf: $(TWO_DEC_OBJS)
+
+$(TWO_DEC_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD -DHI_TWO_DECODERS
+$(TWO_DEC_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $< (two decoders)"
+	$(CC) -c $(CFLAGS) -o $@ $<
+
 # The clip the player plays (HI_CLIP in src/main.c): a name in sdcard/,
 # without the extension. Empty means main.c's default, the hardest 30 fps
 # clip (2016-05-01), which the baselines in NOTES.md are for. main.o depends
@@ -109,8 +136,9 @@ $(CLIP_STAMP): FORCE
 	@mkdir -p $(dir $@)
 	@echo '$(HI_CLIP)' | cmp -s - $@ || echo '$(HI_CLIP)' > $@
 
-$(BUILD_DIR)/main.o $(FAKE_BUILD_DIR)/main.o $(STREAM_TEST_BUILD_DIR)/main.o: $(CLIP_STAMP)
+$(BUILD_DIR)/main.o $(FAKE_BUILD_DIR)/main.o $(STREAM_TEST_BUILD_DIR)/main.o $(TWO_DEC_BUILD_DIR)/main.o: $(CLIP_STAMP)
 
 -include $(wildcard $(BUILD_DIR)/*.d)
 -include $(wildcard $(FAKE_BUILD_DIR)/*.d)
 -include $(wildcard $(STREAM_TEST_BUILD_DIR)/*.d)
+-include $(wildcard $(TWO_DEC_BUILD_DIR)/*.d)
