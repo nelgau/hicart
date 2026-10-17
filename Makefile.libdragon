@@ -95,9 +95,9 @@ $(STREAM_TEST_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
 	$(CC) -c $(CFLAGS) -o $@ $<
 
 # The clip the player plays (HI_CLIP in src/main.c): a name in sdcard/,
-# without the extension. Empty means main.c's default, the 2013 clip that the
-# frame-log baselines are for. main.o depends on a stamp holding the name, so
-# picking another clip rebuilds it.
+# without the extension. Empty means main.c's default, the hardest 30 fps
+# clip (2016-05-01), which the baselines in NOTES.md are for. main.o depends
+# on a stamp holding the name, so picking another clip rebuilds it.
 HI_CLIP ?=
 ifneq ($(HI_CLIP),)
 N64_C_AND_CXX_FLAGS += -DHI_CLIP='"$(HI_CLIP)"'

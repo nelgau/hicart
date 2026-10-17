@@ -36,9 +36,11 @@
 
 // The clip to play, by name in sdcard/ (without the extension). The build
 // can pick another: make -f Makefile.libdragon fake HI_CLIP=<name>. The
-// frame-log baselines in NOTES.md are for the default.
+// default is the hardest 30 fps clip, the benchmark: at 30 fps every frame
+// should be held exactly 2 vblanks, so a frame held 3 is a late frame. The
+// baselines in NOTES.md are for the default.
 #ifndef HI_CLIP
-#define HI_CLIP "2013-06-21.huXPjbKqlra"
+#define HI_CLIP "2016-05-01.ixWOBgjwE76"
 #endif
 
 // Maximum target audio frequency.
