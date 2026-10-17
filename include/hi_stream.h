@@ -28,23 +28,34 @@
 // past its end continues from its start, so a decoder that loops finds the
 // start already cached when it rewinds.
 //
-// Memory is allocated once, on first use, for HI_STREAM_MAX streams of up
-// to HI_STREAM_MAX_SLOTS slots each, and reused by every open after that.
+// Streams allocate nothing. A stream's cache memory (its slots) belongs to
+// whoever opens it: the caller allocates it, keeps it while the stream is
+// open, and may reuse it for the next stream it opens. That way memory
+// follows its owner's lifetime (a Vine slot, the player screen), not the
+// streams'.
 
 #define HI_STREAM_UNIT          4096    // bytes per cache unit
-#define HI_STREAM_MAX           4       // streams open at once
-#define HI_STREAM_MAX_SLOTS     32      // slots per stream (128 KB)
+#define HI_STREAM_MAX           6       // streams open at once (three Vines)
+
+// Cache memory for n slots: HI_STREAM_SLOTS_SIZE(n) bytes, aligned to
+// HI_STREAM_SLOTS_ALIGN, e.g. memalign(HI_STREAM_SLOTS_ALIGN,
+// HI_STREAM_SLOTS_SIZE(n)). 16 is the data cache line: the copy into the
+// slots is a DMA, and a line shared with other data could be written back
+// over it (the DMA itself needs 8).
+#define HI_STREAM_SLOTS_ALIGN   16
+#define HI_STREAM_SLOTS_SIZE(n) ((n) * HI_STREAM_UNIT)
 
 typedef struct hi_stream_s hi_stream_t;
 
 typedef struct {
-    int num_slots;          // cache size: how many slots, of a unit each
-                            // (default 16, max HI_STREAM_MAX_SLOTS)
+    uint8_t *slots;         // the cache memory (above); required
+    int num_slots;          // how many slots it holds; required
     uint32_t byte_rate;     // playback rate in bytes/s, for runway (default 64 KB/s)
 } hi_stream_parms_t;
 
 // Open a file on the SD card (a name on the sdhi:/ volume, without the
-// prefix). Asserts if it can't be opened or no stream is free.
+// prefix), cached in parms->slots. Asserts if it can't be opened, no stream
+// is free, or the slots are missing or misaligned.
 hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms);
 void hi_stream_close(hi_stream_t *s);
 

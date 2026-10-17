@@ -12,9 +12,9 @@
 // Each test starts from the same seed (seed_rand), so what one test draws
 // doesn't depend on another: the try_read test's reads, for one, depend on
 // timing (how much the loader has cached when each read comes).
-// Cache size for the reader-goes-back and seek tests (tests 4-6): 16 slots,
-// 64 KB. The seek tests jump to SEEK_TEST_UNIT, outside a run of 16 from
-// the start (and its end).
+// Cache size for every test: 16 slots, 64 KB (the reader-goes-back and seek
+// tests, 4-6, depend on it). The seek tests jump to SEEK_TEST_UNIT, outside
+// a run of 16 from the start (and its end).
 #define BACK_TEST_SLOTS         16
 #define SEEK_TEST_UNIT          18
 
@@ -66,10 +66,16 @@ static int test_file(const char *name) {
     uint8_t *buf = malloc(BACK_TEST_SLOTS * HI_STREAM_UNIT);   // test 4 reads the whole cache
     int fails = 0;
 
+    // The streams' cache memory (hi_stream.h): one stream is open at a time,
+    // and each test's stream uses the same memory.
+    uint8_t *slots = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(BACK_TEST_SLOTS));
+    assertf(slots, "stream test: out of memory for the slots");
+    const hi_stream_parms_t parms = { .slots = slots, .num_slots = BACK_TEST_SLOTS };
+
     // 1. Blocking reads: in order, with odd sizes, twice round the file.
     {
         seed_rand();
-        hi_stream_t *s = hi_stream_open(name, NULL);
+        hi_stream_t *s = hi_stream_open(name, &parms);
         assertf(hi_stream_size(s) == size, "stream test: %s size %lu, FatFs says %lu",
             name, hi_stream_size(s), size);
         for (int pass = 0; pass < 2; pass++) {
@@ -94,7 +100,7 @@ static int test_file(const char *name) {
     // 2. Blocking reads at random offsets (like a codec seeking around).
     {
         seed_rand();
-        hi_stream_t *s = hi_stream_open(name, NULL);
+        hi_stream_t *s = hi_stream_open(name, &parms);
         for (int i = 0; i < 300 && !fails; i++) {
             uint32_t off = next_rand() % size;
             int len = 1 + next_rand() % 6000;
@@ -111,7 +117,7 @@ static int test_file(const char *name) {
     //    read that misses is retried with the same size.
     {
         seed_rand();
-        hi_stream_t *s = hi_stream_open(name, NULL);
+        hi_stream_t *s = hi_stream_open(name, &parms);
         int wrap_hits = 0, wraps = 0;
         for (int pass = 0; pass < 3 && !fails; pass++) {
             uint32_t off = 0;
@@ -153,7 +159,6 @@ static int test_file(const char *name) {
     //    units arrive there's no room without dropping what the reader now
     //    needs, so they must be dropped instead, and the cache keep the start.
     if (size > (BACK_TEST_SLOTS + 1) * HI_STREAM_UNIT) {
-        hi_stream_parms_t parms = { .num_slots = BACK_TEST_SLOTS };
         hi_stream_t *s = hi_stream_open(name, &parms);
         hi_stream_try_read(s, 0, buf, 1);
         while (hi_loader_poll() || hi_loader_busy()) {}
@@ -188,7 +193,6 @@ static int test_file(const char *name) {
     if (size > (SEEK_TEST_UNIT + 1) * HI_STREAM_UNIT) {
         for (int copying = 0; copying <= 1 && !fails; copying++) {
             const char *what = copying ? "seek while copying" : "seek while reading";
-            hi_stream_parms_t parms = { .num_slots = BACK_TEST_SLOTS };
             hi_stream_t *s = hi_stream_open(name, &parms);
             hi_stream_try_read(s, 0, buf, 1);
             while (hi_loader_poll() || hi_loader_busy()) {}
@@ -226,6 +230,7 @@ static int test_file(const char *name) {
         }
     }
 
+    free(slots);
     free(buf);
     free(ref);
     printf("STREAM %s %s (%lu bytes)\n", name, fails ? "FAILED" : "ok", size);

@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <malloc.h>
 #include <libdragon.h>
 #include <video.h>
 
@@ -48,6 +49,7 @@
 typedef struct {
     const char *clip;
     video_t *video;
+    uint8_t *slots;         // its video stream's cache memory (hi_stream.h)
     uint32_t *hashes;       // one per picture: recorded alone, or checked against
     bool record;
     uint32_t total;         // FNV-1a over every picture's Y plane in order (the player's hash)
@@ -64,16 +66,21 @@ static void dec_open(dec_t *d, const char *clip, uint32_t *hashes, bool record) 
                   .total = 2166136261u, .first_bad = -1 };
     char path[96];
     snprintf(path, sizeof(path), "sdhi:/%s.m1v", clip);
+    d->slots = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(TD_VIDEO_SLOTS));
+    assertf(d->slots, "two decoders: out of memory for the slots");
     video_reader_t r = hi_stream_video_reader(path,
-        &(hi_stream_parms_t){ .num_slots = TD_VIDEO_SLOTS, .byte_rate = TD_VIDEO_BYTE_RATE });
+        &(hi_stream_parms_t){ .slots = d->slots, .num_slots = TD_VIDEO_SLOTS,
+                              .byte_rate = TD_VIDEO_BYTE_RATE });
     d->video = video_open_reader(&mpeg1_codec, &r,
         &(video_parms_t){ .buffered_pics = TD_BUFFERED_PICS });
     video_set_loop(d->video, true);
 }
 
 static void dec_close(dec_t *d) {
-    video_close(d->video);
+    video_close(d->video);      // closes its stream
     d->video = NULL;
+    free(d->slots);
+    d->slots = NULL;
 }
 
 // The next picture, waiting for the loader to bring the data if needed.

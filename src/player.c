@@ -1,4 +1,5 @@
 #include <libdragon.h>
+#include <malloc.h>
 
 #include <video.h>
 #include <video_sync.h>
@@ -67,6 +68,8 @@ typedef struct {
     video_sync_t *vsync;
     yuv_blitter_t yuv;
     wav64_t *audio;
+    uint8_t *video_slots;   // the streams' cache memory (hi_stream.h): the
+    uint8_t *audio_slots;   // player's, allocated at open, freed at close
 
     int passes;         // passes started (frame 0 taken)
     int last_index;     // index of the last frame taken (for the loop marker)
@@ -82,12 +85,21 @@ static void audio_filename(char *dst, size_t size, const char *video_fn) {
     strcpy(dst + base_len, ".wav64");
 }
 
+// Cache memory for a stream of n slots (hi_stream.h).
+static uint8_t *slots_alloc(int n) {
+    uint8_t *m = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(n));
+    assertf(m, "player: out of memory for a stream's %d slots", n);
+    return m;
+}
+
 static void player_open(player_t *p, const char *video_fn) {
     *p = (player_t){0};
 
     // Our clips are MPEG-1 (scripts/encode-media.sh), so the codec is fixed.
+    p->video_slots = slots_alloc(PLAYER_VIDEO_SLOTS);
     video_reader_t video_reader = hi_stream_video_reader(video_fn,
-        &(hi_stream_parms_t){ .num_slots = PLAYER_VIDEO_SLOTS, .byte_rate = PLAYER_VIDEO_BYTE_RATE });
+        &(hi_stream_parms_t){ .slots = p->video_slots, .num_slots = PLAYER_VIDEO_SLOTS,
+                              .byte_rate = PLAYER_VIDEO_BYTE_RATE });
     p->video = video_open_reader(&mpeg1_codec, &video_reader,
         &(video_parms_t){ .buffered_pics = PLAYER_BUFFERED_PICS });
     video_set_loop(p->video, true);
@@ -116,8 +128,10 @@ static void player_open(player_t *p, const char *video_fn) {
 
     char audio_fn[256];
     audio_filename(audio_fn, sizeof(audio_fn), video_fn);
+    p->audio_slots = slots_alloc(PLAYER_AUDIO_SLOTS);
     wav64_reader_t audio_reader = hi_stream_wav64_reader(audio_fn,
-        &(hi_stream_parms_t){ .num_slots = PLAYER_AUDIO_SLOTS, .byte_rate = PLAYER_AUDIO_BYTE_RATE });
+        &(hi_stream_parms_t){ .slots = p->audio_slots, .num_slots = PLAYER_AUDIO_SLOTS,
+                              .byte_rate = PLAYER_AUDIO_BYTE_RATE });
     p->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
     av_log_init(PLAYER_AUDIO_CH, info.framerate, p->audio->wave.frequency);
 
@@ -136,6 +150,11 @@ static void player_close(player_t *p) {
 
     video_sync_destroy(p->vsync);
     video_close(p->video);
+
+    // Their streams are closed now (wav64_close and video_close close their
+    // readers), so the cache memory can go.
+    free(p->audio_slots);
+    free(p->video_slots);
 
     display_set_fps_limit(0);
 }

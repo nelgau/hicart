@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include <malloc.h>
 #include <libdragon.h>
 #include <fatfs/ff.h>
 
@@ -14,7 +13,6 @@
 #define MAX_TRANSFER_UNITS      (SD_BUFFER_SECTORS / UNIT_SECTORS)
 #define MAX_EXTENTS             32      // contiguous runs per file
 
-#define DEFAULT_SLOTS           16
 #define DEFAULT_BYTE_RATE       (64 * 1024)
 
 // The file is laid out top-down: where a file is on the card; its cache (the
@@ -37,7 +35,7 @@ struct hi_stream_s {
 
     // The cache (see "The cache" below): the slots, and the run of the file
     // they hold.
-    uint8_t *slots;             // num_slots units, contiguous
+    uint8_t *slots;             // num_slots units, contiguous (the opener's memory)
     uint32_t num_slots;
     struct {
         uint32_t first_unit;    // the file unit it starts at       (U)
@@ -57,7 +55,6 @@ struct hi_stream_s {
 
 static hi_stream_t streams[HI_STREAM_MAX];
 static hi_loader_stats_t loader_stats;
-static uint8_t *pool;           // HI_STREAM_MAX * HI_STREAM_MAX_SLOTS slots, allocated once
 
 // --------------------------------------------------------------------------
 // Where the file is on the card
@@ -536,10 +533,10 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     // Opening maps the file through FatFs, which reads the card: no transfer
     // may be under way.
     hi_loader_finish();
-    if (!pool) {
-        pool = memalign(16, HI_STREAM_MAX * HI_STREAM_MAX_SLOTS * HI_STREAM_UNIT);
-        assertf(pool, "stream: out of memory for the cache");
-    }
+    assertf(parms && parms->slots && parms->num_slots > 0,
+        "stream: %s opened without cache memory", name);
+    assertf(((uintptr_t)parms->slots & (HI_STREAM_SLOTS_ALIGN - 1)) == 0,
+        "stream: cache memory %p isn't %d-byte aligned", parms->slots, HI_STREAM_SLOTS_ALIGN);
 
     int idx = 0;
     while (idx < HI_STREAM_MAX && streams[idx].open) {
@@ -550,13 +547,10 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     hi_stream_t *s = &streams[idx];
     *s = (hi_stream_t){0};
     s->open = true;
-    s->num_slots = parms && parms->num_slots > 0 ? parms->num_slots : DEFAULT_SLOTS;
-    assertf(s->num_slots <= HI_STREAM_MAX_SLOTS, "stream: %lu slots (max %d)",
-        s->num_slots, HI_STREAM_MAX_SLOTS);
-    s->byte_rate = parms && parms->byte_rate > 0 ? parms->byte_rate : DEFAULT_BYTE_RATE;
+    s->slots = parms->slots;
+    s->num_slots = parms->num_slots;
+    s->byte_rate = parms->byte_rate > 0 ? parms->byte_rate : DEFAULT_BYTE_RATE;
     s->stats.trace = 2166136261u;
-
-    s->slots = pool + idx * HI_STREAM_MAX_SLOTS * HI_STREAM_UNIT;
 
     map_file(s, name);
     return s;
