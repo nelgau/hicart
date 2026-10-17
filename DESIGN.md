@@ -470,6 +470,76 @@ the two tracks having the same length). Instead:
      after Montreal) and measure flash-to-click with ffmpeg. The one that
      can't fool itself.
 
+7. **The main loop, for many Vines** (talked through with Nelson,
+   2026-10-16 evening, pacing after dinner). Goal (Nelson): as simple as
+   possible, and not a jumble: "I know what will happen and when and why."
+
+   **Two firm deadlines; everything else hangs off them.** The *vblank* (a
+   decoded picture must be waiting before the vblank it's due at, minus the
+   blit) and the *audio interface* (`mixer_try_play` must refill each AI
+   buffer before the hardware reaches it; a miss is audible). Decoding,
+   loading and the SD card are dependency chains off those two; flip
+   latency and the controller are soft targets; the loop seam is a
+   simultaneity rule.
+
+   **The loop, as sketched** (Nelson's shape; one function, read top to
+   bottom, each line a small bounded helper):
+   1. Update the animation; decide which Vines are **visible** and which
+      one is **playing** (Nelson: "active" means playing; the others are
+      frozen).
+   2. **Must-work:** do what it takes for every visible Vine to have a
+      picture at the head of its queue. Only those Vines, most urgent
+      first.
+   3. **May-work:** until a framebuffer is free (`display_try_get`; no
+      blocking `display_get`, since async completions and the mixer need
+      attention at any time), pump, then do the most useful thing in
+      priority order: the playing Vine's decode-ahead, then neighbors'
+      first pictures.
+   4. Draw the heads of the visible Vines; show (`rdpq_detach_show` queues
+      the switch for when the RDP is done; the VI takes it at the next
+      vblank, so this doesn't block).
+   5. For the playing Vine, pop the head once its time has passed (the sync
+      controller decides). A Vine that isn't playing never pops: its head
+      is its frozen frame, which is what a flip draws. Off screen, it can
+      be dropped.
+
+   **The pump:** `mixer_try_play` (returns at once when the AI wants
+   nothing) and the loader's step. Both cheap when idle; every waiting spot
+   calls it. **The scheduler is the order of the lines**: priorities are
+   code, not data.
+
+   **Video API (fork):** Nelson is suspicious of `video_next_frame`: it
+   merges "see the picture due next" with "consume it", and with a looping
+   decoder a consumed picture is gone. The loop wants **peek** (the head,
+   maybe drawn several times while frozen), **pop** (release it when its
+   time has passed), and something like "decode until there's a head"
+   (must-work), next to `video_poll` (one bounded step, may-work).
+
+   **The loader stays the only owner of SD reads and DMAs**; streams stay
+   passive caches; no stream wakes its consumer (the decoder's next cheap
+   poll finds the data). Async (start a read, return; DMA when ready;
+   commit when done) is an extension of the loader's step, driven by the
+   pump. A seek waits for its stream's transfer in flight; a blocking read
+   lets the transfer in flight finish first. No cart IRQ on v1 (Nelson:
+   for the v2 board); the PI's DMA interrupt exists, but cheap polling is
+   enough at these scales.
+
+   **A Vine is like a process** (Nelson): adding one opens its streams
+   (video, audio) and decoder; dropping one closes them. It's the one
+   abstraction that earns its place.
+
+   **Open: runway for a Vine that isn't playing** (Nelson: it doesn't
+   fit). Runway is time until starvation, and a stream nobody consumes
+   never starves; worse, today's loader ranks a nearly empty neighbor as
+   the most urgent stream of all. Proposal: the Vine gives each stream a
+   **role**, and the loader serves roles in a fixed order: (1) playing
+   streams below a low-water mark, least runway first (deadlines);
+   (2) neighbors short of a **pre-roll target** (their first few pictures
+   and first stretch of audio), nearest neighbor first; (3) playing
+   streams topping up to a full window. A flip swaps roles. The low-water
+   mark should come from the worst-case refill time, not tuning. Not
+   decided.
+
 ## Parked ideas
 
 - **Continuous-feed loop:** the reader wraps around to offset 0 instead of
