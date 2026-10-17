@@ -54,20 +54,27 @@ something, it goes here, so the cleanup pass starts from real friction.
 
 Open:
 
-- **The run follows its reader lazily.** A seek is noticed by the loader
-  (`follow_readers`, when no transfer is under way) or by a blocking read,
-  not when the reader moves, because the run can't start over under a
-  transfer. The eager version (start over at the read; a transfer for the
-  old run is abandoned, and says so with a flag) would read more like what
-  happens, but changes behavior after seeks. Nelson's call.
-- **`hi_stream_parms_t.units` is the number of slots**, a third meaning
-  of "units". Renaming it touches `src/player.c`; left alone while Nelson
-  reviews that.
-- **The SD layer's own counter grows forever** (`sd_read_seq` in
-  `src/sd_card.c`, the same shape as the cache's old sequence numbers).
-  It's only an equality check ("is this handle the latest read?"), so it
-  survives the wrap, but the argument isn't written down. Not touched:
-  Nelson is reviewing the backend.
+- **`sd_card.c`, `sd_cart.c`, `sdhi.c`** (Nelson, 2026-10-17: "that's
+  breaking my brain right now"). Two names a letter apart, and `sdhi`
+  doesn't say it's the glue between FatFs and the card. To talk through
+  another time.
+
+Resolved (2026-10-17 late morning, eager seeks; see that entry):
+
+- The run followed its reader lazily (the loader or a blocking read
+  noticed a seek, later). Now eagerly: every read moves the reader
+  (`move_reader`), and a read outside the run starts it over right there,
+  abandoning a transfer under way for the old run. The reader is always in
+  the run or at its end, and `reader_distance` asserts it (6144673).
+- `hi_stream_parms_t.units` counted slots: now `num_slots`, with
+  `HI_STREAM_MAX_SLOTS` and the player's `PLAYER_*_SLOTS`. "Units" only
+  means pieces of the file (af8c819).
+- `transfer_step` and `hi_loader_finish` as `if`s on the state: now a
+  `switch`, three states as three cases (Nelson's nit, f0c6b0d).
+- The SD layer's own counter that grows forever (`sd_read_seq` in
+  `src/sd_card.c`): kept. It's only an equality check ("is this handle the
+  latest read?"), so it survives the wrap; Nelson: "I don't see that as a
+  problem."
 
 Resolved (2026-10-17 late morning, see that entry):
 
@@ -84,7 +91,9 @@ Resolved (2026-10-17 late morning, see that entry):
 - `choose_transfer` counting and replaying the room rule: one `min` of
   named bounds (639adfb).
 - `neediest_stream` changing streams: it only ranks; the runs follow
-  their readers first, in `follow_readers` (639adfb).
+  their readers first, in `follow_readers` (639adfb). (Since eager seeks
+  the runs always follow their readers, and `follow_readers` is gone:
+  6144673.)
 - After a seek the run starts over at slot 0, not at the slot sequence
   numbers gave it (64bdcdd).
 
@@ -104,6 +113,76 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-17 (late morning): eager seeks
+
+Branch `async-loader`. Nelson asked which he'd choose if behavior didn't
+have to stay the same, lazy or eager; eager, for three reasons: the reader
+is then always in the run or right at its end (no path has to remember to
+call `follow_reader` first, and `room` and `runway_ms` never see a reader
+outside the run, where their subtraction would underflow); the cause and
+the effect sit together (the reader moves, the run follows, in one place);
+and the state tells the truth. "This makes sense to me. Please implement
+eager." Two small things from the same review came first.
+
+**Three states, three cases** (f0c6b0d). `transfer_step` switches on the
+transfer's state; `hi_loader_finish` waits for the part it's in, then the
+next, until none is under way (Nelson's nit).
+
+**`num_slots`** (af8c819). `hi_stream_parms_t.units`,
+`HI_STREAM_MAX_UNITS` and the player's and stream test's `*_UNITS` cache
+sizes counted slots, places in memory; now they're `num_slots`,
+`HI_STREAM_MAX_SLOTS`, `*_SLOTS`. "Units" only means pieces of the file.
+
+Both proved together (base c91f902): stream test identical; 2013 and
+2016-05-01 stream traces, frame events, held counts, card sets and, with
+every picture hashed, pictures identical. Only the card trace (the
+interleaving of audio and video reads) differs, from timing, as before.
+
+**Eager seeks** (6144673). Every read moves the reader (`move_reader`).
+A read outside the run starts it over right there, empty, at the reader.
+`follow_reader`, `follow_readers` and the blocking read's call are gone;
+the ranking is pure; `reader_distance` asserts the invariant. A transfer
+under way for the old run is **abandoned** (a flag on the transfer): if
+the card is still reading, no copy is started; if the copy is running, it
+finishes and the run doesn't grow. The stray copy may land in slot 0,
+where the new run starts. That's safe, and the comment says so where it's
+true: the new run is empty and can't grow until the transfer is over,
+because there's one at a time. Loader stats count abandoned transfers
+apart from dropped ones (the reader went back *inside* the run, the old
+case, unchanged). A blocking read's missing unit is asserted to be the
+run's end.
+
+New stream tests 5 and 6: a seek while the card reads, and while the copy
+runs (the stray copy then lands in slot 0 of the new run). Each checks the
+transfer is abandoned once and not dropped, the stream's transfers don't
+count it, nothing is cached at the seek right after, and the new run then
+fills with the right bytes. The copy test stops between the two parts by
+polling until the poll does something (the card read ends, the copy
+starts), so which part the seek lands in doesn't depend on timing.
+
+Proof (base c91f902): stream tests 1-4, per-stream traces identical
+(tests 5 and 6 add reads, so the card's own trace changes); 5 and 6 pass
+on all three files. Playback has no seeks (the loop is reading on), and
+reads the same: 2013 and 2016-05-01 in NTSC, 2016-05-01 in PAL, stream
+traces, card sets, pictures (bb5aa614/1651, 1d600477/941) identical, 0
+abandoned; card traces differ in interleaving (timing).
+
+With every picture hashed, 2016-05-01 held one more frame 3 vblanks
+(3:1 -> 3:2) and its frame events differ. A print of every frame held 3
+put both at frames 0 and 2 of the first pass: the clip's start (DESIGN
+item 4), which moves with code layout, as this morning.
+
+**Felt wrong, checked: idle polls in the picture-hash builds.** With
+eager seeks, an idle poll there took 9-10 us instead of 1-2 (1.58M polls,
+16.7 s over the 2013 run; the frame budget's idle and load didn't move,
+since an idle poll is charged to idle anyway). In the normal builds it's
+1 us, as before. It's layout: shifting `hi_stream.o` (the held-3 print,
+which patches `frame_log.c`, linked just before it) brings it back to
+2 us; shifting the code after `player.o` by 512 bytes doesn't change it.
+Nothing to fix in the loader; worth knowing that one build's poll cost can
+swing by 10x with where the code lands.
+
 
 ## 2026-10-17 (late morning): the cache, by where its run starts
 

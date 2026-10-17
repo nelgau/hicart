@@ -524,8 +524,9 @@ the two tracks having the same length). Instead:
    passive caches; no stream wakes its consumer (the decoder's next cheap
    poll finds the data). Async (start a read, return; DMA when ready;
    commit when done) is an extension of the loader's step, driven by the
-   pump. A seek waits for its stream's transfer in flight; a blocking read
-   lets the transfer in flight finish first. No cart IRQ on v1 (Nelson:
+   pump. A seek starts its stream's run over at once and abandons a
+   transfer under way for the old run (its units are thrown away when it's
+   done); a blocking read lets the transfer under way finish first. No cart IRQ on v1 (Nelson:
    for the v2 board); the PI's DMA interrupt exists, but cheap polling is
    enough at these scales.
 
