@@ -39,6 +39,13 @@ it, and it survives a long soak.
   takes turns.
 - **This clip:** 578 KB of video (about 88 KB/s, largest picture 10.7 KB) plus
   107 KB of mono 32 kHz VADPCM audio (about 18 KB/s).
+- **Several MPEG-1 decoders can take turns** (NOTES 2026-10-17
+  afternoon, "two decoders side by side"): every picture as decoded alone,
+  at slice granularity. The RSP holds one pair of quantization matrices,
+  so each decoder sends its own again before a slice when they aren't the
+  loaded ones (fork b950692; before it, the decoder opened first used the
+  last-opened one's). Taking turns costs 2.6-3.5% per picture, alternating
+  every slice.
 - **Codecs read in different patterns.** wav64's codecs read forward with
   small local jumps (stereo VADPCM alternates between two nearby spots;
   Opus/ULC use seek tables on a seek). MPEG-1 reads strictly forward. All
@@ -272,8 +279,8 @@ audio-only one (video from ROM) for A.
 ## Memory budget (4 MB, measured)
 
 Measured with `mem_probe` in ares at 4 MB (ares defaults to the 8 MB
-Expansion Pak; `ares-test.sh` now turns it off). The heap is 3,460 KB; the
-rest is code, data and stack.
+Expansion Pak; `ares-test.sh` now turns it off). The heap was 3,460 KB
+then (2026-10-15); the rest is code, data and stack.
 
 | point | heap used | free |
 |---|---|---|
@@ -282,10 +289,20 @@ rest is code, data and stack.
 | clip open (pictures, 128 KB bitstream buffer, audio, blitter) | 1,535 KB | 1,924 KB |
 | peak while playing | 1,560 KB | **1,900 KB** |
 
-Streams for the playing clip plus two neighbor heads need roughly 250 KB,
-so there's plenty of room. If we ever need more: 16-bit framebuffers save
-300 KB, `buffered_pics` 2 instead of 4 saves 150 KB, and the bitstream
-buffer drops from 128 to 32 KB in step 3.
+Remeasured 2026-10-17 (NOTES, "two decoders side by side"): the heap is
+3,384 KB; with the clip open 1,839 KB, peak playing 1,868 KB, **1,516 KB
+free**. One more Vine's video decoder is **547 KB** (7 pictures of 73.5
+KB, 3 references plus 4 ahead, and a 32 KB bitstream buffer); the stream
+pool is a fixed 512 KB (4 streams × 32 slots), allocated at the first
+open. So two more decoders fit and a third doesn't, and the pool's 4
+streams are two Vines in all: neighbors on both sides need a bigger pool
+(sized by the slots streams use: 136 KB per Vine) or fewer pictures ahead
+for a neighbor (2 instead of 4 saves 147 KB).
+
+(Superseded by the paragraph above: on 2026-10-15 we estimated streams
+for the playing clip plus two neighbor heads at roughly 250 KB, "plenty of
+room".) Other ways to make room: 16-bit framebuffers save 300 KB; the
+bitstream buffer is already down from 128 to 32 KB.
 
 **Allocate once.** Closing a clip leaves 773 KB of free memory in holes.
 Opening and closing decoders per flip would fragment the heap over time, so

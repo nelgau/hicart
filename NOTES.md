@@ -114,6 +114,129 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-17 (afternoon): two decoders side by side
+
+Branch `two-decoders` (and the fork's branch of the same name), for
+review. Nelson's question: is it safe to use more than one video decoder,
+taking turns, and what does it cost? The check, before flipping exists,
+that we can decode the pictures we want to draw. Measurement only: the
+player plays as on main (below).
+
+**The instrument:** `make two-decoders` (`make ares-test-two-decoders`),
+src/two_decoders.c. It opens two video decoders with their streams, same
+parameters as the player (4 pictures ahead, a 24-slot stream), and decodes
+them in turns: three rounds of decode-ahead (one slice per `video_poll`,
+A then B), then one picture from each. Every picture's Y plane is hashed
+and compared with the same clip decoded alone, 941 pictures per decoder.
+The hard clip alone reproduces the player's picture baseline (941
+pictures, 1d600477), so it hashes what the player hashes. Its card has one
+extra file, qmat.m1v: the hard clip with its intra quantization matrix
+times 1.5 in every sequence header (scripts/make-two-decoders-image.sh;
+sdcard/ untouched). Its pictures are wrong by design but deterministic.
+
+### 1. Is it correct? Now yes; before the fix, no
+
+**With the fork as it was, the decoder opened first decoded every picture
+with the other decoder's matrices.** In a pair with qmat, the first-opened
+decoder got 941 of 941 pictures wrong, from picture 0, in both orders; the
+last-opened one was fine. Pairs whose clips share matrices (hard + hard,
+hard + 2015-11-23) were all correct, which is why our own media would
+never have shown it: all 11 clips carry the same pair.
+
+Why: the RSP holds one pair of quantization matrices, in the MPEG-1
+overlay's saved state (rsp_mpeg1.S, `INTER_QUANT_MATRIX`,
+`INTRA_QUANT_MATRIX`), and a decoder sends its own only when it decodes
+its sequence header (pl_mpeg.h, `plm_video_decode_sequence_header`), which
+happens once, at open: repeated sequence headers are skipped, and a rewind
+keeps the header. So whoever opened last owns the RSP's matrices for good.
+
+Nothing else on the RSP carries over between decoders: the rest of the
+saved state (IDCT block, pixel block, block addresses) is set for each
+block, and `plm_video_poll` stops between slices, never inside a
+macroblock. Interleaving at slice granularity, the finest the API allows,
+gave identical pictures for every same-matrix pair, and for every pair
+once the matrices were fixed.
+
+**The fix (fork b950692):** pl_mpeg remembers whose matrices the RSP has;
+before decoding a slice, a decoder sends its own again if they aren't the
+loaded ones. One decoder alone never resends. With it, all four pairs
+pass, both orders of qmat included.
+
+### 2. Matrices: what the fix costs
+
+**Negligible.** Alternating every slice, a decoder resent its matrices
+about 1,100 times per 300 pairs of pictures (about 4 per pair: `take`
+decodes several slices in one call, so not every slice switches). The CPU
+spent 21 µs per resend, 0.04 ms per picture, but that's mostly waiting on
+a full RSP command queue, a wait the next command would have had anyway:
+the pair's time per picture was 18.60 ms without the fix and 18.62 ms
+with it, within noise. (Counted with a temporary counter, not committed.)
+
+### 3. Memory: one more Vine's video costs 547 KB
+
+| | heap used | |
+|---|---|---|
+| test start (console, subsystems) | 760 KB | |
+| first decoder open | 1,820 KB | +1,060: the stream pool (512) and the decoder (547) |
+| closed again | 1,273 KB | the pool stays; a 547 KB hole |
+| pair: A open | 1,821 KB | +548: reuses the hole exactly |
+| pair: B open | 2,368 KB | +547 |
+
+**A decoder is 547 KB:** 7 picture buffers of 73.5 KB (224×224 YUV 4:2:0;
+3 references plus `buffered_pics` = 4) and the 32 KB bitstream buffer.
+**The stream pool is 512 KB, fixed:** 4 streams × 32 slots × 4 KB,
+allocated at the first open whatever is open; the player's streams use 24
+(video) and 10 (audio) of their 32.
+
+The player today (normal fake build, 4 MB): heap 3,384 KB; 758 KB with
+the display; 1,839 KB with the clip open; peak **1,868 KB playing, 1,516
+KB free**. So two more decoders fit (1,094 KB, leaving about 420 KB), a
+third doesn't. Each extra Vine also needs its audio (small) and two
+streams, and the pool holds 4: today it's room for **two Vines in all**,
+not three. Ways to make room, if neighbors need it: size the pool by the
+slots streams use (34 per Vine, 136 KB, instead of 256 KB reserved), or
+open a neighbor with fewer pictures ahead (2 instead of 4 saves 147 KB).
+
+### 4. Time: taking turns costs 2.6-3.5% per picture
+
+| | ms per picture (284 per decoder, after 16 warm-up) |
+|---|---|
+| hard clip alone | 18.00 |
+| 2015-11-23 alone | 15.76 |
+| hard + hard, in turns | 18.63 (alone: 18.00, +3.5%) |
+| hard + 2015-11-23, in turns | 17.31 (mean alone: 16.88, +2.6%) |
+
+The matrices are about 0.04 of the 0.4-0.6 ms. Taking turns in groups (3
+slices of A, then 3 of B) cut the extra to 1.0-1.2%, but changing the
+loop's shape also moved the hard clip alone from 18.00 to 18.73 ms, so
+these are small effects, at the size where code layout and loop shape
+matter too (as seen earlier today). My guess for the rest is the CPU caches
+swapping two decoders' state, bitstreams and tables, unverified. Turns by
+the picture rather than the slice should cost less; worth knowing when the
+scheduler decides how fine its turns are.
+
+### 5. Limits hit
+
+- **4 streams** (`HI_STREAM_MAX`, include/hi_stream.h:35): two Vines with
+  video and audio. The test opened two video streams only.
+- **The pool reserves 32 slots per stream** whatever the stream asks
+  (above): 512 KB for what uses 272 KB with two Vines.
+- **The loader** served two video streams without trouble (0 dropped, 0
+  abandoned, no `blocking` reads after the opens), ranking by runway; both
+  streams count as playing, since `playing` isn't built yet.
+- **One-Vine singletons** elsewhere, fine while one Vine plays: the frame
+  log, the A/V log and the frame budget are global, the player has one
+  blitter and one mixer channel.
+
+### The player is unchanged
+
+With the fixed fork installed, the normal and picture-hash builds of the
+player (hard clip, NTSC) match main: pictures 941 / 1d600477; frame events
+29136540; held 0:5:934:0:0; streams wav64 139 / 544a37ca and m1v 780 /
+9c13e482; card set 80c05c4a (its trace's order of audio and video reads
+moves with timing, as before). The picture-hash build's clip-start
+held-3s are the known start (DESIGN item 4).
+
 ## 2026-10-17 (afternoon): the clock, measured and read
 
 Branch `av-findings`, for review. The "still to find out" list from
