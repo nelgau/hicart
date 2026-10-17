@@ -369,8 +369,10 @@ the two tracks having the same length). Instead:
 
 1. **Starting numbers:** prefetch transfer size and blocking minimum. Proposal:
    start at 8 sectors each, then sweep with the fake card.
-2. **The stream cache's implementation** (reviewing `streams` with Nelson,
-   2026-10-16). The interface is right (Nelson): open, close, size,
+2. **The stream cache's implementation: decided, the watermark** (Nelson,
+   2026-10-16 evening: simpler, and measured faster; NOTES "the cache is a
+   watermark"). What follows is how we got there. (Reviewing `streams` with
+   Nelson, 2026-10-16.) The interface is right (Nelson): open, close, size,
    `try_read`, `read`, `hi_loader_poll`, stats. How the cache is kept
    isn't settled, and we'll come back to it, maybe the same day, once more
    of part 2 is in.

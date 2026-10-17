@@ -42,6 +42,38 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (evening): the cache is a watermark
+
+Branch `watermark`. Decided with Nelson: the watermark wins on simplicity,
+and after "what the loader's time is made of", on speed too. A stream's
+cache is now one run of units going round the circle, `[lo, hi)` in
+sequence numbers (unit `q % units`, slot `q % num_slots`): loads extend it
+at `hi`, room comes from dropping `lo` once the reader has passed it, the
+next unit to load is `hi`, the runway is `hi` minus the read position. A
+read outside the run (a seek) starts it over at the reader; a `try_read`
+miss now moves the read position too (the reader is there, so that's where
+the loader should bring data). One transfer is one DMA into contiguous
+slots. `find`, `victim`, `first_missing` and the slot states are gone.
+
+No look-behind: the read position is where the last read began, and
+everything we read reaches back less than that (measured for our audio,
+mono VADPCM: 1,950 of 1,953 reads start behind the previous read's end, by
+at most 445 bytes, inside the read before; the only long jumps back are
+the loop restarts, which the circle covers). If a future reader needs to
+reach further back, it declares how far at open (a property of its codec),
+rather than a knob.
+
+| clip | idle poll | loading poll | load phase, ms/frame |
+|---|---|---|---|
+| 2013 | 43 -> 1 µs | 1,721 -> 1,586 µs | 2.46 -> 1.69 |
+| 2016-05-01 | 43 -> 1 µs | 1,724 -> 1,590 µs | 2.35 -> 1.58 |
+| 2016-02-03 | 43 -> 1 µs | — -> 1,601 µs | 2.13 -> 1.38 |
+
+Same units loaded in the same order (every stream trace matches the set's),
+same frame logs (60 and 50 Hz, the hard clips), the same pictures
+(`bb5aa614`, `1d600477`), and the stream test passes byte for byte. A
+loading poll is now within ~25 µs of the card's cost model.
+
 ## 2026-10-16 (evening): what the loader's time is made of
 
 Branch `loader-split`. Step 4 starts by asking where the loader's ~2.4 ms a

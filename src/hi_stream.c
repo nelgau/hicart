@@ -24,14 +24,6 @@ typedef struct {
     uint32_t count;             // sectors in the run
 } extent_t;
 
-#define SLOT_EMPTY              (-1)
-#define SLOT_CLAIMED            (-2)    // being loaded (inside load())
-
-typedef struct {
-    uint8_t *data;              // HI_STREAM_UNIT bytes, cache-line aligned
-    int32_t unit;               // which unit of the file it holds, or SLOT_*
-} slot_t;
-
 struct hi_stream_s {
     bool open;
     uint32_t size;              // file size in bytes
@@ -39,14 +31,18 @@ struct hi_stream_s {
     extent_t ext[MAX_EXTENTS];
     int num_ext;
 
-    slot_t slots[HI_STREAM_MAX_UNITS];
+    // The cache: one run of units, [lo, hi), counted going round the circle
+    // (sequence numbers only grow; unit q of the run is file unit q % units,
+    // in slot q % num_slots). hi is the first unit not loaded yet.
+    uint8_t *slots;             // num_slots units, contiguous
     int num_slots;
+    uint32_t lo, hi;
 
     uint32_t pos;               // read position: the start of the last read
                                 // (consumers may re-read some of what they
                                 // just read: wav64's VADPCM reads 576 bytes
-                                // and moves on by ~265, so the window starts
-                                // where the last read did)
+                                // and moves on by ~265, so the run keeps
+                                // everything from where the last read began)
     uint32_t byte_rate;
 
     hi_stream_stats_t stats;
@@ -123,10 +119,7 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     s->byte_rate = parms && parms->byte_rate > 0 ? parms->byte_rate : DEFAULT_BYTE_RATE;
     s->stats.trace = 2166136261u;
 
-    uint8_t *mine = pool + idx * HI_STREAM_MAX_UNITS * HI_STREAM_UNIT;
-    for (int i = 0; i < s->num_slots; i++) {
-        s->slots[i] = (slot_t){ mine + i * HI_STREAM_UNIT, SLOT_EMPTY };
-    }
+    s->slots = pool + idx * HI_STREAM_MAX_UNITS * HI_STREAM_UNIT;
 
     map_file(s, name);
     return s;
@@ -145,51 +138,47 @@ hi_stream_stats_t hi_stream_stats(hi_stream_t *s) {
 }
 
 // --------------------------------------------------------------------------
-// The cache
+// The cache: a watermark
+//
+// The cache holds one run of units going round the circle, from lo up to
+// (not including) hi. Loads always extend it at hi; to make room they drop
+// lo, but only behind the read position. So the questions the loader asks
+// all the time are arithmetic: the next unit to load is hi, the runway is
+// hi minus the read position. A read outside the run (a seek) starts the
+// run over at the reader.
 
-static slot_t *find(hi_stream_t *s, uint32_t unit) {
-    for (int i = 0; i < s->num_slots; i++) {
-        if (s->slots[i].unit == (int32_t)unit) {
-            return &s->slots[i];
-        }
-    }
-    return NULL;
-}
-
-// How far unit is ahead of the read position, going around the circle.
-static uint32_t ahead(hi_stream_t *s, uint32_t unit) {
-    uint32_t pos_unit = (s->pos / HI_STREAM_UNIT) % s->units;
-    return (unit + s->units - pos_unit) % s->units;
-}
-
-// The units the cache is trying to hold: from the read position on, as many
-// as there are slots (or the whole file, if it's smaller).
+// How many units the run may hold: the slots, or the whole file if smaller.
 static uint32_t window(hi_stream_t *s) {
     return (uint32_t)s->num_slots < s->units ? (uint32_t)s->num_slots : s->units;
 }
 
-// A slot to load into: an empty one, else the one holding the unit furthest
-// behind the read position, as long as that unit is outside the window.
-// NULL if every slot holds a unit the cache still wants.
-static slot_t *victim(hi_stream_t *s) {
-    slot_t *best = NULL;
-    uint32_t best_ahead = 0;
-    for (int i = 0; i < s->num_slots; i++) {
-        slot_t *sl = &s->slots[i];
-        if (sl->unit == SLOT_EMPTY) {
-            return sl;
-        }
-        if (sl->unit == SLOT_CLAIMED) {
-            continue;
-        }
-        uint32_t a = ahead(s, sl->unit);
-        if (a >= window(s) && (!best || a < best_ahead)) {
-            // Outside the window, the smallest "ahead" is furthest behind.
-            best = sl;
-            best_ahead = a;
-        }
+// The sequence number, at or after lo, of the file's unit u.
+static uint32_t seq_of(hi_stream_t *s, uint32_t u) {
+    return s->lo + (u + s->units - s->lo % s->units) % s->units;
+}
+
+static uint8_t *slot_data(hi_stream_t *s, uint32_t q) {
+    return s->slots + (q % s->num_slots) * HI_STREAM_UNIT;
+}
+
+// The read position's sequence number. If the reader is outside the run
+// (neither in it nor right at its end), the run starts over where it is.
+static uint32_t reader_seq(hi_stream_t *s) {
+    uint32_t q = seq_of(s, (s->pos / HI_STREAM_UNIT) % s->units);
+    if (q > s->hi) {
+        s->lo = s->hi = q;
     }
-    return best;
+    return q;
+}
+
+// Does the stream want a unit loaded? Not if the whole file is cached, nor
+// if the run is full of units the reader hasn't passed yet.
+static bool wants(hi_stream_t *s) {
+    uint32_t r = reader_seq(s);
+    if (s->hi - s->lo >= s->units) {
+        return false;
+    }
+    return s->hi - s->lo < window(s) || s->lo < r;
 }
 
 static const extent_t *extent_of(hi_stream_t *s, uint32_t offset) {
@@ -216,109 +205,96 @@ static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
     }
 }
 
-// Load units [unit, unit + n) with one SD read, at most: stops early at the
-// end of the file, the end of a contiguous run on the card, a unit already
-// cached, or when no slot is free. Returns the number of units loaded.
-static int load(hi_stream_t *s, uint32_t unit, int n) {
+// Extend the run at hi by up to n units, with one SD read and one DMA:
+// stops early at the end of the file, the end of a contiguous run on the
+// card, the end of the slots (so the DMA is one piece), or when the run is
+// full of units the reader hasn't passed. Returns the number loaded.
+static int load(hi_stream_t *s, int n) {
     if (n > MAX_TRANSFER_UNITS) {
         n = MAX_TRANSFER_UNITS;
     }
-    const extent_t *e = extent_of(s, unit * HI_STREAM_UNIT);
+    uint32_t r = reader_seq(s);
+    uint32_t first = s->hi % s->units;
+    const extent_t *e = extent_of(s, first * HI_STREAM_UNIT);
     uint32_t extent_end = e->offset + e->count * 512;
+    uint32_t slot0 = s->hi % s->num_slots;
 
-    slot_t *dst[MAX_TRANSFER_UNITS];
     int k = 0;
     uint32_t sectors = 0;
     while (k < n) {
-        uint32_t u = unit + k;
-        if (u >= s->units || u * HI_STREAM_UNIT >= extent_end || find(s, u)) {
+        uint32_t q = s->hi + k;
+        uint32_t u = first + k;
+        if (u >= s->units || u * HI_STREAM_UNIT >= extent_end ||
+            slot0 + k >= (uint32_t)s->num_slots || q - s->lo >= s->units) {
             break;
         }
-        slot_t *sl = victim(s);
-        if (!sl) {
-            break;
+        if (q - s->lo >= window(s)) {
+            if (s->lo >= r) {
+                break;              // full of units the reader still needs
+            }
+            s->lo++;                // drop the unit furthest behind
         }
-        sl->unit = SLOT_CLAIMED;    // not a victim again in this loop
-        dst[k++] = sl;
         sectors += unit_sectors(s, u);
+        k++;
     }
     if (k == 0) {
         return 0;
     }
 
-    uint32_t sector = e->start + (unit * HI_STREAM_UNIT - e->offset) / 512;
-    sd_read_t r;
-    sd_read_start(&r, sector, sectors);
-    bool err = sd_read_wait(&r);
+    uint32_t sector = e->start + (first * HI_STREAM_UNIT - e->offset) / 512;
+    sd_read_t rd;
+    sd_read_start(&rd, sector, sectors);
+    bool err = sd_read_wait(&rd);
     assertf(!err, "stream: SD read of %lu sectors at %lu failed", sectors, sector);
-
-    uint32_t first = 0;
-    for (int i = 0; i < k; i++) {
-        uint32_t ns = unit_sectors(s, unit + i);
-        sd_read_dma(&r, dst[i]->data, first, ns);
-        dst[i]->unit = unit + i;
-        first += ns;
-    }
+    sd_read_dma(&rd, slot_data(s, s->hi), 0, sectors);
+    s->hi += k;
 
     s->stats.transfers++;
     s->stats.sectors += sectors;
-    trace_add(s, unit, k);
+    trace_add(s, first, k);
     return k;
 }
 
-// The first unit in the window that isn't cached, or -1 if none.
-static int32_t first_missing(hi_stream_t *s) {
-    uint32_t pos_unit = (s->pos / HI_STREAM_UNIT) % s->units;
-    for (uint32_t i = 0; i < window(s); i++) {
-        uint32_t u = (pos_unit + i) % s->units;
-        if (!find(s, u)) {
-            return u;
-        }
-    }
-    return -1;
-}
-
-// Milliseconds of playback cached contiguously ahead of the read position.
+// Milliseconds of playback cached ahead of the read position.
 static uint32_t runway_ms(hi_stream_t *s) {
-    uint32_t pos_unit = (s->pos / HI_STREAM_UNIT) % s->units;
-    uint32_t bytes = 0;
-    for (uint32_t i = 0; i < window(s); i++) {
-        if (!find(s, (pos_unit + i) % s->units)) {
-            break;
-        }
-        bytes += HI_STREAM_UNIT;
-    }
-    bytes -= s->pos % HI_STREAM_UNIT < bytes ? s->pos % HI_STREAM_UNIT : bytes;
+    uint32_t r = reader_seq(s);
+    uint32_t bytes = (s->hi - r) * HI_STREAM_UNIT;
+    uint32_t in = s->pos % HI_STREAM_UNIT;
+    bytes -= in < bytes ? in : bytes;
     return (uint32_t)((uint64_t)bytes * 1000 / s->byte_rate);
 }
 
 // --------------------------------------------------------------------------
 // Reading
 
+// Copy what's cached from offset on, stopping at the first unit that isn't.
 static int copy_cached(hi_stream_t *s, uint32_t offset, uint8_t *dst, int len) {
     int done = 0;
     while (done < len && offset + done < s->size) {
         uint32_t o = offset + done;
-        slot_t *sl = find(s, o / HI_STREAM_UNIT);
-        if (!sl) {
+        uint32_t q = seq_of(s, o / HI_STREAM_UNIT);
+        if (q >= s->hi) {
             break;
         }
         uint32_t in = o % HI_STREAM_UNIT;
         int n = HI_STREAM_UNIT - in;
         if (n > len - done) n = len - done;
         if (n > (int)(s->size - o)) n = s->size - o;
-        memcpy(dst + done, sl->data + in, n);
+        memcpy(dst + done, slot_data(s, q) + in, n);
         done += n;
-    }
-    if (done > 0) {
-        s->pos = offset;
     }
     return done;
 }
 
 int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
+    if (offset >= s->size || len <= 0) {
+        return 0;
+    }
+    // The reader is here now, even if nothing's cached yet: that's where the
+    // loader should bring data.
+    s->pos = offset;
     int n = copy_cached(s, offset, dst, len);
-    if (n == 0 && offset < s->size && len > 0) {
+    if (n == 0) {
         s->stats.try_misses++;
     }
     return n;
@@ -333,8 +309,6 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
     if (len > (int)(s->size - offset)) {
         len = s->size - offset;
     }
-    // The read position moves to the request first, so the load below picks
-    // victims relative to it.
     s->pos = offset;
     while (done < len) {
         int n = copy_cached(s, offset + done, d + done, len - done);
@@ -342,18 +316,23 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
         if (done == len) {
             break;
         }
-        // Missing: load from here, at least the minimum, and enough for the
-        // rest of the request if it fits in one transfer.
-        uint32_t unit = (offset + done) / HI_STREAM_UNIT;
+        // Missing: the unit at offset + done, which is hi (the run continues
+        // up to it, or starts over at the reader). Load from there, at least
+        // the minimum, and enough for the rest of the request if it fits in
+        // one transfer.
+        reader_seq(s);
         uint32_t last = (offset + len - 1) / HI_STREAM_UNIT;
-        int want = last - unit + 1;
+        int want = last - (offset + done) / HI_STREAM_UNIT + 1;
         if (want < BLOCKING_MIN_UNITS) want = BLOCKING_MIN_UNITS;
-        int got = load(s, unit, want);
-        assertf(got > 0, "stream: no room to load unit %lu", unit);
+        int got = load(s, want);
+        assertf(got > 0, "stream: no room to load at %lu", offset + done);
         s->stats.blocking++;
     }
     return done;
 }
+
+// --------------------------------------------------------------------------
+// The loader
 
 static hi_loader_stats_t loader_stats;
 
@@ -366,7 +345,7 @@ static bool loader_poll(void) {
     uint32_t best_runway = 0;
     for (int i = 0; i < HI_STREAM_MAX; i++) {
         hi_stream_t *s = &streams[i];
-        if (!s->open || first_missing(s) < 0 || !victim(s)) {
+        if (!s->open || !wants(s)) {
             continue;
         }
         uint32_t r = runway_ms(s);
@@ -378,7 +357,7 @@ static bool loader_poll(void) {
     if (!best) {
         return false;
     }
-    return load(best, first_missing(best), PREFETCH_UNITS) > 0;
+    return load(best, PREFETCH_UNITS) > 0;
 }
 
 bool hi_loader_poll(void) {

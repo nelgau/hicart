@@ -7,8 +7,12 @@
 // Streams: a file on the SD card seen through a small cache, and the loader
 // that fills the caches (DESIGN.md, "Stream" and "Loader").
 //
-// A stream's cache is a set of 4 KB units, each labeled with its place in
-// the file. Reads are at an offset:
+// A stream's cache is one run of 4 KB units, from just behind where the
+// reader is to as far ahead as the cache holds: a watermark. Loads extend it
+// forward; room is made by dropping units the reader has passed. The read
+// position is where the last read began, so a reader may re-read some of
+// what it just read (wav64's VADPCM does); a read anywhere else (a seek)
+// starts the run over there. Reads are at an offset:
 //
 //   hi_stream_try_read  copies what's cached from the offset on; 0 means
 //                       "not yet". Never touches the card.
