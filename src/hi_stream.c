@@ -128,10 +128,6 @@ static uint32_t unit_sectors(hi_stream_t *s, uint32_t unit) {
 // asks all the time are arithmetic: the next unit to load is hi, the runway
 // is hi minus the read position. A read outside the run (a seek) starts the
 // run over at the reader.
-//
-// hi only ever grows: a transfer adds to it, and starting over moves it
-// forward (the reader's sequence number is always ahead of the run's start,
-// a file being a circle). Transfers rely on this (see copy_into_stream).
 
 // How many units the run may hold: the slots, or the whole file if smaller.
 static uint32_t window(hi_stream_t *s) {
@@ -155,7 +151,8 @@ static uint32_t reader_seq(hi_stream_t *s) {
 // If the reader has left the run (it's neither in it nor right at its end:
 // a seek), start the run over where the reader is. The loader does this for
 // every stream before deciding what to load, and a blocking read before it
-// loads.
+// loads: both only when no transfer is under way, so a run never starts
+// over under a transfer (see copy_into_stream).
 static void follow_reader(hi_stream_t *s) {
     uint32_t q = reader_seq(s);
     if (q > s->hi) {
@@ -181,13 +178,18 @@ static uint32_t runway_ms(hi_stream_t *s) {
 }
 
 // Make room in the run for k more units at hi, by dropping units at lo that
-// the reader has passed. The transfer was chosen so that there is room.
-static void make_room(hi_stream_t *s, int k) {
-    uint32_t r = reader_seq(s);
-    while (s->hi + k - s->lo > window(s)) {
-        assertf(s->lo < r, "stream: no room for %d units", k);
-        s->lo++;
+// the reader has passed. Returns false, dropping nothing, if that isn't
+// enough: the run would be full of units the reader hasn't passed.
+static bool make_room(hi_stream_t *s, int k) {
+    if (s->hi + k - s->lo <= window(s)) {
+        return true;
     }
+    uint32_t lo = s->hi + k - window(s);
+    if (lo > reader_seq(s)) {
+        return false;
+    }
+    s->lo = lo;
+    return true;
 }
 
 static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
@@ -211,12 +213,19 @@ static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
 // There is one transfer at a time: the card does one read at a time, and its
 // buffer holds only the latest read. The story, in the order it happens:
 //
-//   start_transfer     choose what to bring, make room, start the card read
+//   start_transfer     choose what to bring, start the card read
 //   transfer_step      (never waits) the card read is done: copy
 //   hi_loader_finish   (waits) the same, for whoever can't go on without it
-//   copy_into_stream   the copy, and the run grows
+//   copy_into_stream   make room, the copy, and the run grows
 //
 // The state below is touched only by these functions.
+//
+// While a transfer is under way, its stream's run doesn't move: the
+// transfer is the only thing that changes it (making room at lo, growing it
+// at hi), and the run starts over only when no transfer is under way
+// (follow_reader). So the units still belong at the run's end when they
+// arrive. The reader can move, though: room is made only when the units
+// arrive, from where the reader is then.
 
 // What a transfer brings: units [first_seq, first_seq + units) of s's run,
 // which are file units [first_unit, first_unit + units), on the card at
@@ -242,8 +251,8 @@ static struct {
 // to max_units, as many as can go in one card read and one DMA. Changes
 // nothing. It stops early at the end of the file, at the end of a contiguous
 // piece of the file on the card, at the end of the slots (so the DMA is one
-// piece), or when there's no more room: the run would be full of units the
-// reader hasn't passed. units is 0 if there's nothing to bring.
+// piece), or when there would be no more room: the run would be full of
+// units the reader hasn't passed. units is 0 if there's nothing to bring.
 static transfer_t choose_transfer(hi_stream_t *s, int max_units) {
     if (max_units > MAX_TRANSFER_UNITS) {
         max_units = MAX_TRANSFER_UNITS;
@@ -288,16 +297,17 @@ static int start_transfer(hi_stream_t *s, int max_units) {
     if (t.units == 0) {
         return 0;
     }
-    make_room(s, t.units);
     transfer.t = t;
     sd_read_start(&transfer.read, t.sector, t.sectors);
     transfer.state = READING_CARD;
     return t.units;
 }
 
-// Part 2: the card read is done. Copy its data into the stream, and the run
-// grows to include it. Unless the run has started over (a seek) since the
-// transfer was chosen: then its data is no longer wanted, and is dropped.
+// Part 2: the card read is done. Make room for its units, copy them into
+// the stream, and the run grows to include them. If the reader went back
+// since the transfer was chosen (a seek inside the run), there may be no
+// room left without dropping what it now needs: then the units are dropped
+// instead.
 static void copy_into_stream(void) {
     transfer_t *t = &transfer.t;
     hi_stream_t *s = t->s;
@@ -305,10 +315,9 @@ static void copy_into_stream(void) {
         t->sectors, t->sector);
     // Closing a stream finishes its transfer first.
     assertf(s->open, "stream: transfer for a closed stream");
+    assertf(s->hi == t->first_seq, "stream: the run moved under a transfer");
 
-    // hi only ever grows, so if it's still where this transfer's units go,
-    // the run hasn't moved: they still belong at its end.
-    if (s->hi == t->first_seq) {
+    if (make_room(s, t->units)) {
         sd_read_dma(&transfer.read, slot_data(s, t->first_seq), 0, t->sectors);
         s->hi += t->units;
         s->stats.transfers++;

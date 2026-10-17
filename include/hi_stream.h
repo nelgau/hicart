@@ -84,8 +84,8 @@ hi_stream_stats_t hi_stream_stats(hi_stream_t *s);
 
 // The loader's own cost, split by outcome: polls that did something (started
 // a transfer, or moved one along) and polls that found nothing to do
-// (including waiting on the card). dropped: transfers whose stream's run
-// started over (a seek) while they were under way.
+// (including waiting on the card). dropped: transfers whose units found no
+// room when they arrived (the reader went back while they were under way).
 typedef struct {
     uint32_t loaded, idle;              // polls
     uint64_t loaded_ticks, idle_ticks;  // time in them (TICKS_READ)
