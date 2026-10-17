@@ -61,6 +61,19 @@ something, it goes here, so the cleanup pass starts from real friction.
 - **The names `plan`, `land`, `flight`.** Fun, but metaphors you have to
   translate back ("decide what to read", "copy it in", "the card read in
   progress"). They are hard to hold on to. Names should say what happens.
+- **`plan` changes the stream.** It claims room by dropping units at `lo`,
+  at planning time, so part of the in-flight state lives in the stream. A
+  function named for deciding shouldn't change anything.
+- **The read in flight is touched from seven places** (open, close, the
+  blocking read's miss, `loader_poll`, `hi_loader_finish`, `flight_land`,
+  `in_flight_for`). It wants to be one little module: its state and the
+  few functions that own it, together, telling the transfer's story in
+  order (card read, then the copy into the stream).
+- **`flight_land`'s `s->open` check can't fail:** close finishes the read
+  first, while the stream is still open. Why the stream needn't know
+  anything is in flight should be said where it's true: `hi` only ever
+  grows (landing adds to it; a seek moves it forward), so "hi is still
+  the transfer's first unit" means the run hasn't moved.
 
 ## 2026-10-16 (night): the loader stops waiting for the card
 
