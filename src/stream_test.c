@@ -93,15 +93,21 @@ static int test_file(const char *name) {
 
     // 3. Non-blocking reads fed by the loader, three times round the file,
     //    rewinding at the end like a looping decoder. After the first pass,
-    //    the start should already be cached when the reader comes round.
+    //    the start should already be cached when the reader comes round. A
+    //    read that misses is retried with the same size, so the reads (and
+    //    the random numbers left for the next test) don't depend on how
+    //    long the loader takes.
     {
         hi_stream_t *s = hi_stream_open(name, NULL);
         int wrap_hits = 0, wraps = 0;
         for (int pass = 0; pass < 3 && !fails; pass++) {
             uint32_t off = 0;
             bool first = true;
+            int len = 0;
             while (off < size && !fails) {
-                int len = 1 + next_rand() % 3000;
+                if (len == 0) {
+                    len = 1 + next_rand() % 3000;
+                }
                 int n = hi_stream_try_read(s, off, buf, len);
                 if (first && pass > 0) {
                     wraps++;
@@ -117,6 +123,7 @@ static int test_file(const char *name) {
                 }
                 fails += check(name, buf, ref, off, n);
                 off += n;
+                len = 0;
                 // Some prefetch in between, as the player would.
                 hi_loader_poll();
             }
