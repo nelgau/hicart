@@ -7,9 +7,10 @@
 // Streams: a file on the SD card seen through a small cache, and the loader
 // that fills the caches (DESIGN.md, "Stream" and "Loader").
 //
-// A stream's cache is one run of 4 KB units, from just behind where the
-// reader is to as far ahead as the cache holds: a watermark. Loads extend it
-// forward; room is made by dropping units the reader has passed. The read
+// A stream's cache is one run of 4 KB units of the file, going round it, from
+// just behind where the reader is to as far ahead as the cache holds: a
+// watermark. Transfers extend it forward; room is made by dropping units the
+// reader has passed. The read
 // position is where the last read began, so a reader may re-read some of
 // what it just read (wav64's VADPCM does); a read anywhere else (a seek)
 // starts the run over there. Reads are at an offset:
@@ -37,7 +38,8 @@
 typedef struct hi_stream_s hi_stream_t;
 
 typedef struct {
-    int units;              // cache size, in units (default 16, max HI_STREAM_MAX_UNITS)
+    int units;              // cache size: how many slots, of a unit each
+                            // (default 16, max HI_STREAM_MAX_UNITS)
     uint32_t byte_rate;     // playback rate in bytes/s, for runway (default 64 KB/s)
 } hi_stream_parms_t;
 

@@ -372,7 +372,11 @@ the two tracks having the same length). Instead:
    start at 8 sectors each, then sweep with the fake card.
 2. **The stream cache's implementation: decided, the watermark** (Nelson,
    2026-10-16 evening: simpler, and measured faster; NOTES "the cache is a
-   watermark"). What follows is how we got there. (Reviewing `streams` with
+   watermark"). How the run is kept changed since (Nelson, 2026-10-17;
+   NOTES "the cache, by where its run starts"): not `[lo, hi)` in sequence
+   numbers that only grow, but where it starts, `first_unit`, `first_slot`
+   and `length`, each in a known range; `src/hi_stream.c` "The cache" is
+   the description. What follows is how we got there. (Reviewing `streams` with
    Nelson, 2026-10-16.) The interface is right (Nelson): open, close, size,
    `try_read`, `read`, `hi_loader_poll`, stats. How the cache is kept
    isn't settled, and we'll come back to it, maybe the same day, once more

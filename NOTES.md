@@ -54,40 +54,39 @@ something, it goes here, so the cleanup pass starts from real friction.
 
 Open:
 
-- **`neediest_stream` changes streams.** Ranking calls `follow_reader`
-  for each stream, which may start a run over (a seek). A function named
-  for choosing shouldn't change anything: the same complaint as `plan`,
-  one level up. (Found while resolving the list below.)
-- **`transfer.t`, `t->s`.** One-letter names for the transfer's two main
-  parts (what it brings; the stream it's for).
+- **The run follows its reader lazily.** A seek is noticed by the loader
+  (`follow_readers`, when no transfer is under way) or by a blocking read,
+  not when the reader moves, because the run can't start over under a
+  transfer. The eager version (start over at the read; a transfer for the
+  old run is abandoned, and says so with a flag) would read more like what
+  happens, but changes behavior after seeks. Nelson's call.
+- **`hi_stream_parms_t.units` is the number of slots**, a third meaning
+  of "units". Renaming it touches `src/player.c`; left alone while Nelson
+  reviews that.
+- **The SD layer's own counter grows forever** (`sd_read_seq` in
+  `src/sd_card.c`, the same shape as the cache's old sequence numbers).
+  It's only an equality check ("is this handle the latest read?"), so it
+  survives the wrap, but the argument isn't written down. Not touched:
+  Nelson is reviewing the backend.
 
-From Nelson's reading of 6342c9e (2026-10-17, mid-morning):
+Resolved (2026-10-17 late morning, see that entry):
 
-- **`transfer` and `transfer_t` are two things with one name:** the
-  transfer under way (state, SD read handle) and what a transfer brings.
-- **`sector`/`sectors`, `units`.** Match `num_slots`: `first_sector`,
-  `num_sectors`. "Units" means two things: the file's (`s->units`) and the
-  transfer's (`t.units`). Keep sectors in the transfer (Nelson's call).
-- **The room rule lives in two places.** `choose_transfer` replays it
-  (`lo++` in its loop) to count what fits; `make_room` does it for real.
-  One function should say how many units fit now, used by both.
-- **`choose_transfer` counts and replays the room rule at once**, with a
-  condition that exists only for files that fit in the cache. It could be
-  one `min` of named bounds: what was asked; what's left before the end of
-  the file; in this piece of the file on the card; before the slots wrap;
-  the room (`window` minus the units from the reader to `hi`, or, if the
-  whole file fits, what isn't cached yet).
-- **`seq_of`** ("the most confusing expression I've ever seen in code").
-  Two modulos: one folds `lo` onto the file, the other (`+ units`) only
-  keeps unsigned subtraction from wrapping. At least: a `units_forward(a,
-  b)` helper and a sentence about the line and its two circles (the file,
-  the slots).
-- **Sequence numbers grow forever.** Correct only because they never
-  wrap (about 5½ years of nonstop video per open; comparisons like
-  `q > s->hi` would break past it), and that argument is written nowhere.
-  Candidate, undecided: describe the run by where it starts instead,
-  file unit U, slot S, length N. Everything is "how far forward from U";
-  nothing grows; every value has a known range; no `seq_of`.
+- `seq_of`, and sequence numbers that grow forever: the run is now where
+  it starts, `first_unit`, `first_slot`, `length` (Nelson's U, S, N),
+  and everything is "how far forward from the first unit"
+  (`units_forward`). Every value has a known range (639adfb).
+- `transfer` and `transfer_t`, `transfer.t`, `t->s`: one struct, the
+  transfer, with `stream`, `first_unit`/`num_units`,
+  `first_sector`/`num_sectors`; `transfer_t` is gone. The stream's units
+  are `file_units` (639adfb).
+- The room rule in two places: one function, `room()`, used by choosing,
+  by the loader's ranking and by `make_room` (639adfb).
+- `choose_transfer` counting and replaying the room rule: one `min` of
+  named bounds (639adfb).
+- `neediest_stream` changing streams: it only ranks; the runs follow
+  their readers first, in `follow_readers` (639adfb).
+- After a seek the run starts over at slot 0, not at the slot sequence
+  numbers gave it (64bdcdd).
 
 Resolved (2026-10-17 morning, see that entry):
 
@@ -105,6 +104,57 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-17 (late morning): the cache, by where its run starts
+
+Branch `async-loader`. From Nelson's reading of the loader this morning:
+"`seq_of` is maybe the most confusing expression I've ever seen in code",
+and "when something grows unbounded in a system where everything else is
+bounded, regardless of whether it takes five and a half years or a million
+years, it says to me that conceptually the shape of the thing is wrong."
+He worked out himself why the sequence numbers were there (reading the
+start of the file again after its end), and his test for the code is
+ownership: could he explain it with a straight face, and extend it.
+
+**The run is where it starts** (639adfb). Three numbers, Nelson's U, S, N:
+`first_unit` (the file unit it starts at), `first_slot` (the slot holding
+it), `length`. Everything is measured as "how far forward from the first
+unit, going round the file" (`units_forward`): a unit is cached if that's
+less than the length, its slot is `first_slot` plus that, the next unit
+to load is `first_unit + length`, the runway is the length minus the
+reader's distance. A transfer ending adds to the length; making room moves
+the front forward; a seek starts the run over, empty, at the reader. Each
+number stays in a known range; nothing grows. Why a unit's slot isn't
+just its number modulo `num_slots`: with 4 slots and a 10-unit file, the
+run 8, 9, 0, 1 would land in slots 0, 1, 0, 1. The cache section of
+`hi_stream.c` starts with that.
+
+With it, the rest of the list: one function for the room rule (`room()`),
+`choose_transfer` as one `min` of named bounds, the transfer as one struct
+with one name, and `neediest_stream` only ranking (the runs follow their
+readers first, in `follow_readers`).
+
+**Proved like a refactor** (ares, fake SD, base 04ba3e8): 2013 and
+2016-05-01 in NTSC, 2016-05-01 in PAL, identical stream traces, frame
+events, held counts and card traces; with every picture hashed, pictures,
+frame events, stream traces and card sets identical, and the card trace's
+interleaving of audio and video reads different. A log of every card read
+showed why: the same 1731 reads, each stream's in the same order, with
+four audio reads landing a few video reads later in two of the ten loops.
+That's timing: an idle poll now takes about 1.7 µs instead of 5.8 (the
+ranking no longer divides by the file's units several times per stream);
+a poll that works, about 26 µs instead of 30. Stream test identical.
+
+**After a seek, slot 0** (64bdcdd). An empty run can sit anywhere in the
+slots. It used to restart where sequence numbers put it; now it starts at
+slot 0, simpler to say, and the first transfer after a seek isn't cut
+short at the slots' end. Only the stream test's random reads change: the
+same sectors in fewer transfers (315 → 299, 304 → 291, 310 → 308).
+Playback reads the same (2013 and 2016-05-01; 2016-05-01 in PAL too).
+
+Still open, on the list: the run follows its reader lazily (the eager
+version is Nelson's call); `hi_stream_parms_t.units` means slots; the SD
+layer's own counter.
 
 ## 2026-10-17 (morning): the transfer, told in order; the copy in the background
 
