@@ -14,7 +14,6 @@
 #include "frame_log.h"
 #include "player.h"
 #include "mem_probe.h"
-#include "ram_file.h"
 #include "hi_stream.h"
 #include "stream_reader.h"
 
@@ -38,10 +37,9 @@
 //
 // mixer_try_play() runs around these steps to keep the audio buffers full.
 // Video and audio read their bytes through libdragon readers
-// (video_reader_t, wav64_reader_t). The audio streams from the card through
-// a small cache (stream_reader.c, hi_stream.c), filled by hi_loader_poll in
-// the time the loop would otherwise wait; the video still reads a copy of
-// the whole file in RAM (ram_file.c) until it moves to streams too.
+// (video_reader_t, wav64_reader_t) over streams: each file comes from the
+// card through a small cache (stream_reader.c, hi_stream.c), filled by
+// hi_loader_poll in the time the loop would otherwise wait.
 // ---------------------------------------------------------------------------
 
 // How many times the clip plays before hi_video_play() returns.
@@ -54,10 +52,14 @@
 // Mixer channel used for the clip's audio.
 #define PLAYER_AUDIO_CH         0
 
-// The audio's stream: 10 units (40 KB) is ~2.5 s of runway. Every clip's
-// audio is ~16 KB/s (VADPCM), the rate the loader ranks its runway by.
+// The streams. The loader ranks them by runway, in ms at these rates.
+// Audio: every clip's is ~16 KB/s (VADPCM); 10 units (40 KB) is ~2.5 s.
+// Video: our clips are 66-95 KB/s; 24 units (96 KB) is ~1 s at the most,
+// plus what the decoder's own buffer holds (32 KB).
 #define PLAYER_AUDIO_UNITS      10
 #define PLAYER_AUDIO_BYTE_RATE  (16 * 1024)
+#define PLAYER_VIDEO_UNITS      24
+#define PLAYER_VIDEO_BYTE_RATE  (96 * 1024)
 
 typedef struct {
     video_t *video;
@@ -83,7 +85,8 @@ static void player_open(player_t *p, const char *video_fn) {
     *p = (player_t){0};
 
     // Our clips are MPEG-1 (scripts/encode-media.sh), so the codec is fixed.
-    video_reader_t video_reader = hi_ram_file_video_reader(video_fn);
+    video_reader_t video_reader = hi_stream_video_reader(video_fn,
+        &(hi_stream_parms_t){ .units = PLAYER_VIDEO_UNITS, .byte_rate = PLAYER_VIDEO_BYTE_RATE });
     p->video = video_open_reader(&mpeg1_codec, &video_reader,
         &(video_parms_t){ .buffered_pics = PLAYER_BUFFERED_PICS });
     video_set_loop(p->video, true);
@@ -243,14 +246,14 @@ void hi_video_play(const char *video_fn)
         player_load();
 
         // Step 1. If the reader has no data yet, keep the current frame on
-        // screen and the audio going. (The RAM source always has data; with
-        // streams, this is where the loader gets polled.) The video loops,
-        // so it never ends.
+        // screen and the audio going, and let the loader bring the data in:
+        // nothing else will. The video loops, so it never ends.
         video_frame_t frame;
         video_status_t st;
         frame_budget_enter(FB_NEXT);
         while ((st = video_next_frame(p.video, &frame)) == VIDEO_NEED_DATA) {
             player_mix();
+            player_load();
         }
         frame_budget_enter(FB_OTHER);
         assertf(st == VIDEO_FRAME, "looping video ended");
