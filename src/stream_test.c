@@ -12,6 +12,9 @@
 // Each test starts from the same seed (seed_rand), so what one test draws
 // doesn't depend on another: the try_read test's reads, for one, depend on
 // timing (how much the loader has cached when each read comes).
+// Cache size for the reader-goes-back test (test 4): 16 units, 64 KB.
+#define BACK_TEST_UNITS         16
+
 static uint32_t rng;
 static void seed_rand(void) {
     rng = 12345;
@@ -57,7 +60,7 @@ static void report(const char *what, hi_stream_t *s) {
 static int test_file(const char *name) {
     uint32_t size;
     uint8_t *ref = read_reference(name, &size);
-    uint8_t *buf = malloc(16 * 1024);
+    uint8_t *buf = malloc(BACK_TEST_UNITS * HI_STREAM_UNIT);   // test 4 reads the whole cache
     int fails = 0;
 
     // 1. Blocking reads: in order, with odd sizes, twice round the file.
@@ -137,6 +140,36 @@ static int test_file(const char *name) {
         }
         printf("STREAM %s: start cached at %d of %d rewinds\n", name, wrap_hits, wraps);
         report("try_read", s);
+        hi_stream_close(s);
+    }
+
+    // 4. The reader goes back while a transfer is under way. Fill the cache
+    //    from the start; move the reader on a few units, so the loader starts
+    //    a transfer that will make room by dropping the first unit; then,
+    //    while the card reads, move the reader back to the start. When the
+    //    units arrive there's no room without dropping what the reader now
+    //    needs, so they must be dropped instead, and the cache keep the start.
+    if (size > (BACK_TEST_UNITS + 1) * HI_STREAM_UNIT) {
+        hi_stream_parms_t parms = { .units = BACK_TEST_UNITS };
+        hi_stream_t *s = hi_stream_open(name, &parms);
+        hi_stream_try_read(s, 0, buf, 1);
+        while (hi_loader_poll() || hi_loader_busy()) {}
+        hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
+        uint32_t dropped = hi_loader_stats().dropped;
+        bool started = hi_loader_poll() && hi_loader_busy();
+        hi_stream_try_read(s, 0, buf, 1);
+        hi_loader_finish();
+        uint32_t now = hi_loader_stats().dropped;
+        int len = BACK_TEST_UNITS * HI_STREAM_UNIT;
+        int n = hi_stream_try_read(s, 0, buf, len);
+        if (!started || now != dropped + 1 || n != len) {
+            printf("STREAM FAIL %s back: started=%d dropped %lu -> %lu, %d of %d cached at 0\n",
+                name, started, dropped, now, n, len);
+            fails++;
+        } else {
+            fails += check(name, buf, ref, 0, n);
+        }
+        report("back", s);
         hi_stream_close(s);
     }
 
