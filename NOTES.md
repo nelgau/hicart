@@ -114,6 +114,88 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-17 (midday): the hard clip is the benchmark; the picture, pixel for pixel
+
+Branch `hard-clip`, for review. Two small things Nelson asked for after
+merging `async-loader`.
+
+**The default clip is 2016-05-01.ixWOBgjwE76** (bd625ff), the hardest 30
+fps clip (a landscape filmed from a moving car, sped up). Why it's the
+benchmark and not the 2013 clip: the 2013 clip is 25 fps, which a 60 Hz
+screen can only show as a 2, 3, 2, 3, 2 cadence, so frames held 3 are
+expected there and hide frames that are late. At 30 fps every frame should
+be held exactly 2 vblanks: a frame held 3 is a late frame. The stream test
+keeps the 2013 files; they're its fixtures, not the benchmark.
+
+Proof it changes nothing but the default: the default build plays exactly
+what `HI_CLIP=2016-05-01.ixWOBgjwE76` played on main (e443d57): stream
+traces, frame events, held counts, card traces, and with every picture
+hashed, pictures; NTSC and PAL.
+
+**The picture is shown pixel for pixel** (a175982). The blitter zoomed the
+224×224 picture to fit the screen keeping its aspect ratio: 240×240,
+filtered. Nelson: "I would hate to continue to filter them." Now
+`.zoom = YUV_ZOOM_NONE`: centered on the 320×240 screen, unscaled, with a
+black border, 48 px left and right, 8 px top and bottom. (320×240 has
+square pixels on a 4:3 screen, so the picture stays square.)
+
+Confirmed from the RDP's command stream, not a picture: ares here can't
+draw the RDP's output ("Vulkan init failed: No RDP rendering support"),
+so the framebuffer stays black and a screenshot shows nothing. A TEMP
+patch logged one shown frame's RDP commands (`rdpq_debug_log`):
+
+- before: two fills, x 0–39 and 280–319, full height, and the picture as
+  116 textured triangles (scaled and filtered) over x 40–279, y 0–239;
+- after: four fills, rows 0–7 and 232–239, columns 0–47 and 272–319 in
+  between, and the picture as 224 one-row texture rectangles, (48, 8) to
+  (272, 232), each 224 texels to 224 pixels.
+
+The RDP's filter mode is still bilinear: libdragon's YUV path always sets
+it (it's how the half-resolution chroma gets upsampled). Whether that
+shifts the luma by a fraction of a texel at 1:1 depends on where the RDP
+samples, which this ares can't show; worth a look on the cart.
+
+Cost. `blit` in the budget is CPU time to queue the blit, a precompiled
+block: 0.10 ms either way. What changed is downstream. A wait for the RSP
+and RDP right after the blit (TEMP, 40 frames) went from 4.9 ms to 2.1 ms,
+and the decoder got faster: `ahead` 19.94 → 17.70 ms per frame, `idle`
+11.61 → 13.87 (p5 1.08 → 2.64). Ares doesn't draw the RDP here, so this is
+its model of the command stream, not the hardware's fill rate; the real
+number needs the cart.
+
+**Baselines** (a175982, fake SD, 10 loops, 950 frames):
+
+| | NTSC | PAL |
+|---|---|---|
+| pictures (hash build) | 941, 1d600477 | 941, 1d600477 |
+| frame events | 29136540 | e59cb29e |
+| held 0:1:2:3:4+ | 0:5:934:0:0 | 0:315:624:0:0 |
+| held, hash build | 0:5:932:2:0 | 0:313:626:0:0 |
+| stream wav64 | 139 transfers, 544a37ca | 139, 544a37ca |
+| stream m1v | 780 transfers, 9c13e482 | 777, 185bddf7 |
+| card trace / set | 4b139731 / 80c05c4a | 986034a7 / 1d46efb6 |
+| ms/frame: ahead, idle | 17.70, 13.87 | 17.81, 13.84 |
+| idle p5, p50 | 2.64, 14.53 | 0.00, 17.66 |
+| busy p50, p95, max | 18.91, 30.58, 57.33 | 18.87, 31.74, 57.44 |
+| loader polls | 2748 worked (28 µs), idle 1 µs | 2743 (28 µs), 1 µs |
+
+The decoded pictures didn't change (the hash is of the decoded Y planes,
+before the blit). The video stream's trace differs from bd625ff's
+(779 → 780 transfers): the player closes at the same place, with the
+loader one transfer further ahead, because there's more idle time. The
+frame events in the normal builds are identical to before.
+
+What the held counts say. NTSC: no frame held 3. The 5 frames held 1 are
+the refresh drift (DESIGN item 3): the screen runs at 59.826 Hz, not 60,
+so the sync drops a vblank about every 172 frames (950 / 172 ≈ 5.5). In
+the hash builds (slower), the frames held 3 are frames 0 and 5 of the
+first pass (NTSC) and frame 6 (PAL): the clip's start, DESIGN item 4.
+PAL plays this 30 fps clip at 50 Hz as a 2, 2, 1 cadence (315 held 1),
+as it must until there are per-region encodes (item 3).
+
+Kept as history, not as the baseline: the 2013 clip's numbers in the
+entries below.
+
 ## 2026-10-17 (late morning): eager seeks
 
 Branch `async-loader`. Nelson asked which he'd choose if behavior didn't
