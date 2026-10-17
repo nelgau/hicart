@@ -15,6 +15,8 @@
 #include "player.h"
 #include "mem_probe.h"
 #include "ram_file.h"
+#include "hi_stream.h"
+#include "stream_reader.h"
 
 // ---------------------------------------------------------------------------
 // Player: one clip (video + its audio), played in a loop.
@@ -36,9 +38,10 @@
 //
 // mixer_try_play() runs around these steps to keep the audio buffers full.
 // Video and audio read their bytes through libdragon readers
-// (video_reader_t, wav64_reader_t). For now the readers hand out a copy of
-// the whole file in RAM (ram_file.c, DESIGN.md step 2); step 3 swaps in
-// streams over a cache.
+// (video_reader_t, wav64_reader_t). The audio streams from the card through
+// a small cache (stream_reader.c, hi_stream.c), filled by hi_loader_poll in
+// the time the loop would otherwise wait; the video still reads a copy of
+// the whole file in RAM (ram_file.c) until it moves to streams too.
 // ---------------------------------------------------------------------------
 
 // How many times the clip plays before hi_video_play() returns.
@@ -50,6 +53,11 @@
 
 // Mixer channel used for the clip's audio.
 #define PLAYER_AUDIO_CH         0
+
+// The audio's stream: 10 units (40 KB) is ~2.5 s of runway. Every clip's
+// audio is ~16 KB/s (VADPCM), the rate the loader ranks its runway by.
+#define PLAYER_AUDIO_UNITS      10
+#define PLAYER_AUDIO_BYTE_RATE  (16 * 1024)
 
 typedef struct {
     video_t *video;
@@ -100,7 +108,8 @@ static void player_open(player_t *p, const char *video_fn) {
 
     char audio_fn[256];
     audio_filename(audio_fn, sizeof(audio_fn), video_fn);
-    wav64_reader_t audio_reader = hi_ram_file_wav64_reader(audio_fn);
+    wav64_reader_t audio_reader = hi_stream_wav64_reader(audio_fn,
+        &(hi_stream_parms_t){ .units = PLAYER_AUDIO_UNITS, .byte_rate = PLAYER_AUDIO_BYTE_RATE });
     p->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
 
     // The audio doesn't start here: it starts when frame 0 is shown.
@@ -165,14 +174,17 @@ static void player_mix(void) {
 // Step 3. Show a frame. Frame 0 starts the audio.
 static void player_present(player_t *p, video_frame_t *frame) {
     // Wait for a free framebuffer. While none is free, keep decoding ahead
-    // into the codec's picture queue; once the queue is full, block. That
-    // block is the loop's free time (FB_IDLE).
+    // into the codec's picture queue; once the queue is full, let the loader
+    // fill the streams; once it has nothing to do either, block. That block
+    // is the loop's free time (FB_IDLE).
     surface_t *disp = display_try_get();
     while (disp == NULL) {
         frame_budget_enter(FB_AHEAD);
         bool decoded = video_poll(p->video);
+        frame_budget_enter(FB_LOAD);
+        bool loaded = !decoded && hi_loader_poll();
         frame_budget_enter(FB_OTHER);
-        if (!decoded) {
+        if (!decoded && !loaded) {
             frame_budget_enter(FB_IDLE);
             disp = display_get();
             frame_budget_enter(FB_OTHER);

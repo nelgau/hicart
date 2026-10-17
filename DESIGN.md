@@ -437,6 +437,14 @@ the two tracks having the same length). Instead:
      or at playback, run the audio a hair slow (`mixer_ch_set_freq` scaled
      by refresh / (2 × fps)) so the audio clock is the display's. Open.
 
+4. **A clip's start** (found 2026-10-16, NOTES evening "the audio streams").
+   The player shows frame 0 as soon as it's decoded, then decodes frame 1
+   cold while frame 0 is on screen, so frame 0's hold is 1-4 vblanks
+   depending on timing. Every flip starts a clip, so: pre-roll (decode a
+   few pictures into the queue, and have the audio's first units loaded,
+   before showing frame 0 and starting the audio), which is also where
+   neighbor pre-decode would plug in.
+
 ## Parked ideas
 
 - **Continuous-feed loop:** the reader wraps around to offset 0 instead of

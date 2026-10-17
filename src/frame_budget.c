@@ -10,7 +10,7 @@
 
 #define FB_MAX_FRAMES   4096
 
-static const char *names[FB_PHASES] = { "other", "next", "ahead", "idle", "blit", "audio" };
+static const char *names[FB_PHASES] = { "other", "next", "ahead", "idle", "blit", "audio", "load" };
 
 static fb_phase_t current;
 static uint32_t last;                       // TICKS_READ at the last switch

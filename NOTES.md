@@ -42,6 +42,47 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (evening): the audio streams from the card
+
+Branch `audio-stream`. Streams part 2, step 2. `src/stream_reader.c`:
+libdragon's readers over streams (`hi_stream_video_reader`,
+`hi_stream_wav64_reader`; each opens its own stream and prints its stats at
+close). The player's audio now streams (10 units, 40 KB, ~2.5 s at 16 KB/s);
+the video still reads its RAM copy. `hi_loader_poll` runs in the
+framebuffer wait once decode-ahead has nothing to do, before blocking; the
+frame budget has a `load` phase for it.
+
+**wav64 doesn't read strictly forward.** Its VADPCM decoder seeks to X,
+reads 576 bytes, then seeks to X+~265 and reads 576 again, so each read
+starts ~300 bytes behind where the last one ended. The stream's read
+position was the *end* of the last read, so a read reaching back across a
+unit boundary found that unit outside the window and maybe evicted: 129
+blocking reloads in 10 loops, and a stall. Now the read position is the
+*start* of the last read (where the consumer is), and what it just read
+stays in the window (Nelson's "keep a unit back", without a knob): 1
+blocking read in 10 loops (the open), and the card is read about once per
+pass (279 transfers, 2,182 sectors). The stream test still passes.
+
+**The bytes are right:** with a log line per read, the stream and the RAM
+reader give the same 4,103 reads, byte for byte (`78282f36`). Without the
+logging, timing shifts which read comes last (4,103 vs 4,102).
+
+**Results** (10 loops, frame budget ms per frame):
+
+| clip, console | held 1 / 2 / 3 / 4+ | audio blocking | load | idle |
+|---|---|---|---|---|
+| 2013, NTSC | 1 / 1000 / 648 / 0 | 1 | 0.30 | 16.9 |
+| 2013, PAL | 5 / 1643 / 1 / 0 | 1 | 0.30 | 16.9 |
+| 2016-05-01, NTSC | 5 / 934 / 0 / 0 | 2 | 0.26 | 11.2 |
+
+**Found on the way: a clip's first frame.** How long frame 0 stays up
+depends on tiny timing differences: with the same player code, builds that
+differed only in debug output held it 4 vblanks (twice) or 1 (twice). While
+frame 0 is on screen, frame 1 is decoded cold, and a cold decode can run
+past three vblanks (the benchmark's first frames: 41-66 ms). Steady state
+is unaffected; but every flip starts a clip, so this is part of the flip
+design (DESIGN "Still open" 4).
+
 ## 2026-10-16 (evening): the frame budget, measured in the player
 
 Branch `frame-budget`. Streams part 2, step 1: before the player reads

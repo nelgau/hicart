@@ -42,7 +42,11 @@ struct hi_stream_s {
     slot_t slots[HI_STREAM_MAX_UNITS];
     int num_slots;
 
-    uint32_t pos;               // read position: the end of the last read
+    uint32_t pos;               // read position: the start of the last read
+                                // (consumers may re-read some of what they
+                                // just read: wav64's VADPCM reads 576 bytes
+                                // and moves on by ~265, so the window starts
+                                // where the last read did)
     uint32_t byte_rate;
 
     hi_stream_stats_t stats;
@@ -307,7 +311,7 @@ static int copy_cached(hi_stream_t *s, uint32_t offset, uint8_t *dst, int len) {
         done += n;
     }
     if (done > 0) {
-        s->pos = offset + done;
+        s->pos = offset;
     }
     return done;
 }

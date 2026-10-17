@@ -17,6 +17,7 @@ typedef enum {
     FB_IDLE,    // blocked in display_get with the picture queue full
     FB_BLIT,    // queueing the YUV blit and showing the framebuffer
     FB_AUDIO,   // mixer_try_play and restarting the audio
+    FB_LOAD,    // hi_loader_poll: bringing stream data in from the card
     FB_PHASES
 } fb_phase_t;
 
