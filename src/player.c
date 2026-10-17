@@ -167,10 +167,15 @@ static bool player_sync(player_t *p, const video_frame_t *frame) {
     return false;
 }
 
-// Keep the audio buffers full (timed as FB_AUDIO).
+// Keep the audio buffers full (timed as FB_AUDIO). With every buffer already
+// queued there's nothing to mix: that call isn't audio time.
 static void player_mix(void) {
     fb_phase_t old = frame_budget_enter(FB_AUDIO);
+    bool full = audio_get_queued_buffers() >= audio_get_num_buffers();
     mixer_try_play();
+    if (full) {
+        frame_budget_relabel(old);      // no work: not audio time
+    }
     frame_budget_enter(old);
 }
 
