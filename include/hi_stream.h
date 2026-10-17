@@ -10,10 +10,10 @@
 // A stream's cache is one run of 4 KB units of the file, going round it, from
 // just behind where the reader is to as far ahead as the cache holds: a
 // watermark. Transfers extend it forward; room is made by dropping units the
-// reader has passed. The read
-// position is where the last read began, so a reader may re-read some of
-// what it just read (wav64's VADPCM does); a read anywhere else (a seek)
-// starts the run over there. Reads are at an offset:
+// reader has passed. The read position is where the last read began, so a
+// reader may re-read some of what it just read (wav64's VADPCM does); a read
+// anywhere else (a seek) starts the run over there, at that read (and a
+// transfer under way for the old run is abandoned). Reads are at an offset:
 //
 //   hi_stream_try_read  copies what's cached from the offset on; 0 means
 //                       "not yet". Never touches the card.
@@ -87,12 +87,15 @@ hi_stream_stats_t hi_stream_stats(hi_stream_t *s);
 
 // The loader's own cost, split by outcome: polls that did something (started
 // a transfer, or moved one along) and polls that found nothing to do
-// (including waiting on the card). dropped: transfers whose units found no
-// room when they arrived (the reader went back while they were under way).
+// (including waiting on the card). Transfers whose units were thrown away:
+// dropped, they found no room when they arrived (the reader went back inside
+// the run while they were under way); abandoned, their stream's run started
+// over while they were under way (the reader seeked outside it).
 typedef struct {
     uint32_t loaded, idle;              // polls
     uint64_t loaded_ticks, idle_ticks;  // time in them (TICKS_READ)
     uint32_t dropped;
+    uint32_t abandoned;
 } hi_loader_stats_t;
 
 hi_loader_stats_t hi_loader_stats(void);

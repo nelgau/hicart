@@ -171,8 +171,15 @@ static uint32_t sectors_of(hi_stream_t *s, uint32_t u, uint32_t n) {
 //   - room is made for a transfer: units the reader has passed are dropped
 //     from the run's front (first_unit and first_slot move forward, length
 //     shrinks by as much);
-//   - the reader reads outside the run (a seek): the run starts over, empty,
-//     at the reader (follow_reader).
+//   - the reader moves outside the run (a seek): the run starts over, empty,
+//     at the reader, right then (move_reader, under Reading).
+//
+// So the reader is always in the run or right at its end: 0 <= its distance
+// from first_unit <= length. A seek starts the run over at the reader the
+// moment it happens (distance 0, length 0); growing the run only moves its
+// end away from the reader; and room is made only from units the reader has
+// passed (room()), so its distance shrinks by exactly as much as the length.
+// reader_distance checks it.
 //
 // (In our notes: U is first_unit, S is first_slot, N is length.)
 
@@ -201,29 +208,27 @@ static uint8_t *slot_data(hi_stream_t *s, uint32_t slot) {
     return s->slots + slot * HI_STREAM_UNIT;
 }
 
-// The file unit the reader is in, and how far into the run that is. The
-// reader is in the run if the distance is less than the length, right at its
-// end if equal, and outside it (it seeked) if more.
+// The file unit the reader is in, and how far into the run that is: less
+// than the length if it's in the run, equal if it's right at its end. Never
+// more (see above).
 static uint32_t reader_unit(hi_stream_t *s) {
     return s->pos / HI_STREAM_UNIT;
 }
 
 static uint32_t reader_distance(hi_stream_t *s) {
-    return units_forward(s, s->run.first_unit, reader_unit(s));
+    uint32_t d = units_forward(s, s->run.first_unit, reader_unit(s));
+    assertf(d <= s->run.length, "stream: the reader is outside the run (%lu > %lu)",
+        d, s->run.length);
+    return d;
 }
 
-// The run follows its reader: if the reader has left it (it's neither in the
-// run nor right at its end: a seek), the run starts over, empty, where the
-// reader is. An empty run can sit anywhere in the slots; it starts at slot 0,
-// so the first transfer isn't cut short at the slots' end. Only ever when no
-// transfer is under way (see Transfers): the loader does it before deciding
-// what to bring, and a blocking read before it loads.
-static void follow_reader(hi_stream_t *s) {
-    if (reader_distance(s) > s->run.length) {
-        s->run.first_unit = reader_unit(s);
-        s->run.first_slot = 0;
-        s->run.length = 0;
-    }
+// Start the run over, empty, at file unit u. An empty run can sit anywhere in
+// the slots; it starts at slot 0, so the first transfer isn't cut short at
+// the slots' end.
+static void start_run_over(hi_stream_t *s, uint32_t u) {
+    s->run.first_unit = u;
+    s->run.first_slot = 0;
+    s->run.length = 0;
 }
 
 // How many more units the run can take at its end. It holds at most window
@@ -291,14 +296,17 @@ static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
 // transfer_step moves it along one part without waiting (the loader);
 // hi_loader_finish waits for each part in turn, for whoever can't go on
 // without the data (a blocking read; opening or closing a stream). The
-// transfer's state is touched only by these functions.
+// transfer's state is touched only by these functions, and by
+// abandon_transfer_for.
 //
-// While a transfer is under way, its stream's run doesn't move: the
-// transfer is the only thing that changes it (making room at the front,
-// growing it at the end), and the run starts over only when no transfer is
-// under way (follow_reader). So the units still belong at the run's end when
-// they arrive. The reader can move, though: room is made only when the units
-// arrive, from where the reader is then.
+// The reader can move while a transfer is under way. Inside the run, that
+// only matters for room, which is made when the units arrive, from where the
+// reader is then. Outside the run (a seek), the run starts over at the
+// reader and the transfer is abandoned: its units belong to the old run, so
+// they're thrown away when it's done (abandon_transfer_for). Otherwise the
+// transfer is the only thing that changes its stream's run (making room at
+// the front, growing it at the end), so its units still belong at the run's
+// end when they arrive.
 
 // The transfer: there is only ever one, under way or not.
 static struct {
@@ -312,6 +320,8 @@ static struct {
     uint32_t num_units;         //   [first_unit, first_unit + num_units)
     uint32_t first_sector;      // where they are on the card:
     uint32_t num_sectors;       //   [first_sector, first_sector + num_sectors)
+    bool abandoned;             // its stream's run started over meanwhile:
+                                //   its units are thrown away
     sd_read_t read;
 } transfer;
 
@@ -346,6 +356,7 @@ static uint32_t start_transfer(hi_stream_t *s, uint32_t max_units) {
     transfer.num_units = n;
     transfer.first_sector = sector_of(s, u);
     transfer.num_sectors = sectors_of(s, u, n);
+    transfer.abandoned = false;
     sd_read_start(&transfer.read, transfer.first_sector, transfer.num_sectors);
     transfer.state = READING_CARD;
     return n;
@@ -357,13 +368,20 @@ static uint32_t start_transfer(hi_stream_t *s, uint32_t max_units) {
 // meanwhile (the DMA needs that: sd_read_dma_start). If the reader went back
 // since the transfer was chosen (a seek inside the run), there may be no
 // room left without dropping what it now needs: then the units are dropped
-// instead, and the transfer ends here.
+// instead, and the transfer ends here. If the transfer was abandoned (a
+// seek outside the run), there's nothing to copy: it ends here too.
 static void start_copy(void) {
     hi_stream_t *s = transfer.stream;
     assertf(!transfer.read.error, "stream: SD read of %lu sectors at %lu failed",
         transfer.num_sectors, transfer.first_sector);
     // Closing a stream finishes its transfer first.
     assertf(s->open, "stream: transfer for a closed stream");
+    if (transfer.abandoned) {
+        transfer.state = NO_TRANSFER;
+        return;
+    }
+    // Not abandoned: the run hasn't started over, and only this transfer
+    // changes it, so its end is still where the units go.
     assertf(end_unit(s) == transfer.first_unit, "stream: the run moved under a transfer");
 
     if (make_room(s, transfer.num_units)) {
@@ -378,9 +396,14 @@ static void start_copy(void) {
 }
 
 // The copy is done: the run grows to include the units, and the transfer
-// is over.
+// is over. Unless it was abandoned while copying: then the units sit in
+// slots no run includes, and are simply forgotten.
 static void end_copy(void) {
     hi_stream_t *s = transfer.stream;
+    if (transfer.abandoned) {
+        transfer.state = NO_TRANSFER;
+        return;
+    }
     s->run.length += transfer.num_units;
     s->stats.transfers++;
     s->stats.sectors += transfer.num_sectors;
@@ -437,22 +460,29 @@ static bool transfer_is_for(hi_stream_t *s) {
     return transfer.state != NO_TRANSFER && transfer.stream == s;
 }
 
+// s's run is starting over (a seek: move_reader). If the transfer under way
+// brings units to s, they belong to the old run: abandon it. Neither part
+// can be called back, so it goes on, but its units are thrown away: if the
+// card is still reading, no copy is started; if the copy is under way, it
+// finishes into slots past the old run's end, and the run doesn't grow.
+//
+// That stray copy may land in slots the new run will use (it starts at slot
+// 0). It's safe: the new run is empty, and it can't grow until this
+// transfer is over, because there is one transfer at a time. So the stray
+// copy never lands on data the new run holds, and the next copy into those
+// slots starts after it's done.
+static void abandon_transfer_for(hi_stream_t *s) {
+    if (transfer_is_for(s) && !transfer.abandoned) {
+        transfer.abandoned = true;
+        loader_stats.abandoned++;
+    }
+}
+
 // --------------------------------------------------------------------------
 // The loader
 
 hi_loader_stats_t hi_loader_stats(void) {
     return loader_stats;
-}
-
-// Every open stream's run follows its reader (follow_reader). For the loader
-// when no transfer is under way, before it decides what to bring: a stream
-// that seeked is then ranked from where it is now.
-static void follow_readers(void) {
-    for (int i = 0; i < HI_STREAM_MAX; i++) {
-        if (streams[i].open) {
-            follow_reader(&streams[i]);
-        }
-    }
 }
 
 // The stream that most needs a unit: the one with the least runway, among
@@ -480,7 +510,6 @@ static bool loader_poll(void) {
     if (hi_loader_busy()) {
         return transfer_step();
     } else {
-        follow_readers();
         hi_stream_t *s = neediest_stream();
         return s != NULL && start_transfer(s, PREFETCH_UNITS) > 0;
     }
@@ -551,6 +580,19 @@ hi_stream_stats_t hi_stream_stats(hi_stream_t *s) {
 // --------------------------------------------------------------------------
 // Reading
 
+// The reader moves to offset: every read starts here. If that's outside the
+// run (neither in it nor right at its end: a seek), the run starts over,
+// empty, at the reader, and a transfer under way for the old run is
+// abandoned. So the run always follows its reader, the moment it moves.
+static void move_reader(hi_stream_t *s, uint32_t offset) {
+    s->pos = offset;
+    uint32_t u = reader_unit(s);
+    if (units_forward(s, s->run.first_unit, u) > s->run.length) {
+        abandon_transfer_for(s);
+        start_run_over(s, u);
+    }
+}
+
 // Copy what's cached from offset on, stopping at the first unit that isn't.
 static int copy_cached(hi_stream_t *s, uint32_t offset, uint8_t *dst, int len) {
     int done = 0;
@@ -577,7 +619,7 @@ int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
     }
     // The reader is here now, even if nothing's cached yet: that's where the
     // loader should bring data.
-    s->pos = offset;
+    move_reader(s, offset);
     int n = copy_cached(s, offset, dst, len);
     if (n == 0) {
         s->stats.try_misses++;
@@ -594,7 +636,7 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
     if (len > (int)(s->size - offset)) {
         len = s->size - offset;
     }
-    s->pos = offset;
+    move_reader(s, offset);
     while (done < len) {
         int n = copy_cached(s, offset + done, d + done, len - done);
         done += n;
@@ -607,11 +649,12 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
             hi_loader_finish();
             continue;
         }
-        // Still missing: the unit at offset + done, which is the run's end
-        // once the run follows the reader (it continues up to it, or starts
-        // over there). Bring it now, at least the minimum, and enough for
-        // the rest of the request if it fits in one transfer.
-        follow_reader(s);
+        // Still missing: the unit at offset + done. The reader is in the run
+        // or right at its end, and what's cached from it on has been copied,
+        // so that unit is the run's end. Bring it now, at least the minimum,
+        // and enough for the rest of the request if it fits in one transfer.
+        assertf(end_unit(s) == (offset + done) / HI_STREAM_UNIT,
+            "stream: missing unit %lu isn't the run's end %lu", (offset + done) / HI_STREAM_UNIT, end_unit(s));
         uint32_t last = (offset + len - 1) / HI_STREAM_UNIT;
         uint32_t want = last - (offset + done) / HI_STREAM_UNIT + 1;
         if (want < BLOCKING_MIN_UNITS) want = BLOCKING_MIN_UNITS;

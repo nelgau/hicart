@@ -12,8 +12,11 @@
 // Each test starts from the same seed (seed_rand), so what one test draws
 // doesn't depend on another: the try_read test's reads, for one, depend on
 // timing (how much the loader has cached when each read comes).
-// Cache size for the reader-goes-back test (test 4): 16 slots, 64 KB.
+// Cache size for the reader-goes-back and seek tests (tests 4-6): 16 slots,
+// 64 KB. The seek tests jump to SEEK_TEST_UNIT, outside a run of 16 from
+// the start (and its end).
 #define BACK_TEST_SLOTS         16
+#define SEEK_TEST_UNIT          18
 
 static uint32_t rng;
 static void seed_rand(void) {
@@ -171,6 +174,56 @@ static int test_file(const char *name) {
         }
         report("back", s);
         hi_stream_close(s);
+    }
+
+    // 5, 6. The reader seeks outside the run while a transfer is under way:
+    //    5 while the card reads, 6 while the copy runs. Fill the cache from
+    //    the start; move the reader on, so the loader starts a transfer for
+    //    the run's end; then (6: after one more step, which starts the copy)
+    //    seek to SEEK_TEST_UNIT. The run must start over there at once, the
+    //    transfer be abandoned (counted once, its units thrown away: the
+    //    stream's transfers don't count it), and the new run fill correctly
+    //    afterwards, including slot 0, which in 6 is where the stray copy
+    //    lands while the new run is still empty.
+    if (size > (SEEK_TEST_UNIT + 1) * HI_STREAM_UNIT) {
+        for (int copying = 0; copying <= 1 && !fails; copying++) {
+            const char *what = copying ? "seek while copying" : "seek while reading";
+            hi_stream_parms_t parms = { .num_slots = BACK_TEST_SLOTS };
+            hi_stream_t *s = hi_stream_open(name, &parms);
+            hi_stream_try_read(s, 0, buf, 1);
+            while (hi_loader_poll() || hi_loader_busy()) {}
+            hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
+            hi_loader_stats_t before = hi_loader_stats();
+            uint32_t transfers = hi_stream_stats(s).transfers;
+            bool ok = hi_loader_poll() && hi_loader_busy();     // the card read starts
+            if (copying) {
+                while (ok && !hi_loader_poll()) {}              // the card read ends, the copy starts
+                ok = ok && hi_loader_busy();
+            }
+            uint32_t seek = SEEK_TEST_UNIT * HI_STREAM_UNIT;
+            int at_seek = hi_stream_try_read(s, seek, buf, 1);  // the seek: the run starts over
+            hi_loader_finish();
+            hi_loader_stats_t after = hi_loader_stats();
+            int still = hi_stream_try_read(s, seek, buf, 1);
+            ok = ok && at_seek == 0 && still == 0
+                && after.abandoned == before.abandoned + 1 && after.dropped == before.dropped
+                && hi_stream_stats(s).transfers == transfers;
+            while (ok && (hi_loader_poll() || hi_loader_busy())) {}
+            int len = BACK_TEST_SLOTS * HI_STREAM_UNIT;
+            if (len > (int)(size - seek)) len = size - seek;    // the new run, to the end of the file
+            int n = ok ? hi_stream_try_read(s, seek, buf, len) : 0;
+            if (!ok || n != len) {
+                printf("STREAM FAIL %s %s: abandoned %lu -> %lu, dropped %lu -> %lu, "
+                    "transfers %lu -> %lu, %d/%d at the seek, %d of %d cached after\n",
+                    name, what, before.abandoned, after.abandoned, before.dropped, after.dropped,
+                    transfers, hi_stream_stats(s).transfers, at_seek, still, n, len);
+                fails++;
+            } else {
+                fails += check(name, buf, ref, seek, n);
+            }
+            report(copying ? "seek-copying" : "seek-reading", s);
+            hi_stream_close(s);
+        }
     }
 
     free(buf);
