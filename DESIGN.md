@@ -447,6 +447,81 @@ every picture, a stopped Vine can't rewind while its frozen picture is
 still on screen. An audio-less clip would need another clock (the vblank
 count); none of ours has no audio.
 
+## The Vine: the story (2026-10-17, for review)
+
+Talked through with Nelson, late afternoon. The shape, before any code:
+names and operations to react to, not an implementation.
+
+**Slots and Vines: decks and tapes.** A **slot** is a tape deck: the
+memory for one Vine (its decoder's 7 picture buffers and bitstream
+buffer, its streams' caches), allocated once when the player screen is
+entered and freed when it's left. Three slots: the playing Vine and one
+neighbor each way (two decoders' worth more fits, measured; a third
+doesn't). A **Vine** is the tape in a deck: which clip, whether it's
+playing, where its clock is. A flip ejects a tape and loads another into
+the same deck; the decks never come or go. Every slot is the same size
+(enough to play), so a flip changes who plays, not memory; a neighbor is
+ready at K pictures and keeps decoding ahead up to 4 in spare time. (A
+shared picture pool would free ~300 KB if memory gets tight; held in
+reserve.) "Ready" is pre-roll in the tape sense: rolled up to speed
+before it's needed.
+
+**A Vine** stores one fact, **playing**; everything else is asked.
+
+    vine_open(slot, clip)    streams, decoder and audio onto the clip; not playing, at the start
+    vine_close(v)            the slot is free again
+    vine_work(v)             one bounded step: decode a little ahead, if there's room; did anything?
+    vine_ready(v)            K pictures waiting, and the audio's beginning cached
+    vine_start(v, speaker)   play my audio on the speaker, looping; my clock reads what it has heard
+    vine_stop(v)             give the speaker back; back to my start, kept ready
+    vine_head(v)             the picture due now (playing), or my frozen one (not)
+    vine_advance(v)          once per frame, when playing: by my clock, let go of what's past
+
+Not in a Vine: drawing, the mixer channel, the card, neighbors.
+
+**The speaker** is the patch bay: which deck's sound reaches the
+speakers. `vine_start` patches a deck in; its counter then reads how much
+of its sound has come out (the heard clock).
+
+**One frame of the loop:**
+
+    pump();                                        // mixer and loader
+    while (some visible Vine has no head) {        // must (every visible Vine)
+        pump(); vine_work(that Vine);
+    }
+    while (!framebuffer_free()) {                  // may: spare time, most useful first
+        pump(); vine_work(most useful Vine);
+    }
+    draw(heads of the visible Vines); show();      // the renderer
+    vine_advance(playing);
+
+Serving work in priority order batches it by decoder, which is also the
+cheap way to take turns (NOTES, "two decoders side by side": about 1%
+grouped against 3% every slice).
+
+**A flip:** `vine_stop(current)`; when the new Vine is ready (normally
+already), `vine_start(new, speaker)`. The carousel decides which clip
+goes in which slot.
+
+**A picture has two holders** (Nelson: "the Vine borrows it from the
+decoder, and the RDP borrows it from the Vine"). The Vine holds it until
+its time has passed; the renderer holds it from handing it to the RDP
+until the RDP's done callback (the full sync at the end of the frame).
+**Whoever lets go last sends it back to the decoder.** The Vine never
+thinks about the RDP, the renderer never thinks about time, and a stopped
+Vine's frozen picture still on screen during a slide-out can't be freed
+by its rewind: the renderer still holds it. (Fork change: the decoder
+counts holders instead of one lock, and rewind doesn't free held
+pictures.)
+
+**Still open, each inside one operation:**
+1. *The seam*, in `vine_advance`: comparing the head with the set point
+   across the wrap (the video's length is known from the first pass; or a
+   way that needs only "same pass or the next").
+2. *`vine_open` onto a new clip without reallocating the decoder* (fork:
+   can a decoder be pointed at a new reader and keep its buffers?).
+3. *K*, the depth that counts as ready: measured, likely 2 or 3.
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
