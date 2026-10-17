@@ -451,6 +451,23 @@ the two tracks having the same length). Instead:
    piece of work by urgency: audio runway, then the picture due soonest,
    then prefetch, then pre-decode. The frame budget is how we check it.
 
+6. **Checking A/V sync** (Nelson, 2026-10-16: "eventually, it'll be
+   important"). The definition of done says within ~40 ms; the offset at the
+   loop seam is unmeasured. Three checks, each catching a different mistake:
+   - **In the player:** at the vblank frame N goes on screen, the sample
+     coming out of the audio interface is the mixer's position minus what's
+     still queued in the AI buffers. Compare with frame N's time in the clip:
+     an offset per frame, logged beside the frame log (the seam, stalls,
+     later flips).
+   - **In the source:** phone MP4s can start audio and video at different
+     times (`ffprobe` start_time per stream, edit lists). The encode should
+     line them up, or we'd play a recording that was off to begin with.
+   - **End to end, a clapperboard:** a synthetic clip, a white flash and a
+     click every second with a frame counter burned in, through the same
+     pipeline. Record ares's output (or the console through the Cam Link,
+     after Montreal) and measure flash-to-click with ffmpeg. The one that
+     can't fool itself.
+
 ## Parked ideas
 
 - **Continuous-feed loop:** the reader wraps around to offset 0 instead of
