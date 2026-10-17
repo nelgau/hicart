@@ -95,13 +95,17 @@ static void player_open(player_t *p, const char *video_fn) {
     bool vi_16bpp = display_get_bitdepth() == 2;
 
     yuv_init();
+    // Pixel for pixel: the 224x224 picture is centered on the 320x240 screen
+    // with a black border (48 px left and right, 8 px top and bottom), not
+    // scaled up to 240x240. Scaling would filter pictures that already lost
+    // resolution when they were encoded for the N64. 320x240 has square
+    // pixels on a 4:3 screen, so the picture stays square.
     p->yuv = yuv_blitter_new_fmv(
         info.width, info.height,
         display_get_width(), display_get_height(),
         &(yuv_fmv_parms_t){
             .cs = &info.colorspace,
-            .video_aspect_ratio = info.aspect_ratio,
-            .display_aspect_ratio = vi_get_aspect_ratio(),
+            .zoom = YUV_ZOOM_NONE,
             .enable_dithering = vi_16bpp, // YUV blitter will dither in 16bpp mode
         }
     );
