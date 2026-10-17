@@ -23,12 +23,24 @@ bool sd_status(uint32_t *status);
 
 // A read of 1..SD_BUFFER_SECTORS sectors. One read can be in flight at a
 // time, and only the most recently started read's data is in the buffer.
+// Then a DMA copies it out of the buffer:
 //
 //   sd_read_t r;
 //   sd_read_start(&r, sector, count);
 //   ... other work, polling sd_read_ready(&r) if you like ...
 //   if (sd_read_wait(&r)) { error }
 //   sd_read_dma(&r, dst, 0, count);
+//
+// The DMA can run in the background too, like the read:
+//
+//   sd_read_dma_start(&r, dst, 0, count);
+//   ... other work, polling sd_read_dma_ready(&r) if you like ...
+//   sd_read_dma_wait(&r);
+//
+// While a DMA out of the buffer is under way, the card is off limits: no
+// read may start (it would overwrite the buffer being copied), and no status
+// or init. These assert. (Any other PI access just waits for the DMA:
+// libdragon's io_read/io_write and DMAs queue behind it.)
 
 typedef struct {
     uint32_t sector;    // first sector of the read
@@ -36,6 +48,7 @@ typedef struct {
     uint32_t seq;       // which read this is; the buffer holds only the latest
     bool done;          // the read has finished
     bool error;         // ...and the card reported an error
+    bool copying;       // a DMA out of the buffer, for this read, is under way
 } sd_read_t;
 
 // Asserts that no read (or other card command) is in flight.
@@ -47,9 +60,21 @@ bool sd_read_ready(sd_read_t *r);
 // Block until the read has finished. Returns true on error.
 bool sd_read_wait(sd_read_t *r);
 
-// DMA sectors [first, first + n) of this read into dst (8-byte aligned).
-// Asserts that the read finished without error, that it is still the latest
-// read, that the range lies inside it, and dst's alignment.
+// Start a DMA of sectors [first, first + n) of this read into dst (8-byte
+// aligned). Asserts that the read finished without error, that it is still
+// the latest read, that the range lies inside it, dst's alignment, and that
+// no other DMA out of the buffer is under way. dst's cache lines are
+// written back and invalidated here; the CPU must not touch them (nor
+// anything sharing a cache line with them) until the DMA is done.
+void sd_read_dma_start(sd_read_t *r, void *dst, uint32_t first, uint32_t n);
+
+// True once the DMA started on this read is done. Never blocks.
+bool sd_read_dma_ready(sd_read_t *r);
+
+// Block until the DMA started on this read is done.
+void sd_read_dma_wait(sd_read_t *r);
+
+// The same, start to finish: sd_read_dma_start, then sd_read_dma_wait.
 void sd_read_dma(sd_read_t *r, void *dst, uint32_t first, uint32_t n);
 
 #endif

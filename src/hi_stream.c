@@ -152,7 +152,7 @@ static uint32_t reader_seq(hi_stream_t *s) {
 // a seek), start the run over where the reader is. The loader does this for
 // every stream before deciding what to load, and a blocking read before it
 // loads: both only when no transfer is under way, so a run never starts
-// over under a transfer (see copy_into_stream).
+// over under a transfer (see Transfers).
 static void follow_reader(hi_stream_t *s) {
     uint32_t q = reader_seq(s);
     if (q > s->hi) {
@@ -210,15 +210,19 @@ static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
 //   2. the copy: a DMA from the SD buffer into the stream's slots, after
 //      which the run grows to include them.
 //
-// There is one transfer at a time: the card does one read at a time, and its
-// buffer holds only the latest read. The story, in the order it happens:
+// Both parts run in the background. There is one transfer at a time: the
+// card does one read at a time, its buffer holds only the latest read, and
+// the next read can't start until the copy is out of the buffer. The story,
+// in the order it happens:
 //
-//   start_transfer     choose what to bring, start the card read
-//   transfer_step      (never waits) the card read is done: copy
-//   hi_loader_finish   (waits) the same, for whoever can't go on without it
-//   copy_into_stream   make room, the copy, and the run grows
+//   start_transfer     choose what to bring; start the card read
+//   start_copy         the card read is done: make room; start the copy
+//   end_copy           the copy is done: the run grows
 //
-// The state below is touched only by these functions.
+// transfer_step moves it along one part without waiting (the loader);
+// hi_loader_finish waits for each part in turn, for whoever can't go on
+// without the data (a blocking read; opening or closing a stream). The
+// state below is touched only by these functions.
 //
 // While a transfer is under way, its stream's run doesn't move: the
 // transfer is the only thing that changes it (making room at lo, growing it
@@ -242,6 +246,7 @@ static struct {
     enum {
         NO_TRANSFER,
         READING_CARD,           // part 1: the card read is under way
+        COPYING,                // part 2: the copy is under way
     } state;
     transfer_t t;
     sd_read_t read;
@@ -303,12 +308,14 @@ static int start_transfer(hi_stream_t *s, int max_units) {
     return t.units;
 }
 
-// Part 2: the card read is done. Make room for its units, copy them into
-// the stream, and the run grows to include them. If the reader went back
+// Part 2 begins: the card read is done. Make room for the units at the end
+// of the run, and start copying them into the slots past its end. The run
+// doesn't include them until the copy is done, so nothing reads those slots
+// meanwhile (the DMA needs that: sd_read_dma_start). If the reader went back
 // since the transfer was chosen (a seek inside the run), there may be no
 // room left without dropping what it now needs: then the units are dropped
-// instead.
-static void copy_into_stream(void) {
+// instead, and the transfer ends here.
+static void start_copy(void) {
     transfer_t *t = &transfer.t;
     hi_stream_t *s = t->s;
     assertf(!transfer.read.error, "stream: SD read of %lu sectors at %lu failed",
@@ -318,22 +325,34 @@ static void copy_into_stream(void) {
     assertf(s->hi == t->first_seq, "stream: the run moved under a transfer");
 
     if (make_room(s, t->units)) {
-        sd_read_dma(&transfer.read, slot_data(s, t->first_seq), 0, t->sectors);
-        s->hi += t->units;
-        s->stats.transfers++;
-        s->stats.sectors += t->sectors;
-        trace_add(s, t->first_unit, t->units);
+        sd_read_dma_start(&transfer.read, slot_data(s, t->first_seq), 0, t->sectors);
+        transfer.state = COPYING;
     } else {
         loader_stats.dropped++;
+        transfer.state = NO_TRANSFER;
     }
+}
+
+// The copy is done: the run grows to include the units, and the transfer
+// is over.
+static void end_copy(void) {
+    transfer_t *t = &transfer.t;
+    hi_stream_t *s = t->s;
+    s->hi += t->units;
+    s->stats.transfers++;
+    s->stats.sectors += t->sectors;
+    trace_add(s, t->first_unit, t->units);
     transfer.state = NO_TRANSFER;
 }
 
-// Move the transfer under way along, if it can go on without waiting.
-// Returns true if it did.
+// Move the transfer under way along one part, if it can go on without
+// waiting. Returns true if it did.
 static bool transfer_step(void) {
     if (transfer.state == READING_CARD && sd_read_ready(&transfer.read)) {
-        copy_into_stream();
+        start_copy();
+        return true;
+    } else if (transfer.state == COPYING && sd_read_dma_ready(&transfer.read)) {
+        end_copy();
         return true;
     }
     return false;
@@ -343,8 +362,12 @@ static bool transfer_step(void) {
 // way. For blocking reads, and for opening and closing streams.
 void hi_loader_finish(void) {
     if (transfer.state == READING_CARD) {
-        sd_read_wait(&transfer.read);       // copy_into_stream checks the error
-        copy_into_stream();
+        sd_read_wait(&transfer.read);       // start_copy checks the error
+        start_copy();
+    }
+    if (transfer.state == COPYING) {
+        sd_read_dma_wait(&transfer.read);
+        end_copy();
     }
 }
 

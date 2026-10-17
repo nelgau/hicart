@@ -22,7 +22,9 @@ bool sd_dev_busy(void);
 // Once not busy: whether the last read failed.
 bool sd_dev_read_error(void);
 
-// Copy len bytes at offset in the SD buffer into dram by PI DMA; waits.
-void sd_dev_dma(void *dram, uint32_t offset, uint32_t len);
+// Start copying len bytes at offset in the SD buffer into dram by PI DMA
+// (the caller has taken care of the cache), and whether it's still going.
+void sd_dev_dma_start(void *dram, uint32_t offset, uint32_t len);
+bool sd_dev_dma_busy(void);
 
 #endif

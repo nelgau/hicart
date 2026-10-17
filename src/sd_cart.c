@@ -27,8 +27,13 @@ bool sd_dev_read_error(void) {
     return cmd_finish(NULL);
 }
 
-void sd_dev_dma(void *dram, uint32_t offset, uint32_t len) {
-    data_cache_hit_writeback_invalidate(dram, len);
-    dma_read_raw_async(dram, SD_BUFFER_BASE + offset, len);
-    dma_wait();
+// The DMA in progress, if any (libdragon's PI queue ticket; 0: none yet).
+static uint64_t dma_ticket;
+
+void sd_dev_dma_start(void *dram, uint32_t offset, uint32_t len) {
+    dma_ticket = dma_read_raw_async(dram, SD_BUFFER_BASE + offset, len);
+}
+
+bool sd_dev_dma_busy(void) {
+    return dma_ticket != 0 && !dma_finished(dma_ticket);
 }

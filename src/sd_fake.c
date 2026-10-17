@@ -12,9 +12,9 @@
 // Timing. A read of n sectors is busy for 342 + 52.8 n us from its start, the
 // fit measured on hardware (NOTES.md, 2026-10-14). DMA is real, from ROM,
 // which ares times like a DMA from the SD buffer (same PI domain and
-// settings). Init and status complete immediately (never measured). Like the
-// real card, status reports ready only after init, and a read before init
-// fails.
+// settings), and runs in the background like the cart's. Init and status
+// complete immediately (never measured). Like the real card, status reports
+// ready only after init, and a read before init fails.
 
 #include <stdio.h>
 #include <libdragon.h>
@@ -43,6 +43,8 @@ static struct {
     bool error;             // the last read failed
     uint32_t buf_sector;    // first sector of the last read; the buffer holds
                             // it from offset 0
+    uint64_t dma_ticket;    // the DMA in progress, if any (libdragon's PI
+                            // queue ticket; 0: none yet)
 } card;
 
 static struct {
@@ -50,7 +52,7 @@ static struct {
     uint32_t reads_1, reads_full;       // 1 sector; SD_BUFFER_SECTORS sectors
     uint64_t read_ticks;                // simulated busy time
     uint32_t dmas, dmas_512;
-    uint64_t dma_bytes, dma_ticks;
+    uint64_t dma_bytes;
     uint32_t trace;                     // FNV-1a over every request, in order
     uint32_t set;                       // sum of per-request hashes, any order
 } stats = { .trace = 2166136261u };
@@ -137,26 +139,25 @@ bool sd_dev_read_error(void) {
     return card.error;
 }
 
-void sd_dev_dma(void *dram, uint32_t offset, uint32_t len) {
+void sd_dev_dma_start(void *dram, uint32_t offset, uint32_t len) {
     pi_addr_t src = card.rom + card.buf_sector * 512 + offset;
-
-    uint64_t t0 = get_ticks();
-    data_cache_hit_writeback_invalidate(dram, len);
-    dma_read_raw_async(dram, src, len);
-    dma_wait();
+    card.dma_ticket = dma_read_raw_async(dram, src, len);
 
     trace_add('D', offset, len);
     stats.dmas++;
     stats.dmas_512 += len == 512;
     stats.dma_bytes += len;
-    stats.dma_ticks += get_ticks() - t0;
+}
+
+bool sd_dev_dma_busy(void) {
+    return card.dma_ticket != 0 && !dma_finished(card.dma_ticket);
 }
 
 void sd_fake_report(void) {
     printf("fake SD: reads=%lu sectors=%lu (1:%lu %d:%lu) busy=%llu ms\n",
         stats.reads, stats.sectors, stats.reads_1, SD_BUFFER_SECTORS, stats.reads_full,
         TICKS_TO_MS(stats.read_ticks));
-    printf("fake SD: dmas=%lu (512B:%lu) bytes=%llu dma=%llu ms\n",
-        stats.dmas, stats.dmas_512, stats.dma_bytes, TICKS_TO_MS(stats.dma_ticks));
+    printf("fake SD: dmas=%lu (512B:%lu) bytes=%llu\n",
+        stats.dmas, stats.dmas_512, stats.dma_bytes);
     printf("fake SD: trace=%08lx set=%08lx\n", stats.trace, stats.set);
 }

@@ -58,17 +58,18 @@ int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 
 // One step of the loader, never waiting: if a transfer is under way, move it
-// along (once the card has read the data, copy it into the stream);
-// otherwise start one, for the stream with the least runway. Returns true if
-// it did either. Safe to call any number of times, anywhere: it's how the
-// loader moves forward.
+// along (once the card has read the data, start copying it into the stream;
+// once that's done, the stream has it); otherwise start one, for the stream
+// with the least runway. Returns true if it did either. Safe to call any
+// number of times, anywhere: it's how the loader moves forward.
 bool hi_loader_poll(void);
 
 // Is a transfer under way?
 bool hi_loader_busy(void);
 
-// Wait for the transfer under way, if any, to finish. Blocking reads and
-// opening a stream (FatFs reads the card) do this first.
+// Wait for the transfer under way, if any, to finish (both parts). Blocking
+// reads, opening a stream (FatFs reads the card) and closing its stream do
+// this first.
 void hi_loader_finish(void);
 
 typedef struct {
