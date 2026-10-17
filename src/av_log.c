@@ -13,6 +13,8 @@
 // The AI's registers (libdragon's audio.c keeps its own pointer private).
 #define AI_LEN_REG      ((volatile uint32_t *)0xA4500004)   // bytes left in the current DMA
 #define AI_STATUS_REG   ((volatile uint32_t *)0xA450000C)
+#define MI_INTR_REG     ((volatile uint32_t *)0xA4300008)
+#define MI_INTR_AI      (1 << 2)
 
 typedef struct {
     uint32_t vblank;    // the vblank the picture appears at
@@ -20,7 +22,7 @@ typedef struct {
     uint16_t idx;       // the picture's index in the clip
     uint16_t ai_len;    // bytes left in the AI's current buffer
     uint8_t queued;     // AI buffers holding mixed, unheard samples (incl. the playing one)
-    uint8_t ai_status;  // AI status: bit 0 busy, bit 1 full
+    uint8_t ai_status;  // AI status: bit 0 busy, bit 1 full; bit 2: AI interrupt pending
     uint8_t latency;    // vblanks from the show being queued to the picture appearing
     uint8_t pad;
 } av_event_t;
@@ -69,6 +71,10 @@ static void vblank_handler(void *arg) {
     uint32_t status = *AI_STATUS_REG;
     uint32_t len = *AI_LEN_REG & 0x3FFFF;
     int queued = audio_get_queued_buffers();
+    // A buffer the AI finished while interrupts are off (we're in one) is
+    // still counted as queued until audio.c's AI handler runs: its interrupt
+    // is pending.
+    bool ai_pending = *MI_INTR_REG & MI_INTR_AI;
     uint32_t lat = vblanks - fb->drawn_vblank;
     events[num_events++] = (av_event_t){
         .vblank = vblanks,
@@ -76,7 +82,7 @@ static void vblank_handler(void *arg) {
         .idx = fb->idx,
         .ai_len = len > 0xFFFF ? 0xFFFF : len,
         .queued = queued,
-        .ai_status = ((status >> 30) & 1) | (((status >> 31) & 1) << 1),
+        .ai_status = ((status >> 30) & 1) | (((status >> 31) & 1) << 1) | (ai_pending << 2),
         .latency = lat > 255 ? 255 : lat,
     };
 }
@@ -130,6 +136,13 @@ void av_log_print_summary(void) {
     int n_steady = 0, unknown = 0, pass = 0;
     int lat_hist[4] = {0};
     int prev_idx = -1;
+    // Self-check: between two pictures of a pass, the heard clock must have
+    // moved as much as the vblanks did.
+    double vblank_ms = 1000.0 / vi_get_refresh_rate();
+    double prev_heard = 0;
+    uint32_t prev_vblank = 0;
+    bool have_prev = false;
+    int checked = 0, jumps = 0;
 
 #ifdef HI_AV_DUMP
     printf("av: dump vblank idx mixed queued ai_len status latency\n");
@@ -144,13 +157,37 @@ void av_log_print_summary(void) {
         bool first_of_pass = (int)e->idx < prev_idx || i == 0;
         if (first_of_pass && i > 0) pass++;
         prev_idx = e->idx;
+        if (first_of_pass) {
+            have_prev = false;          // the audio restarts with the pass
+        }
         if (e->mixed == INT32_MIN) {
             unknown++;
+            have_prev = false;
+            if (first_of_pass) {
+                printf("av: pass %d starts: f%u offset unknown (the vblank fell mid-mix)\n", pass, e->idx);
+            }
             continue;
         }
-        int unheard = e->queued > 0 ? (e->queued - 1) * buf_len + e->ai_len / 4 : 0;
+        // The buffer playing is counted in queued; so is one finished but not
+        // yet processed (its interrupt pending). An AI interrupt is taken
+        // within microseconds, so a pending one means the next buffer has
+        // only just started: only then is it the finished one's (in ares, one
+        // in a thousand vblanks also shows it pending with the buffer nearly
+        // done; that one isn't).
+        bool just_switched = (e->ai_status & 4) && e->ai_len >= buf_len * 2;
+        int playing_or_done = 1 + just_switched;
+        int unheard = e->queued >= playing_or_done
+            ? (e->queued - playing_or_done) * buf_len + e->ai_len / 4 : 0;
         double heard_ms = (e->mixed - (double)unheard * wave_hz / ai_hz) * 1000.0 / wave_hz;
         float off = heard_ms - e->idx * 1000.0 / fps;
+        if (have_prev) {
+            double err = (heard_ms - prev_heard) - (e->vblank - prev_vblank) * vblank_ms;
+            checked++;
+            if (err > 1.0 || err < -1.0) jumps++;
+        }
+        prev_heard = heard_ms;
+        prev_vblank = e->vblank;
+        have_prev = true;
         if (first_of_pass) {
             printf("av: pass %d starts: f%u offset %+.1f ms (heard %+.1f ms, %d buffers + %d samples unheard)\n",
                 pass, e->idx, off, heard_ms, e->queued, e->ai_len / 4);
@@ -167,4 +204,6 @@ void av_log_print_summary(void) {
     printf("av: %d pictures appeared, %d unknown (mid-mix or audio stopped); show-to-appear vblanks 0:%d 1:%d 2:%d 3+:%d; AI buffers %d x %d samples at %d Hz\n",
         num_events, unknown, lat_hist[0], lat_hist[1], lat_hist[2], lat_hist[3],
         audio_get_num_buffers(), buf_len, ai_hz);
+    printf("av: heard clock self-check: %d of %d steps off by more than 1 ms from the vblanks\n",
+        jumps, checked);
 }

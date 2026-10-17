@@ -174,19 +174,17 @@ static bool player_sync(player_t *p, const video_frame_t *frame) {
 }
 
 // Keep the audio buffers full (timed as FB_AUDIO). With every buffer already
-// queued there's nothing to mix: that call isn't audio time.
+// queued there's nothing to mix, so the mixer isn't called (it would return
+// at once) and the time isn't audio time. Every call that can mix is
+// bracketed for the A/V log.
 static void player_mix(void) {
     fb_phase_t old = frame_budget_enter(FB_AUDIO);
-    bool full = audio_get_queued_buffers() >= audio_get_num_buffers();
-    if (!full) {
+    if (audio_get_queued_buffers() < audio_get_num_buffers()) {
         av_log_mix_begin();
-    }
-    mixer_try_play();
-    if (!full) {
+        mixer_try_play();
         av_log_mix_end();
-    }
-    if (full) {
-        frame_budget_relabel(old);      // no work: not audio time
+    } else {
+        frame_budget_relabel(old);      // every buffer queued: nothing to mix
     }
     frame_budget_enter(old);
 }

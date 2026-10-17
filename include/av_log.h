@@ -28,14 +28,12 @@ void av_log_init(int ch, float fps, int wave_hz);
 // A picture (frame_idx) was drawn into fb and its show queued.
 void av_log_drawn(int frame_idx, const surface_t *fb);
 
-// Bracket the mixer calls that change the channel's position (a
-// mixer_try_play with buffers to fill, starting or stopping the channel): a
-// vblank that lands in between is skipped rather than counted half-done, and
-// av_log_mix_end takes the position the vblank handler uses. A call with
-// every buffer already queued mixes nothing and needn't be bracketed (the
-// idle spin makes a million of those per run). If a buffer frees up between
-// that check and the mixer's own, the position is a buffer stale (16 ms)
-// until the next bracketed call.
+// Bracket every mixer call that can change the channel's position
+// (mixer_try_play, starting or stopping the channel): a vblank that lands in
+// between is skipped rather than counted half-done, and av_log_mix_end takes
+// the position the vblank handler uses. The player only calls mixer_try_play
+// when a buffer is free (otherwise it would return at once), so every call
+// that mixes is bracketed and idle spinning costs nothing here.
 void av_log_mix_begin(void);
 void av_log_mix_end(void);
 
