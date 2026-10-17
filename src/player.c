@@ -179,6 +179,9 @@ static void player_mix(void) {
 static bool player_decode_ahead(player_t *p) {
     fb_phase_t old = frame_budget_enter(FB_AHEAD);
     bool decoded = video_poll(p->video);
+    if (!decoded) {
+        frame_budget_relabel(old);      // no work: not decoding time
+    }
     frame_budget_enter(old);
     return decoded;
 }
@@ -188,29 +191,26 @@ static bool player_decode_ahead(player_t *p) {
 static bool player_load(void) {
     fb_phase_t old = frame_budget_enter(FB_LOAD);
     bool loaded = hi_loader_poll();
+    if (!loaded) {
+        frame_budget_relabel(old);      // no work: not loading time
+    }
     frame_budget_enter(old);
     return loaded;
-}
-
-// Block until a framebuffer is free: the loop's free time (FB_IDLE).
-static surface_t *player_wait_display(void) {
-    fb_phase_t old = frame_budget_enter(FB_IDLE);
-    surface_t *disp = display_get();
-    frame_budget_enter(old);
-    return disp;
 }
 
 // Step 3. Show a frame. Frame 0 starts the audio.
 static void player_present(player_t *p, video_frame_t *frame) {
     // Wait for a free framebuffer. Meanwhile, decode ahead and load: both,
-    // every time round (|, not ||), so neither starves the other. Block only
-    // when neither has anything to do.
+    // every time round (|, not ||), so neither starves the other. When
+    // neither has anything to do, keep waiting without blocking, so the pump
+    // (the mixer, the loader) keeps running: that time is the loop's free
+    // time (FB_IDLE).
     surface_t *disp = display_try_get();
     while (disp == NULL) {
         bool busy = player_decode_ahead(p) | player_load();
         if (!busy) {
-            disp = player_wait_display();
-            break;
+            frame_budget_enter(FB_IDLE);
+            player_mix();
         }
         disp = display_try_get();
     }

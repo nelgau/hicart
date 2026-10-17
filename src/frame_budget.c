@@ -42,6 +42,10 @@ fb_phase_t frame_budget_enter(fb_phase_t phase) {
     return old;
 }
 
+void frame_budget_relabel(fb_phase_t phase) {
+    current = phase;
+}
+
 static uint16_t to_us(uint32_t ticks) {
     uint32_t us = TICKS_TO_US(ticks);
     return us > 0xFFFF ? 0xFFFF : us;

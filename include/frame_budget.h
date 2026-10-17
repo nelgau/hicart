@@ -27,6 +27,11 @@ void frame_budget_start(void);
 // Switch to phase; returns the phase we were in, to come back to it.
 fb_phase_t frame_budget_enter(fb_phase_t phase);
 
+// Rename the phase we're in, without charging anything: the time since the
+// last switch goes to phase instead. For work that turned out to be no work
+// (a poll that found nothing): it's charged to whatever phase we came from.
+void frame_budget_relabel(fb_phase_t phase);
+
 // A frame went on screen: close its record (everything since the last one).
 void frame_budget_frame(void);
 
