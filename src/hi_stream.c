@@ -391,10 +391,19 @@ static void end_copy(void) {
 // Move the transfer under way along one part, if it can go on without
 // waiting. Returns true if it did.
 static bool transfer_step(void) {
-    if (transfer.state == READING_CARD && sd_read_ready(&transfer.read)) {
+    switch (transfer.state) {
+    case NO_TRANSFER:
+        return false;
+    case READING_CARD:
+        if (!sd_read_ready(&transfer.read)) {
+            return false;
+        }
         start_copy();
         return true;
-    } else if (transfer.state == COPYING && sd_read_dma_ready(&transfer.read)) {
+    case COPYING:
+        if (!sd_read_dma_ready(&transfer.read)) {
+            return false;
+        }
         end_copy();
         return true;
     }
@@ -404,13 +413,19 @@ static bool transfer_step(void) {
 // The same, waiting for each part: when this returns, no transfer is under
 // way. For blocking reads, and for opening and closing streams.
 void hi_loader_finish(void) {
-    if (transfer.state == READING_CARD) {
-        sd_read_wait(&transfer.read);       // start_copy checks the error
-        start_copy();
-    }
-    if (transfer.state == COPYING) {
-        sd_read_dma_wait(&transfer.read);
-        end_copy();
+    while (transfer.state != NO_TRANSFER) {
+        switch (transfer.state) {
+        case READING_CARD:
+            sd_read_wait(&transfer.read);   // start_copy checks the error
+            start_copy();
+            break;
+        case COPYING:
+            sd_read_dma_wait(&transfer.read);
+            end_copy();
+            break;
+        case NO_TRANSFER:
+            break;
+        }
     }
 }
 
