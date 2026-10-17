@@ -214,14 +214,14 @@ static uint32_t reader_distance(hi_stream_t *s) {
 
 // The run follows its reader: if the reader has left it (it's neither in the
 // run nor right at its end: a seek), the run starts over, empty, where the
-// reader is. Only ever when no transfer is under way (see Transfers): the
-// loader does it before deciding what to bring, and a blocking read before it
-// loads.
+// reader is. An empty run can sit anywhere in the slots; it starts at slot 0,
+// so the first transfer isn't cut short at the slots' end. Only ever when no
+// transfer is under way (see Transfers): the loader does it before deciding
+// what to bring, and a blocking read before it loads.
 static void follow_reader(hi_stream_t *s) {
-    uint32_t d = reader_distance(s);
-    if (d > s->run.length) {
-        s->run.first_slot = (s->run.first_slot + d) % s->num_slots;
+    if (reader_distance(s) > s->run.length) {
         s->run.first_unit = reader_unit(s);
+        s->run.first_slot = 0;
         s->run.length = 0;
     }
 }
