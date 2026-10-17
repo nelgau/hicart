@@ -114,6 +114,59 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-17 (late afternoon): stream memory belongs to its owner
+
+Branch `stream-memory`, for review. Nelson approved it after we talked
+through memory (three equal Vine slots, allocate by lifetime).
+
+**What changed.** `hi_stream_open` allocates nothing. `hi_stream_parms_t`
+carries the slots, `HI_STREAM_SLOTS_SIZE(n)` bytes aligned to
+`HI_STREAM_SLOTS_ALIGN` (16, the data cache line: the copy into the slots
+is a DMA, and a cache line shared with other data could be written back
+over it; the DMA itself only needs 8). Whoever opens a stream owns that
+memory: the player allocates its two (24 video slots, 10 audio) at open
+and frees them at close, after the streams are closed; the stream test
+uses one 16-slot buffer for all its tests (one stream open at a time); the
+two-decoders ROM gives each decoder its own. The fixed pool is gone (512
+KB at the first open: 4 streams × 32 slots, whatever a stream asked for),
+and with it `HI_STREAM_MAX_SLOTS` and the default cache size: a stream's
+size is its owner's decision. `HI_STREAM_MAX` is 6, three Vines (the
+stream structs are small: 1 KB of heap went to the two new ones).
+
+**Same behavior** (ares, fake SD, against main eb1a7fb):
+- 2016-05-01, NTSC: stream traces (544a37ca, 9c13e482), frame events
+  (29136540), held counts (0:5:934:0:0) and card set (80c05c4a)
+  identical. The card trace differs: the order audio and video reads
+  interleave, timing, as seen all day.
+- PAL: identical, card trace included (e59cb29e, 5db41d5b).
+- With every picture hashed (the slow build): pictures 941/1d600477 and
+  held counts (0:5:932:3:2) identical; the video stream ends 1-4
+  transfers short of main's (776 against 777-780 across runs) and the
+  frame events differ. Logged transfer by transfer (a TEMP patch in both
+  builds): the branch's 776 are exactly main's first 776, same units, same
+  order; main's run just got 4 units further ahead before the player
+  closed. Timing again, in the build where timing is the most sensitive.
+- Stream test: identical, passes. Two-decoders ROM: passes, every pair
+  picture for picture as alone, the qmat pairs included.
+
+**Memory** (mem_probe, 4 MB, with a TEMP probe for the largest malloc
+that succeeds):
+
+| point | main: used / free / largest | branch: used / free / largest |
+|---|---|---|
+| clip open | 1,839 / 1,544 / 1,607 KB | 1,463 / 1,919 / 1,982 KB |
+| playing (peak) | 1,868 / 1,516 / 1,579 KB | 1,492 / 1,891 / 1,954 KB |
+| clip closed | 1,299 / 2,085 KB, 569 KB in holes | 787 / 2,596 KB, 705 KB in holes |
+
+375 KB more free, as expected (512 KB reserved, 136 KB used). While
+playing, the free memory is one block: the largest malloc is the whole
+free space (the heap stats undercount the top by about 63 KB). After
+closing, the holes are the clip's memory freed under things allocated
+after it that stay (the stream memory is freed now, so the holes grew).
+That's what rule 5's check (enter, leave, enter again) will look at once
+there's a second screen to leave to; in the two-decoders ROM, a decoder
+closed and opened again lands back in its own hole.
+
 ## 2026-10-17 (afternoon): two decoders side by side
 
 Branch `two-decoders` (and the fork's branch of the same name), for

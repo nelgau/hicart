@@ -24,6 +24,17 @@ it, and it survives a long soak.
 4. **Frames are small.** The largest picture in this clip is 10.7 KB; even at
    a few times the bitrate, a picture stays small next to our buffers. So
    per-frame working memory stays small.
+5. **A screen frees everything it allocated** (Nelson, 2026-10-17). Memory
+   is allocated by lifetime: forever (subsystems, the display: at boot), per
+   screen (the boot screen, the start screen, the player: allocated on
+   entering it, all freed on leaving it), and never per flip (a flip moves
+   Vines between slots that already exist). Tearing a screen down must bring
+   everything it allocated down with it, so the heap is the same shape every
+   time and going back to the start screen and in again can repeat forever.
+   Checked by entering, leaving and entering again and comparing free memory
+   and the largest free block. libdragon subsystems that allocate lazily, on
+   first use, can land inside a screen's memory and stay: that check is
+   what catches them.
 
 ## Facts today (measured or read from code)
 
@@ -289,20 +300,33 @@ then (2026-10-15); the rest is code, data and stack.
 | clip open (pictures, 128 KB bitstream buffer, audio, blitter) | 1,535 KB | 1,924 KB |
 | peak while playing | 1,560 KB | **1,900 KB** |
 
-Remeasured 2026-10-17 (NOTES, "two decoders side by side"): the heap is
-3,384 KB; with the clip open 1,839 KB, peak playing 1,868 KB, **1,516 KB
-free**. One more Vine's video decoder is **547 KB** (7 pictures of 73.5
-KB, 3 references plus 4 ahead, and a 32 KB bitstream buffer); the stream
-pool is a fixed 512 KB (4 streams × 32 slots), allocated at the first
-open. So two more decoders fit and a third doesn't, and the pool's 4
-streams are two Vines in all: neighbors on both sides need a bigger pool
-(sized by the slots streams use: 136 KB per Vine) or fewer pictures ahead
-for a neighbor (2 instead of 4 saves 147 KB).
+Remeasured 2026-10-17, late afternoon (NOTES, "stream memory belongs to
+its owner"): the heap is 3,383 KB; one Vine playing uses 1,492 KB at its
+peak, **1,891 KB free**, all of it one block (largest free block 1,954 KB;
+the heap stats undercount the top slightly). Per Vine:
+- **video decoder: 547 KB** (7 pictures of 73.5 KB, 3 references plus 4
+  ahead, and a 32 KB bitstream buffer; NOTES, "two decoders side by side");
+- **streams: 136 KB** (24 video slots and 10 audio slots of 4 KB).
 
-(Superseded by the paragraph above: on 2026-10-15 we estimated streams
-for the playing clip plus two neighbor heads at roughly 250 KB, "plenty of
-room".) Other ways to make room: 16-bit framebuffers save 300 KB; the
-bitstream buffer is already down from 128 to 32 KB.
+**Stream memory belongs to its owner.** Streams allocate nothing: whoever
+opens a stream passes its slots (`hi_stream_parms_t.slots`, 16-byte
+aligned) and keeps them while it's open. Today that's the player, at open;
+later a Vine slot, allocated once when the player screen is entered
+(rule 5). The fixed 512 KB pool that reserved 32 slots for each of 4
+streams, whatever they asked for, is gone (that was 375 KB of the 1,516 KB
+we had free before), and HI_STREAM_MAX is 6: three Vines.
+
+So three equal Vine slots (each sized to play: 683 KB) fit: about 1,490 +
+2 × 683 = 2,860 KB used, **about 525 KB free** for everything else (boot
+and start screens, the flip animation). If that isn't enough: a shared
+picture pool, so neighbors hold 5 pictures (2 ahead) instead of 7, frees
+about 300 KB; 16-bit framebuffers would save 300 KB but cost picture
+quality (Nelson: rather not).
+
+(Superseded: on 2026-10-15 we estimated streams for the playing clip plus
+two neighbor heads at roughly 250 KB, "plenty of room"; earlier on
+2026-10-17, before the pool fix, 1,516 KB free.) The bitstream buffer is
+already down from 128 to 32 KB.
 
 **Allocate once.** Closing a clip leaves 773 KB of free memory in holes.
 Opening and closing decoders per flip would fragment the heap over time, so
@@ -647,6 +671,13 @@ count); none of ours has no audio.
 
 ## Parked ideas
 
+- **Fill the pillarbox** (Nelson, 2026-10-17): the black either side of the
+  224×224 picture filled with a heavily blurred, scaled-up copy of it, as
+  video apps do. A cheap way, for later: the RDP draws the picture into a
+  tiny surface (downsample by drawing small), then draws that surface
+  stretched over the sides with bilinear filtering (upsample by drawing
+  big): almost no CPU, a few KB. Costs RDP time and some RAM, both to
+  measure.
 - **Continuous-feed loop:** the reader wraps around to offset 0 instead of
   reporting the end, so the decoder never restarts. Kills the loop stall if
   pl_mpeg accepts a repeated sequence header mid-stream. Experiment, don't
