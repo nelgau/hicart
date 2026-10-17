@@ -142,19 +142,20 @@ straight into the cache: no bounce buffer, no FatFs window in the data path.
 ### Loader
 
 The only code that talks to the SD card. `hi_loader_poll()` is safe to call
-any number of times: each call finishes a transfer if one is done (DMA into
-its units), then starts the next one for the stream with the **least runway**
+any number of times, and never waits: if a transfer is under way, it moves it
+along (the card read is done: start the copy; the copy is done: the run
+grows); otherwise it starts one for the stream with the **least runway**
 (milliseconds of playback loaded ahead of its read position).
 
 - **Where to call it:** once per frame at minimum, and in idle time, for
   example inside `player_present`'s wait for a free framebuffer, which
   currently just spins.
-- **Step 1 is synchronous:** each transfer and its DMA happen inside the
-  poll. One operation per call first; a deadline version ("keep going while
-  time remains") is a later refinement.
-- **Later, if needed, async:** start the SD read, return, collect it on a later
-  poll; overlap the DMA too. Needs one owner of the PI, which the loader
-  already is.
+- **Asynchronous (2026-10-17):** a transfer is the card read, then the copy
+  (a DMA from the SD buffer); both run in the background, one transfer at a
+  time, and each poll does one step (it started synchronous: NOTES
+  2026-10-16 and 2026-10-17). A deadline version ("keep going while time
+  remains") is a later refinement. The loader is the PI's one owner for
+  the card: nothing starts a card read, init or status under the DMA.
 - **Blocking requests jump the queue.** They still wait for an in-flight
   transfer and its DMA, which small transfers keep short (about 3 ms worst
   case with 8-sector transfers).

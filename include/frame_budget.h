@@ -14,7 +14,7 @@ typedef enum {
     FB_OTHER,   // the rest of the loop (sync, bookkeeping)
     FB_NEXT,    // video_next_frame: getting the frame to show
     FB_AHEAD,   // video_poll while waiting for a framebuffer: decoding ahead
-    FB_IDLE,    // blocked in display_get with the picture queue full
+    FB_IDLE,    // waiting for a framebuffer with nothing to decode or load
     FB_BLIT,    // queueing the YUV blit and showing the framebuffer
     FB_AUDIO,   // mixer_try_play and restarting the audio
     FB_LOAD,    // hi_loader_poll: bringing stream data in from the card

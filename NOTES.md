@@ -52,28 +52,119 @@ little story. Get it working first; then stand back, see what we had to
 build, and make it clear. Until then, whenever either of us trips over
 something, it goes here, so the cleanup pass starts from real friction.
 
-- **`loader_poll` (src/hi_stream.c).** One function does two unrelated
-  jobs, and which one depends on a flag you have to hold in your head: if a
-  read is in flight, check whether it's done and finish it; otherwise pick
-  the neediest stream and start one. The early returns end each branch in a
-  different place. Nelson, reviewing it tired: "the nesting was very hard to
-  follow."
-- **The names `plan`, `land`, `flight`.** Fun, but metaphors you have to
-  translate back ("decide what to read", "copy it in", "the card read in
-  progress"). They are hard to hold on to. Names should say what happens.
-- **`plan` changes the stream.** It claims room by dropping units at `lo`,
-  at planning time, so part of the in-flight state lives in the stream. A
-  function named for deciding shouldn't change anything.
-- **The read in flight is touched from seven places** (open, close, the
-  blocking read's miss, `loader_poll`, `hi_loader_finish`, `flight_land`,
-  `in_flight_for`). It wants to be one little module: its state and the
-  few functions that own it, together, telling the transfer's story in
-  order (card read, then the copy into the stream).
-- **`flight_land`'s `s->open` check can't fail:** close finishes the read
-  first, while the stream is still open. Why the stream needn't know
-  anything is in flight should be said where it's true: `hi` only ever
-  grows (landing adds to it; a seek moves it forward), so "hi is still
-  the transfer's first unit" means the run hasn't moved.
+Open:
+
+- **`neediest_stream` changes streams.** Ranking calls `follow_reader`
+  for each stream, which may start a run over (a seek). A function named
+  for choosing shouldn't change anything: the same complaint as `plan`,
+  one level up. (Found while resolving the list below.)
+- **`transfer.t`, `t->s`.** One-letter names for the transfer's two main
+  parts (what it brings; the stream it's for).
+
+Resolved (2026-10-17 morning, see that entry):
+
+- `loader_poll` doing two jobs behind early returns: it now reads "if a
+  transfer is under way, move it along; otherwise start one for the
+  neediest stream" (672f569).
+- `plan`, `land`, `flight`: gone. The noun is **transfer**, in two parts,
+  the card read and the copy; the functions are `start_transfer`,
+  `start_copy`, `end_copy` (672f569, d3cb402).
+- `plan` changing the stream: `choose_transfer` changes nothing; room is
+  made when the units arrive (6342c9e).
+- The read in flight touched from seven places: the transfer's state is
+  one struct, touched only by the Transfers section, in story order
+  (672f569).
+- The `s->open` check that couldn't fail: an assert now, and the reason
+  the stream needn't know about the transfer is written where it's true
+  (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-17 (morning): the transfer, told in order; the copy in the background
+
+Branch `async-loader`, for review together with Nelson. He asked (from
+the list above) for the loader to read like a story, then for async DMA.
+Each step was proved before the next (ares, fake SD: stream traces, card
+traces, a hash of every picture, a hash of every frame event).
+
+**The story.** A transfer brings a few units from the card to the end of
+one stream's run, in two parts: the card read, then the copy (a DMA from
+the SD buffer into the slots). Its state is one struct, with a field
+saying which part it's in, touched only by the Transfers section of
+`hi_stream.c`, in the order things happen:
+
+    start_transfer   choose what to bring; start the card read
+    start_copy       the card read is done: make room; start the copy
+    end_copy         the copy is done: the run grows
+
+`transfer_step` moves it one step without waiting (the loader);
+`hi_loader_finish` waits through both parts (a blocking read, open,
+close). A blocking read is a transfer started and finished on the spot.
+
+**1. Restructure (672f569).** No behavior change: identical stream and
+card traces and pictures; the stream test identical. (Its frame events
+once differed: "The frame held 3", below.) First, two stream-test fixes
+(54e7a59, d4a8ffd): its random sizes made each test depend on the
+previous one's timing, so a layout-only change looked like a behavior
+change. Each test is now seeded, and a missed `try_read` is retried with
+the same size.
+
+**2. Room is made when the units arrive (6342c9e),** not when the
+transfer is chosen: choosing changes nothing. Same results as step 1.
+Moving it showed the run can't move under a transfer (it starts over
+only when none is under way), so the old check is an assert. What can
+happen: the reader goes back inside the run while the card reads, and
+there's no room without dropping what it now needs; then the units are
+dropped (`dropped` in the loader stats). Stream test 4 (fd7da16) does
+exactly that and checks the cache still holds the start, byte for byte.
+
+**3. The copy in the background (d3cb402).** `sd_read_dma_start` /
+`_ready` / `_wait` in both backends, shaped like the read; libdragon's
+PI ticket says when it's done. Nothing touches the PI under the DMA:
+starting a card read, init or status asserts (it would overwrite the
+buffer being copied), and every other PI access in the program
+(mailbox registers, ISViewer, ROM) goes through `io_read`/`io_write` or
+the PI queue, which wait for the DMA. The units being copied are past
+the run's end, so nothing reads those slots until `end_copy`.
+
+| ms per frame | sync (10/16) | async read (10/16) | step 2 | step 3 |
+|---|---|---|---|---|
+| load, 2013 | 1.69 | 0.88 | 0.89 | 0.10 |
+| load, 2016-05-01 | 1.58 | 0.83 | 0.84 | 0.10 |
+| a poll that worked | ~1,590 µs | ~420 µs | ~425 µs | ~30 µs |
+| idle p5, 2016-05-01 | 0.00 | 0.68 | 0.00 | 0.83 (0.97*) |
+
+\* after the accounting fix below. The DMA was all of what remained: with
+the copy waited for inside `start_copy` (temp experiment), load stays at
+0.84. Pictures identical; 2013's frame events identical; PAL identical to
+step 2; stream test identical but `try_misses`; 0 dropped. 2016-05-01's
+video stream ends with 779 transfers instead of 782: the same transfers
+in the same order through the 779th; the player closes at the same read
+position, with the run 2 units less far ahead.
+
+**Accounting (4d6f086).** A mixer call with nothing to mix (every buffer
+queued) is charged to the phase it came from, like the other no-work
+polls. The spin called the mixer more often as polls got cheaper, and
+"audio" had grown into "idle"'s time: 2016-05-01 audio 2.48 -> 0.85,
+idle 9.91 -> 11.53; 2013 audio 3.38 -> 0.99, idle 14.73 -> 17.11. Frame
+events unchanged.
+
+**The frame held 3.** Step 1's run of 2016-05-01 had one frame held 3
+vblanks (held 1:6 2:932 3:1, was 1:5 2:934 3:0); step 2 too. It follows
+the code's layout, not its logic: step 1 with a print added to the frame
+log's summary (which runs after playback) plays 3:0, and so does step 2
+with a debug print in the loader; step 3 plays 3:0 as is. Any change
+moves the decoder's code (libdragon links after ours), so the timing
+moves. I couldn't pin down that one frame: instrumenting it makes it go
+away. Where the frames held 3 can be seen (the picture-hash builds,
+which make every frame cost more), they're frames 0 and 2 of the first
+pass, in every build (the old loader, step 1, step 3): the start of the
+clip, while the decoder is catching up (DESIGN "Still open" 4; the first
+frame takes 41-66 ms). None was mid-clip. Pre-roll is the fix. (The 5
+frames held 1 are the drift, DESIGN 3: 59.826 Hz.)
+
+**What felt wrong:** `neediest_stream` starts runs over (on the list);
+and timing on the hard clip moves with code layout by a frame here and
+there, so single-run frame-event hashes on 2016-05-01 aren't a refactor
+proof on their own: pictures, stream traces and the card trace are.
 
 ## 2026-10-16 (night): the loader stops waiting for the card
 
