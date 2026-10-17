@@ -391,13 +391,20 @@ encode, and it still works if not).
 - **The loop** owns the order of work and plugs the playing Vine into the
   screen and the speaker; it starts a Vine only when it's ready.
 
-Still to find out (reading and measuring, not deciding): the real delay;
-the audio interface register; how to loop the audio (wav64 loop length);
-whether `video_rewind` drops the pictures decoded ahead; and whether a
-released picture can be reused while the RDP may still be drawing it
-(depends on what `rdpq_detach_show`'s full sync does to the RSP queue).
-An audio-less clip would need another clock (the vblank count); none of
-ours has no audio.
+Found out (answers and evidence in NOTES, 2026-10-17 afternoon): today
+the picture leads the sound by about 115 ms (80-140 ms, different every
+pass); the AI's length register gives the heard clock to the sample; the
+audio loops by itself through our streams with no gap, but a loop can't
+be longer than the audio, so a mismatch is padded at encode or absorbed
+by the set point; the video's length in frames is known from the first
+pass, in time for the first seam; `video_rewind` drops the pictures
+decoded ahead; and nothing stops the decoder reusing a picture the RDP is
+still drawing (it works because the RDP is faster). Two consequences to
+design for, not yet decided: a popped picture goes back to the decoder
+only once the RDP has finished drawing it, and since rewinding frees
+every picture, a stopped Vine can't rewind while its frozen picture is
+still on screen. An audio-less clip would need another clock (the vblank
+count); none of ours has no audio.
 
 ## Decided (2026-10-16)
 

@@ -114,6 +114,188 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-17 (afternoon): the clock, measured and read
+
+Branch `av-findings`, for review. The "still to find out" list from
+DESIGN "Decided (2026-10-17): the clock, and who owns what", answered by
+reading the code and measuring in ares (hard default clip, NTSC, and PAL
+where it matters). Reading and measuring only: the player plays as on
+main (frame log and stream traces identical; stream test passes).
+
+### 1. How far apart picture and sound are today
+
+**The picture leads the sound by about 115 ms** (NTSC; PAL about 105
+ms), far beyond the ~40 ms target. It isn't a constant: each pass starts
+somewhere between 80 and 140 ms off, depending on how much audio is
+queued when the player restarts it at frame 0, and drifts by ±9 ms
+within the pass.
+
+| | NTSC (59.826 Hz) | PAL (49.920 Hz) |
+|---|---|---|
+| start (pass 0, frame 0) | −103 ms | −120 ms |
+| each later seam (frame 0) | −112 to −127 ms | −79 to −139 ms |
+| steady (frame 3 on): median | −117 ms | −106 ms |
+| steady: p5 to p95 | −133 to −99 ms | −137 to −81 ms |
+
+(Negative: when the picture appears, the sound coming out of the DAC is
+from that much earlier in the clip.)
+
+How it's measured: a new, permanent A/V log (`src/av_log.c`, 1682cf6,
+7919430). At every vblank a handler sees which framebuffer the VI will
+scan out next (`vi_read(VI_ORIGIN)`: display.c's handler ran first and
+picked it; the register is written after all handlers), and when it holds
+a new picture, records the picture's index and the audio as the console
+sees it: samples mixed on the channel, AI buffers still queued, bytes left
+in the AI's current buffer. Heard = mixed − unheard; offset = heard time −
+picture time (index / fps). The summary prints each pass's start, the
+spread, and a self-check: between two pictures of a pass the heard clock
+must move exactly as much as the vblanks did (0 of ~860 steps off by more
+than 1 ms, NTSC and PAL). Cost: 8.5 µs per vblank, measured.
+
+Where the 115 ms comes from: the AI holds 10 buffers of 512 samples (16
+ms each at 31,995 Hz; `audio_init(AUDIO_HZ, 4)` asks for 4/25 s of
+headroom, audio.c:279, and the mixer cuts it into 512-sample buffers,
+mixer.c:337), and `mixer_try_play` keeps 9 or 10 of them full
+(mixer.c:2577-2582): 128-160 ms mixed but not yet heard. The player
+restarts the audio when frame 0's show is *queued*, and the picture
+appears 2 vblanks later (the 30 fps limiter in display.c:215 holds it):
+that's the ~33 ms between the queue (~150 ms) and the offset (~115 ms).
+The within-pass drift is the video's pace: frames are paced by the display
+(2 vblanks at 59.826 Hz is 33.43 ms, not 33.33), with a frame held 1 now
+and then to catch up.
+
+What it can't tell us: anything after the DAC. ares's own audio output on
+the host (here a dummy driver; on Nelson's Mac, CoreAudio's buffer) adds
+delay the N64 never sees, so in ares the sound is even later than this. A
+TV's picture processing delays the picture, which would partly cancel.
+This is the console's side; the clapperboard clip (DESIGN item 6) is the
+end-to-end check.
+
+One thing it found in its own first version: the player checked for a
+free AI buffer, then called the mixer, which checks again; a buffer freed
+in between was mixed outside the log's bracket, leaving its position a
+buffer stale. Now `player_mix` calls the mixer only when a buffer is free
+(the call would return at once otherwise), so every call that mixes is
+bracketed. Nothing audible changes.
+
+### 2. A sample-precise heard clock
+
+**Read the AI's length register: it's the bytes left in the buffer now
+playing, and in ares it counts down sample by sample.** Unheard =
+(buffers queued − 1) × 512 + AI_LEN / 4, where "queued" is
+`audio_get_queued_buffers()` (the full-buffer bitmask, audio.c:88 and
+:523), which counts the buffer playing too. The self-check above is the
+evidence it's exact to well under a millisecond.
+
+- ares: AI_LEN reads return `dmaLength[0]` (ai/io.cpp:7), decremented by
+  4 per sample (ai/ai.cpp:46). Only a *status* read brings the AI up to
+  date with the CPU (`cpu.forceSynchronize()`, ai/io.cpp:18), so read the
+  status first, then the length.
+- One wrinkle: a buffer the AI finished while interrupts are off (the
+  vblank handler runs with them off) is still counted as queued until
+  audio.c's AI handler runs (audio_callback, audio.c:121-184): its
+  interrupt is pending (MI_INTR bit 2). With the next buffer just
+  started, subtract one. (In ares, about one vblank in a thousand also
+  shows it pending with the buffer nearly done; that one isn't.)
+- The exact version belongs in libdragon's audio.c, which knows all of it
+  (its `playing_queue`, audio.c:82, is private): one function, with
+  interrupts off, returning the samples queued but not yet played. That's
+  the speaker's "how much has been heard."
+- Real hardware: to confirm after Montreal that AI_LEN counts down the
+  same way (and at what granularity).
+
+### 3. The audio looping by itself
+
+**It works, through our streams, with no gap.** `wav64_set_loop(wav,
+true)` makes a full-file loop (wav64.c:427-431); the mixer wraps the
+channel's position at the end (mixer.c:2353-2372) and VADPCM re-seeds at
+position 0 with a zero state, exactly like the file's start
+(wav64_vadpcm.c:166-170). An experiment (not committed: start the audio
+once at the first frame 0, never restart it, show every frame) played 10
+passes, NTSC and PAL:
+- the wav64 stream had the same 2 blocking reads (both at startup) and
+  0 try_read misses, 140 transfers (139 without looping): going back to
+  the file's start is reading on, since the loader's run had already
+  come round the circle;
+- the heard clock was continuous across all 10 audio wraps (the
+  self-check's only jumps are the wraps themselves), and the AI never
+  had fewer than 8 buffers queued (NTSC; 7 PAL).
+
+And, as expected without a set point yet, the video slid against the
+looping audio by **+24 ms per pass** (NTSC 24.2, PAL 24.3): the audio is
+21.9 ms shorter than 94 frames, plus the display's pace. That's what the
+set point will absorb, about a vblank per pass at the seam.
+
+**The loop length can't be set from the video's length, except where the
+audio is the longer one.** The loop must lie within the audio:
+`loop_len <= loop_end <= len` is asserted (wav64.c:293-297). The audio is
+shorter than the video in 9 of our 11 clips (measured this morning, in
+DESIGN's "Decided (2026-10-17)"), so a loop can't be stretched to the video's length without
+padding the audio at encode. For 2014-05-11 (+22 ms) and 2015-01-10 (+8
+ms), `loop_end` could trim it to the video's length.
+
+### 4. The video's length in frames, at open
+
+**Nothing at open says it; the first pass does, in time.** The MPEG-1
+sequence header has size, rate and bit rate but no frame count
+(pl_mpeg.h:3376); the `.seek` file lists keyframes only (count, offsets,
+frame indices: vconv_seek.cpp:139-147) and is a compressed asset ("DCA5").
+The options:
+- **The first pass (free).** The decoder decodes ahead across the loop, so
+  it has decoded the next pass's frame 0, and knows the last index, before
+  that frame 0 can be the head: exactly when the set point first needs to
+  compare across the seam. The fork would report it (say, in
+  `video_info_t` once known).
+- Count picture start codes over the file at open: the hard clip's .m1v is
+  304 KB, 75 units, ~117 ms of card time per Vine.
+- A number written at encode.
+
+### 5. `video_rewind`
+
+**It drops the pictures decoded ahead.** `mpeg1_rewind` releases the
+picture it holds and rewinds the reader (mpeg1.c:323-337);
+`plm_video_rewind` empties the output queue and unlocks every buffer
+(pl_mpeg.h:2925-2941). Test (not committed): at frame 40 of pass 1,
+decode ahead as far as it goes (14 more polls), rewind, and take 8
+frames: indices 0 to 7, each picture's hash equal to pass 1's frame of
+the same index. The restart after it is a cold start (frame 0 held long,
+the clip-start problem, DESIGN item 4).
+
+Design note, not a change: rewind unlocks *every* buffer, including the
+picture last returned. "Stop means back to the start" can't rewind while
+the stopped Vine's frozen picture is still being drawn (the slide-out):
+the next decode may write into it. The rewind waits until the picture is
+off screen, or the picture is kept somewhere else.
+
+### 6. A released picture and the RDP
+
+**There's no guarantee; it works because the RDP is fast.**
+`video_next_frame` releases the previous picture (mpeg1.c:279-283), and
+the decoder's next free buffer is the lowest-numbered one that is neither
+a reference nor locked (pl_mpeg.h:3126-3138): a B-picture just shown is
+free at once. The decoder writes pixels from the RSP
+(`store_pixels`, DMAOutAsync, rsp_mpeg1.S:462-468, 568). The blit's end,
+`rdpq_detach_show`, is a SYNC_FULL with display_show as its callback
+(rdpq_attach.c:174-186). On the RSP, SYNC_FULL waits only for the
+*previous* SYNC_FULL's interrupt, sends this one to the RDP, holds back
+further RDP submissions, and goes straight on with the queue
+(rsp_rdpq.S:544-604): the decoder's commands run while the RDP may still
+be reading the picture. Making the RSP wait for the RDP is what
+`rdpq_fence` is for (rdpq.h:1543-1562); nothing in mpeg1.c or
+pl_mpeg.h uses it.
+
+Why it holds today: the blit's RDP commands are sent before the decoder's
+come up in the queue, the RDP reads the picture top to bottom in about 2
+ms, and the decoder writes it top to bottom over ~18 ms: the reader starts
+first and is faster. It stops holding if the RDP has more to do before the
+blit (several Vines, an animated flip).
+
+What peek/pop needs: a popped picture goes back to the decoder only once
+the RDP has finished every draw of it, e.g. released from the SYNC_FULL
+callback of the frame that drew it last (`rdpq_detach_cb`, which is what
+`rdpq_detach_show` already is), or one frame later. An `rdpq_fence`
+before decoding would work too, but makes the RSP spin.
+
 ## 2026-10-17 (midday): the hard clip is the benchmark; the picture, pixel for pixel
 
 Branch `hard-clip`, for review. Two small things Nelson asked for after
