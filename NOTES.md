@@ -61,6 +61,34 @@ Open:
 - **`transfer.t`, `t->s`.** One-letter names for the transfer's two main
   parts (what it brings; the stream it's for).
 
+From Nelson's reading of 6342c9e (2026-10-17, mid-morning):
+
+- **`transfer` and `transfer_t` are two things with one name:** the
+  transfer under way (state, SD read handle) and what a transfer brings.
+- **`sector`/`sectors`, `units`.** Match `num_slots`: `first_sector`,
+  `num_sectors`. "Units" means two things: the file's (`s->units`) and the
+  transfer's (`t.units`). Keep sectors in the transfer (Nelson's call).
+- **The room rule lives in two places.** `choose_transfer` replays it
+  (`lo++` in its loop) to count what fits; `make_room` does it for real.
+  One function should say how many units fit now, used by both.
+- **`choose_transfer` counts and replays the room rule at once**, with a
+  condition that exists only for files that fit in the cache. It could be
+  one `min` of named bounds: what was asked; what's left before the end of
+  the file; in this piece of the file on the card; before the slots wrap;
+  the room (`window` minus the units from the reader to `hi`, or, if the
+  whole file fits, what isn't cached yet).
+- **`seq_of`** ("the most confusing expression I've ever seen in code").
+  Two modulos: one folds `lo` onto the file, the other (`+ units`) only
+  keeps unsigned subtraction from wrapping. At least: a `units_forward(a,
+  b)` helper and a sentence about the line and its two circles (the file,
+  the slots).
+- **Sequence numbers grow forever.** Correct only because they never
+  wrap (about 5½ years of nonstop video per open; comparisons like
+  `q > s->hi` would break past it), and that argument is written nowhere.
+  Candidate, undecided: describe the run by where it starts instead,
+  file unit U, slot S, length N. Everything is "how far forward from U";
+  nothing grows; every value has a known range; no `seq_of`.
+
 Resolved (2026-10-17 morning, see that entry):
 
 - `loader_poll` doing two jobs behind early returns: it now reads "if a
