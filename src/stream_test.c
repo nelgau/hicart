@@ -9,7 +9,13 @@
 // through FatFs (DESIGN.md step 3: prove the cache before anything uses it).
 // Built into the stream-test ROM only (make stream-test); see stream_test.h.
 
-static uint32_t rng = 12345;
+// Each test starts from the same seed (seed_rand), so what one test draws
+// doesn't depend on another: the try_read test's reads, for one, depend on
+// timing (how much the loader has cached when each read comes).
+static uint32_t rng;
+static void seed_rand(void) {
+    rng = 12345;
+}
 static uint32_t next_rand(void) {
     rng = rng * 1103515245u + 12345u;
     return rng >> 8;
@@ -56,6 +62,7 @@ static int test_file(const char *name) {
 
     // 1. Blocking reads: in order, with odd sizes, twice round the file.
     {
+        seed_rand();
         hi_stream_t *s = hi_stream_open(name, NULL);
         assertf(hi_stream_size(s) == size, "stream test: %s size %lu, FatFs says %lu",
             name, hi_stream_size(s), size);
@@ -80,6 +87,7 @@ static int test_file(const char *name) {
 
     // 2. Blocking reads at random offsets (like a codec seeking around).
     {
+        seed_rand();
         hi_stream_t *s = hi_stream_open(name, NULL);
         for (int i = 0; i < 300 && !fails; i++) {
             uint32_t off = next_rand() % size;
@@ -94,10 +102,9 @@ static int test_file(const char *name) {
     // 3. Non-blocking reads fed by the loader, three times round the file,
     //    rewinding at the end like a looping decoder. After the first pass,
     //    the start should already be cached when the reader comes round. A
-    //    read that misses is retried with the same size, so the reads (and
-    //    the random numbers left for the next test) don't depend on how
-    //    long the loader takes.
+    //    read that misses is retried with the same size.
     {
+        seed_rand();
         hi_stream_t *s = hi_stream_open(name, NULL);
         int wrap_hits = 0, wraps = 0;
         for (int pass = 0; pass < 3 && !fails; pass++) {
