@@ -42,6 +42,48 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (evening): the video streams too; the RAM copy is gone
+
+Branch `video-stream`. Streams part 2, step 3. The player's video reads
+through a stream (24 units, ~1 s of runway at 96 KB/s, plus the decoder's
+own 32 KB buffer), and the `VIDEO_NEED_DATA` wait gives the loader a turn
+(Nelson spotted it: with streamed video, nothing else brings that data in;
+it would have hung). `ram_file.c` is removed: nothing reads from RAM copies
+any more.
+
+**Every picture is identical** to the RAM reader's (per-picture Y hashes):
+`bb5aa614` over 1,651 pictures (2013 clip), `1d600477` over 941
+(2016-05-01). Memory at clip open: 1,947 KB used (was 2,512 KB; the 578 KB
+copy is gone), 1,482 KB free.
+
+| run | held 1 / 2 / 3+ | video misses / blocking | audio blocking | load | idle (avg / p5) |
+|---|---|---|---|---|---|
+| 2013, NTSC | 0 / 1001 / 648 | 3 / 1 | 1 | 2.46 | 15.9 / 0.3 |
+| 2013, PAL | 5 / 1644 / 0 | 3 / 1 | 1 | 2.46 | 15.9 / 3.0 |
+| 2016-05-01, NTSC | 5 / 934 / 0 | 65 / 1 | 2 | 2.33 | 10.3 / 0.0 |
+| 2016-02-03, NTSC | 10 / 1679 / 0 | 35 / 1 | 1 | 2.13 | 9.9 / 0.0 |
+
+(ms per frame; "misses" are `try_read`s that found nothing, covered by the
+loader; the one video blocking read is the open.) Each file is read about
+once per pass. Every frame is still held 2 vblanks at 30 fps (the 1s are
+the refresh drift), but the margin is thinner: the loader's synchronous
+card waits cost ~2.3 ms a frame (8-sector transfers, ~1.7 ms each on the
+fake card), and on the hardest clips 5% of frames have no idle time left.
+That's step 4: bigger transfers (fewer fixed costs), then async.
+
+**Where the loader runs** (for the scheduler, Nelson: we'll have to
+re-architect the loop once there are several decoders):
+
+| where the loop spends time | loader gets a turn? |
+|---|---|
+| top of every frame (mixer, loader) | yes |
+| `video_next_frame` returning NEED_DATA | yes, now |
+| `video_next_frame` decoding the frame to show (queue empty, ~20 ms) | no; bounded |
+| the framebuffer wait | yes, beside decode-ahead |
+| blocked in `display_get` | no, by design: only when nobody has work |
+| the mixer's own reads | no turn; a miss loads by itself (counted as blocking) |
+| opening a clip | no; the open's blocking reads are by design |
+
 ## 2026-10-16 (evening): the audio streams from the card
 
 Branch `audio-stream`. Streams part 2, step 2. `src/stream_reader.c`:

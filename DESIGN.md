@@ -445,6 +445,12 @@ the two tracks having the same length). Instead:
    before showing frame 0 and starting the audio), which is also where
    neighbor pre-decode would plug in.
 
+5. **One scheduler** (Nelson, 2026-10-16). Today the loop decides who runs
+   next in seven places (NOTES evening, "the video streams too"). With
+   several decoders and streams, that becomes one place that picks the next
+   piece of work by urgency: audio runway, then the picture due soonest,
+   then prefetch, then pre-decode. The frame budget is how we check it.
+
 ## Parked ideas
 
 - **Continuous-feed loop:** the reader wraps around to offset 0 instead of
