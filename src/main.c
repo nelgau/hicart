@@ -15,6 +15,7 @@
 
 #include "sdhi.h"
 #include "frame_log.h"
+#include "av_log.h"
 #include "frame_budget.h"
 #include "hi_stream.h"
 #include "player.h"
@@ -102,6 +103,7 @@ int main(void)
     console_init();
 
     frame_log_print_summary();
+    av_log_print_summary();
     frame_budget_print_summary();
     {
         hi_loader_stats_t ls = hi_loader_stats();

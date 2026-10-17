@@ -12,6 +12,7 @@
 
 #include "frame_budget.h"
 #include "frame_log.h"
+#include "av_log.h"
 #include "player.h"
 #include "mem_probe.h"
 #include "hi_stream.h"
@@ -118,6 +119,7 @@ static void player_open(player_t *p, const char *video_fn) {
     wav64_reader_t audio_reader = hi_stream_wav64_reader(audio_fn,
         &(hi_stream_parms_t){ .num_slots = PLAYER_AUDIO_SLOTS, .byte_rate = PLAYER_AUDIO_BYTE_RATE });
     p->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
+    av_log_init(PLAYER_AUDIO_CH, info.framerate, p->audio->wave.frequency);
 
     // The audio doesn't start here: it starts when frame 0 is shown.
     p->vsync = video_sync_create(p->video, NULL);
@@ -176,7 +178,13 @@ static bool player_sync(player_t *p, const video_frame_t *frame) {
 static void player_mix(void) {
     fb_phase_t old = frame_budget_enter(FB_AUDIO);
     bool full = audio_get_queued_buffers() >= audio_get_num_buffers();
+    if (!full) {
+        av_log_mix_begin();
+    }
     mixer_try_play();
+    if (!full) {
+        av_log_mix_end();
+    }
     if (full) {
         frame_budget_relabel(old);      // no work: not audio time
     }
@@ -228,13 +236,16 @@ static void player_present(player_t *p, video_frame_t *frame) {
     rdpq_attach(disp, NULL);
     yuv_blitter_run(&p->yuv, &frame->yuv);
     rdpq_detach_show();
+    av_log_drawn(frame->index, disp);
     frame_budget_enter(FB_OTHER);
     frame_log_show(frame->index);
 
     if (frame->index == 0) {
         frame_budget_enter(FB_AUDIO);
+        av_log_mix_begin();
         mixer_ch_stop(PLAYER_AUDIO_CH);
         mixer_ch_play(PLAYER_AUDIO_CH, &p->audio->wave);
+        av_log_mix_end();
         video_sync_reset(p->vsync, 0);
         frame_budget_enter(FB_OTHER);
     }
