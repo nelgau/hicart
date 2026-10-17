@@ -341,6 +341,64 @@ the two tracks having the same length). Instead:
   the stream (GOP time code + temporal reference), not a count. Still to
   measure: the A/V offset at the seam.
 
+## Decided (2026-10-17): the clock, and who owns what
+
+Talked through with Nelson, early afternoon. Supersedes, in item 4 and
+item 7 below, starting the audio when frame 0 is shown and restarting it
+at frame 0 of every pass.
+
+**The clock is what's heard.** Audio is the master clock, measured as
+samples *heard*, not mixed: the mixer's position minus what is still
+queued in the audio interface. Today the player reads the mixed position
+(`mixer_ch_get_pos`), and `audio_init(AUDIO_HZ, 4)` queues 4 buffers of
+1/25 s, so up to 160 ms is mixed but not yet heard: the picture likely
+leads the sound by several frames (to measure, item 6). Counting whole
+buffers is too coarse (40 ms steps); the audio interface's remaining
+length of the current buffer should give it to the sample (to confirm).
+
+**The audio loops by itself; the video follows.** The audio plays
+continuously and loops on its own: never stopped and restarted per pass.
+The video's **set point** is the heard time within the loop times the
+frame rate. Each frame the sync controller compares the head's index with
+it: behind, pop without showing; on time, show; ahead, hold. Negative heard
+time means the previous pass's tail is still coming out (on the first
+pass: not yet). So there's no special case at the start or at the seam,
+and every delay in the system is one offset in that mapping.
+
+**Lengths needn't match.** Nothing drifts: every pass is derived from the
+audio. A mismatch between the audio's and the video's length shows up
+only at the seam, as one frame shortened or skipped: the audio is never
+cut, the video gives way. Measured 2026-10-17 (frames / fps vs samples /
+32 kHz): the hard clip's audio is 21.9 ms shorter than its 94 frames (the
+last frame loses about a vblank); the other 30 fps clips are within
+3-24 ms; 2013 is 52 ms short at 25 fps (one frame skipped). For an
+invisible seam, the encode may pad the audio to the video's length; the
+player doesn't depend on it (Nelson: as seamless as possible during
+encode, and it still works if not).
+
+**Who owns what.**
+- **The Vine** owns its decoder, its streams, its audio and its clock
+  (the sync controller). Operations: step (one bounded piece of work),
+  ready (computed, not stored: K pictures queued and the audio's first
+  units cached), start, stop (back to its start: keep the beginning
+  ready), head (the picture due now), advance (pop what's due by its
+  clock). It hands out pictures; it never draws.
+- **The renderer** owns the framebuffers, the blitter, the animation and
+  showing. It draws the heads it's given; it never thinks about time.
+- **The speaker** is the one mixer channel and how much of it has been
+  heard. Owned with the screen, not by a Vine: the Vine never knows a
+  channel number.
+- **The loop** owns the order of work and plugs the playing Vine into the
+  screen and the speaker; it starts a Vine only when it's ready.
+
+Still to find out (reading and measuring, not deciding): the real delay;
+the audio interface register; how to loop the audio (wav64 loop length);
+whether `video_rewind` drops the pictures decoded ahead; and whether a
+released picture can be reused while the RDP may still be drawing it
+(depends on what `rdpq_detach_show`'s full sync does to the RSP queue).
+An audio-less clip would need another clock (the vblank count); none of
+ours has no audio.
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
