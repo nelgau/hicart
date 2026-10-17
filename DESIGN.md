@@ -537,8 +537,25 @@ the two tracks having the same length). Instead:
    (2) neighbors short of a **pre-roll target** (their first few pictures
    and first stretch of audio), nearest neighbor first; (3) playing
    streams topping up to a full window. A flip swaps roles. The low-water
-   mark should come from the worst-case refill time, not tuning. Not
-   decided.
+   mark should come from the worst-case refill time, not tuning.
+
+   **Settled later the same evening (Nelson, after thinking it over in the
+   shower):** the simplest thing that works. A stream knows one thing about
+   its consumer: **`playing`** or not, set by its Vine (a boolean, not a
+   "state": streams have internal states, waiting on the card or the DMA;
+   if a third case ever appears, it becomes an enum then). **Not playing
+   means "keep your beginning ready"**: when a Vine stops playing, its
+   streams' read positions go to 0 and the loader fills from the start, at
+   the lower priority (with the watermark, that's all it takes). This
+   covers neighbors waiting their turn and Vines that just left alike (you
+   can flip back). The decoder isn't polled while not playing, so its
+   frozen head picture stays drawable for the slide-out; when the Vine
+   plays again, the decoder rewinds and finds its start cached. **Flipping
+   back starts a Vine over**, like the original app (Nelson: people flip
+   to see the beginning again). A "leaving" state (wants nothing) was
+   considered and not needed: the card has ~25x the bandwidth one playing
+   Vine uses, and playing streams come first. The fixed order stays; how
+   the low-water mark is set is still open.
 
 ## Parked ideas
 
