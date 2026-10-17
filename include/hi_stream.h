@@ -29,17 +29,17 @@
 // start already cached when it rewinds.
 //
 // Memory is allocated once, on first use, for HI_STREAM_MAX streams of up
-// to HI_STREAM_MAX_UNITS units each, and reused by every open after that.
+// to HI_STREAM_MAX_SLOTS slots each, and reused by every open after that.
 
 #define HI_STREAM_UNIT          4096    // bytes per cache unit
 #define HI_STREAM_MAX           4       // streams open at once
-#define HI_STREAM_MAX_UNITS     32      // units per stream (128 KB)
+#define HI_STREAM_MAX_SLOTS     32      // slots per stream (128 KB)
 
 typedef struct hi_stream_s hi_stream_t;
 
 typedef struct {
-    int units;              // cache size: how many slots, of a unit each
-                            // (default 16, max HI_STREAM_MAX_UNITS)
+    int num_slots;          // cache size: how many slots, of a unit each
+                            // (default 16, max HI_STREAM_MAX_SLOTS)
     uint32_t byte_rate;     // playback rate in bytes/s, for runway (default 64 KB/s)
 } hi_stream_parms_t;
 

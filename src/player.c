@@ -53,12 +53,12 @@
 #define PLAYER_AUDIO_CH         0
 
 // The streams. The loader ranks them by runway, in ms at these rates.
-// Audio: every clip's is ~16 KB/s (VADPCM); 10 units (40 KB) is ~2.5 s.
-// Video: our clips are 66-95 KB/s; 24 units (96 KB) is ~1 s at the most,
+// Audio: every clip's is ~16 KB/s (VADPCM); 10 slots (40 KB) is ~2.5 s.
+// Video: our clips are 66-95 KB/s; 24 slots (96 KB) is ~1 s at the most,
 // plus what the decoder's own buffer holds (32 KB).
-#define PLAYER_AUDIO_UNITS      10
+#define PLAYER_AUDIO_SLOTS      10
 #define PLAYER_AUDIO_BYTE_RATE  (16 * 1024)
-#define PLAYER_VIDEO_UNITS      24
+#define PLAYER_VIDEO_SLOTS      24
 #define PLAYER_VIDEO_BYTE_RATE  (96 * 1024)
 
 typedef struct {
@@ -86,7 +86,7 @@ static void player_open(player_t *p, const char *video_fn) {
 
     // Our clips are MPEG-1 (scripts/encode-media.sh), so the codec is fixed.
     video_reader_t video_reader = hi_stream_video_reader(video_fn,
-        &(hi_stream_parms_t){ .units = PLAYER_VIDEO_UNITS, .byte_rate = PLAYER_VIDEO_BYTE_RATE });
+        &(hi_stream_parms_t){ .num_slots = PLAYER_VIDEO_SLOTS, .byte_rate = PLAYER_VIDEO_BYTE_RATE });
     p->video = video_open_reader(&mpeg1_codec, &video_reader,
         &(video_parms_t){ .buffered_pics = PLAYER_BUFFERED_PICS });
     video_set_loop(p->video, true);
@@ -112,7 +112,7 @@ static void player_open(player_t *p, const char *video_fn) {
     char audio_fn[256];
     audio_filename(audio_fn, sizeof(audio_fn), video_fn);
     wav64_reader_t audio_reader = hi_stream_wav64_reader(audio_fn,
-        &(hi_stream_parms_t){ .units = PLAYER_AUDIO_UNITS, .byte_rate = PLAYER_AUDIO_BYTE_RATE });
+        &(hi_stream_parms_t){ .num_slots = PLAYER_AUDIO_SLOTS, .byte_rate = PLAYER_AUDIO_BYTE_RATE });
     p->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
 
     // The audio doesn't start here: it starts when frame 0 is shown.

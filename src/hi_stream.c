@@ -57,7 +57,7 @@ struct hi_stream_s {
 
 static hi_stream_t streams[HI_STREAM_MAX];
 static hi_loader_stats_t loader_stats;
-static uint8_t *pool;           // HI_STREAM_MAX * HI_STREAM_MAX_UNITS units, allocated once
+static uint8_t *pool;           // HI_STREAM_MAX * HI_STREAM_MAX_SLOTS slots, allocated once
 
 // --------------------------------------------------------------------------
 // Where the file is on the card
@@ -508,7 +508,7 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     // may be under way.
     hi_loader_finish();
     if (!pool) {
-        pool = memalign(16, HI_STREAM_MAX * HI_STREAM_MAX_UNITS * HI_STREAM_UNIT);
+        pool = memalign(16, HI_STREAM_MAX * HI_STREAM_MAX_SLOTS * HI_STREAM_UNIT);
         assertf(pool, "stream: out of memory for the cache");
     }
 
@@ -521,13 +521,13 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     hi_stream_t *s = &streams[idx];
     *s = (hi_stream_t){0};
     s->open = true;
-    s->num_slots = parms && parms->units > 0 ? parms->units : DEFAULT_SLOTS;
-    assertf(s->num_slots <= HI_STREAM_MAX_UNITS, "stream: %lu units (max %d)",
-        s->num_slots, HI_STREAM_MAX_UNITS);
+    s->num_slots = parms && parms->num_slots > 0 ? parms->num_slots : DEFAULT_SLOTS;
+    assertf(s->num_slots <= HI_STREAM_MAX_SLOTS, "stream: %lu slots (max %d)",
+        s->num_slots, HI_STREAM_MAX_SLOTS);
     s->byte_rate = parms && parms->byte_rate > 0 ? parms->byte_rate : DEFAULT_BYTE_RATE;
     s->stats.trace = 2166136261u;
 
-    s->slots = pool + idx * HI_STREAM_MAX_UNITS * HI_STREAM_UNIT;
+    s->slots = pool + idx * HI_STREAM_MAX_SLOTS * HI_STREAM_UNIT;
 
     map_file(s, name);
     return s;
