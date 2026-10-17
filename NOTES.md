@@ -42,6 +42,25 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## 2026-10-16 (evening): bigger transfers? Not while synchronous
+
+With the watermark in, `PREFETCH_UNITS` swept (no code change kept), 10
+loops each, ms per frame:
+
+| transfer | load, 2016-05-01 | load, 2013 | held 3+ (2016-05-01 / 2013) |
+|---|---|---|---|
+| 8 sectors (kept) | 1.58 | 1.69 | 0 / 0 |
+| 16 sectors | 1.45 | 1.54 | 1 / 0 |
+| 32 sectors | 1.38 | 1.47 | 2 / 1 |
+
+Bigger transfers save 0.13-0.2 ms a frame (the model said at most ~0.3:
+only the fixed 342 µs is amortized), but while the loader is synchronous
+each wait gets longer, and on the hard clip's thin frames (5% have no idle
+time) that shows up as frames held 3. Async removes the waits; after that,
+size only sets how long an urgent read might wait behind a transfer in
+flight. Nelson: settle what drives the state machine before writing async
+(DESIGN "Still open" 7).
+
 ## 2026-10-16 (evening): the cache is a watermark
 
 Branch `watermark`. Decided with Nelson: the watermark wins on simplicity,
