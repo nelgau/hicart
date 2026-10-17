@@ -48,9 +48,18 @@ Branch `audio-stream`. Streams part 2, step 2. `src/stream_reader.c`:
 libdragon's readers over streams (`hi_stream_video_reader`,
 `hi_stream_wav64_reader`; each opens its own stream and prints its stats at
 close). The player's audio now streams (10 units, 40 KB, ~2.5 s at 16 KB/s);
-the video still reads its RAM copy. `hi_loader_poll` runs in the
-framebuffer wait once decode-ahead has nothing to do, before blocking; the
-frame budget has a `load` phase for it.
+the video still reads its RAM copy. The frame budget has a `load` phase for
+`hi_loader_poll`.
+
+**Where the loader runs** (reviewing it with Nelson): first it ran in the
+framebuffer wait only once decode-ahead had nothing left to do. Nelson: then
+the loader starves whenever the decoder is behind (a stream low on runway
+waits behind a decoder refilling its queue), and the logic read unclearly.
+Now decode-ahead and the loader each have a helper that times itself (like
+`player_mix`), the wait runs both every time round (`|`, not `||`) and
+blocks only when neither has anything to do, and the loader also gets a turn
+at the top of every frame, next to the mixer. The hard clip's second
+blocking read (starvation) went away; 1 left, at open.
 
 **wav64 doesn't read strictly forward.** Its VADPCM decoder seeks to X,
 reads 576 bytes, then seeks to X+~265 and reads 576 again, so each read
@@ -73,13 +82,14 @@ logging, timing shifts which read comes last (4,103 vs 4,102).
 |---|---|---|---|---|
 | 2013, NTSC | 1 / 1000 / 648 / 0 | 1 | 0.30 | 16.9 |
 | 2013, PAL | 5 / 1643 / 1 / 0 | 1 | 0.30 | 16.9 |
-| 2016-05-01, NTSC | 5 / 934 / 0 / 0 | 2 | 0.26 | 11.2 |
+| 2016-05-01, NTSC | 5 / 934 / 0 / 0 | 2, then 1 | 0.26, then 0.39 | 11.2, then 11.4 |
 
 **Found on the way: a clip's first frame.** How long frame 0 stays up
 depends on tiny timing differences: with the same player code, builds that
 differed only in debug output held it 4 vblanks (twice) or 1 (twice). While
 frame 0 is on screen, frame 1 is decoded cold, and a cold decode can run
-past three vblanks (the benchmark's first frames: 41-66 ms). Steady state
+past three vblanks (the benchmark's first frames: 41-66 ms); after the
+loader change, the 2013 run at NTSC landed on 4 again. Steady state
 is unaffected; but every flip starts a clip, so this is part of the flip
 design (DESIGN "Still open" 4).
 

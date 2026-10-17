@@ -171,23 +171,42 @@ static void player_mix(void) {
     frame_budget_enter(old);
 }
 
+// Decode a step ahead into the codec's picture queue (timed as FB_AHEAD).
+// False when there's nothing to decode: the queue is full.
+static bool player_decode_ahead(player_t *p) {
+    fb_phase_t old = frame_budget_enter(FB_AHEAD);
+    bool decoded = video_poll(p->video);
+    frame_budget_enter(old);
+    return decoded;
+}
+
+// One transfer for the stream with the least runway (timed as FB_LOAD).
+// False when no stream needs anything.
+static bool player_load(void) {
+    fb_phase_t old = frame_budget_enter(FB_LOAD);
+    bool loaded = hi_loader_poll();
+    frame_budget_enter(old);
+    return loaded;
+}
+
+// Block until a framebuffer is free: the loop's free time (FB_IDLE).
+static surface_t *player_wait_display(void) {
+    fb_phase_t old = frame_budget_enter(FB_IDLE);
+    surface_t *disp = display_get();
+    frame_budget_enter(old);
+    return disp;
+}
+
 // Step 3. Show a frame. Frame 0 starts the audio.
 static void player_present(player_t *p, video_frame_t *frame) {
-    // Wait for a free framebuffer. While none is free, keep decoding ahead
-    // into the codec's picture queue; once the queue is full, let the loader
-    // fill the streams; once it has nothing to do either, block. That block
-    // is the loop's free time (FB_IDLE).
+    // Wait for a free framebuffer. Meanwhile, decode ahead and load: both,
+    // every time round (|, not ||), so neither starves the other. Block only
+    // when neither has anything to do.
     surface_t *disp = display_try_get();
     while (disp == NULL) {
-        frame_budget_enter(FB_AHEAD);
-        bool decoded = video_poll(p->video);
-        frame_budget_enter(FB_LOAD);
-        bool loaded = !decoded && hi_loader_poll();
-        frame_budget_enter(FB_OTHER);
-        if (!decoded && !loaded) {
-            frame_budget_enter(FB_IDLE);
-            disp = display_get();
-            frame_budget_enter(FB_OTHER);
+        bool busy = player_decode_ahead(p) | player_load();
+        if (!busy) {
+            disp = player_wait_display();
             break;
         }
         disp = display_try_get();
@@ -218,7 +237,10 @@ void hi_video_play(const char *video_fn)
 
     frame_budget_start();
     while (true) {
+        // Every frame, whatever happens in the wait below: keep the audio
+        // buffers full, and give the loader a turn.
         player_mix();
+        player_load();
 
         // Step 1. If the reader has no data yet, keep the current frame on
         // screen and the audio going. (The RAM source always has data; with
