@@ -42,6 +42,26 @@ command written while busy (`w_stb & ~host_busy`), and it latches ARG1/ARG2
 when the doorbell reaches the MCU domain, so the args must not be touched
 while busy. (Done on branch `fake-sd`, see 2026-10-15.)
 
+## Reads badly: the list for the cleanup pass
+
+Nelson's rule (2026-10-17): even the internal code has to be very readable,
+shaped like a machine or a concept you recognize, so it can be reviewed.
+Code of any shape can work, but code that isn't shaped like something you
+recognize is hard to review. The async sequence should read almost like a
+little story. Get it working first; then stand back, see what we had to
+build, and make it clear. Until then, whenever either of us trips over
+something, it goes here, so the cleanup pass starts from real friction.
+
+- **`loader_poll` (src/hi_stream.c).** One function does two unrelated
+  jobs, and which one depends on a flag you have to hold in your head: if a
+  read is in flight, check whether it's done and finish it; otherwise pick
+  the neediest stream and start one. The early returns end each branch in a
+  different place. Nelson, reviewing it tired: "the nesting was very hard to
+  follow."
+- **The names `plan`, `land`, `flight`.** Fun, but metaphors you have to
+  translate back ("decide what to read", "copy it in", "the card read in
+  progress"). They are hard to hold on to. Names should say what happens.
+
 ## 2026-10-16 (night): the loader stops waiting for the card
 
 Branch `async-loader`, built while Nelson rested on the couch; for review.
