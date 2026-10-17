@@ -19,9 +19,11 @@
 //   hi_stream_read      blocks: loads what's missing (at least a minimum),
 //                       then copies.
 //
-// The loader is the only code that talks to the card. Each hi_loader_poll()
-// does at most one transfer, for the stream with the least runway (playback
-// time cached ahead of its read position). A file is a circle: prefetching
+// The loader is the only code that talks to the card. It brings units in by
+// transfers, one at a time: a card read, then a copy into the stream. Each
+// hi_loader_poll() moves the transfer under way along, or starts the next
+// one, for the stream with the least runway (playback time cached ahead of
+// its read position). A file is a circle: prefetching
 // past its end continues from its start, so a decoder that loops finds the
 // start already cached when it rewinds.
 //
@@ -55,16 +57,17 @@ int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 // missing first. Returns the number of bytes copied.
 int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 
-// One step of the loader, never waiting: if a transfer is in flight, land
-// it once the card has finished it; otherwise start one, for the stream with
-// the least runway. Returns true if it did either. Safe to call any number of
-// times, anywhere: it's how the loader moves forward.
+// One step of the loader, never waiting: if a transfer is under way, move it
+// along (once the card has read the data, copy it into the stream);
+// otherwise start one, for the stream with the least runway. Returns true if
+// it did either. Safe to call any number of times, anywhere: it's how the
+// loader moves forward.
 bool hi_loader_poll(void);
 
-// Is a transfer in flight?
+// Is a transfer under way?
 bool hi_loader_busy(void);
 
-// Wait for the transfer in flight, if any, and land it. Blocking reads and
+// Wait for the transfer under way, if any, to finish. Blocking reads and
 // opening a stream (FatFs reads the card) do this first.
 void hi_loader_finish(void);
 
@@ -80,9 +83,9 @@ typedef struct {
 hi_stream_stats_t hi_stream_stats(hi_stream_t *s);
 
 // The loader's own cost, split by outcome: polls that did something (started
-// a transfer, or landed one) and polls that found nothing to do (including
-// waiting on the card). dropped: transfers whose stream closed or seeked
-// while they were in flight.
+// a transfer, or moved one along) and polls that found nothing to do
+// (including waiting on the card). dropped: transfers whose stream's run
+// started over (a seek) while they were under way.
 typedef struct {
     uint32_t loaded, idle;              // polls
     uint64_t loaded_ticks, idle_ticks;  // time in them (TICKS_READ)
