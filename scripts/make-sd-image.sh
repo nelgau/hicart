@@ -7,8 +7,8 @@
 # Called by scripts/encode-media.sh (`make media`), which records its hash in
 # media/MANIFEST.txt. Needs mtools and dosfstools. Can also be run alone.
 #
-# Only the fake-SD build (`make build-fake`) appends the image to its ROM; on
-# the cart, the same files are on the real card.
+# Only the ares ROMs (Makefile.libdragon) append the image; on the cart, the
+# same files are on the real card.
 #
 # Layout. FatFs reads at most one cluster per disk_read() call, so cluster
 # size sets how many sectors each SD read asks for, which dominates SD

@@ -1,4 +1,4 @@
-// SD card backend for emulator builds (make build-fake): a behavioral
+// SD card backend for emulator builds (the ares ROMs): a behavioral
 // simulation of the card. It reproduces the card's effects as the N64 sees
 // them (what lands in the SD buffer, and when) without modeling the MCU
 // mailbox or its protocol. All the rules (one read in flight, DMA only from
@@ -20,7 +20,6 @@
 #include <libdragon.h>
 #include "sd/sd_card.h"
 #include "sd/sd_dev.h"
-#include "sd/sd_fake.h"
 
 // libdragon's ROM table of contents. Private API (rompak_internal.h), but it
 // is the only way to find a file n64tool appended with --align. DFS packs
@@ -83,7 +82,7 @@ static void sd_fake_open(void) {
 
     size_t size = 0;
     card.rom = rompak_search_ext(SD_FAKE_IMAGE_EXT, &size);
-    assertf(card.rom, "fake SD: no *%s in the ROM (build with make build-fake)",
+    assertf(card.rom, "fake SD: no *%s in the ROM (an emulator ROM appends it: Makefile.libdragon)",
         SD_FAKE_IMAGE_EXT);
     assertf(size > 0 && size % 512 == 0, "fake SD: bad image size %u", size);
     card.sectors = size / 512;
@@ -153,7 +152,7 @@ bool sd_dev_dma_busy(void) {
     return card.dma_ticket != 0 && !dma_finished(card.dma_ticket);
 }
 
-void sd_fake_report(void) {
+void sd_dev_report(void) {
     printf("fake SD: reads=%lu sectors=%lu (1:%lu %d:%lu) busy=%llu ms\n",
         stats.reads, stats.sectors, stats.reads_1, SD_BUFFER_SECTORS, stats.reads_full,
         TICKS_TO_MS(stats.read_ticks));

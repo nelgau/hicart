@@ -4,15 +4,17 @@
 #include <libdragon.h>
 #include <video.h>
 
+#include "core/boot.h"
 #include "sd/hi_stream.h"
 #include "sd/stream_reader.h"
+#include "sd/sd_card.h"
 #include "logging/mem_probe.h"
-#include "tests/two_decoders.h"
 
-// Two Vines' video decoders open at once, taking turns: the check, before
-// flipping exists, that we can decode the pictures we want to draw.
-// Built into the two-decoders ROM only (make two-decoders); see
-// two_decoders.h.
+// The two-decoders test (build/hicart-two-decoders.z64, make
+// ares-test-two-decoders): two Vines' video decoders open at once, taking
+// turns. The check, before flipping exists, that we can decode the pictures
+// we want to draw, and what it costs. Prints TD lines, then TWO DECODERS
+// PASSED or FAILED, what the card saw, and DONE.
 //
 // 1. Correctness. Each clip is decoded alone first, recording a hash of
 //    every picture (its Y plane). Then two decoders are opened and decoded
@@ -344,7 +346,9 @@ static void timed(const char *ca, const char *cb) {
     dec_close(&a);
 }
 
-int hi_two_decoders_test(void) {
+int main(void) {
+    boot();
+    console_init();
     mem_probe("td: start");
 
     // 1. Each clip alone, recording every picture.
@@ -373,5 +377,7 @@ int hi_two_decoders_test(void) {
         ls.loaded, ls.idle, ls.dropped, ls.abandoned);
     mem_probe_print();
     printf("TWO DECODERS %s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);
-    return failures;
+
+    sd_report();
+    printf("DONE\n");
 }

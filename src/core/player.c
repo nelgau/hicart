@@ -42,10 +42,6 @@
 // are the loop's, not the Vine's (the Vine logs only a frame it let go).
 // ---------------------------------------------------------------------------
 
-// How many times the clip plays before hi_video_play() returns.
-// scripts/ares-test.sh and the frame-log baselines assume 10.
-#define PLAYER_LOOPS            10
-
 // Keep the audio buffers full (timed as FB_AUDIO). With every buffer already
 // queued there's nothing to mix, and that time isn't audio time.
 static void mix(void) {
@@ -145,21 +141,25 @@ static void start(vine_t *v) {
     frame_budget_enter(FB_OTHER);
 }
 
-// The passes: the test harness's, not the player's (a real player never
-// stops). A pass starts when the frame to draw is a pass ahead of the one
-// before (its pass bit flipped: usually frame 0, or the one after it if
-// frame 0 was let go). Returns false once the clip has played PLAYER_LOOPS
-// times. last_index is the frame shown before, for the frame log's loop
-// marker.
-static bool start_pass(int *passes, int last_index) {
-    if (*passes > 0) {
+// The passes: the test harness's, not the player's (the product plays
+// PLAYER_FOREVER). A pass starts when the frame to draw is a pass ahead of
+// the one before (its pass bit flipped: usually frame 0, or the one after it
+// if frame 0 was let go). Returns false once the clip has played `passes`
+// times. With PLAYER_FOREVER it never does and nothing is counted, so the
+// frame log gets no loop markers (the product prints no summary).
+// last_index is the frame shown before, for the frame log's loop marker.
+static bool start_pass(int *played, int passes, int last_index) {
+    if (passes == PLAYER_FOREVER) {
+        return true;
+    }
+    if (*played > 0) {
         frame_log_loop(last_index);
         mem_probe("playing");
     }
-    if (*passes == PLAYER_LOOPS) {
+    if (*played == passes) {
         return false;
     }
-    (*passes)++;
+    (*played)++;
     return true;
 }
 
@@ -175,7 +175,7 @@ static void pre_roll(vine_t *v) {
     }
 }
 
-void hi_video_play(const char *clip)
+void hi_video_play(const char *clip, int passes)
 {
     uint32_t t_open = TICKS_READ();
     vine_deck_t deck;
@@ -193,7 +193,7 @@ void hi_video_play(const char *clip)
     start(v);
     frame_budget_start();
 
-    int passes = 0, last_index = 0;
+    int played = 0, last_index = 0;
     bool pass = false, first = true;
     while (true) {
         pump();
@@ -204,8 +204,8 @@ void hi_video_play(const char *clip)
         // A newer frame is due: draw it (after the harness's count).
         bool frame_pass = vine_current_pass(v);
         if (first || frame_pass != pass) {
-            if (!start_pass(&passes, last_index)) {
-                break;                                  // ten passes played
+            if (!start_pass(&played, passes, last_index)) {
+                break;                                  // every pass played
             }
             pass = frame_pass;
         }

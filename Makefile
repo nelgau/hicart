@@ -12,9 +12,11 @@ LIBDRAGON_CLI = $(NPX) --yes libdragon@$(LIBDRAGON_CLI_VER)
 LIBDRAGON_MAKE = $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
 
 BITSTREAM = fpga/top.bit
-# The ROMs, all in build/; build/hicart.z64 is the one for the cart.
+# The ROMs, all in build/ (Makefile.libdragon lists what each one is);
+# build/hicart.z64 is the one for the cart.
 OUT_Z64 = build/hicart.z64
 OUT_FAKE_Z64 = build/hicart-fake.z64
+OUT_PLAYBACK_Z64 = build/hicart-playback.z64
 OUT_STREAM_TEST_Z64 = build/hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
 OUT_SYNC_TEST_Z64 = build/hicart-sync-test.z64
@@ -25,14 +27,19 @@ OUT_SYNC_TEST_Z64 = build/hicart-sync-test.z64
 clean:
 	$(LIBDRAGON_MAKE) clean
 
+# The product, for the cart.
 .PHONY: build
 build:
 	$(LIBDRAGON_MAKE) all
 
-# Emulator-only build that streams from a simulated SD card (src/sd/sd_fake.c,
-# sdimg/sd.img) through the real FatFs + SD card driver. Not for the cart.
-# It's the one to run in ares: the cart build (`build`) reads the Vines from
-# the cart's SD card through its MCU, which ares doesn't have.
+# Every ROM.
+.PHONY: build-roms
+build-roms:
+	$(LIBDRAGON_MAKE) roms
+
+# The product for ares: it streams from a simulated SD card
+# (src/sd/sd_fake.c, sdimg/sd.img) through the real FatFs + SD card driver,
+# since ares has no cart MCU. `emulate` opens it in ares, playing forever.
 .PHONY: build-fake
 build-fake:
 	$(LIBDRAGON_MAKE) fake
@@ -41,11 +48,17 @@ build-fake:
 emulate: build-fake
 	$(ARES) $(OUT_FAKE_Z64)
 
-# Run the fake-SD ROM in ares until it prints DONE, then print the frame-log
-# summary. ARES_REGION=PAL for a 50 Hz console (see scripts/ares-test.sh).
+# The playback test (tests/playback.c), on the simulated card: plays the clip
+# HI_PASSES times (default 10), then prints the logs' summaries. ares-test
+# runs it in ares until it prints DONE and shows the frame-log summary.
+# ARES_REGION=PAL for a 50 Hz console (see scripts/ares-test.sh).
+.PHONY: build-playback
+build-playback:
+	$(LIBDRAGON_MAKE) playback
+
 .PHONY: ares-test
-ares-test: build-fake
-	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FAKE_Z64)
+ares-test: build-playback
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_PLAYBACK_Z64)
 
 # Stream test (fake SD): reads the media through streams and compares every
 # byte with FatFs. Prints STREAM lines, then STREAM TEST PASSED/FAILED.

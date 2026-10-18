@@ -1,0 +1,23 @@
+#ifndef __MEDIA_H
+#define __MEDIA_H
+
+// Where the Vines live, and which one plays.
+//
+// The media is on the SD card, for every build: the cart reaches it through
+// its MCU (src/sd/sd_cart.c), the emulator builds through a simulated card
+// (src/sd/sd_fake.c). rom:/ is for the player's own assets.
+#define HI_MEDIA_PREFIX "sdhi:/"
+
+// The clip to play, by name in sdcard/ (without the extension). A build can
+// pick another: make -f Makefile.libdragon playback HI_CLIP=<name>. The
+// default is the hardest 30 fps clip, the benchmark: at 30 fps every frame
+// should be held exactly 2 vblanks, so a frame held 3 is a late frame. The
+// baselines in NOTES.md and tests/baselines/ are for the default.
+#ifndef HI_CLIP
+#define HI_CLIP "2016-05-01.ixWOBgjwE76"
+#endif
+
+// The clip's video; its audio is the .wav64 beside it.
+#define HI_CLIP_PATH HI_MEDIA_PREFIX HI_CLIP ".m1v"
+
+#endif

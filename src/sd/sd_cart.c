@@ -37,3 +37,7 @@ void sd_dev_dma_start(void *dram, uint32_t offset, uint32_t len) {
 bool sd_dev_dma_busy(void) {
     return dma_ticket != 0 && !dma_finished(dma_ticket);
 }
+
+void sd_dev_report(void) {
+    // Nothing counted on the cart yet.
+}

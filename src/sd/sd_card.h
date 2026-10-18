@@ -77,4 +77,9 @@ void sd_read_dma_wait(sd_read_t *r);
 // The same, start to finish: sd_read_dma_start, then sd_read_dma_wait.
 void sd_read_dma(sd_read_t *r, void *dst, uint32_t first, uint32_t n);
 
+// Print what the card saw during the run, for a summary (once a console is
+// up). The simulated card (src/sd/sd_fake.c) prints its reads, sectors, busy
+// time, DMAs and a trace of them; the cart has nothing to add yet.
+void sd_report(void);
+
 #endif

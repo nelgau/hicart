@@ -4,8 +4,8 @@
 #include <stdint.h>
 #include <video.h>
 
-// The frame hash: an instrument, built only with HI_FRAME_HASH (make fake
-// HI_FRAME_HASH=1). It hashes the Y plane of every frame the Vine takes, in
+// The frame hash: an instrument, built only with HI_FRAME_HASH (make -f
+// Makefile.libdragon playback HI_FRAME_HASH=1). It hashes the Y plane of every frame the Vine takes, in
 // the order it takes them (display order, skipped frames too), so a change
 // can be shown to leave the frames alone (the hard clip's ten passes: 941
 // frames, hash=1d600477).

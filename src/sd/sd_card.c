@@ -84,3 +84,7 @@ void sd_read_dma(sd_read_t *r, void *dst, uint32_t first, uint32_t n) {
     sd_read_dma_start(r, dst, first, n);
     sd_read_dma_wait(r);
 }
+
+void sd_report(void) {
+    sd_dev_report();
+}

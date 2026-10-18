@@ -27,4 +27,7 @@ bool sd_dev_read_error(void);
 void sd_dev_dma_start(void *dram, uint32_t offset, uint32_t len);
 bool sd_dev_dma_busy(void);
 
+// Print what the device saw during the run (sd_report).
+void sd_dev_report(void);
+
 #endif

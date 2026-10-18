@@ -2,12 +2,15 @@
 #include <malloc.h>
 #include <libdragon.h>
 
+#include "core/boot.h"
 #include "sd/hi_stream.h"
-#include "tests/stream_test.h"
+#include "sd/sd_card.h"
 
-// Reads files through streams and compares every byte with the same file read
-// through FatFs (DESIGN.md step 3: prove the cache before anything uses it).
-// Built into the stream-test ROM only (make stream-test); see stream_test.h.
+// The stream test (build/hicart-stream-test.z64, make ares-test-stream):
+// reads files through streams (hi_stream.h) and compares every byte with the
+// same file read through FatFs (DESIGN.md step 3: prove the cache before
+// anything uses it). Prints a STREAM line per check, then STREAM TEST PASSED
+// or FAILED, what the card saw, and DONE.
 
 // Each test starts from the same seed (seed_rand), so what one test draws
 // doesn't depend on another: the try_read test's reads, for one, depend on
@@ -237,11 +240,21 @@ static int test_file(const char *name) {
     return fails;
 }
 
-int hi_stream_selftest(const char **names, int count) {
+int main(void) {
+    boot();
+    console_init();
+
+    const char *names[] = {
+        "2013-06-21.huXPjbKqlra.m1v",
+        "2013-06-21.huXPjbKqlra.wav64",
+        "frag.bin",     // in 4 pieces on the card (make-stream-test-image.sh)
+    };
     int fails = 0;
-    for (int i = 0; i < count; i++) {
+    for (int i = 0; i < 3; i++) {
         fails += test_file(names[i]);
     }
     printf("STREAM TEST %s\n", fails ? "FAILED" : "PASSED");
-    return fails;
+
+    sd_report();
+    printf("DONE\n");
 }

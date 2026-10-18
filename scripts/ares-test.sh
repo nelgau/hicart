@@ -2,7 +2,7 @@
 #
 # Run a ROM in ares until it prints DONE, then print its frame-log summary.
 #
-#   scripts/ares-test.sh [rom.z64]        (default: build/hicart.z64)
+#   scripts/ares-test.sh [rom.z64]        (default: build/hicart-playback.z64)
 #
 # Environment:
 #   ARES          ares binary (default: ares)
@@ -26,7 +26,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ROM="${1:-$ROOT/build/hicart.z64}"
+ROM="${1:-$ROOT/build/hicart-playback.z64}"
 ARES="${ARES:-ares}"
 TIMEOUT="${ARES_TIMEOUT:-300}"
 LOG="${ARES_LOG:-$ROOT/build/ares-$(basename "$ROM" .z64).log}"

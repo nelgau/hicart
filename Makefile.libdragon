@@ -9,20 +9,26 @@ LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 
 # The code, by what it's for (each module's .h beside its .c):
-#   src/core/     what plays the Vines
+#   src/core/     what plays the Vines (src/core/main.c is the product's main)
 #   src/sd/       getting bytes off the card
 #   src/logging/  data leaving the implementation, to be collected elsewhere
-#   tests/        test ROMs' code, and the sync test's host runner
-SRCS = $(filter-out $(HOST_ONLY_SRCS),$(wildcard src/*/*.c tests/*.c))
+#   tests/        the test ROMs, each with its own main, and the sync test's
+#                 host runner (make sync-test-host, in Makefile)
+#
+# Every source is compiled once, into build/ (build/src/core/vine.o), with
+# the same flags for every ROM. A ROM is a program's main plus the parts it
+# links, and the card it talks to is picked at link time: the cart's
+# (src/sd/sd_cart.c, through the MCU mailbox) or the simulated one
+# (src/sd/sd_fake.c, for ares).
+CORE    = $(filter-out src/core/main.c,$(wildcard src/core/*.c))
+LOGGING = $(wildcard src/logging/*.c)
+CART_CARD = src/sd/cmd.c src/sd/sd_cart.c
+FAKE_CARD = src/sd/sd_fake.c
+SD      = $(filter-out $(CART_CARD) $(FAKE_CARD),$(wildcard src/sd/*.c))
+PARTS   = $(CORE) $(SD) $(LOGGING)
 
-# Sources that belong to one build only. The cart build talks to the MCU
-# mailbox; the fake-SD build must not (it simulates the SD card instead).
-# The host runner is for `make sync-test-host` (Makefile), not a ROM.
-CART_ONLY_SRCS = src/sd/cmd.c src/sd/sd_cart.c
-FAKE_ONLY_SRCS = src/sd/sd_fake.c
-HOST_ONLY_SRCS = tests/sync_test_host.c
-
-OBJS = $(patsubst %.c,$(BUILD_DIR)/%.o,$(filter-out $(FAKE_ONLY_SRCS),$(SRCS)))
+# The objects for a list of sources.
+objs = $(patsubst %.c,$(BUILD_DIR)/%.o,$(1))
 
 # Includes name the module's folder: "core/vine.h", "sd/hi_stream.h",
 # "logging/av_log.h" (from src/), "tests/sync_test.h" (from the root).
@@ -38,165 +44,133 @@ CFLAGS += -MP
 # encoded by `make media`, see scripts/encode-media.sh), and every build reads
 # them from sdhi:/.
 DFS_FILES = $(wildcard $(FILESYSTEM_DIR)/*)
+$(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 
-# The ROMs live in build/ (build/hicart.z64 is the one for the cart).
-# n64.mk links the ROM at <path>.z64 from build/<path>.elf, so the ELFs of
-# ROMs in build/ are in build/build/, with their symbols; the link maps are
-# build/*.map.
+# The ROMs live in build/. n64.mk links the ROM at <path>.z64 from
+# build/<path>.elf, so the ELFs of ROMs in build/ are in build/build/, with
+# their symbols; the link maps are build/*.map.
 ROM_DIR = $(BUILD_DIR)
 ELF_DIR = $(BUILD_DIR)/$(ROM_DIR)
 
-.PHONY: all
-all: $(ROM_DIR)/hicart.z64
+# The simulated card's contents, appended to every ares ROM as its own file,
+# 4 KiB aligned like the real SD buffer (DFS would only align it to 2 bytes):
+# sdimg/sd.img, or a test's own image built from it.
+SD_IMAGE = sdimg/sd.img
+STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
+TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
+
+$(STREAM_TEST_IMAGE): $(SD_IMAGE) scripts/make-stream-test-image.sh
+	scripts/make-stream-test-image.sh $(SD_IMAGE) $@
+$(TWO_DEC_IMAGE): $(SD_IMAGE) scripts/make-two-decoders-image.sh
+	scripts/make-two-decoders-image.sh $(SD_IMAGE) $@
+
+# --- The ROMs ---------------------------------------------------------------
+#
+#   hicart.z64                the product, for the cart: plays forever
+#   hicart-fake.z64           the product in ares, on the simulated card
+#   hicart-playback.z64       the playback test in ares: HI_PASSES passes,
+#                             then the logs' summaries (tests/playback.c)
+#   hicart-playback-cart.z64  the same test on the cart, for measuring the
+#                             hardware (its output goes to the USB log)
+#   hicart-stream-test.z64    streams against FatFs, byte for byte
+#   hicart-two-decoders.z64   two decoders taking turns
+#   hicart-sync-test.z64      the sync's arithmetic (no card, no boot)
+#
+# Each: its title, its card image if it runs in ares, and its objects (a main
+# plus parts).
+
+$(ROM_DIR)/hicart.z64: N64_ROM_TITLE="Home Invader 64"
+$(ROM_DIR)/hicart.z64: $(BUILD_DIR)/hicart.dfs
+$(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(PARTS) $(CART_CARD))
+
+$(ROM_DIR)/hicart-fake.z64: N64_ROM_TITLE="Home Invader 64 SD"
+$(ROM_DIR)/hicart-fake.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-fake.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-playback.z64: N64_ROM_TITLE="Home Invader 64 PB"
+$(ROM_DIR)/hicart-playback.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-playback.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-playback.elf: $(call objs,tests/playback.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-playback-cart.z64: N64_ROM_TITLE="Home Invader 64 PC"
+$(ROM_DIR)/hicart-playback-cart.z64: $(BUILD_DIR)/hicart.dfs
+$(ELF_DIR)/hicart-playback-cart.elf: $(call objs,tests/playback.c $(PARTS) $(CART_CARD))
+
+$(ROM_DIR)/hicart-stream-test.z64: N64_ROM_TITLE="Home Invader 64 ST"
+$(ROM_DIR)/hicart-stream-test.z64: N64_TOOLFILES += --align 4096 $(STREAM_TEST_IMAGE)
+$(ROM_DIR)/hicart-stream-test.z64: $(BUILD_DIR)/hicart.dfs $(STREAM_TEST_IMAGE)
+$(ELF_DIR)/hicart-stream-test.elf: $(call objs,tests/stream_test.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-two-decoders.z64: N64_ROM_TITLE="Home Invader 64 2D"
+$(ROM_DIR)/hicart-two-decoders.z64: N64_TOOLFILES += --align 4096 $(TWO_DEC_IMAGE)
+$(ROM_DIR)/hicart-two-decoders.z64: $(BUILD_DIR)/hicart.dfs $(TWO_DEC_IMAGE)
+$(ELF_DIR)/hicart-two-decoders.elf: $(call objs,tests/two_decoders.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
+$(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
+$(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c)
+
+# A target per ROM, by its name without hicart- (all: the cart's product).
+.PHONY: all fake playback playback-cart stream-test two-decoders sync-test roms
+all:           $(ROM_DIR)/hicart.z64
+fake:          $(ROM_DIR)/hicart-fake.z64
+playback:      $(ROM_DIR)/hicart-playback.z64
+playback-cart: $(ROM_DIR)/hicart-playback-cart.z64
+stream-test:   $(ROM_DIR)/hicart-stream-test.z64
+two-decoders:  $(ROM_DIR)/hicart-two-decoders.z64
+sync-test:     $(ROM_DIR)/hicart-sync-test.z64
+roms: all fake playback playback-cart stream-test two-decoders sync-test
 
 # *.z64: ROMs from before they moved into build/.
 .PHONY: clean
 clean:
 	rm -rf $(BUILD_DIR) *.z64
 
-$(ROM_DIR)/hicart.z64: N64_ROM_TITLE="Home Invader 64"
-$(ROM_DIR)/hicart.z64: $(BUILD_DIR)/hicart.dfs
+# --- Build options ----------------------------------------------------------
+#
+# Each option reaches a few files. Those objects depend on a stamp holding the
+# option's value, rewritten only when the value changes, so changing an
+# option rebuilds exactly them.
+.PHONY: FORCE
 
-$(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
-$(ELF_DIR)/hicart.elf: $(OBJS)
-
-# Fake-SD emulator build, compiled with -DHI_FAKE_SD into build/fake/. It plays
-# from sdhi:/ through FatFs and the SD card driver (sd_card.c), with the card
-# itself simulated by sd_fake.c. The card image, sdimg/sd.img, is appended to
-# the ROM as its own file, 4 KiB aligned like the real SD buffer (DFS would
-# only align it to 2 bytes). The DFS is the normal one. This is the build to
-# run in ares: the cart build talks to the cart's MCU, which ares doesn't have.
-FAKE_BUILD_DIR = $(BUILD_DIR)/fake
-FAKE_OBJS = $(patsubst %.c,$(FAKE_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
-SD_IMAGE = sdimg/sd.img
-
-.PHONY: fake
-fake: $(ROM_DIR)/hicart-fake.z64
-
-$(ROM_DIR)/hicart-fake.z64: N64_ROM_TITLE="Home Invader 64 SD"
-$(ROM_DIR)/hicart-fake.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
-$(ROM_DIR)/hicart-fake.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-
-$(ELF_DIR)/hicart-fake.elf: $(FAKE_OBJS)
-
-$(FAKE_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD
-$(FAKE_BUILD_DIR)/%.o: %.c
-	@mkdir -p $(dir $@)
-	@echo "    [CC] $< (fake SD)"
-	$(CC) -c $(CFLAGS) -o $@ $<
-
-# Stream-test ROM: the fake-SD build compiled with -DHI_STREAM_TEST into
-# build/stream-test/. Instead of playing, it reads the media through streams
-# (src/sd/hi_stream.c) and compares every byte with FatFs (tests/stream_test.c).
-# Its card is sd.img plus a deliberately fragmented file
-# (scripts/make-stream-test-image.sh).
-STREAM_TEST_BUILD_DIR = $(BUILD_DIR)/stream-test
-STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
-
-$(STREAM_TEST_IMAGE): $(SD_IMAGE) scripts/make-stream-test-image.sh
-	scripts/make-stream-test-image.sh $(SD_IMAGE) $@
-STREAM_TEST_OBJS = $(patsubst %.c,$(STREAM_TEST_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
-
-.PHONY: stream-test
-stream-test: $(ROM_DIR)/hicart-stream-test.z64
-
-$(ROM_DIR)/hicart-stream-test.z64: N64_ROM_TITLE="Home Invader 64 ST"
-$(ROM_DIR)/hicart-stream-test.z64: N64_TOOLFILES += --align 4096 $(STREAM_TEST_IMAGE)
-$(ROM_DIR)/hicart-stream-test.z64: $(BUILD_DIR)/hicart.dfs $(STREAM_TEST_IMAGE)
-
-$(ELF_DIR)/hicart-stream-test.elf: $(STREAM_TEST_OBJS)
-
-$(STREAM_TEST_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD -DHI_STREAM_TEST
-$(STREAM_TEST_BUILD_DIR)/%.o: %.c
-	@mkdir -p $(dir $@)
-	@echo "    [CC] $< (stream test)"
-	$(CC) -c $(CFLAGS) -o $@ $<
-
-# Two-decoders ROM: the fake-SD build compiled with -DHI_TWO_DECODERS into
-# build/two-decoders/. Instead of playing, it opens two video decoders and
-# decodes them in turns, checking every picture against the same clip decoded
-# alone (tests/two_decoders.c). Its card is sd.img plus qmat.m1v, the hard clip
-# with another quantization matrix (scripts/make-two-decoders-image.sh).
-TWO_DEC_BUILD_DIR = $(BUILD_DIR)/two-decoders
-TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
-
-$(TWO_DEC_IMAGE): $(SD_IMAGE) scripts/make-two-decoders-image.sh
-	scripts/make-two-decoders-image.sh $(SD_IMAGE) $@
-TWO_DEC_OBJS = $(patsubst %.c,$(TWO_DEC_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
-
-.PHONY: two-decoders
-two-decoders: $(ROM_DIR)/hicart-two-decoders.z64
-
-$(ROM_DIR)/hicart-two-decoders.z64: N64_ROM_TITLE="Home Invader 64 2D"
-$(ROM_DIR)/hicart-two-decoders.z64: N64_TOOLFILES += --align 4096 $(TWO_DEC_IMAGE)
-$(ROM_DIR)/hicart-two-decoders.z64: $(BUILD_DIR)/hicart.dfs $(TWO_DEC_IMAGE)
-
-$(ELF_DIR)/hicart-two-decoders.elf: $(TWO_DEC_OBJS)
-
-$(TWO_DEC_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD -DHI_TWO_DECODERS
-$(TWO_DEC_BUILD_DIR)/%.o: %.c
-	@mkdir -p $(dir $@)
-	@echo "    [CC] $< (two decoders)"
-	$(CC) -c $(CFLAGS) -o $@ $<
-
-# Sync-test ROM: compiled with -DHI_SYNC_TEST into build/sync-test/. Instead
-# of playing, it runs the Vine's sync, which picks the frame on screen
-# (src/core/vine_sync.c), through made-up timings (tests/sync_test.c): cadences,
-# the seam, a late decoder, the first pass. No card needed. The same test
-# also runs on the host: `make sync-test-host` (Makefile).
-SYNC_TEST_BUILD_DIR = $(BUILD_DIR)/sync-test
-SYNC_TEST_OBJS = $(patsubst %.c,$(SYNC_TEST_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
-
-.PHONY: sync-test
-sync-test: $(ROM_DIR)/hicart-sync-test.z64
-
-$(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
-$(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
-
-$(ELF_DIR)/hicart-sync-test.elf: $(SYNC_TEST_OBJS)
-
-$(SYNC_TEST_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD -DHI_SYNC_TEST
-$(SYNC_TEST_BUILD_DIR)/%.o: %.c
-	@mkdir -p $(dir $@)
-	@echo "    [CC] $< (sync test)"
-	$(CC) -c $(CFLAGS) -o $@ $<
-
-# The clip the player plays (HI_CLIP in src/core/main.c): a name in sdcard/,
-# without the extension. Empty means main.c's default, the hardest 30 fps
-# clip (2016-05-01), which the baselines in NOTES.md are for. main.o depends
-# on a stamp holding the name, so picking another clip rebuilds it.
+# HI_CLIP: the clip to play (src/core/media.h), a name in sdcard/ without
+# the extension. Empty means media.h's default, the hardest 30 fps clip
+# (2016-05-01), which the baselines are for.
 HI_CLIP ?=
 ifneq ($(HI_CLIP),)
 N64_C_AND_CXX_FLAGS += -DHI_CLIP='"$(HI_CLIP)"'
 endif
 CLIP_STAMP = $(BUILD_DIR)/clip.stamp
-
-.PHONY: FORCE
 $(CLIP_STAMP): FORCE
 	@mkdir -p $(dir $@)
 	@echo '$(HI_CLIP)' | cmp -s - $@ || echo '$(HI_CLIP)' > $@
+$(call objs,src/core/main.c tests/playback.c): $(CLIP_STAMP)
 
-# Every build's object directory, for the rules below.
-ALL_BUILD_DIRS = $(BUILD_DIR) $(FAKE_BUILD_DIR) $(STREAM_TEST_BUILD_DIR) $(TWO_DEC_BUILD_DIR) $(SYNC_TEST_BUILD_DIR)
+# HI_PASSES: how many times the playback test plays the clip
+# (tests/playback.c). Empty means its default, 10.
+HI_PASSES ?=
+ifneq ($(HI_PASSES),)
+N64_C_AND_CXX_FLAGS += -DHI_PASSES=$(HI_PASSES)
+endif
+PASSES_STAMP = $(BUILD_DIR)/passes.stamp
+$(PASSES_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_PASSES)' | cmp -s - $@ || echo '$(HI_PASSES)' > $@
+$(call objs,tests/playback.c): $(PASSES_STAMP)
 
-$(addsuffix /src/core/main.o,$(ALL_BUILD_DIRS)): $(CLIP_STAMP)
-
-# The frame hash (src/logging/frame_hash.h), an instrument: HI_FRAME_HASH=1
-# hashes every frame the player takes and prints "frames: N hash=H" at
-# the end. The files it hooks into depend on a stamp holding the setting, so
-# turning it on or off rebuilds them.
+# HI_FRAME_HASH=1: the frame hash (src/logging/frame_hash.h), an instrument.
+# It hashes every frame the player takes and prints "frames: N hash=H" at
+# the end.
 HI_FRAME_HASH ?=
 ifneq ($(HI_FRAME_HASH),)
 N64_C_AND_CXX_FLAGS += -DHI_FRAME_HASH
 endif
 FRAME_HASH_STAMP = $(BUILD_DIR)/frame_hash.stamp
-
 $(FRAME_HASH_STAMP): FORCE
 	@mkdir -p $(dir $@)
 	@echo '$(HI_FRAME_HASH)' | cmp -s - $@ || echo '$(HI_FRAME_HASH)' > $@
-
-$(foreach d,$(ALL_BUILD_DIRS),\
-    $(addprefix $(d)/,src/logging/frame_hash.o src/core/vine.o src/core/renderer.o src/core/player.o)): $(FRAME_HASH_STAMP)
+$(call objs,src/logging/frame_hash.c src/core/vine.c src/core/renderer.c src/core/player.c): $(FRAME_HASH_STAMP)
 
 # The dependency files n64.mk's -MMD writes beside each object.
--include $(wildcard $(patsubst %.o,%.d,$(OBJS) $(FAKE_OBJS) $(STREAM_TEST_OBJS) $(TWO_DEC_OBJS) $(SYNC_TEST_OBJS)))
+-include $(wildcard $(patsubst %.o,%.d,$(call objs,$(wildcard src/*/*.c tests/*.c))))
