@@ -37,6 +37,9 @@
 //                      starts the audio: frame 0 and the first sample begin
 //                      together, every pass.
 //
+// Drawing a frame lends its picture to the RDP until the RDP has finished
+// that frame (rdp_lend, rdp_take_back): only then may the decoder reuse it.
+//
 // mixer_try_play() runs around these steps to keep the audio buffers full.
 // Video and audio read their bytes through libdragon readers
 // (video_reader_t, wav64_reader_t) over streams: each file comes from the
@@ -74,6 +77,61 @@ typedef struct {
     int passes;         // passes started (frame 0 taken)
     int last_index;     // index of the last frame taken (for the loop marker)
 } player_t;
+
+// ---------------------------------------------------------------------------
+// Pictures lent to the RDP
+//
+// Drawing a frame queues commands that the RDP runs later: it reads the
+// picture's Y plane whenever it gets to them, after the CPU has moved on. So
+// a drawn picture stays referenced (video_frame_ref) from when its blit is
+// queued until the RDP has finished that frame; the decoder reuses it only
+// once nobody references it. The RDP says it has finished with the callback
+// of the full sync that ends the frame (rdpq_detach_cb, rdpq.c's RDP
+// interrupt). That runs under interrupt, so it only shows the frame and
+// counts it as drawn; the main loop drops the references (rdp_take_back),
+// never the interrupt.
+
+#define RDP_LENT_MAX    4       // frames in flight: one per framebuffer is plenty
+
+static struct {
+    video_t *video;
+    video_frame_t frame;
+    uint32_t frame_no;          // the frame it was drawn in
+} rdp_lent[RDP_LENT_MAX];
+static int rdp_num_lent;
+static uint32_t rdp_frames_sent;            // frames queued for the RDP
+static volatile uint32_t rdp_frames_drawn;  // ...and finished (under interrupt)
+static uint32_t rdp_lent_total, rdp_back_total;
+
+// The full sync's callback, under interrupt: what rdpq_detach_show does,
+// plus counting the frame.
+static void rdp_frame_drawn(void *disp) {
+    display_show((surface_t *)disp);
+    rdp_frames_drawn++;
+}
+
+// The picture is read by the RDP in frame frame_no.
+static void rdp_lend(video_t *video, const video_frame_t *frame, uint32_t frame_no) {
+    assertf(rdp_num_lent < RDP_LENT_MAX, "player: more than %d pictures lent to the RDP", RDP_LENT_MAX);
+    video_frame_ref(video, frame);
+    rdp_lent[rdp_num_lent++] = (typeof(rdp_lent[0])){ video, *frame, frame_no };
+    rdp_lent_total++;
+}
+
+// Drop the references of the pictures whose frames the RDP has finished.
+static void rdp_take_back(void) {
+    uint32_t drawn = rdp_frames_drawn;
+    int kept = 0;
+    for (int i = 0; i < rdp_num_lent; i++) {
+        if ((int32_t)(drawn - rdp_lent[i].frame_no) >= 0) {
+            video_frame_unref(rdp_lent[i].video, &rdp_lent[i].frame);
+            rdp_back_total++;
+        } else {
+            rdp_lent[kept++] = rdp_lent[i];
+        }
+    }
+    rdp_num_lent = kept;
+}
 
 // "dir/clip.m1v" -> "dir/clip.wav64" (the media pipeline writes them in pairs).
 static void audio_filename(char *dst, size_t size, const char *video_fn) {
@@ -141,6 +199,9 @@ static void player_open(player_t *p, const char *video_fn) {
 
 static void player_close(player_t *p) {
     rspq_wait();
+    rdp_take_back();        // the RDP is idle: every lent picture comes back
+    assertf(rdp_num_lent == 0, "player: %d pictures still lent to the RDP", rdp_num_lent);
+    debugf("rdp: %lu pictures lent, %lu taken back\n", rdp_lent_total, rdp_back_total);
 
     mixer_ch_stop(PLAYER_AUDIO_CH);
     wav64_close(p->audio);
@@ -212,6 +273,7 @@ static void player_mix(void) {
 // False when there's nothing to decode: the queue is full.
 static bool player_decode_ahead(player_t *p) {
     fb_phase_t old = frame_budget_enter(FB_AHEAD);
+    rdp_take_back();        // pictures the RDP has finished are free again
     bool decoded = video_poll(p->video);
     if (!decoded) {
         frame_budget_relabel(old);      // no work: not decoding time
@@ -252,7 +314,8 @@ static void player_present(player_t *p, video_frame_t *frame) {
     frame_budget_enter(FB_BLIT);
     rdpq_attach(disp, NULL);
     yuv_blitter_run(&p->yuv, &frame->yuv);
-    rdpq_detach_show();
+    rdp_lend(p->video, frame, ++rdp_frames_sent);
+    rdpq_detach_cb(rdp_frame_drawn, disp);
     av_log_drawn(frame->index, disp);
     frame_budget_enter(FB_OTHER);
     frame_log_show(frame->index);
@@ -281,6 +344,7 @@ void hi_video_play(const char *video_fn)
         // buffers full, and give the loader a turn.
         player_mix();
         player_load();
+        rdp_take_back();
 
         // Step 1. If the reader has no data yet, keep the current frame on
         // screen and the audio going, and let the loader bring the data in:
@@ -291,6 +355,7 @@ void hi_video_play(const char *video_fn)
         while ((st = video_next_frame(p.video, &frame)) == VIDEO_NEED_DATA) {
             player_mix();
             player_load();
+            rdp_take_back();
         }
         frame_budget_enter(FB_OTHER);
         assertf(st == VIDEO_FRAME, "looping video ended");

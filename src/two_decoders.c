@@ -25,6 +25,9 @@
 // 2. Memory: heap snapshots (mem_probe) around each open.
 // 3. Time: per picture, alone and in turns, without hashing (hashing waits
 //    for the RSP after every picture).
+// 4. References (video_frame_ref): a referenced picture stays intact while
+//    the decoder decodes ahead as far as it can, and across a rewind; its
+//    buffer is reused only once the reference is dropped.
 //
 // Same parameters as the player (src/player.c): 4 pictures decoded ahead,
 // a 24-slot (96 KB) video stream.
@@ -179,6 +182,140 @@ static void pair(const char *ca, uint32_t *ra, const char *cb, uint32_t *rb, boo
     dec_close(&a);
 }
 
+// ---------------------------------------------------------------------------
+// 4. References
+
+static uint32_t y_hash(const video_frame_t *f) {
+    rspq_wait();        // the RSP writes the pictures
+    const uint8_t *y = UncachedAddr(f->yuv.y.buffer);
+    uint32_t h = 2166136261u;
+    for (int r = 0; r < f->yuv.y.height; r++) {
+        const uint8_t *row = y + r * f->yuv.y.stride;
+        for (int c = 0; c < f->yuv.y.width; c++) {
+            h = (h ^ row[c]) * 16777619u;
+        }
+    }
+    return h;
+}
+
+// The next picture (the decoder's reference to the previous one is
+// dropped), waiting for the loader if needed.
+static video_frame_t next_picture(dec_t *d) {
+    video_frame_t f;
+    video_status_t st;
+    while ((st = video_next_frame(d->video, &f)) == VIDEO_NEED_DATA) {
+        hi_loader_poll();
+    }
+    assertf(st == VIDEO_FRAME, "TD: %s ended", d->clip);
+    return f;
+}
+
+// Decode ahead until the decoder can't (the queue is full or no buffer is
+// free), loading as needed: every buffer that can be used is in use.
+static void decode_ahead_all(dec_t *d) {
+    for (int idle = 0; idle < 64; ) {
+        if (video_poll(d->video)) {
+            idle = 0;
+        } else {
+            idle++;
+            hi_loader_poll();
+        }
+    }
+}
+
+static int refs_failures;      // in the current test (a) or (b)
+
+static void refs_fail(const char *what, int pic) {
+    if (refs_failures++ < 4) {
+        printf("TD refs: %s (picture %d) FAIL\n", what, pic);
+    }
+    failures++;
+}
+
+// (a) Hold picture HOLD_AT of the hard clip with a reference, keep taking
+// pictures and decoding ahead as far as possible for HOLD_FOR more: the held
+// picture must hash the same throughout, no other picture may come out in
+// its buffer, and every picture must be as alone. Then drop the reference:
+// the buffer must be reused within REUSE_WITHIN pictures.
+#define HOLD_AT         5
+#define HOLD_FOR        40
+#define REUSE_WITHIN    16
+
+static void refs_hold(void) {
+    refs_failures = 0;
+    dec_t d;
+    dec_open(&d, TD_HARD, NULL, false);
+    int pic = 0;
+    video_frame_t f;
+    for (; pic <= HOLD_AT; pic++) {
+        f = next_picture(&d);
+    }
+    video_frame_t held = f;
+    uint32_t held_hash = y_hash(&held);
+    if (held_hash != ref_hard[HOLD_AT]) refs_fail("held picture isn't as alone", HOLD_AT);
+    video_frame_ref(d.video, &held);
+
+    for (int i = 0; i < HOLD_FOR; i++, pic++) {
+        decode_ahead_all(&d);
+        f = next_picture(&d);
+        if (f.yuv.y.buffer == held.yuv.y.buffer) refs_fail("a picture came out in the held buffer", pic);
+        if (y_hash(&f) != ref_hard[pic]) refs_fail("picture isn't as alone", pic);
+        if (y_hash(&held) != held_hash) refs_fail("held picture changed", pic);
+    }
+    video_frame_unref(d.video, &held);
+
+    int reused_at = -1;
+    for (int i = 0; i < REUSE_WITHIN && reused_at < 0; i++, pic++) {
+        decode_ahead_all(&d);
+        f = next_picture(&d);
+        if (y_hash(&f) != ref_hard[pic]) refs_fail("picture isn't as alone", pic);
+        if (f.yuv.y.buffer == held.yuv.y.buffer) reused_at = pic;
+    }
+    if (reused_at < 0) refs_fail("released buffer never reused", pic);
+    printf("TD refs (a) hold: picture %d held for %d pictures (decoding ahead in full): %s; "
+        "its buffer reused at picture %d, %d after release\n",
+        HOLD_AT, HOLD_FOR, refs_failures ? "FAILED" : "intact, all as alone",
+        reused_at, reused_at - (HOLD_AT + HOLD_FOR));
+    dec_close(&d);
+}
+
+// (b) A frozen picture across a rewind: hold picture FROZEN_AT, rewind,
+// take the new pass's first NEW_PASS pictures (decoding ahead in full each
+// time): they must be pass 1's (index 0.., as alone), none in the held
+// buffer, and the held picture intact throughout.
+#define FROZEN_AT       40
+#define NEW_PASS        24
+
+static void refs_rewind(void) {
+    refs_failures = 0;
+    dec_t d;
+    dec_open(&d, TD_HARD, NULL, false);
+    video_frame_t f;
+    for (int pic = 0; pic <= FROZEN_AT; pic++) {
+        f = next_picture(&d);
+    }
+    decode_ahead_all(&d);       // pictures queued ahead: the rewind drops them
+    video_frame_t frozen = f;
+    uint32_t frozen_hash = y_hash(&frozen);
+    if (frozen_hash != ref_hard[FROZEN_AT]) refs_fail("frozen picture isn't as alone", FROZEN_AT);
+    video_frame_ref(d.video, &frozen);
+
+    video_rewind(d.video);
+    for (int i = 0; i < NEW_PASS; i++) {
+        decode_ahead_all(&d);
+        f = next_picture(&d);
+        if (f.index != i) refs_fail("new pass's picture has the wrong index", i);
+        if (f.yuv.y.buffer == frozen.yuv.y.buffer) refs_fail("a picture came out in the frozen buffer", i);
+        if (y_hash(&f) != ref_hard[i]) refs_fail("new pass's picture isn't pass 1's", i);
+        if (y_hash(&frozen) != frozen_hash) refs_fail("frozen picture changed", i);
+    }
+    video_frame_unref(d.video, &frozen);
+    printf("TD refs (b) rewind: picture %d frozen across a rewind, then the new pass's first %d "
+        "pictures: %s\n", FROZEN_AT, NEW_PASS,
+        refs_failures ? "FAILED" : "frozen picture intact; indices 0.., all as pass 1's");
+    dec_close(&d);
+}
+
 static void timed(const char *ca, const char *cb) {
     dec_t a, b;
     dec_t *ds[] = { &a, &b };
@@ -213,6 +350,10 @@ int hi_two_decoders_test(void) {
     timed(TD_OTHER, NULL);
     timed(TD_HARD, TD_HARD);
     timed(TD_HARD, TD_OTHER);
+
+    // 4. References.
+    refs_hold();
+    refs_rewind();
 
     hi_loader_stats_t ls = hi_loader_stats();
     printf("TD loader: %lu polls worked, %lu idle, %lu dropped, %lu abandoned\n",
