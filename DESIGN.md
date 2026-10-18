@@ -35,6 +35,18 @@ it, and it survives a long soak.
    and the largest free block. libdragon subsystems that allocate lazily, on
    first use, can land inside a screen's memory and stay: that check is
    what catches them.
+6. **The project is application code; anything generic goes in libdragon**
+   (Nelson, 2026-10-18). If a piece would make sense as part of a libdragon
+   subsystem (how many samples the audio interface hasn't played yet, how
+   long until a shown framebuffer appears, a decoder's buffers), it goes in
+   our fork, in that subsystem, shaped the way upstream would take it, and
+   the player calls it. The player never reads hardware registers or
+   reaches into a subsystem's state itself. What stays ours is what only
+   this player needs: the Vine, the loop, the renderer's choices, the
+   streams and loader, and the SD stack (it serves this cart). The fork's
+   API is ours to change (no compatibility wrappers), and libdragon will
+   likely be vendored whole into the cart project for preservation, so
+   keeping fork changes upstream-shaped keeps that copy readable.
 
 ## Facts today (measured or read from code)
 
