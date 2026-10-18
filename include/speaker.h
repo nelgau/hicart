@@ -28,20 +28,10 @@ void speaker_stop(void);
 
 // How much of the playing audio has been heard: its time in seconds within
 // its loop, of the sample coming out of the audio interface now (what the
-// mixer has mixed, minus what's still waiting in the audio interface's
-// buffers). Negative before the audio's first sample comes out (the buffers
-// mixed before it are still playing). Only while audio is playing.
+// mixer has mixed, minus what the audio interface hasn't played yet:
+// audio_get_unplayed_samples). Negative before the audio's first sample
+// comes out (the buffers mixed before it are still playing). Only while
+// audio is playing.
 double speaker_heard(void);
-
-// Samples (at the audio interface's rate) handed to the audio interface but
-// not played yet: the rest of the buffer playing now and the buffers queued
-// behind it. From the audio interface as read with interrupts off: the
-// buffers queued (audio_get_queued_buffers, which counts the one playing),
-// the bytes left in the one playing (its length register), and whether its
-// interrupt is pending (a buffer that finished while interrupts were off is
-// still counted as queued). Shared with the A/V log, which reads the same
-// registers at each vblank. NOTES, 2026-10-17 afternoon, "the clock,
-// measured and read", 2.
-int speaker_unheard_samples(int queued, uint32_t ai_len_bytes, bool ai_interrupt_pending);
 
 #endif

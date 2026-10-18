@@ -10,8 +10,8 @@
 // next (the one display.c just picked, vi_read(VI_ORIGIN)); when it holds a
 // frame that wasn't on screen before, it records the frame's index and
 // the audio as the N64 sees it then: the samples the mixer has mixed, and
-// what's still waiting in the AI's buffers. Heard = mixed - still queued:
-// the sample at the DAC. The offset is heard time minus the frame's time
+// those the AI hasn't played yet (audio_get_unplayed_samples). Heard =
+// mixed - unplayed: the sample at the DAC. The offset is heard time minus the frame's time
 // (index / fps): negative means the frame leads the audio.
 //
 // It sees what the console sees. It can't see delay after the DAC: ares's
