@@ -526,7 +526,7 @@ count); none of ours has no audio.
   before the one it's for and has the whole field to be drawn (an
   allowance made frames come due just before a vblank and appear a
   field early: measured, NOTES). The fps limiter is gone.
-- *The rule*, kept by the Vine's sync (`src/vine_sync.c`, plain C with
+- *The rule*, kept by the Vine's sync (`src/core/vine_sync.c`, plain C with
   its own tests: `make sync-test-host`, `make sync-test`): the newest
   frame whose time has come by the moment it appears: the target is
   mixed − audio latency + video latency + dial (dial 0), the audio heard
@@ -697,10 +697,10 @@ referenced frames, and the player lends drawn frames to the RDP.)
    until the RDP has drawn it. That is the renderer's half of "two
    holders", done.
 2. *The player as one Vine* (step 2, 2026-10-17 evening), no behavior
-   change: `src/vine.c` (decoder, audio, streams, clock), `src/renderer.c`
+   change: `src/core/vine.c` (decoder, audio, streams, clock), `src/core/renderer.c`
    (blitter, framebuffers, fps limiter, frames lent to the RDP),
-   `src/speaker.c` (the mixer channel; `speaker_time` still the *mixed*
-   position), the deck, and `src/player.c` as the loop (pump, must, may,
+   `src/core/speaker.c` (the mixer channel; `speaker_time` still the *mixed*
+   position), the deck, and `src/core/player.c` as the loop (pump, must, may,
    draw, and today's "frame 0 restarts the audio"). Step 2's Vine is
    today's: `vine_advance(v, time)` takes the next frame and libdragon's
    `video_sync` lets go of late ones; the Vine holds one frame at a time.
@@ -756,7 +756,7 @@ referenced frames, and the player lends drawn frames to the RDP.)
    watermark"). How the run is kept changed since (Nelson, 2026-10-17;
    NOTES "the cache, by where its run starts"): not `[lo, hi)` in sequence
    numbers that only grow, but where it starts, `first_unit`, `first_slot`
-   and `length`, each in a known range; `src/hi_stream.c` "The cache" is
+   and `length`, each in a known range; `src/sd/hi_stream.c` "The cache" is
    the description. What follows is how we got there. (Reviewing `streams` with
    Nelson, 2026-10-16.) The interface is right (Nelson): open, close, size,
    `try_read`, `read`, `hi_loader_poll`, stats. How the cache is kept

@@ -16,7 +16,7 @@
 # (64 sectors, which is also the size of the cart's SD buffer). FAT32 needs at
 # least 65525 clusters, so the volume is nominally 4 GiB; everything past the
 # last used cluster is zeros and is trimmed off, leaving ~2 MB. The simulated
-# card (src/sd_fake.c) asserts if anything reads past the end.
+# card (src/sd/sd_fake.c) asserts if anything reads past the end.
 
 set -euo pipefail
 

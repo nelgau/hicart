@@ -1,4 +1,4 @@
-#include "sync_test.h"
+#include "tests/sync_test.h"
 
 // The sync test on the host (make sync-test-host): the same test the
 // sync-test ROM runs, as a plain program. Exit status 1 if any check failed.

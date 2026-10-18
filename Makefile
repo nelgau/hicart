@@ -12,11 +12,12 @@ LIBDRAGON_CLI = $(NPX) --yes libdragon@$(LIBDRAGON_CLI_VER)
 LIBDRAGON_MAKE = $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
 
 BITSTREAM = fpga/top.bit
-OUT_Z64 = hicart.z64
-OUT_FAKE_Z64 = hicart-fake.z64
-OUT_STREAM_TEST_Z64 = hicart-stream-test.z64
-OUT_TWO_DEC_Z64 = hicart-two-decoders.z64
-OUT_SYNC_TEST_Z64 = hicart-sync-test.z64
+# The ROMs, all in build/; build/hicart.z64 is the one for the cart.
+OUT_Z64 = build/hicart.z64
+OUT_FAKE_Z64 = build/hicart-fake.z64
+OUT_STREAM_TEST_Z64 = build/hicart-stream-test.z64
+OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
+OUT_SYNC_TEST_Z64 = build/hicart-sync-test.z64
 
 .DEFAULT_GOAL := build
 
@@ -28,7 +29,7 @@ clean:
 build:
 	$(LIBDRAGON_MAKE) all
 
-# Emulator-only build that streams from a simulated SD card (src/sd_fake.c,
+# Emulator-only build that streams from a simulated SD card (src/sd/sd_fake.c,
 # sdimg/sd.img) through the real FatFs + SD card driver. Not for the cart.
 # It's the one to run in ares: the cart build (`build`) reads the Vines from
 # the cart's SD card through its MCU, which ares doesn't have.
@@ -68,15 +69,15 @@ ares-test-two-decoders: build-two-decoders
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_TWO_DEC_Z64)
 
 # Sync test: the Vine's sync, which picks the frame on screen
-# (src/vine_sync.c), through made-up timings (src/sync_test.c). Prints SYNC
+# (src/core/vine_sync.c), through made-up timings (tests/sync_test.c). Prints SYNC
 # lines, then SYNC TEST PASSED/FAILED. sync-test-host runs it on this
 # machine in milliseconds (plain C, no libdragon); the others on the
 # console's own C library, in ares.
 .PHONY: sync-test-host
 sync-test-host:
 	mkdir -p build/host
-	$(HOST_CC) -std=gnu11 -O2 -Wall -Iinclude -o build/host/sync-test \
-		src/vine_sync.c src/sync_test.c tests/sync_test_host.c -lm
+	$(HOST_CC) -std=gnu11 -O2 -Wall -Isrc -I. -o build/host/sync-test \
+		src/core/vine_sync.c tests/sync_test.c tests/sync_test_host.c -lm
 	build/host/sync-test
 
 .PHONY: build-sync-test

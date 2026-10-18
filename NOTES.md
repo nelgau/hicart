@@ -73,7 +73,7 @@ Open:
   and the two agree exactly (the loop draws right after a vblank now). Two
   instruments for one thing: they should be one.
 - **The sync's test simulates the Vine's advance** (step 4; narrower
-  since the sync, 2026-10-18): `src/sync_test.c` has its own copy of
+  since the sync, 2026-10-18): `tests/sync_test.c` has its own copy of
   `vine_advance`'s loop, because `vine_advance` takes real frames from a
   decoder. The copy now calls the same three sync operations in the same
   order, so only the loop itself (take, ask, reach) is copied. A Vine over
@@ -126,7 +126,7 @@ Resolved (2026-10-18, the clock follow-up; see that entry):
 - Who keeps the pass bits (step 4): the audio's in the Vine (`hear`), the
   frames' in their places (`rule_place_after`), the harness's from the
   current place. Now both bits and both wraps are in the sync
-  (`src/vine_sync.c`), each wrap noticed in one place, the same way.
+  (`src/core/vine_sync.c`), each wrap noticed in one place, the same way.
 - `renderer_lead` hid a sharp edge (step 4): its comment now says what it
   does, that it assumes two framebuffers (asserted in `renderer_open`),
   and why there's no allowance for drawing.
@@ -184,7 +184,7 @@ Resolved (2026-10-17 late morning, eager seeks; see that entry):
 - `transfer_step` and `hi_loader_finish` as `if`s on the state: now a
   `switch`, three states as three cases (Nelson's nit, f0c6b0d).
 - The SD layer's own counter that grows forever (`sd_read_seq` in
-  `src/sd_card.c`): kept. It's only an equality check ("is this handle the
+  `src/sd/sd_card.c`): kept. It's only an equality check ("is this handle the
   latest read?"), so it survives the wrap; Nelson: "I don't see that as a
   problem."
 
@@ -225,6 +225,35 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-18 (afternoon): the files, by what they're for
+
+Branch `files`. Nelson: "organize our files... so that the implementation
+itself is easy to see." He named the groups; "logging" rather than
+"instruments", for its role: data leaving the implementation to be
+collected elsewhere.
+
+    src/core/     main.c, player, vine, vine_sync, renderer, speaker
+    src/sd/       hi_stream, stream_reader, sd_card, sd_dev.h, sd_cart,
+                  sd_fake, sdhi, cmd, regs.h
+    src/logging/  av_log, frame_log, frame_budget, frame_hash, mem_probe
+    tests/        stream_test, sync_test, sync_test_host.c, two_decoders
+
+- **Each module's `.h` sits beside its `.c`**; `include/` is gone.
+- **Every project include names its folder**: `"core/vine.h"`,
+  `"sd/hi_stream.h"`, `"logging/av_log.h"` (found from `src/`), and
+  `"tests/sync_test.h"` (from the root), even within a folder. So a
+  file's include lines say which groups it touches: in `player.c`, the
+  `logging/` lines are the measuring.
+- **The ROMs are in `build/`**: `build/hicart.z64` is the one for the
+  cart, `build/hicart-fake.z64` the one for ares. n64.mk links the ROM at
+  `<path>.z64` from `build/<path>.elf`, so their ELFs (and symbols) are in
+  `build/build/`; the link maps are `build/*.map`.
+- **Objects mirror the sources** under each build's directory
+  (`build/src/core/main.o`, `build/fake/src/core/main.o`, ...).
+- **Older entries below keep the paths they were written with**
+  (`src/vine.c` is now `src/core/vine.c`, and so on); the cleanup list
+  above uses the new ones.
 
 ## 2026-10-18 (afternoon): the sync takes positions and latencies
 
