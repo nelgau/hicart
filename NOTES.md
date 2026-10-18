@@ -243,9 +243,9 @@ clock asks libdragon, in seconds, as a pair:
 drawn last is still queued (the RDP still drawing it, or drawn and
 waiting for its vblank), the display says one vblank more, and it's
 right: with two framebuffers the next frame can't be drawn until that
-one is up. That's 6% (NTSC hard clip) to 16% (PAL) of calls; of the
-calls where a frame came due, 49 to 187 per run. Otherwise the two agree
-to the scanline step (63 µs, read a few µs apart). Never 2 vblanks.
+one is up. That's 3% to 16% of calls depending on the run (6% NTSC hard
+clip, 16% PAL hard clip). Otherwise the two agree to the scanline step
+(63 µs; they were read a few µs apart). Never 2 vblanks.
 
 What the switch would do: a frame could come due a vblank earlier, but
 it then waits for the framebuffer and goes up at the same vblank, and
