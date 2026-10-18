@@ -27,7 +27,7 @@ static yuv_blitter_t blitter;
 #define RDP_LENT_MAX    4       // frames in flight: one per framebuffer is plenty
 
 static struct {
-    vine_picture_t picture;
+    video_frame_t picture;
     uint32_t frame_no;          // the frame it was drawn in
 } rdp_lent[RDP_LENT_MAX];
 static int rdp_num_lent;
@@ -43,9 +43,9 @@ static void rdp_frame_drawn(void *disp) {
 }
 
 // The picture is read by the RDP in frame frame_no.
-static void rdp_lend(const vine_picture_t *picture, uint32_t frame_no) {
+static void rdp_lend(const video_frame_t *picture, uint32_t frame_no) {
     assertf(rdp_num_lent < RDP_LENT_MAX, "renderer: more than %d pictures lent to the RDP", RDP_LENT_MAX);
-    video_frame_ref(picture->video, &picture->frame);
+    video_frame_ref(picture);
     rdp_lent[rdp_num_lent++] = (typeof(rdp_lent[0])){ *picture, frame_no };
     rdp_lent_total++;
 }
@@ -55,7 +55,7 @@ void renderer_take_back(void) {
     int kept = 0;
     for (int i = 0; i < rdp_num_lent; i++) {
         if ((int32_t)(drawn - rdp_lent[i].frame_no) >= 0) {
-            video_frame_unref(rdp_lent[i].picture.video, &rdp_lent[i].picture.frame);
+            video_frame_unref(&rdp_lent[i].picture);
             rdp_back_total++;
         } else {
             rdp_lent[kept++] = rdp_lent[i];
@@ -105,7 +105,7 @@ surface_t *renderer_framebuffer(void) {
     return display_try_get();
 }
 
-void renderer_draw(surface_t *fb, const vine_picture_t *picture) {
+void renderer_draw(surface_t *fb, const video_frame_t *picture) {
     rdpq_attach(fb, NULL);
     // The blit first has the RSP interleave the picture's U and V planes into
     // libdragon's one U/V buffer (yuv.c, internal_buffer), which the RDP reads
@@ -114,9 +114,9 @@ void renderer_draw(surface_t *fb, const vine_picture_t *picture) {
     // and with rdpq_detach_cb that's after the RDP finished drawing it. Two
     // pictures in one frame (a flip) would need a U/V buffer each (DESIGN,
     // the Vine story, open question 4).
-    yuv_frame_t yuv = picture->frame.yuv;
+    yuv_frame_t yuv = picture->yuv;
     yuv_blitter_run(&blitter, &yuv);
     rdp_lend(picture, ++rdp_frames_sent);
     rdpq_detach_cb(rdp_frame_drawn, fb);
-    av_log_drawn(picture->frame.index, fb);
+    av_log_drawn(picture->index, fb);
 }

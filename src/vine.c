@@ -76,7 +76,6 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
     v->sound = wav64_load_reader(&sound_reader, sound_fn, NULL);
 
     v->sync = video_sync_create(v->video, NULL);
-    v->head.video = v->video;
 }
 
 void vine_close(vine_t *v) {
@@ -125,7 +124,7 @@ bool vine_advance(vine_t *v, double time) {
         return false;               // nothing decoded yet: the loader brings data
     }
     assertf(st == VIDEO_FRAME, "looping video ended");
-    v->head.frame = frame;
+    v->head = frame;
     if (too_late(v, &frame, time)) {
         frame_log_skip(frame.index);
         return false;
@@ -133,7 +132,7 @@ bool vine_advance(vine_t *v, double time) {
     return true;
 }
 
-const vine_picture_t *vine_head(vine_t *v) {
+const video_frame_t *vine_head(vine_t *v) {
     return &v->head;
 }
 

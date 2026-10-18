@@ -4,8 +4,6 @@
 #include <libdragon.h>
 #include <video.h>
 
-#include "vine.h"
-
 // The renderer: the framebuffers, the blit, and showing (DESIGN, "The Vine:
 // the story"). It draws the pictures it's given; it never thinks about
 // time. A picture it draws is lent to the RDP, which reads it after the CPU
@@ -23,7 +21,7 @@ void renderer_close(void);
 surface_t *renderer_framebuffer(void);
 
 // Draw picture into fb and show it once the RDP has drawn it.
-void renderer_draw(surface_t *fb, const vine_picture_t *picture);
+void renderer_draw(surface_t *fb, const video_frame_t *picture);
 
 // Give back the pictures whose frames the RDP has finished: they're free
 // for their decoders again. Cheap; the loop calls it all the time.

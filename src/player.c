@@ -110,11 +110,11 @@ static surface_t *wait_for_framebuffer(vine_t *v) {
     return fb;
 }
 
-static void draw(surface_t *fb, const vine_picture_t *picture) {
+static void draw(surface_t *fb, const video_frame_t *picture) {
     frame_budget_enter(FB_BLIT);
     renderer_draw(fb, picture);
     frame_budget_enter(FB_OTHER);
-    frame_log_show(picture->frame.index);
+    frame_log_show(picture->index);
 }
 
 static void restart_sound(vine_t *v) {
@@ -155,7 +155,7 @@ void hi_video_play(const char *clip)
     while (true) {
         pump();
         take_picture(v);                                // must
-        int index = vine_head(v)->frame.index;
+        int index = vine_head(v)->index;
         if (index == 0 && !start_pass(&passes, last_index)) {
             break;                                      // ten passes played
         }

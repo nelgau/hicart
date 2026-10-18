@@ -253,7 +253,7 @@ static void refs_hold(void) {
     video_frame_t held = f;
     uint32_t held_hash = y_hash(&held);
     if (held_hash != ref_hard[HOLD_AT]) refs_fail("held picture isn't as alone", HOLD_AT);
-    video_frame_ref(d.video, &held);
+    video_frame_ref(&held);
 
     for (int i = 0; i < HOLD_FOR; i++, pic++) {
         decode_ahead_all(&d);
@@ -262,7 +262,7 @@ static void refs_hold(void) {
         if (y_hash(&f) != ref_hard[pic]) refs_fail("picture isn't as alone", pic);
         if (y_hash(&held) != held_hash) refs_fail("held picture changed", pic);
     }
-    video_frame_unref(d.video, &held);
+    video_frame_unref(&held);
 
     int reused_at = -1;
     for (int i = 0; i < REUSE_WITHIN && reused_at < 0; i++, pic++) {
@@ -298,7 +298,7 @@ static void refs_rewind(void) {
     video_frame_t frozen = f;
     uint32_t frozen_hash = y_hash(&frozen);
     if (frozen_hash != ref_hard[FROZEN_AT]) refs_fail("frozen picture isn't as alone", FROZEN_AT);
-    video_frame_ref(d.video, &frozen);
+    video_frame_ref(&frozen);
 
     video_rewind(d.video);
     for (int i = 0; i < NEW_PASS; i++) {
@@ -309,7 +309,7 @@ static void refs_rewind(void) {
         if (y_hash(&f) != ref_hard[i]) refs_fail("new pass's picture isn't pass 1's", i);
         if (y_hash(&frozen) != frozen_hash) refs_fail("frozen picture changed", i);
     }
-    video_frame_unref(d.video, &frozen);
+    video_frame_unref(&frozen);
     printf("TD refs (b) rewind: picture %d frozen across a rewind, then the new pass's first %d "
         "pictures: %s\n", FROZEN_AT, NEW_PASS,
         refs_failures ? "FAILED" : "frozen picture intact; indices 0.., all as pass 1's");

@@ -30,20 +30,12 @@ typedef struct {
 void vine_deck_alloc(vine_deck_t *deck);
 void vine_deck_free(vine_deck_t *deck);
 
-// A picture to draw, and the decoder it belongs to: whoever holds it (the
-// renderer, while the RDP draws it) gives it back there (video_frame_ref,
-// video_frame_unref).
-typedef struct {
-    video_t *video;
-    video_frame_t frame;
-} vine_picture_t;
-
 // Use the functions below, not the fields.
 typedef struct {
     video_t *video;         // the decoder, reading the clip's .m1v stream
     wav64_t *sound;         // the clip's .wav64, reading its own stream
     video_sync_t *sync;     // the clock: which pictures to skip
-    vine_picture_t head;    // the picture to draw
+    video_frame_t head;     // the picture to draw
 } vine_t;
 
 // Open clip (an .m1v, with its .wav64 next to it) in deck: not playing, at
@@ -66,8 +58,10 @@ bool vine_work(vine_t *v);
 bool vine_advance(vine_t *v, double time);
 
 // The picture to draw, once vine_advance has returned true. It stays valid
-// until the next vine_advance (or a reference keeps it: video_frame_ref).
-const vine_picture_t *vine_head(vine_t *v);
+// until the next vine_advance; whoever needs it longer (the renderer, while
+// the RDP draws it) adds a reference (video_frame_ref: the frame knows its
+// decoder).
+const video_frame_t *vine_head(vine_t *v);
 
 // The clip's sound, for the loop to play on the speaker.
 wav64_t *vine_sound(vine_t *v);
