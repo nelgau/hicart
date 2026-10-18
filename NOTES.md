@@ -256,6 +256,18 @@ build's seam frame flips f92/f93 as it always does. So it's the true
 answer and costs nothing measurable, but it changes when the decision is
 taken. Nelson's call.
 
+**Switched** (Nelson's OK, afternoon): the loop passes
+`display_get_output_latency()`; `renderer_lead` and `vblank_period` are
+gone, and the renderer's two-framebuffer assert now gives only the U/V
+buffer's reason. When the previous frame hasn't flipped yet, the decision
+is now taken a vblank earlier; no visible effect against da856ec: frame
+log, frame hash (942, 2fe70bd0) and sync test identical on every run. The
+A/V log saw one frame fewer appear on the NTSC hard clip (936 of 937, one
+fewer held 2, the seams and first frames the same; most likely the last
+frame at the run's end, not checked), and the PAL
+steady median moved 11.1 → 10.7 ms with the pass starts 0.3 ms later
+(where the vblanks fall against the mixes moved; 0.4 ms of a 20 ms field).
+
 ## 2026-10-18 (midday): the clock follow-up
 
 Nelson's review of `clock` (Sunday morning, from the Waymo and the gate)

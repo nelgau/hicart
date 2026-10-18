@@ -13,39 +13,6 @@
 static yuv_blitter_t blitter;
 
 // --------------------------------------------------------------------------
-// When a frame appears
-//
-// A frame drawn now is shown when the RDP finishes it (display_show, from
-// the RDP's callback) and scanned out from the next vblank on. So the lead
-// is the time to the next vblank, read from the VI: it counts the field's
-// half-lines (vi_get_scanline) from 0 to its total (VI_V_TOTAL), with the
-// vblank interrupt at line VI_V_CURRENT_VBLANK, and the lines left to it,
-// as a share of the field, are the time left.
-//
-// It assumes two framebuffers (renderer_open asserts it): a frame shown
-// replaces the one on screen at the next vblank. With more, a shown frame
-// could wait in the display's queue behind another and appear later than
-// the lead says.
-//
-// There's no allowance for drawing: a frame comes due at the vblank before
-// the one it's for and has the whole field to be drawn (the RDP takes about
-// 1.4 ms). An allowance would make frames come due just before a vblank,
-// and one drawn quicker than allowed for would appear a field early. Only a
-// frame drawn in the last couple of milliseconds before a vblank appears a
-// field later than said.
-
-static double vblank_period;                // seconds from one vblank to the next
-
-double renderer_lead(void) {
-    int lines = (vi_read(VI_V_TOTAL) & 0x3FF) + 1;
-    int to_vblank = (VI_V_CURRENT_VBLANK - vi_get_scanline(NULL) + lines) % lines;
-    if (to_vblank == 0) {
-        to_vblank = lines;          // at the vblank: it's the next one
-    }
-    return vblank_period * to_vblank / lines;
-}
-
-// --------------------------------------------------------------------------
 // Frames lent to the RDP
 //
 // A draw queues commands that the RDP runs later: it reads the frame's Y
@@ -109,11 +76,10 @@ void renderer_release_drawn(void) {
 // Drawing
 
 void renderer_open(const video_info_t *info) {
-    // Two framebuffers, exactly: the lead (above) counts on a shown frame
-    // appearing at the next vblank, and the blit's one U/V buffer
-    // (renderer_draw) on the next draw waiting for this one to be shown.
+    // Two framebuffers, exactly: the blit's one U/V buffer (renderer_draw)
+    // counts on the next draw waiting for this one to be shown.
     assertf(display_get_num_buffers() == 2,
-        "renderer: needs 2 framebuffers, the display has %lu (the lead and the U/V buffer count on 2)",
+        "renderer: needs 2 framebuffers, the display has %lu (the blit's one U/V buffer counts on 2)",
         display_get_num_buffers());
     bool vi_16bpp = display_get_bitdepth() == 2;
 
@@ -132,8 +98,6 @@ void renderer_open(const video_info_t *info) {
             .enable_dithering = vi_16bpp, // YUV blitter will dither in 16bpp mode
         }
     );
-
-    vblank_period = 1.0 / vi_get_refresh_rate();
 }
 
 void renderer_close(void) {

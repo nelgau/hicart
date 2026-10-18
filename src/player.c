@@ -89,9 +89,17 @@ static void pump(void) {
 
 // Is a newer frame due (timed as FB_NEXT)? Asking costs a few register
 // reads; when the answer is no, that's not time spent getting frames.
+//
+// The lead is libdragon's display_get_output_latency: when a frame
+// obtained next appears (the next vblank that can show one, plus one for
+// each frame queued ahead of it). It's read here, before the framebuffer
+// is obtained (framebuffer, below), as libdragon requires. It has no
+// allowance for drawing: the RDP takes about 1.4 ms of a field, so only a
+// frame drawn in the last ms or two before a vblank appears a field later
+// than it says.
 static bool advance(vine_t *v) {
     fb_phase_t old = frame_budget_enter(FB_NEXT);
-    bool due = vine_advance(v, speaker_heard(), renderer_lead());
+    bool due = vine_advance(v, speaker_heard(), display_get_output_latency());
     if (!due) {
         frame_budget_relabel(old);
     }

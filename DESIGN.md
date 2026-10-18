@@ -514,10 +514,11 @@ count); none of ours has no audio.
   register), read with interrupts off. Negative before the first sample;
   across the wrap, the previous pass's tail comes out as the loop's last
   samples.
-- *When a frame drawn now appears:* `renderer_lead()`, the time to the
-  next vblank, read from where the display is in its field (the VI's
-  current half-line against its total; libdragon's vblank interrupt is at
-  line 2). No allowance for drawing: a frame comes due at the vblank
+- *When a frame drawn now appears:* libdragon's
+  `display_get_output_latency()`, the time to the next vblank that can
+  show a frame, plus one vblank for each frame queued ahead of it (still
+  being drawn, or shown and waiting). It's read before the framebuffer is
+  obtained. No allowance for drawing: a frame comes due at the vblank
   before the one it's for and has the whole field to be drawn (an
   allowance made frames come due just before a vblank and appear a
   field early: measured, NOTES). The fps limiter is gone.
@@ -622,7 +623,7 @@ is now current; when the decoder is behind it says no, the current frame
 is held, and spare time decodes first):
 
     pump();                                        // mixer, frames back from the RDP
-    if (vine_advance(v, speaker_heard(), renderer_lead()))
+    if (vine_advance(v, speaker_heard(), display_get_output_latency()))
         draw(framebuffer(), vine_current_frame(v));
     else
         spare(v);                                  // decode ahead, load: both, every turn

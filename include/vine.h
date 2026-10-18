@@ -80,7 +80,7 @@ void vine_start(vine_t *v);
 // Is a newer frame due? heard is how much of its audio has been heard
 // (speaker_heard: seconds within the loop, negative before the first sample
 // comes out), lead how long until a frame drawn now appears
-// (renderer_lead). The Vine applies the rule: the newest frame whose time
+// (display_get_output_latency). The Vine applies the rule: the newest frame whose time
 // has come at heard + lead (+ the offset dial) becomes the current one; the
 // ones passed over on the way are let go without being shown. Never waits:
 // it only takes frames already decoded. Returns true if the current
