@@ -67,7 +67,7 @@ int main(void)
 
 #ifdef HI_RULE_TEST
     {
-        // The rule-test ROM: the rule that picks the picture on screen,
+        // The rule-test ROM: the rule that picks the frame on screen,
         // through made-up timings (src/rule_test.c). Nothing else needed.
         console_init();
         hi_rule_test();

@@ -122,7 +122,7 @@ $(TWO_DEC_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
 	$(CC) -c $(CFLAGS) -o $@ $<
 
 # Rule-test ROM: compiled with -DHI_RULE_TEST into build/rule-test/. Instead
-# of playing, it runs the rule that picks the picture on screen
+# of playing, it runs the rule that picks the frame on screen
 # (src/vine_rule.c) through made-up timings (src/rule_test.c): cadences, the
 # seam, a late decoder, the first pass. No card needed.
 RULE_TEST_BUILD_DIR = $(BUILD_DIR)/rule-test
@@ -159,22 +159,22 @@ $(CLIP_STAMP): FORCE
 
 $(BUILD_DIR)/main.o $(FAKE_BUILD_DIR)/main.o $(STREAM_TEST_BUILD_DIR)/main.o $(TWO_DEC_BUILD_DIR)/main.o $(RULE_TEST_BUILD_DIR)/main.o: $(CLIP_STAMP)
 
-# The picture hash (include/picture_hash.h), an instrument: HI_PICTURE_HASH=1
-# hashes every picture the player takes and prints "pictures: N hash=H" at
+# The frame hash (include/frame_hash.h), an instrument: HI_FRAME_HASH=1
+# hashes every frame the player takes and prints "frames: N hash=H" at
 # the end. The files it hooks into depend on a stamp holding the setting, so
 # turning it on or off rebuilds them.
-HI_PICTURE_HASH ?=
-ifneq ($(HI_PICTURE_HASH),)
-N64_C_AND_CXX_FLAGS += -DHI_PICTURE_HASH
+HI_FRAME_HASH ?=
+ifneq ($(HI_FRAME_HASH),)
+N64_C_AND_CXX_FLAGS += -DHI_FRAME_HASH
 endif
-PICTURE_HASH_STAMP = $(BUILD_DIR)/picture_hash.stamp
+FRAME_HASH_STAMP = $(BUILD_DIR)/frame_hash.stamp
 
-$(PICTURE_HASH_STAMP): FORCE
+$(FRAME_HASH_STAMP): FORCE
 	@mkdir -p $(dir $@)
-	@echo '$(HI_PICTURE_HASH)' | cmp -s - $@ || echo '$(HI_PICTURE_HASH)' > $@
+	@echo '$(HI_FRAME_HASH)' | cmp -s - $@ || echo '$(HI_FRAME_HASH)' > $@
 
 $(foreach d,$(BUILD_DIR) $(FAKE_BUILD_DIR) $(STREAM_TEST_BUILD_DIR) $(TWO_DEC_BUILD_DIR) $(RULE_TEST_BUILD_DIR),\
-    $(addprefix $(d)/,picture_hash.o vine.o renderer.o player.o)): $(PICTURE_HASH_STAMP)
+    $(addprefix $(d)/,frame_hash.o vine.o renderer.o player.o)): $(FRAME_HASH_STAMP)
 
 -include $(wildcard $(BUILD_DIR)/*.d)
 -include $(wildcard $(FAKE_BUILD_DIR)/*.d)

@@ -66,7 +66,7 @@ build-two-decoders:
 ares-test-two-decoders: build-two-decoders
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_TWO_DEC_Z64)
 
-# Rule test: the rule that picks the picture on screen (src/vine_rule.c),
+# Rule test: the rule that picks the frame on screen (src/vine_rule.c),
 # through made-up timings. Prints RULE lines, then RULE TEST PASSED/FAILED.
 .PHONY: build-rule-test
 build-rule-test:

@@ -4,13 +4,13 @@
 #include <libdragon.h>
 #include <wav64.h>
 
-// The speaker: the one mixer channel the playing Vine's sound goes out on,
-// and how much of that sound has been heard (DESIGN, "The Vine: the story"
+// The speaker: the one mixer channel the playing Vine's audio goes out on,
+// and how much of that audio has been heard (DESIGN, "The Vine: the story"
 // and "the clock"). The loop owns it; a Vine never knows a channel number.
 //
-// The sound plays once and loops by itself (it's started at frame 0's
+// The audio plays once and loops by itself (it's started at frame 0's
 // moment, never restarted): the Vine's clock is what the speaker has played,
-// and the pictures follow it.
+// and the frames follow it.
 
 // The mixer channel, for the A/V log (av_log_init), which watches it.
 #define SPEAKER_MIXER_CH        0
@@ -19,18 +19,18 @@
 // (otherwise it would return at once); returns whether it did.
 bool speaker_mix(void);
 
-// Play sound from its start. It should loop by itself (the Vine sets that
+// Play audio from its start. It should loop by itself (the Vine sets that
 // up: wav64_set_loop), and keeps playing until speaker_stop.
-void speaker_play(wav64_t *sound);
+void speaker_play(wav64_t *audio);
 
-// Stop the sound.
+// Stop the audio.
 void speaker_stop(void);
 
-// How much of the playing sound has been heard: its time in seconds within
+// How much of the playing audio has been heard: its time in seconds within
 // its loop, of the sample coming out of the audio interface now (what the
 // mixer has mixed, minus what's still waiting in the audio interface's
-// buffers). Negative before the sound's first sample comes out (the buffers
-// mixed before it are still playing). Only while a sound is playing.
+// buffers). Negative before the audio's first sample comes out (the buffers
+// mixed before it are still playing). Only while audio is playing.
 double speaker_heard(void);
 
 // Samples (at the audio interface's rate) handed to the audio interface but

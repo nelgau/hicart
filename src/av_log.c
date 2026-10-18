@@ -18,13 +18,13 @@
 #define MI_INTR_AI      (1 << 2)
 
 typedef struct {
-    uint32_t vblank;    // the vblank the picture appears at
+    uint32_t vblank;    // the vblank the frame appears at
     int32_t mixed;      // samples mixed on the channel (wave rate); INT32_MIN: unknown
-    uint16_t idx;       // the picture's index in the clip
+    uint16_t idx;       // the frame's index in the clip
     uint16_t ai_len;    // bytes left in the AI's current buffer
     uint8_t queued;     // AI buffers holding mixed, unheard samples (incl. the playing one)
     uint8_t ai_status;  // AI status: bit 0 busy, bit 1 full; bit 2: AI interrupt pending
-    uint8_t latency;    // vblanks from the show being queued to the picture appearing
+    uint8_t latency;    // vblanks from the show being queued to the frame appearing
     uint8_t pad;
 } av_event_t;
 
@@ -147,8 +147,8 @@ void av_log_print_summary(void) {
     int n_steady = 0, unknown = 0, pass = 0;
     int lat_hist[4] = {0};
     int prev_idx = -1;
-    // Self-check: between two pictures, the heard clock must have moved as
-    // much as the vblanks did (across the seams too: the sound never stops).
+    // Self-check: between two frames, the heard clock must have moved as
+    // much as the vblanks did (across the seams too: the audio never stops).
     double vblank_ms = 1000.0 / vi_get_refresh_rate();
     double prev_heard = 0;
     uint32_t prev_vblank = 0;
@@ -177,7 +177,7 @@ void av_log_print_summary(void) {
             continue;
         }
         // Heard = mixed - not yet played (the speaker's arithmetic), within
-        // the sound's loop; the offset and the steps between pictures are
+        // the audio's loop; the offset and the steps between frames are
         // taken the short way round it.
         int unheard = speaker_unheard_samples(e->queued, e->ai_len, e->ai_status & 4);
         double heard_ms = (e->mixed - (double)unheard * wave_hz / ai_hz) * 1000.0 / wave_hz;
@@ -199,25 +199,25 @@ void av_log_print_summary(void) {
     }
     if (n_steady > 0) {
         qsort(steady, n_steady, sizeof(float), cmp_f);
-        printf("av: steady (f3 on, %d pictures): min %+.1f p5 %+.1f median %+.1f p95 %+.1f max %+.1f ms\n",
+        printf("av: steady (f3 on, %d frames): min %+.1f p5 %+.1f median %+.1f p95 %+.1f max %+.1f ms\n",
             n_steady, steady[0], steady[n_steady * 5 / 100], steady[n_steady / 2],
             steady[n_steady * 95 / 100], steady[n_steady - 1]);
     }
-    printf("av: %d pictures appeared, %d unknown (mid-mix or audio stopped); show-to-appear vblanks 0:%d 1:%d 2:%d 3+:%d; AI buffers %d x %d samples at %d Hz\n",
+    printf("av: %d frames appeared, %d unknown (mid-mix or audio stopped); show-to-appear vblanks 0:%d 1:%d 2:%d 3+:%d; AI buffers %d x %d samples at %d Hz\n",
         num_events, unknown, lat_hist[0], lat_hist[1], lat_hist[2], lat_hist[3],
         audio_get_num_buffers(), buf_len, ai_hz);
     printf("av: heard clock self-check: %d of %d steps off by more than 1 ms from the vblanks\n",
         jumps, checked);
 
-    // On screen: how long each picture stayed, in vblanks to the next one's
-    // appearance (the last picture isn't counted). The first pass's first
-    // pictures, and the last picture of each pass (at the seam), separately.
+    // On screen: how long each frame stayed, in vblanks to the next one's
+    // appearance (the last frame isn't counted). The first pass's first
+    // frames, and the last frame of each pass (at the seam), separately.
     int held[5] = {0};
-    printf("av: on screen, first pictures held:");
+    printf("av: on screen, first frames held:");
     for (int i = 0; i + 1 < num_events && i < 6; i++) {
         printf(" f%u %lu", events[i].idx, events[i + 1].vblank - events[i].vblank);
     }
-    printf("\nav: on screen, the last picture of each pass held:");
+    printf("\nav: on screen, the last frame of each pass held:");
     for (int i = 0; i + 1 < num_events; i++) {
         uint32_t h = events[i + 1].vblank - events[i].vblank;
         held[h > 4 ? 4 : h]++;

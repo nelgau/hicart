@@ -9,28 +9,28 @@
 #include "frame_log.h"
 #include "av_log.h"
 #include "mem_probe.h"
-#include "picture_hash.h"
+#include "frame_hash.h"
 
 // ---------------------------------------------------------------------------
 // The player: the loop that plays one Vine (src/vine.c), drawing its
-// pictures with the renderer (src/renderer.c) and playing its sound on the
+// frames with the renderer (src/renderer.c) and playing its audio on the
 // speaker (src/speaker.c). DESIGN, "The Vine: the story"; this is step 4:
-// the Vine's clock is its sound, as heard.
+// the Vine's clock is its audio, as heard.
 //
-//   pre_roll           make the Vine ready: its first pictures decoded, the
-//                      beginning of its sound cached. Nothing on screen yet.
-//   start              play its sound (it loops by itself, never restarted)
-//                      and start its clock. Frame 0 is due when the sound's
+//   pre_roll           make the Vine ready: its first frames decoded, the
+//                      beginning of its audio cached. Nothing on screen yet.
+//   start              play its audio (it loops by itself, never restarted)
+//                      and start its clock. Frame 0 is due when the audio's
 //                      first sample comes out, a little later.
 //
 // Then, turn after turn:
 //
-//   pump               keep the audio buffers full, take back the pictures
+//   pump               keep the audio buffers full, take back the frames
 //                      the RDP has finished.
-//   advance            is a newer picture due, by how much of the sound has
-//                      been heard and when a picture drawn now would appear?
+//   advance            is a newer frame due, by how much of the audio has
+//                      been heard and when a frame drawn now would appear?
 //                      (vine_advance; never waits.)
-//   draw               if so: a framebuffer, the picture into it, shown once
+//   draw               if so: a framebuffer, the frame into it, shown once
 //                      the RDP has drawn it.
 //   spare              if not: one step of spare-time work, decoding ahead
 //                      and loading (both, every time, so neither starves the
@@ -39,7 +39,7 @@
 //
 // The helpers below are those steps with the instrumentation around them:
 // the frame budget (frame_budget.h) and the frame log (frame_log.h), which
-// are the loop's, not the Vine's (the Vine logs only a picture it let go).
+// are the loop's, not the Vine's (the Vine logs only a frame it let go).
 // ---------------------------------------------------------------------------
 
 // How many times the clip plays before hi_video_play() returns.
@@ -68,7 +68,7 @@ static bool load(void) {
     return loaded;
 }
 
-// Decode a step ahead (timed as FB_AHEAD), with the pictures the RDP has
+// Decode a step ahead (timed as FB_AHEAD), with the frames the RDP has
 // finished free again first. False when there's nothing to decode: the
 // queue is full.
 static bool work(vine_t *v) {
@@ -87,8 +87,8 @@ static void pump(void) {
     renderer_take_back();
 }
 
-// Is a newer picture due (timed as FB_NEXT)? Asking costs a few register
-// reads; when the answer is no, that's not time spent getting pictures.
+// Is a newer frame due (timed as FB_NEXT)? Asking costs a few register
+// reads; when the answer is no, that's not time spent getting frames.
 static bool advance(vine_t *v) {
     fb_phase_t old = frame_budget_enter(FB_NEXT);
     bool due = vine_advance(v, speaker_heard(), renderer_lead());
@@ -109,7 +109,7 @@ static void spare(vine_t *v) {
     }
 }
 
-// A free framebuffer. Normally there is one at once (the picture before
+// A free framebuffer. Normally there is one at once (the frame before
 // went up at least a vblank ago); meanwhile, spare time.
 static surface_t *framebuffer(vine_t *v) {
     surface_t *fb;
@@ -120,25 +120,25 @@ static surface_t *framebuffer(vine_t *v) {
     return fb;
 }
 
-static void draw(surface_t *fb, const video_frame_t *picture) {
+static void draw(surface_t *fb, const video_frame_t *frame) {
     frame_budget_enter(FB_BLIT);
-    renderer_draw(fb, picture);
+    renderer_draw(fb, frame);
     frame_budget_enter(FB_OTHER);
-    frame_log_show(picture->index);
+    frame_log_show(frame->index);
 }
 
 static void start(vine_t *v) {
     frame_budget_enter(FB_AUDIO);
-    speaker_play(vine_sound(v));
+    speaker_play(vine_audio(v));
     vine_start(v);
     frame_budget_enter(FB_OTHER);
 }
 
 // The passes: the test harness's, not the player's (a real player never
-// stops). A pass starts when the picture to draw is a pass ahead of the one
+// stops). A pass starts when the frame to draw is a pass ahead of the one
 // before (its pass bit flipped: usually frame 0, or the one after it if
 // frame 0 was let go). Returns false once the clip has played PLAYER_LOOPS
-// times. last_index is the picture shown before, for the frame log's loop
+// times. last_index is the frame shown before, for the frame log's loop
 // marker.
 static bool start_pass(int *passes, int last_index) {
     if (*passes > 0) {
@@ -153,8 +153,8 @@ static bool start_pass(int *passes, int last_index) {
 }
 
 // Pre-roll: before its clock starts, make the Vine ready (vine_ready): its
-// first pictures decoded and waiting, the beginning of its sound cached.
-// Nothing is on screen and no sound plays yet. Then frame 0 goes up with
+// first frames decoded and waiting, the beginning of its audio cached.
+// Nothing is on screen and no audio plays yet. Then frame 0 goes up with
 // frames 1.. already behind it, instead of them being decoded in a race
 // with the clock just started (DESIGN item 4).
 static void pre_roll(vine_t *v) {
@@ -173,7 +173,7 @@ void hi_video_play(const char *clip)
     vine_open(v, &deck, clip);
     video_info_t info = vine_info(v);
     renderer_open(&info);
-    waveform_t *wave = &vine_sound(v)->wave;
+    waveform_t *wave = &vine_audio(v)->wave;
     av_log_init(SPEAKER_MIXER_CH, info.framerate, wave->frequency, wave->loop_len);
     mem_probe("clip open");
 
@@ -190,8 +190,8 @@ void hi_video_play(const char *clip)
             spare(v);
             continue;
         }
-        // A newer picture is due: draw it (after the harness's count).
-        rule_picture_t place = vine_current_place(v);
+        // A newer frame is due: draw it (after the harness's count).
+        rule_frame_t place = vine_current_place(v);
         if (place.pass != pass) {
             if (!start_pass(&passes, last_index)) {
                 break;                                  // ten passes played
@@ -208,8 +208,8 @@ void hi_video_play(const char *clip)
         frame_budget_frame();
     }
 
-    renderer_close();       // every picture back from the RDP first
-    picture_hash_finish();  // (an instrument: HI_PICTURE_HASH builds only)
+    renderer_close();       // every frame back from the RDP first
+    frame_hash_finish();    // (an instrument: HI_FRAME_HASH builds only)
     speaker_stop();
     vine_close(v);
     vine_deck_free(&deck);

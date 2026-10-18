@@ -494,7 +494,7 @@ still on screen. An audio-less clip would need another clock (the vblank
 count); none of ours has no audio.
 
 **Built (step 4, 2026-10-17 night; NOTES "step 4: the heard clock").**
-- *The sound* is started once (at the Vine's start) and loops by itself
+- *The audio* is started once (at the Vine's start) and loops by itself
   (`wav64_set_loop`; the loop is the audio's length from its header).
 - *Heard:* `speaker_heard()`, seconds within the loop of the sample
   coming out of the DAC: the mixer's position minus what's still in the
@@ -502,29 +502,36 @@ count); none of ours has no audio.
   register), read with interrupts off. Negative before the first sample;
   across the wrap, the previous pass's tail comes out as the loop's last
   samples.
-- *When a picture drawn now appears:* `renderer_lead()`, the time to the
+- *When a frame drawn now appears:* `renderer_lead()`, the time to the
   next vblank, read from where the display is in its field (the VI's
   current half-line against its total; libdragon's vblank interrupt is at
-  line 2). No allowance for drawing: a picture comes due at the vblank
+  line 2). No allowance for drawing: a frame comes due at the vblank
   before the one it's for and has the whole field to be drawn (an
-  allowance made pictures come due just before a vblank and appear a
+  allowance made frames come due just before a vblank and appear a
   field early: measured, NOTES). The fps limiter is gone.
 - *The rule*, a pure function with its own tests (`src/vine_rule.c`,
-  `make rule-test`): the newest picture whose time has come at heard +
-  lead + dial (dial 0). A picture's time is index / fps, its pass bit
-  flips when its index goes down, the sound's when heard goes down by more
+  `make rule-test`): the newest frame whose time has come at heard +
+  lead + dial (dial 0). A frame's time is index / fps, its pass bit
+  flips when its index goes down, the audio's when heard goes down by more
   than half a loop; a pass apart, the one earlier in the loop has wrapped.
-- *Measured* (ares, hard clip): the picture appears 0 to +17 ms after its
-  sound on NTSC (median +8, a vblank's worth of quantization: a picture
+- *Measured* (ares, hard clip): the frame appears 0 to +17 ms after its
+  audio on NTSC (median +8, a vblank's worth of quantization: a frame
   goes up at the first vblank at or after its time), 0 to +20 on PAL;
-  before, it led the sound by about 115 ms. Every picture on screen for 2
-  vblanks except the seam's shortened last picture and the refresh drift
-  (59.826 Hz: one held 1 every ~172 pictures); PAL 2,2,1.
+  before, it led the audio by about 115 ms. Every frame on screen for 2
+  vblanks except the seam's shortened last frame and the refresh drift
+  (59.826 Hz: one held 1 every ~172 frames); PAL 2,2,1.
 
 ## The Vine: the story (2026-10-17, for review)
 
 Talked through with Nelson, late afternoon. The shape, before any code:
 names and operations to react to, not an implementation.
+
+**Words** (decided 2026-10-18). **Audio** and **video**, everywhere. The
+unit of video is a **frame** (libdragon's `video_frame_t`). "Picture" is
+MPEG's word for a decoded image and stays inside the decoder (its
+buffers, `picture_id`); above the decoder everything says frame. A
+**draw** is the RDP's pass into one framebuffer (the renderer counts
+draws, not frames).
 
 **Slots and Vines: decks and tapes.** A **slot** is a tape deck: the
 memory for one Vine (its decoder's 7 picture buffers and bitstream
@@ -535,7 +542,7 @@ doesn't). A **Vine** is the tape in a deck: which clip, whether it's
 playing, where its clock is. A flip ejects a tape and loads another into
 the same deck; the decks never come or go. Every slot is the same size
 (enough to play), so a flip changes who plays, not memory; a neighbor is
-ready at K pictures and keeps decoding ahead up to 4 in spare time. (A
+ready at K frames and keeps decoding ahead up to 4 in spare time. (A
 shared picture pool would free ~300 KB if memory gets tight; held in
 reserve.) "Ready" is pre-roll in the tape sense: rolled up to speed
 before it's needed. (In code the slot is called a **deck**, `vine_deck_t`:
@@ -543,36 +550,36 @@ a stream's cache is already made of slots, and "a slot's slots" reads
 badly. Built in step 2; for now a deck owns the two streams' caches, and
 the decoder still allocates its own pictures: open question 2.)
 
-**A Vine** produces pictures and sound, and consumes time (Nelson). It
+**A Vine** produces video and audio, and consumes time (Nelson). It
 stores one fact, **playing**; everything else is asked.
 
     vine_open(slot, clip)    streams, decoder and audio onto the clip; not playing, at the start
     vine_close(v)            the slot is free again
     vine_work(v)             one bounded step: decode a little ahead, if there's room; did anything?
-    vine_ready(v)            K pictures waiting, and the audio's beginning cached
-    vine_sound(v)            my audio, for the loop to play on the speaker (looping)
+    vine_ready(v)            K frames waiting, and the audio's beginning cached
+    vine_audio(v)            my audio, for the loop to play on the speaker (looping)
     vine_start(v)            I'm playing: start my clock fresh
     vine_stop(v)             I'm not: back to my start, kept ready
-    vine_current_frame(v)    the picture on screen (playing), or my frozen one (not)
+    vine_current_frame(v)    the frame on screen (playing), or my frozen one (not)
     vine_advance(v, heard, lead)
-                             when playing: make the newest picture whose time has
+                             when playing: make the newest frame whose time has
                              come current, by the timing handed in; did it change?
 
 Not in a Vine: drawing, the speaker (the mixer channel), the card,
 neighbors.
 
-**The speaker** is the patch bay: which deck's sound reaches the
+**The speaker** is the patch bay: which deck's audio reaches the
 speakers, and how much of it has come out (the heard clock). The loop owns
-it: it plays the playing Vine's sound on it, and each frame it hands the
+it: it plays the playing Vine's audio on it, and at every turn it hands the
 Vine two numbers, what's heard now (from the speaker) and when the next
-picture will appear (from the renderer). So the Vine holds neither, and
+frame will appear (from the renderer). So the Vine holds neither, and
 can be tested with made-up timings.
 
 **The rule `vine_advance` applies** (Nelson: are there really three
-states?): at each moment a new picture could go on screen, show the newest
-picture whose time has come, its time measured at the moment it will
+states?): at each moment a new frame could go on screen, show the newest
+frame whose time has come, its time measured at the moment it will
 appear, plus one offset dial (known at runtime; set until the clapperboard
-clip says it's right). Holding (nothing newer is due: the current picture
+clip says it's right). Holding (nothing newer is due: the current frame
 repeats) and skipping (several came due: only the newest is shown, the
 older are let go) are what the rule does, not states. Any frame rate on
 any refresh comes out of it: 24 fps on 60 Hz gives 3,2,3,2; 30 on 50
@@ -581,7 +588,7 @@ gives 2,2,1; 25 on 50 gives 2. It replaces libdragon's `video_sync`
 only go up; we never decode slower than real time, so letting go of
 what's past is enough to catch up.
 
-**One frame of the loop** (as first sketched):
+**One turn of the loop** (as first sketched):
 
     pump();                                        // mixer and loader
     while (some visible Vine has no head) {        // must (every visible Vine)
@@ -594,11 +601,11 @@ what's past is enough to catch up.
     vine_advance(playing, speaker_heard(), renderer_appears_at());
 
 As built in step 4 (one Vine; there's no "must" any more: `vine_advance`
-takes what it needs itself, never waits, and says whether a newer picture
-is now current; when the decoder is behind it says no, the current picture
+takes what it needs itself, never waits, and says whether a newer frame
+is now current; when the decoder is behind it says no, the current frame
 is held, and spare time decodes first):
 
-    pump();                                        // mixer, pictures back from the RDP
+    pump();                                        // mixer, frames back from the RDP
     if (vine_advance(v, speaker_heard(), renderer_lead()))
         draw(framebuffer(), vine_current_frame(v));
     else
@@ -609,30 +616,30 @@ cheap way to take turns (NOTES, "two decoders side by side": about 1%
 grouped against 3% every slice).
 
 **A flip:** stop the speaker and `vine_stop(current)`; when the new Vine is
-ready (normally already), play `vine_sound(new)` on the speaker and
+ready (normally already), play `vine_audio(new)` on the speaker and
 `vine_start(new)`, together. The carousel decides which clip goes in which
 slot.
 
-**A picture has two holders** (Nelson: "the Vine borrows it from the
+**A frame has two holders** (Nelson: "the Vine borrows it from the
 decoder, and the RDP borrows it from the Vine"). The Vine holds it until
 its time has passed; the renderer holds it from handing it to the RDP
 until the RDP's done callback (the full sync at the end of the frame).
 **Whoever lets go last sends it back to the decoder.** The Vine never
 thinks about the RDP, the renderer never thinks about time, and a stopped
-Vine's frozen picture still on screen during a slide-out can't be freed
+Vine's frozen frame still on screen during a slide-out can't be freed
 by its rewind: the renderer still holds it. (Built 2026-10-17 evening,
 step 1: libdragon change C; the decoder counts references, rewind keeps
-referenced pictures, and the player lends drawn pictures to the RDP.)
+referenced frames, and the player lends drawn frames to the RDP.)
 
 **Still open, each inside one operation:**
 1. *The seam*, in `vine_advance`: **built** (step 4) as talked through:
-   two bits, which pass the sound is in (flips when the heard position goes
-   down) and which pass a picture is in (flips when its index goes down);
+   two bits, which pass the audio is in (flips when the heard position goes
+   down) and which pass a frame is in (flips when its index goes down);
    never more than one pass apart. Needs the audio's loop length, never
    the video's. Found by its tests: audio *shorter* than the video (the
-   hard clip, 21.9 ms) shortens the last picture to 1 vblank or lets it go;
+   hard clip, 21.9 ms) shortens the last frame to 1 vblank or lets it go;
    audio *longer* by more than a vblank (2014-05-11, 22.2 ms) holds the
-   last picture 3, sometimes 4 vblanks, at every seam (the sound's tail
+   last frame 3, sometimes 4 vblanks, at every seam (the audio's tail
    plays under it). Remedy if wanted: trim the audio's loop to the video's
    length (wav64's loop end, once the video's length is known from the
    first pass) or at encode.
@@ -646,49 +653,49 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    ahead with nothing taken (flipping) don't hit that wall; a single
    picture too big for the buffer asserts. K = 3 and 4 then work (frame 0
    on screen for 2) but only add latency (+45, +80 ms), so K stays 2.
-4. *Two pictures in one frame* (a flip draws two Vines): libdragon's YUV
-   blitter interleaves a picture's U and V planes into one internal buffer
+4. *Two frames in one draw* (a flip draws two Vines): libdragon's YUV
+   blitter interleaves a frame's U and V planes into one internal buffer
    (yuv.c, `yuv_tex_blit_setup`) that the RDP reads later, so the second
-   blit of a frame would overwrite what the first is still drawing from.
-   The renderer needs a buffer per picture drawn in a frame, or a sync
+   blit of a draw would overwrite what the first is still drawing from.
+   The renderer needs a buffer per frame drawn in a draw, or a sync
    between the two blits. Found while building step 1; not a problem with
-   one picture per frame.
+   one frame per draw.
    **Direction (Nelson, 2026-10-17 evening; not built):** the renderer
    draws the Vines, rather than being a canvas others draw on, so it owns
-   the color buffers. And since the need is per picture drawn in the same
-   frame, not per deck, it needs at most two (the two visible Vines during
+   the color buffers. And since the need is per frame drawn in the same
+   draw, not per deck, it needs at most two (the two visible Vines during
    a flip; ~25 KB each for 224x224), with no deck-to-buffer association at
    all. That means libdragon's YUV blit taking its U/V buffer from the
    caller instead of its one static `internal_buffer` (a fork change).
 
 **Built so far, and next** (NOTES has each step):
-1. *Pictures with references* (step 1, 2026-10-17 evening): the decoder
-   counts references; the renderer lends each drawn picture to the RDP
+1. *Frames with references* (step 1, 2026-10-17 evening): the decoder
+   counts references; the renderer lends each drawn frame to the RDP
    until the RDP has drawn it. That is the renderer's half of "two
    holders", done.
 2. *The player as one Vine* (step 2, 2026-10-17 evening), no behavior
-   change: `src/vine.c` (decoder, sound, streams, clock), `src/renderer.c`
-   (blitter, framebuffers, fps limiter, pictures lent to the RDP),
+   change: `src/vine.c` (decoder, audio, streams, clock), `src/renderer.c`
+   (blitter, framebuffers, fps limiter, frames lent to the RDP),
    `src/speaker.c` (the mixer channel; `speaker_time` still the *mixed*
    position), the deck, and `src/player.c` as the loop (pump, must, may,
-   draw, and today's "frame 0 restarts the sound"). Step 2's Vine is
-   today's: `vine_advance(v, time)` takes the next picture and libdragon's
-   `video_sync` lets go of late ones; the Vine holds one picture at a time.
-3. *Pre-roll* (step 3, 2026-10-17 evening): `vine_ready` (K = 2 pictures
-   waiting, measured over 1-4; one unit of the sound cached past its
+   draw, and today's "frame 0 restarts the audio"). Step 2's Vine is
+   today's: `vine_advance(v, time)` takes the next frame and libdragon's
+   `video_sync` lets go of late ones; the Vine holds one frame at a time.
+3. *Pre-roll* (step 3, 2026-10-17 evening): `vine_ready` (K = 2 frames
+   waiting, measured over 1-4; one unit of the audio cached past its
    reader), and the loop starts the Vine only once it's ready. Frame 0 on
    screen for exactly 2 vblanks. The Vine now opens and closes its own
-   streams (readers wrap them), so it can ask its sound stream what's
+   streams (readers wrap them), so it can ask its audio stream what's
    cached.
 4. *The heard clock* (step 4, 2026-10-17 night): `speaker_heard`, the
-   sound looping by itself, `renderer_lead` (the fps limiter gone),
+   audio looping by itself, `renderer_lead` (the fps limiter gone),
    `vine_advance(v, heard, lead)` with the one rule (a pure function with
    its own tests) and the seam's two bits, the offset dial at 0; current
    and next, taken and released (libdragon change C: `video_take_frame`).
-   "Frame 0 restarts the sound" and libdragon's `video_sync` are gone.
-   Frame 0 waits for its sound: it appears at the first vblank after its
+   "Frame 0 restarts the audio" and libdragon's `video_sync` are gone.
+   Frame 0 waits for its audio: it appears at the first vblank after its
    first sample, ~110 ms later than step 3 (the AI's 10 buffers, 160 ms,
-   are the sound's own latency).
+   are the audio's own latency).
 5. *Flipping*: three decks, `vine_stop`, the carousel; needs open
    questions 2 and 4.
 

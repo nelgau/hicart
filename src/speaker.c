@@ -14,9 +14,9 @@
 #define MI_INTR_REG     ((volatile uint32_t *)0xA4300008)
 #define MI_INTR_AI      (1 << 2)
 
-static wav64_t *playing;        // the sound on the channel (NULL: none)
+static wav64_t *playing;        // the audio on the channel (NULL: none)
 static double last_mixed;       // the channel's position after the last mix
-static bool looped;             // the mixer has gone round the sound's loop at least once
+static bool looped;             // the mixer has gone round the audio's loop at least once
 
 bool speaker_mix(void) {
     if (audio_get_queued_buffers() >= audio_get_num_buffers()) {
@@ -37,12 +37,12 @@ bool speaker_mix(void) {
     return true;
 }
 
-void speaker_play(wav64_t *sound) {
+void speaker_play(wav64_t *audio) {
     av_log_mix_begin();
     mixer_ch_stop(SPEAKER_MIXER_CH);
-    mixer_ch_play(SPEAKER_MIXER_CH, &sound->wave);
+    mixer_ch_play(SPEAKER_MIXER_CH, &audio->wave);
     av_log_mix_end();
-    playing = sound;
+    playing = audio;
     last_mixed = 0;
     looped = false;
 }
