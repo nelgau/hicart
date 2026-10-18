@@ -509,11 +509,15 @@ count); none of ours has no audio.
   before the one it's for and has the whole field to be drawn (an
   allowance made frames come due just before a vblank and appear a
   field early: measured, NOTES). The fps limiter is gone.
-- *The rule*, a pure function with its own tests (`src/vine_rule.c`,
-  `make rule-test`): the newest frame whose time has come at heard +
-  lead + dial (dial 0). A frame's time is index / fps, its pass bit
-  flips when its index goes down, the audio's when heard goes down by more
-  than half a loop; a pass apart, the one earlier in the loop has wrapped.
+- *The rule*, kept by the Vine's sync (`src/vine_sync.c`, plain C with
+  its own tests: `make sync-test-host`, `make sync-test`): the newest
+  frame whose time has come at heard + lead + dial (dial 0). The Vine
+  tells it where the audio and the video have reached
+  (`vine_sync_audio_reached`, `vine_sync_video_reached`) and asks whether
+  the next frame is due (`vine_sync_frame_due`). A frame's time is index /
+  fps; the video's pass bit flips when its index goes down, the audio's
+  when heard goes down by more than half a loop; a pass apart, the one
+  earlier in the loop has wrapped.
 - *Measured* (ares, hard clip): the frame appears 0 to +17 ms after its
   audio on NTSC (median +8, a vblank's worth of quantization: a frame
   goes up at the first vblank at or after its time), 0 to +20 on PAL;

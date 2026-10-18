@@ -3,21 +3,22 @@
 #include <string.h>
 #include <math.h>
 
-#include "vine_rule.h"
-#include "rule_test.h"
+#include "vine_sync.h"
+#include "sync_test.h"
 
-// The rule's tests (make rule-test): made-up timings, no decoder, no audio,
-// no display. Each test is a small simulation of the player: a display that
-// refreshes at hz, audio that starts at a given moment and loops every
-// `loop` seconds, and frames 0..frames-1 that loop too, each available
-// (decoded) from some moment on. At every vblank the frame on screen is
-// decided exactly as the Vine decides it (src/vine.c, vine_advance): take
-// the next frame while it's due by the audio's time at that vblank, the
-// newest one wins, the ones passed over are let go. Then it checks what came
-// out: how long each frame stayed on screen, which were let go, when the
-// first one appeared.
+// The sync's tests (make sync-test-host, make sync-test): made-up timings,
+// no decoder, no audio, no display. Each test is a small simulation of the
+// player: a display that refreshes at hz, audio that starts at a given
+// moment and loops every `loop` seconds, and frames 0..frames-1 that loop
+// too, each available (decoded) from some moment on. At every vblank the
+// frame on screen is decided exactly as the Vine decides it (src/vine.c,
+// vine_advance): the audio reached where it is now; while the next frame is
+// due when drawn now (it appears at the next vblank: the lead), the video
+// reaches it; the newest one wins, the ones passed over are let go. Then it
+// checks what came out: how long each frame stayed on screen, which were
+// let go, when the first one appeared.
 //
-// It prints a RULE line per test and RULE TEST PASSED (or FAILED).
+// It prints a SYNC line per test and SYNC TEST PASSED (or FAILED).
 
 #define MAX_SHOWN   4096
 
@@ -35,7 +36,8 @@ typedef struct {
 } sim_t;
 
 typedef struct {
-    int index, pass;    // the frame
+    int index;          // the frame
+    bool pass;          // its pass bit
     int pass_no;        // which pass of the clip, counting from 0
     int first_vblank;   // when it went on screen
     int held;           // vblanks on screen
@@ -58,37 +60,31 @@ static bool available(const sim_t *s, int pass_no, int index, double now) {
     return true;
 }
 
-// The audio's place at time `now` (seconds after vblank 0), with its pass
-// bit as the Vine keeps it: flipped each time the heard time goes down.
-static rule_audio_t audio_at(const sim_t *s, double now, double *last, int *pass) {
+// What's been heard at time `now` (seconds after vblank 0): seconds within
+// the audio's loop, negative before its first sample comes out.
+static double heard_at(const sim_t *s, double now) {
     double t = now - s->start;              // seconds since its first sample came out
-    double in_loop = t < 0 ? t : fmod(t, s->loop);
-    if (in_loop < *last - s->loop / 2) {
-        *pass = !*pass;
-    }
-    *last = in_loop;
-    return (rule_audio_t){ in_loop, *pass, s->loop };
+    return t < 0 ? t : fmod(t, s->loop);
 }
 
 static void simulate(const sim_t *s, result_t *r) {
     memset(r, 0, sizeof(*r));
+    vine_sync_t sync;
+    vine_sync_init(&sync, s->fps, s->loop);
     bool has_current = false;
-    rule_frame_t current = {0}, next = { 0, 0 };
+    int current = 0, next = 0;              // frame indexes
     int current_pass_no = 0, next_pass_no = 0;
-    double last = -1e9;
-    int audio_pass = 0;
 
     for (int vb = 0; vb < s->vblanks; vb++) {
         double now = vb / s->hz;
-        // The frame decided now appears at the next vblank, so it's judged
-        // by the audio's time then (the renderer's lead).
-        double appears = (vb + 1) / s->hz;
-        rule_audio_t audio = audio_at(s, appears, &last, &audio_pass);
+        // A frame drawn now appears at the next vblank: the renderer's lead.
+        double lead = 1 / s->hz;
+        vine_sync_audio_reached(&sync, heard_at(s, now));
         int became = 0;
-        while (available(s, next_pass_no, next.index, now) && rule_due(next, audio, s->fps)) {
+        while (available(s, next_pass_no, next, now) && vine_sync_frame_due(&sync, next, lead)) {
             if (became > 0 && r->skipped < 64) {
                 // It came due and went in the same moment: never on screen.
-                r->skipped_index[r->skipped] = current.index;
+                r->skipped_index[r->skipped] = current;
                 r->skipped_pass_no[r->skipped] = current_pass_no;
                 r->skipped++;
                 r->num_shown--;
@@ -96,11 +92,11 @@ static void simulate(const sim_t *s, result_t *r) {
             current = next;
             current_pass_no = next_pass_no;
             has_current = true;
-            int after = (next.index + 1) % s->frames;
-            next = rule_place_after(current, after);
-            next_pass_no = current_pass_no + (after == 0);
+            vine_sync_video_reached(&sync, current);
+            next = (current + 1) % s->frames;
+            next_pass_no = current_pass_no + (next == 0);
             if (r->num_shown < MAX_SHOWN) {
-                r->shown[r->num_shown++] = (shown_t){ current.index, current.pass, current_pass_no, vb + 1, 0 };
+                r->shown[r->num_shown++] = (shown_t){ current, sync.video_pass, current_pass_no, vb + 1, 0 };
             }
             became++;
         }
@@ -115,7 +111,7 @@ static void simulate(const sim_t *s, result_t *r) {
 
 static void check(bool ok, const char *name, const char *what) {
     if (!ok) {
-        printf("RULE %s: %s FAIL\n", name, what);
+        printf("SYNC %s: %s FAIL\n", name, what);
         failures++;
     }
 }
@@ -132,7 +128,7 @@ static void holds(const result_t *r, int from, int hist[6]) {
 static void print_holds(const char *name, const result_t *r, int from) {
     int h[6];
     holds(r, from, h);
-    printf("RULE %s: %d shown, %d let go; held 1:%d 2:%d 3:%d 4:%d 5+:%d\n",
+    printf("SYNC %s: %d shown, %d let go; held 1:%d 2:%d 3:%d 4:%d 5+:%d\n",
         name, r->num_shown - from, r->skipped, h[1], h[2], h[3], h[4], h[5]);
 }
 
@@ -158,7 +154,7 @@ static void cadence(const char *name, double fps, double hz, const char *pattern
         }
     }
     check(ok, name, pattern);
-    printf("RULE %s: first holds", name);
+    printf("SYNC %s: first holds", name);
     for (int i = 1; i < 10 && i < res.num_shown; i++) printf(" %d", res.shown[i].held);
     printf(" (want %s)\n", pattern);
 }
@@ -191,7 +187,7 @@ static void seam(const char *name, int frames, double mismatch) {
         if (res.skipped_index[i] < frames - 2) skips_at_seam = false;
     }
     int passes = res.shown[res.num_shown - 1].pass_no;
-    printf("RULE %s: %d passes; away from the seam %d held other than 2; at the seams %d changed "
+    printf("SYNC %s: %d passes; away from the seam %d held other than 2; at the seams %d changed "
         "(longest %d vblanks), %d let go; last frames per seam:",
         name, passes, away, at_seam, max_seam, res.skipped);
     for (int i = 1; i < res.num_shown; i++) {
@@ -209,22 +205,38 @@ static void seam(const char *name, int frames, double mismatch) {
     check(mismatch < 0 || res.skipped == 0, name, "audio longer, yet a frame was let go");
 }
 
-int hi_rule_test(void) {
+int hi_sync_test(void) {
     failures = 0;
 
-    // Places: the pass bit flips when the index goes down, only then.
-    rule_frame_t a = { 92, 0 };
-    rule_frame_t b = rule_place_after(a, 93);
-    rule_frame_t c = rule_place_after(b, 0);
-    rule_frame_t d = rule_place_after(c, 1);
-    check(b.pass == 0 && c.pass == 1 && d.pass == 1, "places", "the pass bit");
-    // The wrap, both ways (94 frames at 30 fps, a 3.1 s loop).
-    rule_audio_t end = { 3.09, 0, 3.1 }, begin = { 0.02, 1, 3.1 };
-    check(!rule_due((rule_frame_t){ 0, 1 }, end, 30), "places", "frame 0 of the next pass, audio not wrapped yet");
-    check(rule_due((rule_frame_t){ 93, 0 }, begin, 30), "places", "the old pass's last frame, audio wrapped");
-    check(rule_due((rule_frame_t){ 0, 1 }, (rule_audio_t){ 3.105, 0, 3.1 }, 30), "places",
+    // Places, in a clip of 94 frames at 30 fps with a 3.1 s loop. The
+    // video's pass bit flips when its index goes down, only then; the
+    // audio's when it goes back by more than half a loop, only then.
+    vine_sync_t s;
+    vine_sync_init(&s, 30, 3.1);
+    vine_sync_video_reached(&s, 92); bool p92 = s.video_pass;
+    vine_sync_video_reached(&s, 93); bool p93 = s.video_pass;
+    vine_sync_video_reached(&s, 0);  bool p0 = s.video_pass;
+    vine_sync_video_reached(&s, 1);  bool p1 = s.video_pass;
+    check(!p92 && !p93 && p0 && p1, "places", "the video's pass bit");
+    vine_sync_init(&s, 30, 3.1);
+    vine_sync_audio_reached(&s, 1.0);   bool a1 = s.audio_pass;
+    vine_sync_audio_reached(&s, 0.999); bool a2 = s.audio_pass;     // a step back, not a wrap
+    vine_sync_audio_reached(&s, 3.09);  bool a3 = s.audio_pass;
+    vine_sync_audio_reached(&s, 0.02);  bool a4 = s.audio_pass;     // the wrap
+    check(!a1 && !a2 && !a3 && a4, "places", "the audio's pass bit");
+    // The wrap, both ways.
+    vine_sync_init(&s, 30, 3.1);
+    vine_sync_video_reached(&s, 93);
+    vine_sync_audio_reached(&s, 3.09);
+    check(!vine_sync_frame_due(&s, 0, 0), "places", "frame 0 of the next pass, audio not wrapped yet");
+    check(vine_sync_frame_due(&s, 0, 0.015), "places",
         "frame 0 of the next pass, the audio past its loop's end at the moment it appears");
-    printf("RULE places: pass bits and the wrap both ways checked\n");
+    vine_sync_init(&s, 30, 3.1);
+    vine_sync_video_reached(&s, 92);
+    vine_sync_audio_reached(&s, 3.09);
+    vine_sync_audio_reached(&s, 0.02);
+    check(vine_sync_frame_due(&s, 93, 0), "places", "the old pass's last frame, audio wrapped");
+    printf("SYNC places: pass bits and the wrap both ways checked\n");
 
     // Cadences, exact refresh rates (a 0.5 ms phase keeps clear of ties).
     cadence("30 fps on 60 Hz", 30, 60, "2,2,2,...", 1, 2, 2, 2);
@@ -265,7 +277,7 @@ int hi_rule_test(void) {
         for (int i = first_after + 1; resumed && i < res.num_shown; i++) {
             if (res.shown[i].held != 2) resumed = false;
         }
-        printf("RULE %s: frame %d held %d vblanks waiting; then %d let go, frame %d shown, then every frame held 2: %s\n",
+        printf("SYNC %s: frame %d held %d vblanks waiting; then %d let go, frame %d shown, then every frame held 2: %s\n",
             name, first_after > 0 ? res.shown[first_after - 1].index : -1,
             first_after > 0 ? res.shown[first_after - 1].held : 0, res.skipped,
             first_after >= 0 ? res.shown[first_after].index : -1, resumed ? "yes" : "no");
@@ -286,7 +298,7 @@ int hi_rule_test(void) {
         simulate(&s, &res);
         int first = res.num_shown > 0 ? res.shown[0].first_vblank : -1;
         double lag = first / 60.0 - s.start;
-        printf("RULE %s: frame %d appears at vblank %d, %.1f ms after the first sample; held %d, then %d\n",
+        printf("SYNC %s: frame %d appears at vblank %d, %.1f ms after the first sample; held %d, then %d\n",
             name, res.num_shown > 0 ? res.shown[0].index : -1, first, lag * 1000,
             res.num_shown > 0 ? res.shown[0].held : 0, res.num_shown > 1 ? res.shown[1].held : 0);
         check(res.num_shown > 0 && res.shown[0].index == 0, name, "frame 0 first");
@@ -294,6 +306,6 @@ int hi_rule_test(void) {
         check(res.shown[0].held == 2, name, "frame 0 held 2");
     }
 
-    printf("RULE TEST %s\n", failures ? "FAILED" : "PASSED");
+    printf("SYNC TEST %s\n", failures ? "FAILED" : "PASSED");
     return failures;
 }

@@ -5,6 +5,7 @@ LIBDRAGON_MAKEFILE = Makefile.libdragon
 
 ARES ?= ares
 ECPPROG ?= ecpprog
+HOST_CC ?= cc
 NPX ?= npx
 
 LIBDRAGON_CLI = $(NPX) --yes libdragon@$(LIBDRAGON_CLI_VER)
@@ -15,7 +16,7 @@ OUT_Z64 = hicart.z64
 OUT_FAKE_Z64 = hicart-fake.z64
 OUT_STREAM_TEST_Z64 = hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = hicart-two-decoders.z64
-OUT_RULE_TEST_Z64 = hicart-rule-test.z64
+OUT_SYNC_TEST_Z64 = hicart-sync-test.z64
 
 .DEFAULT_GOAL := build
 
@@ -66,15 +67,25 @@ build-two-decoders:
 ares-test-two-decoders: build-two-decoders
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_TWO_DEC_Z64)
 
-# Rule test: the rule that picks the frame on screen (src/vine_rule.c),
-# through made-up timings. Prints RULE lines, then RULE TEST PASSED/FAILED.
-.PHONY: build-rule-test
-build-rule-test:
-	$(LIBDRAGON_MAKE) rule-test
+# Sync test: the Vine's sync, which picks the frame on screen
+# (src/vine_sync.c), through made-up timings (src/sync_test.c). Prints SYNC
+# lines, then SYNC TEST PASSED/FAILED. sync-test-host runs it on this
+# machine in milliseconds (plain C, no libdragon); the others on the
+# console's own C library, in ares.
+.PHONY: sync-test-host
+sync-test-host:
+	mkdir -p build/host
+	$(HOST_CC) -std=gnu11 -O2 -Wall -Iinclude -o build/host/sync-test \
+		src/vine_sync.c src/sync_test.c tests/sync_test_host.c -lm
+	build/host/sync-test
 
-.PHONY: ares-test-rule
-ares-test-rule: build-rule-test
-	ARES="$(ARES)" scripts/ares-test.sh $(OUT_RULE_TEST_Z64)
+.PHONY: build-sync-test
+build-sync-test:
+	$(LIBDRAGON_MAKE) sync-test
+
+.PHONY: ares-test-sync
+ares-test-sync: build-sync-test
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_SYNC_TEST_Z64)
 
 .PHONY: program
 program: build

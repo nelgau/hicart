@@ -182,8 +182,8 @@ void hi_video_play(const char *clip)
     start(v);
     frame_budget_start();
 
-    int passes = 0, pass = -1, last_index = 0;
-    bool first = true;
+    int passes = 0, last_index = 0;
+    bool pass = false, first = true;
     while (true) {
         pump();
         if (!advance(v)) {
@@ -191,14 +191,14 @@ void hi_video_play(const char *clip)
             continue;
         }
         // A newer frame is due: draw it (after the harness's count).
-        rule_frame_t place = vine_current_place(v);
-        if (place.pass != pass) {
+        bool frame_pass = vine_current_pass(v);
+        if (first || frame_pass != pass) {
             if (!start_pass(&passes, last_index)) {
                 break;                                  // ten passes played
             }
-            pass = place.pass;
+            pass = frame_pass;
         }
-        last_index = place.index;
+        last_index = vine_current_frame(v)->index;
         draw(framebuffer(v), vine_current_frame(v));
         if (first) {
             debugf("pre-roll: ready %.1f ms after open, frame 0 drawn %.1f ms after open\n",

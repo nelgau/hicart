@@ -121,25 +121,26 @@ $(TWO_DEC_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
 	@echo "    [CC] $< (two decoders)"
 	$(CC) -c $(CFLAGS) -o $@ $<
 
-# Rule-test ROM: compiled with -DHI_RULE_TEST into build/rule-test/. Instead
-# of playing, it runs the rule that picks the frame on screen
-# (src/vine_rule.c) through made-up timings (src/rule_test.c): cadences, the
-# seam, a late decoder, the first pass. No card needed.
-RULE_TEST_BUILD_DIR = $(BUILD_DIR)/rule-test
-RULE_TEST_OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(RULE_TEST_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
+# Sync-test ROM: compiled with -DHI_SYNC_TEST into build/sync-test/. Instead
+# of playing, it runs the Vine's sync, which picks the frame on screen
+# (src/vine_sync.c), through made-up timings (src/sync_test.c): cadences,
+# the seam, a late decoder, the first pass. No card needed. The same test
+# also runs on the host: `make sync-test-host` (Makefile).
+SYNC_TEST_BUILD_DIR = $(BUILD_DIR)/sync-test
+SYNC_TEST_OBJS = $(patsubst $(SOURCE_DIR)/%.c,$(SYNC_TEST_BUILD_DIR)/%.o,$(filter-out $(CART_ONLY_SRCS),$(SRCS)))
 
-.PHONY: rule-test
-rule-test: hicart-rule-test.z64
+.PHONY: sync-test
+sync-test: hicart-sync-test.z64
 
-hicart-rule-test.z64: N64_ROM_TITLE="Home Invader 64 RT"
-hicart-rule-test.z64: $(BUILD_DIR)/hicart.dfs
+hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
+hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
 
-$(BUILD_DIR)/hicart-rule-test.elf: $(RULE_TEST_OBJS)
+$(BUILD_DIR)/hicart-sync-test.elf: $(SYNC_TEST_OBJS)
 
-$(RULE_TEST_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD -DHI_RULE_TEST
-$(RULE_TEST_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
+$(SYNC_TEST_BUILD_DIR)/%.o: CFLAGS += -DHI_FAKE_SD -DHI_SYNC_TEST
+$(SYNC_TEST_BUILD_DIR)/%.o: $(SOURCE_DIR)/%.c
 	@mkdir -p $(dir $@)
-	@echo "    [CC] $< (rule test)"
+	@echo "    [CC] $< (sync test)"
 	$(CC) -c $(CFLAGS) -o $@ $<
 
 # The clip the player plays (HI_CLIP in src/main.c): a name in sdcard/,
@@ -157,7 +158,7 @@ $(CLIP_STAMP): FORCE
 	@mkdir -p $(dir $@)
 	@echo '$(HI_CLIP)' | cmp -s - $@ || echo '$(HI_CLIP)' > $@
 
-$(BUILD_DIR)/main.o $(FAKE_BUILD_DIR)/main.o $(STREAM_TEST_BUILD_DIR)/main.o $(TWO_DEC_BUILD_DIR)/main.o $(RULE_TEST_BUILD_DIR)/main.o: $(CLIP_STAMP)
+$(BUILD_DIR)/main.o $(FAKE_BUILD_DIR)/main.o $(STREAM_TEST_BUILD_DIR)/main.o $(TWO_DEC_BUILD_DIR)/main.o $(SYNC_TEST_BUILD_DIR)/main.o: $(CLIP_STAMP)
 
 # The frame hash (include/frame_hash.h), an instrument: HI_FRAME_HASH=1
 # hashes every frame the player takes and prints "frames: N hash=H" at
@@ -173,11 +174,11 @@ $(FRAME_HASH_STAMP): FORCE
 	@mkdir -p $(dir $@)
 	@echo '$(HI_FRAME_HASH)' | cmp -s - $@ || echo '$(HI_FRAME_HASH)' > $@
 
-$(foreach d,$(BUILD_DIR) $(FAKE_BUILD_DIR) $(STREAM_TEST_BUILD_DIR) $(TWO_DEC_BUILD_DIR) $(RULE_TEST_BUILD_DIR),\
+$(foreach d,$(BUILD_DIR) $(FAKE_BUILD_DIR) $(STREAM_TEST_BUILD_DIR) $(TWO_DEC_BUILD_DIR) $(SYNC_TEST_BUILD_DIR),\
     $(addprefix $(d)/,frame_hash.o vine.o renderer.o player.o)): $(FRAME_HASH_STAMP)
 
 -include $(wildcard $(BUILD_DIR)/*.d)
 -include $(wildcard $(FAKE_BUILD_DIR)/*.d)
 -include $(wildcard $(STREAM_TEST_BUILD_DIR)/*.d)
 -include $(wildcard $(TWO_DEC_BUILD_DIR)/*.d)
--include $(wildcard $(RULE_TEST_BUILD_DIR)/*.d)
+-include $(wildcard $(SYNC_TEST_BUILD_DIR)/*.d)

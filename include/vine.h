@@ -6,7 +6,7 @@
 #include <wav64.h>
 
 #include "hi_stream.h"
-#include "vine_rule.h"
+#include "vine_sync.h"
 
 // A Vine produces video and audio, and consumes time (DESIGN, "The Vine:
 // the story"). It's one clip: its video decoder, its audio, the two streams
@@ -15,15 +15,15 @@
 // speaker and the loader do (src/renderer.c, src/speaker.c,
 // src/hi_stream.c), and the loop (src/player.c) connects them.
 //
-// Its clock is its own audio, as heard (step 4, NOTES 2026-10-17 night, "the
-// heard clock"). The audio loops by itself; the loop hands the Vine, at
-// every turn, how much of it has been heard and how long until a frame
-// drawn now would appear, and the Vine applies the rule (vine_rule.h): the
-// frame on screen is the newest one whose time has come. It holds two
-// frames: the current one (on screen, or about to be) and the next one
-// (decoded and taken, waiting for its time). Each is taken from the decoder
-// with a reference (video_take_frame) and released when the Vine is done
-// with it; the renderer holds its own reference while the RDP draws.
+// Its clock is its own audio, as heard. The audio loops by itself; the loop
+// hands the Vine, at every turn, how much of it has been heard and how long
+// until a frame drawn now would appear, and the Vine's sync (vine_sync.h)
+// applies the rule: the frame on screen is the newest one whose time has
+// come. It holds two frames: the current one (on screen, or about to be) and
+// the next one (decoded and taken, waiting for its time). Each is taken from
+// the decoder with a reference (video_take_frame) and released when the
+// Vine is done with it; the renderer holds its own reference while the RDP
+// draws.
 
 // A deck: the memory one Vine plays from, allocated once by its owner and
 // kept across clips (a flip loads another clip into the same deck). For now
@@ -44,19 +44,13 @@ typedef struct {
     hi_stream_t *audio_stream;  // the clip's .wav64 on the card
     video_t *video;         // the decoder, reading the video stream
     wav64_t *audio;         // the clip's audio, reading the audio stream; it loops
-    double fps;             // frames per second
-    double loop;            // the audio's loop, in seconds
 
-    // The frames it holds, each with a reference, and where they are.
+    // The frames it holds, each with a reference.
     bool has_current, has_next;
     video_frame_t current;  // on screen, or about to be
     video_frame_t next;     // the one after it, waiting for its time
-    rule_frame_t current_place, next_place;
 
-    // The audio's pass bit (vine_rule.h), and its time at the last turn, to
-    // see it wrap.
-    int audio_pass;
-    double last_heard;
+    vine_sync_t sync;       // where the audio and the video have reached
 } vine_t;
 
 // Open clip (an .m1v, with its .wav64 next to it) in deck: not playing, at
@@ -99,7 +93,8 @@ bool vine_advance(vine_t *v, double heard, double lead);
 // while the RDP draws it) adds a reference (video_frame_ref).
 const video_frame_t *vine_current_frame(vine_t *v);
 
-// Where the current frame is: its index and its pass bit (vine_rule.h).
-rule_frame_t vine_current_place(vine_t *v);
+// The current frame's pass bit (vine_sync.h): it flips each time the video
+// wraps.
+bool vine_current_pass(vine_t *v);
 
 #endif

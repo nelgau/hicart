@@ -14,12 +14,6 @@
 // Vine has taken: the current and the next).
 #define VINE_BUFFERED_FRAMES    4
 
-// The offset dial (DESIGN, the clock): added to the audio's time when
-// judging frames, in seconds. Positive shows frames earlier (for a
-// display that delays them: a TV), negative later. 0 until the clapperboard
-// clip, end to end on the console, says otherwise (DESIGN item 6).
-#define VINE_DIAL_S             0.0
-
 // Ready to start (pre-roll, DESIGN item 4; NOTES, 2026-10-17 evening, "step
 // 3: pre-roll"):
 //
@@ -110,9 +104,6 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
     // never stops (NOTES, "the clock, measured and read", 3: going back to
     // its start is reading on, for its stream).
     wav64_set_loop(v->audio, true);
-
-    v->fps = video_get_info(v->video).framerate;
-    v->loop = v->audio->wave.loop_len / (double)v->audio->wave.frequency;
 }
 
 void vine_close(vine_t *v) {
@@ -150,23 +141,13 @@ bool vine_ready(vine_t *v) {
 }
 
 void vine_start(vine_t *v) {
-    v->audio_pass = 0;
-    v->last_heard = -1e9;       // nothing heard yet: the first time can't look like a wrap
-}
-
-// The audio's pass bit flips when its time goes down: the loop wrapped. A
-// wrap goes from the end of the loop to its start; any other step back (the
-// heard clock is exact to well under a millisecond, but stay clear of
-// noise) isn't one.
-static void hear(vine_t *v, double heard) {
-    if (heard < v->last_heard - v->loop / 2) {
-        v->audio_pass = !v->audio_pass;
-    }
-    v->last_heard = heard;
+    double fps = video_get_info(v->video).framerate;
+    double loop = v->audio->wave.loop_len / (double)v->audio->wave.frequency;
+    vine_sync_init(&v->sync, fps, loop);
 }
 
 // Take the next frame, if the decoder has one ready (never decodes: that
-// waits for spare time). Its place: after the current frame's.
+// waits for spare time).
 static bool take_next(vine_t *v) {
     if (v->has_next) {
         return true;
@@ -179,8 +160,6 @@ static bool take_next(vine_t *v) {
     assertf(st == VIDEO_FRAME, "vine: no frame although one was waiting (%d)", st);
     frame_hash_taken(&frame);
     v->next = frame;
-    v->next_place = v->has_current ? rule_place_after(v->current_place, frame.index)
-                                   : (rule_frame_t){ frame.index, 0 };
     v->has_next = true;
     return true;
 }
@@ -192,21 +171,19 @@ static void make_next_current(vine_t *v) {
         video_frame_unref(&v->current);
     }
     v->current = v->next;
-    v->current_place = v->next_place;
     v->has_current = true;
     v->has_next = false;
+    vine_sync_video_reached(&v->sync, v->current.index);
 }
 
 bool vine_advance(vine_t *v, double heard, double lead) {
-    hear(v, heard);
-    // The audio's time when a frame drawn now appears.
-    rule_audio_t audio = { heard + lead + VINE_DIAL_S, v->audio_pass, v->loop };
+    vine_sync_audio_reached(&v->sync, heard);
     bool changed = false;
     while (true) {
         if (!take_next(v)) {
             break;                  // the decoder hasn't got that far yet
         }
-        if (!rule_due(v->next_place, audio, v->fps)) {
+        if (!vine_sync_frame_due(&v->sync, v->next.index, lead)) {
             break;                  // the next frame's time hasn't come
         }
         if (changed) {
@@ -225,6 +202,6 @@ const video_frame_t *vine_current_frame(vine_t *v) {
     return &v->current;
 }
 
-rule_frame_t vine_current_place(vine_t *v) {
-    return v->current_place;
+bool vine_current_pass(vine_t *v) {
+    return v->sync.video_pass;
 }

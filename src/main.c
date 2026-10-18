@@ -33,8 +33,8 @@
 #include "two_decoders.h"
 #endif
 
-#ifdef HI_RULE_TEST
-#include "rule_test.h"
+#ifdef HI_SYNC_TEST
+#include "sync_test.h"
 #endif
 
 // Where the media lives: on the SD card, for every build. The cart build
@@ -65,12 +65,13 @@ int main(void)
     debug_init_usblog();
     mem_probe("boot");
 
-#ifdef HI_RULE_TEST
+#ifdef HI_SYNC_TEST
     {
-        // The rule-test ROM: the rule that picks the frame on screen,
-        // through made-up timings (src/rule_test.c). Nothing else needed.
+        // The sync-test ROM: the Vine's sync, which picks the frame on
+        // screen, through made-up timings (src/sync_test.c). Nothing else
+        // needed.
         console_init();
-        hi_rule_test();
+        hi_sync_test();
         printf("DONE\n");
         return 0;
     }
