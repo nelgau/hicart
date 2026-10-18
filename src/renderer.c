@@ -15,26 +15,26 @@ static yuv_blitter_t blitter;
 // --------------------------------------------------------------------------
 // When a frame appears
 //
-// With nothing pacing the display, display_show (from the RDP's callback)
-// hands the display a framebuffer, and display.c's vblank handler makes it
-// the one scanned out from that vblank's field on. So a frame drawn now
-// appears at the first vblank after the RDP finishes it. Where that vblank
-// is comes from the display itself: the VI counts the half-lines of each
-// field (VI_V_CURRENT, read by vi_get_scanline) from 0 to its total
-// (VI_V_TOTAL), and its vblank interrupt fires at line VI_V_CURRENT_VBLANK.
-// The lines left to it, as a share of the field, are the time left to it.
+// A frame drawn now is shown when the RDP finishes it (display_show, from
+// the RDP's callback) and scanned out from the next vblank on. So the lead
+// is the time to the next vblank, read from the VI: it counts the field's
+// half-lines (vi_get_scanline) from 0 to its total (VI_V_TOTAL), with the
+// vblank interrupt at line VI_V_CURRENT_VBLANK, and the lines left to it,
+// as a share of the field, are the time left.
 //
-// The lead is the time to the next vblank, with no allowance for drawing:
-// a frame comes due at the vblank before the one it's for, and the loop
-// draws it at once, so it has the whole field to be drawn (the RDP takes
-// 1.4 ms on average, 2.7 at the most: renderer_close's summary). An
-// allowance would move the moment frames come due to just before a
-// vblank, and one drawn quicker than allowed for would make that vblank
-// and appear a field early (NOTES, 2026-10-17 night, step 4). Only a
-// frame drawn in the last couple of milliseconds before a vblank, when
-// the loop was busy, appears a field later than said.
+// It assumes two framebuffers (renderer_open asserts it): a frame shown
+// replaces the one on screen at the next vblank. With more, a shown frame
+// could wait in the display's queue behind another and appear later than
+// the lead says.
+//
+// There's no allowance for drawing: a frame comes due at the vblank before
+// the one it's for and has the whole field to be drawn (the RDP takes about
+// 1.4 ms). An allowance would make frames come due just before a vblank,
+// and one drawn quicker than allowed for would appear a field early. Only a
+// frame drawn in the last couple of milliseconds before a vblank appears a
+// field later than said.
 
-static double field_period;                 // seconds per field (vi_get_refresh_rate)
+static double vblank_period;                // seconds from one vblank to the next
 
 double renderer_lead(void) {
     int lines = (vi_read(VI_V_TOTAL) & 0x3FF) + 1;
@@ -42,7 +42,7 @@ double renderer_lead(void) {
     if (to_vblank == 0) {
         to_vblank = lines;          // at the vblank: it's the next one
     }
-    return field_period * to_vblank / lines;
+    return vblank_period * to_vblank / lines;
 }
 
 // --------------------------------------------------------------------------
@@ -56,7 +56,7 @@ double renderer_lead(void) {
 // the full sync that ends the draw (rdpq_detach_cb, rdpq.c's RDP
 // interrupt). That runs under interrupt, so it only shows the framebuffer
 // and counts the draw as finished; the main loop drops the references
-// (renderer_take_back), never the interrupt.
+// (renderer_release_drawn), never the interrupt.
 
 #define RDP_LENT_MAX    4       // draws in flight: one per framebuffer is plenty
 
@@ -90,7 +90,7 @@ static void rdp_lend(const video_frame_t *frame, uint32_t draw_no) {
     rdp_lent_total++;
 }
 
-void renderer_take_back(void) {
+void renderer_release_drawn(void) {
     uint32_t finished = rdp_draws_finished;
     int kept = 0;
     for (int i = 0; i < rdp_num_lent; i++) {
@@ -109,6 +109,12 @@ void renderer_take_back(void) {
 // Drawing
 
 void renderer_open(const video_info_t *info) {
+    // Two framebuffers, exactly: the lead (above) counts on a shown frame
+    // appearing at the next vblank, and the blit's one U/V buffer
+    // (renderer_draw) on the next draw waiting for this one to be shown.
+    assertf(display_get_num_buffers() == 2,
+        "renderer: needs 2 framebuffers, the display has %lu (the lead and the U/V buffer count on 2)",
+        display_get_num_buffers());
     bool vi_16bpp = display_get_bitdepth() == 2;
 
     yuv_init();
@@ -127,14 +133,14 @@ void renderer_open(const video_info_t *info) {
         }
     );
 
-    field_period = 1.0 / vi_get_refresh_rate();
+    vblank_period = 1.0 / vi_get_refresh_rate();
 }
 
 void renderer_close(void) {
     rspq_wait();
-    renderer_take_back();   // the RDP is idle: every lent frame comes back
+    renderer_release_drawn();   // the RDP is idle: every lent frame is released
     assertf(rdp_num_lent == 0, "renderer: %d frames still lent to the RDP", rdp_num_lent);
-    debugf("rdp: %lu frames lent, %lu taken back; a draw took the RDP %.2f ms on average, %.2f at the most\n",
+    debugf("rdp: %lu frames lent, %lu released; a draw took the RDP %.2f ms on average, %.2f at the most\n",
         rdp_lent_total, rdp_back_total,
         rdp_draws_finished ? TICKS_TO_US(rdp_ticks_total / rdp_draws_finished) / 1000.0 : 0.0,
         TICKS_TO_US(rdp_ticks_max) / 1000.0);
@@ -152,10 +158,10 @@ void renderer_draw(surface_t *fb, const video_frame_t *frame) {
     // The blit first has the RSP interleave the frame's U and V planes into
     // libdragon's one U/V buffer (yuv.c, internal_buffer), which the RDP reads
     // while drawing. Reusing it every draw is safe only because there are two
-    // framebuffers: the next draw can't start until this one has been shown,
-    // and with rdpq_detach_cb that's after the RDP finished drawing it. Two
-    // frames in one draw (a flip) would need a U/V buffer each (DESIGN,
-    // the Vine story, open question 4).
+    // framebuffers (renderer_open asserts it): the next draw can't start
+    // until this one has been shown, and with rdpq_detach_cb that's after
+    // the RDP finished drawing it. Two frames in one draw (a flip) would
+    // need a U/V buffer each (DESIGN, the Vine story, open question 4).
     yuv_frame_t yuv = frame->yuv;
     yuv_blitter_run(&blitter, &yuv);
     rdp_lend(frame, ++rdp_draws_queued);

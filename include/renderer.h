@@ -26,15 +26,16 @@ surface_t *renderer_framebuffer(void);
 // Draw frame into fb and show it once the RDP has drawn it.
 void renderer_draw(surface_t *fb, const video_frame_t *frame);
 
-// Give back the frames whose draws the RDP has finished: they're free
-// for their decoders again. Cheap; the loop calls it all the time.
-void renderer_take_back(void);
+// Release the frames the RDP has finished drawing: they're free for their
+// decoders again. Cheap; the loop calls it all the time.
+void renderer_release_drawn(void);
 
 // Seconds from now until a frame drawn now appears: it's shown once the
 // RDP has drawn it (renderer_draw), and scanned out from the vblank after
 // that. So: the time to the next vblank, read from where the display is in
-// its field. (A frame drawn in the last couple of milliseconds before a
-// vblank misses it: see renderer.c.)
+// its field. Assumes two framebuffers (renderer_open asserts it). A frame
+// drawn in the last couple of milliseconds before a vblank misses it: see
+// renderer.c.
 double renderer_lead(void);
 
 #endif

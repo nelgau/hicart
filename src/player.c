@@ -25,7 +25,7 @@
 //
 // Then, turn after turn:
 //
-//   pump               keep the audio buffers full, take back the frames
+//   pump               keep the audio buffers full, release the frames
 //                      the RDP has finished.
 //   advance            is a newer frame due, by how much of the audio has
 //                      been heard and when a frame drawn now would appear?
@@ -73,7 +73,7 @@ static bool load(void) {
 // queue is full.
 static bool work(vine_t *v) {
     fb_phase_t old = frame_budget_enter(FB_AHEAD);
-    renderer_take_back();
+    renderer_release_drawn();
     bool decoded = vine_work(v);
     if (!decoded) {
         frame_budget_relabel(old);      // no work: not decoding time
@@ -84,7 +84,7 @@ static bool work(vine_t *v) {
 
 static void pump(void) {
     mix();
-    renderer_take_back();
+    renderer_release_drawn();
 }
 
 // Is a newer frame due (timed as FB_NEXT)? Asking costs a few register
