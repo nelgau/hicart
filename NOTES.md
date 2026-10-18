@@ -218,6 +218,74 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-18 (afternoon): the sync takes positions and latencies
+
+Branch `clock`. Nelson: positions should be reported raw, and the sync
+should take the latencies separately and do the compensation itself.
+
+- `speaker_mixed()`: where the mixer has written the audio up to, seconds
+  within the loop, raw. `speaker_heard`, `last_mixed`, `looped` and the
+  negative-time fix are gone; `speaker_mix` only mixes.
+- `vine_advance(v, mixed, audio_latency, video_latency)`, the three read
+  together at the call, before a framebuffer is obtained.
+- `vine_sync_audio_reached(s, mixed)`: the mixed position going back is
+  the wrap, by any amount (the same test as the video's). The old
+  half-a-loop threshold kept clear of noise in the heard time; the mixed
+  position has none (it only moves when the mixer writes, never back but
+  at the wrap).
+- `vine_sync_frame_due(s, index, audio_latency, video_latency)`: one
+  target, mixed − audio latency + video latency + dial, the audio heard
+  when a frame obtained now appears, measured from the start of the mixed
+  position's pass. It can be negative (just after the mixer wraps, the old
+  pass's end still coming out; before the first sample) or past the
+  loop's end; the rule's comparison already works on that line (a frame
+  of the other pass is a loop earlier or later), so nothing normalizes it.
+  The speaker's "add a loop if negative and it has looped" is that same
+  shift, done once, in the one place that knows the passes.
+
+Shown unchanged:
+- Fuzzer (old pipeline: speaker_heard's arithmetic, the looped flag and
+  the old sync; new: raw mixed, both latencies, the new sync; identical
+  random inputs: 24-30 fps, 50-60 Hz, 16-44.1 kHz audio ±60 ms against the
+  video, 2-10 AI buffers up to 300 ms, a display queue of 0-2 frames,
+  random moments, a decoder 1-4× real time with stalls): 82 million
+  decisions, 2 differences, both one frame whose time is within 10 ns of
+  the target (the old arithmetic rounds the latency in float samples).
+  Coverage: 0.5 M decisions before the first sample, 1.6 M with the mixer
+  wrapped and the heard audio not yet. Dropping the audio latency, or the
+  audio's wrap, from the new sync makes 88% and 45% of decisions differ.
+- In ares, on the same readings: a TEMP build ran the old pipeline beside
+  the new one at every call (the old sync, the heard time with the looped
+  flag): 1.57 M decisions on the hard clip NTSC and PAL and 2014-05-11,
+  0 differences.
+- Sync test: every old line identical on the host; new checks for the
+  wrapped mixer, the first sample, and the latencies (a mixer 0.3 s ahead
+  and three frames queued put the same frame on screen at every vblank as
+  0.1 s and one: cadences, both seams, the first pass).
+- ares against 1d808d9 (hard clip NTSC and PAL, 2013 PAL, 2014-05-11
+  NTSC, hash build): frame-log summaries and hold histograms identical,
+  frame hash identical (942 frames, 2fe70bd0), ares sync test identical
+  line for line (plus the new lines); A/V pass starts within 0.1 ms, steady
+  medians the same except PAL +10.7 → +10.5 ms (taken over a different set
+  of frames: which vblanks fall mid-mix moved, 29 → 25 unknown).
+
+**Finer than the histograms.** An A/V dump (HI_AV_DUMP: the vblank at
+which each frame appeared) shows what the hold histograms can't: on the
+NTSC hard clip, the frames held 1 (30 fps drifting against 59.826 Hz: one
+in ~80, where a frame's time crosses a vblank's) move by a frame or two
+between builds. 1d808d9 against da856ec, at 6 of the 12; this step
+against 1d808d9, at the same 6, the other way. The frame's time is within
+about 0.1 ms of the target there (the drift is 0.1 ms a frame), so reading
+the latencies a few µs or a scanline (63 µs) differently tips it. The
+shadow build above shows the arithmetic agrees on identical readings;
+what moves is when the readings are taken. Every other frame appears at
+the same vblank.
+
+**The 936 of 937** (the latency switch, 1d808d9): it's the last frame of
+the run. f93 of the tenth pass appeared at vblank 1876 at da856ec; at
+1d808d9 the run stops before it appears (the harness ends the run when
+the next pass's frame 0 comes due, which now happens a vblank sooner).
+
 ## 2026-10-18 (afternoon): the latency pair
 
 Branch `clock`; fork 9d668dd, 8e077cd; 0ff5567. The two questions the
