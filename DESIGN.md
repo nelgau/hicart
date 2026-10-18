@@ -294,9 +294,14 @@ names provisional (Nelson is reconsidering the shape: peek/pop, or
 take/release); the mechanism is the same either way.
 
 ```c
-void video_frame_ref(video_t *v, const video_frame_t *frame);    // keep its picture valid
-void video_frame_unref(video_t *v, const video_frame_t *frame);  // ...until this
+void video_frame_ref(const video_frame_t *frame);    // keep its picture valid
+void video_frame_unref(const video_frame_t *frame);  // ...until this
 ```
+
+A frame knows the video it came from (`video_frame_t::video`, stamped by
+`video_next_frame` next to `picture_id`), so ref and unref take only the
+frame (fork 470c33e, 2026-10-17 evening): nobody carries a decoder
+alongside a picture. A referenced frame must not outlive its video.
 
 - A decoded picture's buffer is reused only once nobody references it: the
   output queue references what it holds, the consumer the picture it took
@@ -590,6 +595,13 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    The renderer needs a buffer per picture drawn in a frame, or a sync
    between the two blits. Found while building step 1; not a problem with
    one picture per frame.
+   **Direction (Nelson, 2026-10-17 evening; not built):** the renderer
+   draws the Vines, rather than being a canvas others draw on, so it owns
+   the color buffers. And since the need is per picture drawn in the same
+   frame, not per deck, it needs at most two (the two visible Vines during
+   a flip; ~25 KB each for 224x224), with no deck-to-buffer association at
+   all. That means libdragon's YUV blit taking its U/V buffer from the
+   caller instead of its one static `internal_buffer` (a fork change).
 
 **Built so far, and next** (NOTES has each step):
 1. *Pictures with references* (step 1, 2026-10-17 evening): the decoder

@@ -67,10 +67,6 @@ Open:
   `video_next_frame`'s rule; it's only drawn after `vine_advance` said
   true. Current and next (step 4) make "the picture to draw" a picture
   the Vine holds.
-- **`vine_picture_t` carries its decoder** (step 2): only because
-  `video_frame_ref`/`unref` take the `video_t` as well as the frame. A
-  frame that knew its decoder would let the renderer hold a plain
-  `video_frame_t`.
 - **`speaker_time` returns -1 for "no sound playing"** (step 2): a
   sentinel, kept to match today's "no clock before frame 0, or once the
   sound has ended". The heard clock (step 4) replaces it.
@@ -78,6 +74,13 @@ Open:
   `work`, `take_picture`, `draw`, `restart_sound` are the story's steps
   with the instrumentation around them, so the loop itself reads like the
   story but the helpers mix doing and measuring.
+
+Resolved (2026-10-17 evening, frames know their decoder; see that entry):
+
+- `vine_picture_t` carried its decoder only because `video_frame_ref` /
+  `unref` took the `video_t` too. Now a frame knows the video it came from
+  and ref/unref take only the frame (fork 470c33e); `vine_picture_t` is
+  gone and `vine_head` returns a `const video_frame_t *` (11febc6).
 
 Resolved (2026-10-17 late morning, eager seeks; see that entry):
 
@@ -134,6 +137,42 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-17 (evening): frames know their decoder
+
+Nelson, reading step 2: `picture->video, &picture->frame` is a code smell;
+`vine_picture_t` existed only so the renderer could pass the decoder to
+`video_frame_ref`. Fixed at the root, in the fork (470c33e on branch
+`frame-owner`): `video_next_frame` stamps each frame with the video it came
+from (`video_frame_t::video`, next to `picture_id`), and
+`video_frame_ref(frame)` / `video_frame_unref(frame)` take only the frame.
+In hi-player (11febc6, on `vine`): `vine_picture_t` is gone, `vine_head`
+returns a `const video_frame_t *`, the renderer lends plain frames, and
+`renderer.h` no longer includes `vine.h`. The fork's videoplayer example
+still compiles (its sample video can't be downloaded here).
+
+**Proof** (ares, hard clip, against step 2):
+- *Picture-hash build:* identical to step 2: pictures 941/1d600477, frame
+  events e7c6e308, held 0:5:932:2:0, m1v 777/185bddf7, card set 1d46efb6,
+  940 lent / 940 taken back.
+- *Stream test:* identical (every stream trace, card trace 7e701feb), passes.
+- *Two-decoders ROM:* every pair as alone, the different-matrix pairs
+  included; tests (a) and (b) pass (the held picture's buffer reused 1
+  picture after its release).
+- *Normal build, NTSC:* not identical to step 2: held 0:5:933:1:0
+  (against 0:5:934:0:0), frame events 1e3b1663, m1v 782/3e0ae025 (780),
+  card set ac5d4136; 940 lent / 940 taken back; A/V steady median -115.8
+  ms (-115.6). The one frame held 3 is **L0 f1, the clip's start** (DESIGN
+  item 4, pre-roll): found by changing only the constant in frame_log.c's
+  "print frames held 4+" to 3, which keeps the code the same size, and that
+  build reproduced the run exactly (same frame-event hash, same 782
+  transfers). The same code with frame_log.c made longer (a held-3 print
+  added) plays exactly step 2's numbers (29136540, held 0:5:934:0:0, m1v
+  780/9c13e482). So it's code layout moving the start's race, as seen
+  before (2026-10-17 morning, "the frame held 3"); the video stream's two
+  extra transfers are the loader a little further ahead at close (one
+  transfer per unit, always the next unit in the run, so the first 780
+  are step 2's).
+
 ## 2026-10-17 (evening): step 2, the player as one Vine
 
 Branch `vine`, on main dc5db4a (fork 3dbaa98, unchanged). Built as Nelson
@@ -185,7 +224,8 @@ loop), same fps limiter, same wait, step 1's lending to the RDP.
   slots".
 - *`vine_head` returns a `vine_picture_t`* (the frame and its decoder),
   not a `video_frame_t`: the renderer has to reference the picture
-  (`video_frame_ref`), which takes the decoder.
+  (`video_frame_ref`), which takes the decoder. (Since gone: frames know
+  their decoder, see "frames know their decoder" above.)
 - *`vine_info`* is new: the renderer and the A/V log need the clip's size,
   colorspace and frame rate.
 - *`renderer_framebuffer()`* for the story's `framebuffer_free()`: every
