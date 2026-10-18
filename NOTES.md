@@ -218,6 +218,44 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-18 (afternoon): the latency pair
+
+Branch `clock`; fork 9d668dd, 8e077cd; 0ff5567. The two questions the
+clock asks libdragon, in seconds, as a pair:
+
+- `audio_get_output_latency()`: until a sample written now is heard. It
+  replaces `audio_get_unplayed_samples` (same count, divided by the output
+  frequency). The speaker and the A/V log use it. Shown unchanged against
+  38a5e9b: frame holds, frame hash and sync test identical; A/V within the
+  noise floor (PAL pass starts all 0.2 ms earlier, as the vine_sync commit
+  also moved them: the start lands at a slightly different moment). The
+  float arithmetic differs from the integer one by under 0.002 samples.
+- `display_get_output_latency()`: until a frame obtained next and shown at
+  once appears: the next vblank that can show a frame, plus one for every
+  frame queued ahead of it (still being drawn, or shown and waiting).
+  Which vblanks can show a frame is one function in display.c now
+  (`vblank_shows_frame`: full interlace's second field can't; the fps
+  limit drops some), used by the vblank handler and by the latency.
+  Nothing calls it yet.
+
+**It doesn't agree with `renderer_lead`, so the loop still uses
+`renderer_lead`.** Compared at every call in a run: whenever the frame
+drawn last is still queued (the RDP still drawing it, or drawn and
+waiting for its vblank), the display says one vblank more, and it's
+right: with two framebuffers the next frame can't be drawn until that
+one is up. That's 6% (NTSC hard clip) to 16% (PAL) of calls; of the
+calls where a frame came due, 49 to 187 per run. Otherwise the two agree
+to the scanline step (63 µs, read a few µs apart). Never 2 vblanks.
+
+What the switch would do: a frame could come due a vblank earlier, but
+it then waits for the framebuffer and goes up at the same vblank, and
+the target of the decision (heard time at that vblank) is the same
+either way. Measured with the switch made (not committed): frame log,
+frame hash and sync test identical; A/V medians within noise; the hash
+build's seam frame flips f92/f93 as it always does. So it's the true
+answer and costs nothing measurable, but it changes when the decision is
+taken. Nelson's call.
+
 ## 2026-10-18 (midday): the clock follow-up
 
 Nelson's review of `clock` (Sunday morning, from the Waymo and the gate)
