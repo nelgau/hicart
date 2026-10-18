@@ -496,7 +496,10 @@ the same deck; the decks never come or go. Every slot is the same size
 ready at K pictures and keeps decoding ahead up to 4 in spare time. (A
 shared picture pool would free ~300 KB if memory gets tight; held in
 reserve.) "Ready" is pre-roll in the tape sense: rolled up to speed
-before it's needed.
+before it's needed. (In code the slot is called a **deck**, `vine_deck_t`:
+a stream's cache is already made of slots, and "a slot's slots" reads
+badly. Built in step 2; for now a deck owns the two streams' caches, and
+the decoder still allocates its own pictures: open question 2.)
 
 **A Vine** produces pictures and sound, and consumes time (Nelson). It
 stores one fact, **playing**; everything else is asked.
@@ -587,6 +590,29 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    The renderer needs a buffer per picture drawn in a frame, or a sync
    between the two blits. Found while building step 1; not a problem with
    one picture per frame.
+
+**Built so far, and next** (NOTES has each step):
+1. *Pictures with references* (step 1, 2026-10-17 evening): the decoder
+   counts references; the renderer lends each drawn picture to the RDP
+   until the RDP has drawn it. That is the renderer's half of "two
+   holders", done.
+2. *The player as one Vine* (step 2, 2026-10-17 evening), no behavior
+   change: `src/vine.c` (decoder, sound, streams, clock), `src/renderer.c`
+   (blitter, framebuffers, fps limiter, pictures lent to the RDP),
+   `src/speaker.c` (the mixer channel; `speaker_time` still the *mixed*
+   position), the deck, and `src/player.c` as the loop (pump, must, may,
+   draw, and today's "frame 0 restarts the sound"). Step 2's Vine is
+   today's: `vine_advance(v, time)` takes the next picture and libdragon's
+   `video_sync` lets go of late ones; the Vine holds one picture at a time.
+3. *Pre-roll*: `vine_ready`, the start only when ready, K measured; frame
+   0 held exactly 2.
+4. *The new clock*: the heard clock (speaker), the sound looping by
+   itself, `vine_advance(v, heard, appears_at)` with the one rule and the
+   seam's two bits, the offset dial; current and next (the Vine's half of
+   "two holders", and where the consumer API's names settle). Today's
+   "frame 0 restarts the sound" goes away.
+5. *Flipping*: three decks, `vine_stop`, the carousel; needs open
+   questions 2 and 4.
 
 ## Decided (2026-10-16)
 

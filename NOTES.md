@@ -58,6 +58,26 @@ Open:
   breaking my brain right now"). Two names a letter apart, and `sdhi`
   doesn't say it's the glue between FatFs and the card. To talk through
   another time.
+- **`vine_advance` returns false for two reasons** (step 2): nothing is
+  decoded yet, or the picture it took was already late and was let go.
+  The loop does the same either way (pump, call again), so a bool works,
+  but it hides which. Step 4's rule replaces it.
+- **`vine_head` after a let-go picture** (step 2): the head is the last
+  picture taken, valid until the next `vine_advance`, as
+  `video_next_frame`'s rule; it's only drawn after `vine_advance` said
+  true. Current and next (step 4) make "the picture to draw" a picture
+  the Vine holds.
+- **`vine_picture_t` carries its decoder** (step 2): only because
+  `video_frame_ref`/`unref` take the `video_t` as well as the frame. A
+  frame that knew its decoder would let the renderer hold a plain
+  `video_frame_t`.
+- **`speaker_time` returns -1 for "no sound playing"** (step 2): a
+  sentinel, kept to match today's "no clock before frame 0, or once the
+  sound has ended". The heard clock (step 4) replaces it.
+- **The loop's helpers carry the frame budget** (step 2): `mix`, `load`,
+  `work`, `take_picture`, `draw`, `restart_sound` are the story's steps
+  with the instrumentation around them, so the loop itself reads like the
+  story but the helpers mix doing and measuring.
 
 Resolved (2026-10-17 late morning, eager seeks; see that entry):
 
@@ -113,6 +133,108 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-17 (evening): step 2, the player as one Vine
+
+Branch `vine`, on main dc5db4a (fork 3dbaa98, unchanged). Built as Nelson
+approved the story (17:46): today's behavior in the shape DESIGN's Vine
+story describes. No behavior change: same clock (the mixed position),
+same libdragon `video_sync`, same "frame 0 restarts the sound" (now in the
+loop), same fps limiter, same wait, step 1's lending to the RDP.
+
+**The pieces.**
+- `src/vine.c` (`include/vine.h`): the decoder, the sound, their two
+  streams (opened into a deck's memory), the clock. `vine_open`,
+  `vine_close`, `vine_info`, `vine_work`, `vine_advance(v, time)`,
+  `vine_head`, `vine_sound`, `vine_start`. It never draws and never
+  touches the mixer; it logs a picture it lets go (`frame_log_skip`).
+- `src/renderer.c`: the blitter, the framebuffers, the fps limiter, and
+  the pictures lent to the RDP (moved from player.c as they were).
+  `renderer_open/close`, `renderer_framebuffer`, `renderer_draw`,
+  `renderer_take_back`.
+- `src/speaker.c`: the mixer channel. `speaker_mix`, `speaker_play`,
+  `speaker_stop`, `speaker_time` (seconds of the playing sound, mixed, as
+  today; negative when no sound plays, which is today's "no clock").
+- The deck (`vine_deck_t`): the memory a Vine plays from, allocated once
+  by its owner. For now the two streams' caches.
+- `src/player.c`: the loop, `hi_video_play`:
+
+        while (true) {
+            pump();
+            take_picture(v);                                // must
+            int index = vine_head(v)->frame.index;
+            if (index == 0 && !start_pass(&passes, last_index)) {
+                break;                                      // ten passes played
+            }
+            last_index = index;
+            mix();
+            surface_t *fb = wait_for_framebuffer(v);        // may
+            draw(fb, vine_head(v));
+            if (index == 0) {
+                restart_sound(v);
+            }
+            frame_budget_frame();
+        }
+
+  The helpers are the story's steps with the frame budget around them
+  (the budget and the frame log are the loop's).
+
+**Where the code differs from the story, and why.**
+- *Slot is a deck* (`vine_deck_t`): a stream's cache is made of slots
+  already (`num_slots`), and the deck's fields would have been "a slot's
+  slots".
+- *`vine_head` returns a `vine_picture_t`* (the frame and its decoder),
+  not a `video_frame_t`: the renderer has to reference the picture
+  (`video_frame_ref`), which takes the decoder.
+- *`vine_info`* is new: the renderer and the A/V log need the clip's size,
+  colorspace and frame rate.
+- *`renderer_framebuffer()`* for the story's `framebuffer_free()`: every
+  renderer function starts with `renderer_`.
+- *The pass check* stays where today's was: frame 0 of the eleventh pass is
+  taken (and hashed: 941 pictures) but not shown, so the loop is
+  `while (true)` with the break, not `while (passes < 10)`.
+- One instrumentation detail moved: the frame log's loop marker uses the
+  last picture *shown* before frame 0; today it was the last *taken*. They
+  differ only if the last picture of a pass is let go; no run lets any go
+  (skips 0).
+
+**Proof** (ares, fake SD, 2016-05-01, against step 1's runs):
+
+| | step 1 (dc5db4a) | step 2 |
+|---|---|---|
+| NTSC frame events | 29136540 | 29136540 |
+| NTSC held | 0:5:934:0:0 | 0:5:934:0:0 |
+| NTSC streams | 544a37ca, 780 / 9c13e482 | same |
+| NTSC card set | 80c05c4a | 80c05c4a |
+| lent / taken back | 940 / 940 | 940 / 940 |
+| pictures (hash build) | 941 / 1d600477 | 941 / 1d600477 |
+| held (hash build) | 0:5:932:2:0 | 0:5:932:2:0 |
+| m1v, card set (hash build) | 777 / 185bddf7, 1d46efb6 | same |
+| PAL frame events | e59cb29e | e59cb29e |
+| PAL held | 0:315:624:0:0 | same |
+| PAL streams, card set | 544a37ca, 777 / 185bddf7, 1d46efb6 | same |
+| memory (open / playing / closed holes) | 1,463 / 1,492 / 705 KB | same |
+| stream test | passes | identical, passes |
+| two-decoders ROM | passes | passes |
+
+What differs, and why:
+- *Card trace* (the order audio and video reads land): timing, as before;
+  each stream's reads are identical.
+- *Budget phases* move by up to 0.05 ms/frame (NTSC: other 0.14 -> 0.19,
+  audio 0.88 -> 0.83, idle 13.68 -> 13.61; total 33.37 -> 33.36). The
+  sync step now runs inside `take_picture` (FB_NEXT), and code moved.
+- *Idle polls* 891,531 at 3 us each -> 1,665,676 at 1 us each: the same
+  idle time, spun in cheaper polls. Code layout again (the poll's cost
+  swings with where the code lands, NOTES "eager seeks").
+- *A/V offsets*: same ranges (NTSC steady median -115.6 ms against -117.2,
+  min/max -137.9/-94.7 against -136.8/-93.5; PAL -96.9 against -106.1,
+  -144.3/-74.6 against -143.4/-74.3); the offset wanders with the
+  display's pace (NOTES "the clock, measured and read").
+- *Frame-event hash of the hash build* (e7c6e308): layout timing, as in
+  every hash build; its held counts are identical.
+
+**Next** (DESIGN, "Built so far, and next"): pre-roll (step 3), then the
+new clock (step 4), then flipping (step 5).
 
 ## 2026-10-17 (evening): step 1, pictures with references
 
