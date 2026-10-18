@@ -112,6 +112,14 @@ Open:
 - **`vine_ready`'s sound condition never binds on our clips** (step 3): the
   2 pictures always take longer than the sound's second unit. Kept so
   being ready doesn't depend on that, but it's a guard nothing exercises.
+- **`vine_sync_t`'s member names** (Nelson, 2026-10-18: to return to,
+  not now). They should say what each one is as plainly as the four
+  operations do.
+- **The audio's loop length in seconds** (Nelson, 2026-10-18: maybe
+  libdragon, not now). The Vine works it out itself,
+  `v->audio->wave.loop_len / (double)v->audio->wave.frequency`; a wave's
+  loop length in seconds may be generic enough for libdragon (DESIGN,
+  rule 6).
 
 Resolved (2026-10-18, the clock follow-up; see that entry):
 
