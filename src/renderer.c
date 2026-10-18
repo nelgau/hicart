@@ -6,6 +6,7 @@
 
 #include "renderer.h"
 #include "av_log.h"
+#include "picture_hash.h"
 
 // See renderer.h.
 
@@ -62,6 +63,7 @@ void renderer_take_back(void) {
         }
     }
     rdp_num_lent = kept;
+    picture_hash_frames_drawn(drawn);
 }
 
 // --------------------------------------------------------------------------
@@ -117,6 +119,7 @@ void renderer_draw(surface_t *fb, const video_frame_t *picture) {
     yuv_frame_t yuv = picture->yuv;
     yuv_blitter_run(&blitter, &yuv);
     rdp_lend(picture, ++rdp_frames_sent);
+    picture_hash_frame_queued(rdp_frames_sent);
     rdpq_detach_cb(rdp_frame_drawn, fb);
     av_log_drawn(picture->index, fb);
 }

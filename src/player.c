@@ -9,6 +9,7 @@
 #include "frame_log.h"
 #include "av_log.h"
 #include "mem_probe.h"
+#include "picture_hash.h"
 
 // ---------------------------------------------------------------------------
 // The player: the loop that plays one Vine (src/vine.c), drawing its
@@ -192,6 +193,7 @@ void hi_video_play(const char *clip)
     }
 
     renderer_close();       // every picture back from the RDP first
+    picture_hash_finish();  // (an instrument: HI_PICTURE_HASH builds only)
     speaker_stop();
     vine_close(v);
     vine_deck_free(&deck);

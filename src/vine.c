@@ -4,6 +4,7 @@
 
 #include "vine.h"
 #include "frame_log.h"
+#include "picture_hash.h"
 #include "hi_stream.h"
 #include "stream_reader.h"
 
@@ -157,6 +158,7 @@ bool vine_advance(vine_t *v, double time) {
         return false;               // nothing decoded yet: the loader brings data
     }
     assertf(st == VIDEO_FRAME, "looping video ended");
+    picture_hash_taken(&frame);
     v->head = frame;
     if (too_late(v, &frame, time)) {
         frame_log_skip(frame.index);

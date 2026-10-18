@@ -138,6 +138,23 @@ $(CLIP_STAMP): FORCE
 
 $(BUILD_DIR)/main.o $(FAKE_BUILD_DIR)/main.o $(STREAM_TEST_BUILD_DIR)/main.o $(TWO_DEC_BUILD_DIR)/main.o: $(CLIP_STAMP)
 
+# The picture hash (include/picture_hash.h), an instrument: HI_PICTURE_HASH=1
+# hashes every picture the player takes and prints "pictures: N hash=H" at
+# the end. The files it hooks into depend on a stamp holding the setting, so
+# turning it on or off rebuilds them.
+HI_PICTURE_HASH ?=
+ifneq ($(HI_PICTURE_HASH),)
+N64_C_AND_CXX_FLAGS += -DHI_PICTURE_HASH
+endif
+PICTURE_HASH_STAMP = $(BUILD_DIR)/picture_hash.stamp
+
+$(PICTURE_HASH_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_PICTURE_HASH)' | cmp -s - $@ || echo '$(HI_PICTURE_HASH)' > $@
+
+$(foreach d,$(BUILD_DIR) $(FAKE_BUILD_DIR) $(STREAM_TEST_BUILD_DIR) $(TWO_DEC_BUILD_DIR),\
+    $(addprefix $(d)/,picture_hash.o vine.o renderer.o player.o)): $(PICTURE_HASH_STAMP)
+
 -include $(wildcard $(BUILD_DIR)/*.d)
 -include $(wildcard $(FAKE_BUILD_DIR)/*.d)
 -include $(wildcard $(STREAM_TEST_BUILD_DIR)/*.d)
