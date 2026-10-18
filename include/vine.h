@@ -16,14 +16,14 @@
 // src/hi_stream.c), and the loop (src/player.c) connects them.
 //
 // Its clock is its own audio, as heard. The audio loops by itself; the loop
-// hands the Vine, at every turn, how much of it has been heard and how long
-// until a frame drawn now would appear, and the Vine's sync (vine_sync.h)
-// applies the rule: the frame on screen is the newest one whose time has
-// come. It holds two frames: the current one (on screen, or about to be) and
-// the next one (decoded and taken, waiting for its time). Each is taken from
-// the decoder with a reference (video_take_frame) and released when the
-// Vine is done with it; the renderer holds its own reference while the RDP
-// draws.
+// hands the Vine, at every turn, how far the mixer has written it, how long
+// until a sample mixed now is heard, and how long until a frame obtained now
+// appears, and the Vine's sync (vine_sync.h) applies the rule: the frame on
+// screen is the newest one whose time has come. It holds two frames: the
+// current one (on screen, or about to be) and the next one (decoded and
+// taken, waiting for its time). Each is taken from the decoder with a
+// reference (video_take_frame) and released when the Vine is done with it;
+// the renderer holds its own reference while the RDP draws.
 
 // A deck: the memory one Vine plays from, allocated once by its owner and
 // kept across clips (a flip loads another clip into the same deck). For now
@@ -77,16 +77,18 @@ wav64_t *vine_audio(vine_t *v);
 // Its audio just started, from its beginning: its clock starts there.
 void vine_start(vine_t *v);
 
-// Is a newer frame due? heard is how much of its audio has been heard
-// (speaker_heard: seconds within the loop, negative before the first sample
-// comes out), lead how long until a frame drawn now appears
-// (display_get_output_latency). The Vine applies the rule: the newest frame whose time
-// has come at heard + lead (+ the offset dial) becomes the current one; the
-// ones passed over on the way are let go without being shown. Never waits:
-// it only takes frames already decoded. Returns true if the current
-// frame changed (draw it), false if it stays (nothing newer is due yet, or
-// the decoder hasn't got that far: then decoding is what's needed).
-bool vine_advance(vine_t *v, double heard, double lead);
+// Is a newer frame due? mixed is where the mixer has written its audio up
+// to (speaker_mixed: seconds within the loop), audio_latency how long until
+// a sample mixed now is heard (audio_get_output_latency), video_latency how
+// long until a frame obtained now appears (display_get_output_latency); the
+// three read together, before a framebuffer is obtained. The Vine applies
+// the rule: the newest frame whose time has come by the moment it appears
+// becomes the current one; the ones passed over on the way are let go
+// without being shown. Never waits: it only takes frames already decoded.
+// Returns true if the current frame changed (draw it), false if it stays
+// (nothing newer is due yet, or the decoder hasn't got that far: then
+// decoding is what's needed).
+bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency);
 
 // The current frame: on screen, or to draw once vine_advance has said so.
 // Valid until the next vine_advance; whoever needs it longer (the renderer,

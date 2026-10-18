@@ -146,8 +146,8 @@ void vine_start(vine_t *v) {
     vine_sync_init(&v->sync, fps, loop);
 }
 
-bool vine_advance(vine_t *v, double heard, double lead) {
-    vine_sync_audio_reached(&v->sync, heard);
+bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency) {
+    vine_sync_audio_reached(&v->sync, mixed);
     bool advanced = false;
     while (true) {
         // The next frame: taken from the decoder if it has one ready. This
@@ -161,7 +161,7 @@ bool vine_advance(vine_t *v, double heard, double lead) {
             frame_hash_taken(&v->next);
             v->has_next = true;
         }
-        if (!vine_sync_frame_due(&v->sync, v->next.index, lead)) {
+        if (!vine_sync_frame_due(&v->sync, v->next.index, audio_latency, video_latency)) {
             break;                  // its time hasn't come
         }
 

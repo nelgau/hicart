@@ -27,9 +27,9 @@
 //
 //   pump               keep the audio buffers full, release the frames
 //                      the RDP has finished.
-//   advance            is a newer frame due, by how much of the audio has
-//                      been heard and when a frame drawn now would appear?
-//                      (vine_advance; never waits.)
+//   advance            is a newer frame due, by how far the audio is mixed,
+//                      how long until that's heard and how long until a
+//                      frame drawn now appears? (vine_advance; never waits.)
 //   draw               if so: a framebuffer, the frame into it, shown once
 //                      the RDP has drawn it.
 //   spare              if not: one step of spare-time work, decoding ahead
@@ -90,16 +90,19 @@ static void pump(void) {
 // Is a newer frame due (timed as FB_NEXT)? Asking costs a few register
 // reads; when the answer is no, that's not time spent getting frames.
 //
-// The lead is libdragon's display_get_output_latency: when a frame
-// obtained next appears (the next vblank that can show one, plus one for
-// each frame queued ahead of it). It's read here, before the framebuffer
-// is obtained (framebuffer, below), as libdragon requires. It has no
-// allowance for drawing: the RDP takes about 1.4 ms of a field, so only a
-// frame drawn in the last ms or two before a vblank appears a field later
-// than it says.
+// The Vine is handed three things read together: where the mixer has
+// written the audio (speaker_mixed), how long until a sample mixed now is
+// heard (audio_get_output_latency), and how long until a frame obtained
+// next appears (display_get_output_latency: the next vblank that can show
+// one, plus one for each frame queued ahead of it). The mixed position only
+// moves in speaker_mix, on this thread, so it and the audio latency read
+// now describe the same moment. They're read here, before the framebuffer
+// is obtained (framebuffer, below), as libdragon requires of the display's. There's no allowance for drawing: the RDP
+// takes about 1.4 ms of a field, so only a frame drawn in the last ms or two
+// before a vblank appears a field later than it says.
 static bool advance(vine_t *v) {
     fb_phase_t old = frame_budget_enter(FB_NEXT);
-    bool due = vine_advance(v, speaker_heard(), display_get_output_latency());
+    bool due = vine_advance(v, speaker_mixed(), audio_get_output_latency(), display_get_output_latency());
     if (!due) {
         frame_budget_relabel(old);
     }

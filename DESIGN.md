@@ -508,12 +508,16 @@ count); none of ours has no audio.
 **Built (step 4, 2026-10-17 night; NOTES "step 4: the heard clock").**
 - *The audio* is started once (at the Vine's start) and loops by itself
   (`wav64_set_loop`; the loop is the audio's length from its header).
-- *Heard:* `speaker_heard()`, seconds within the loop of the sample
-  coming out of the DAC: the mixer's position minus what's still in the
-  AI's buffers (the queued buffers, and the current one's length
-  register), read with interrupts off. Negative before the first sample;
-  across the wrap, the previous pass's tail comes out as the loop's last
-  samples.
+- *Heard*, from two readings the loop takes together and hands the Vine
+  separately: `speaker_mixed()`, where the mixer has written the audio up
+  to (seconds within the loop, raw: it goes back when the mixer wraps),
+  and libdragon's `audio_get_output_latency()`, how long until a sample
+  written now comes out of the DAC (the AI's queued buffers and the rest
+  of the current one, read with interrupts off). What's heard is the first
+  minus the second; the sync does that subtraction, nobody else. It can
+  come out negative: before the first sample (only silence is coming out),
+  or just after the mixer wraps (the previous pass's end is still coming
+  out).
 - *When a frame drawn now appears:* libdragon's
   `display_get_output_latency()`, the time to the next vblank that can
   show a frame, plus one vblank for each frame queued ahead of it (still
@@ -524,12 +528,14 @@ count); none of ours has no audio.
   field early: measured, NOTES). The fps limiter is gone.
 - *The rule*, kept by the Vine's sync (`src/vine_sync.c`, plain C with
   its own tests: `make sync-test-host`, `make sync-test`): the newest
-  frame whose time has come at heard + lead + dial (dial 0). The Vine
-  tells it where the audio and the video have reached
-  (`vine_sync_audio_reached`, `vine_sync_video_reached`) and asks whether
-  the next frame is due (`vine_sync_frame_due`). A frame's time is index /
-  fps; the video's pass bit flips when its index goes down, the audio's
-  when heard goes down by more than half a loop; a pass apart, the one
+  frame whose time has come by the moment it appears: the target is
+  mixed − audio latency + video latency + dial (dial 0), the audio heard
+  when a frame obtained now appears. The Vine tells it where the audio and
+  the video have reached (`vine_sync_audio_reached` with the mixed
+  position, `vine_sync_video_reached`) and asks whether the next frame is
+  due (`vine_sync_frame_due`, with the two latencies). A frame's time is
+  index / fps; each pass bit flips when its position goes down (the mixed
+  position's and the video's index, the same test); a pass apart, the one
   earlier in the loop has wrapped.
 - *Measured* (ares, hard clip): the frame appears 0 to +17 ms after its
   audio on NTSC (median +8, a vblank's worth of quantization: a frame
@@ -623,7 +629,7 @@ is now current; when the decoder is behind it says no, the current frame
 is held, and spare time decodes first):
 
     pump();                                        // mixer, frames back from the RDP
-    if (vine_advance(v, speaker_heard(), display_get_output_latency()))
+    if (vine_advance(v, speaker_mixed(), audio_get_output_latency(), display_get_output_latency()))
         draw(framebuffer(), vine_current_frame(v));
     else
         spare(v);                                  // decode ahead, load: both, every turn

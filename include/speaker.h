@@ -5,12 +5,15 @@
 #include <wav64.h>
 
 // The speaker: the one mixer channel the playing Vine's audio goes out on,
-// and how much of that audio has been heard (DESIGN, "The Vine: the story"
-// and "the clock"). The loop owns it; a Vine never knows a channel number.
+// and how far the mixer has written that audio (DESIGN, "The Vine: the
+// story" and "the clock"). The loop owns it; a Vine never knows a channel
+// number.
 //
 // The audio plays once and loops by itself (it's started at frame 0's
-// moment, never restarted): the Vine's clock is what the speaker has played,
-// and the frames follow it.
+// moment, never restarted): the Vine's clock is that audio as heard, and
+// the frames follow it. The speaker reports the mixed position as it is;
+// how long until a sample mixed now is heard is libdragon's
+// audio_get_output_latency, and the Vine's sync puts the two together.
 
 // The mixer channel, for the A/V log (av_log_init), which watches it.
 #define SPEAKER_MIXER_CH        0
@@ -26,12 +29,10 @@ void speaker_play(wav64_t *audio);
 // Stop the audio.
 void speaker_stop(void);
 
-// How much of the playing audio has been heard: its time in seconds within
-// its loop, of the sample coming out of the audio interface now (what the
-// mixer has mixed, minus what the audio output's latency covers:
-// audio_get_output_latency). Negative before the audio's first sample
-// comes out (the buffers mixed before it are still playing). Only while
+// Where the mixer has written the playing audio up to: seconds within its
+// loop (the channel's position over the audio's sample rate). It only moves
+// in speaker_mix, and goes back when the mixer wraps the loop. Only while
 // audio is playing.
-double speaker_heard(void);
+double speaker_mixed(void);
 
 #endif

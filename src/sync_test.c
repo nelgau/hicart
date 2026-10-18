@@ -9,14 +9,15 @@
 // The sync's tests (make sync-test-host, make sync-test): made-up timings,
 // no decoder, no audio, no display. Each test is a small simulation of the
 // player: a display that refreshes at hz, audio that starts at a given
-// moment and loops every `loop` seconds, and frames 0..frames-1 that loop
+// moment and loops every `loop` seconds, a mixer that keeps the audio
+// written some way ahead of what's heard, and frames 0..frames-1 that loop
 // too, each available (decoded) from some moment on. At every vblank the
 // frame on screen is decided exactly as the Vine decides it (src/vine.c,
-// vine_advance): the audio reached where it is now; while the next frame is
-// due when drawn now (it appears at the next vblank: the lead), the video
-// reaches it; the newest one wins, the ones passed over are let go. Then it
-// checks what came out: how long each frame stayed on screen, which were
-// let go, when the first one appeared.
+// vine_advance): the audio reached where the mixer has written it; while
+// the next frame is due when obtained now (it appears `queue` vblanks
+// later), the video reaches it; the newest one wins, the ones passed over
+// are let go. Then it checks what came out: how long each frame stayed on
+// screen, which were let go, when the first one appeared.
 //
 // It prints a SYNC line per test and SYNC TEST PASSED (or FAILED).
 
@@ -29,6 +30,8 @@ typedef struct {
     double loop;        // the audio's loop, seconds
     double start;       // when the audio's first sample comes out, seconds after vblank 0
     int vblanks;        // how long to run
+    double ahead;       // how far the mixer writes ahead of what's heard, seconds (0: 0.1)
+    int queue;          // vblanks until a frame obtained now appears (0: 1, the next one)
     // A late decoder: frames [late_from, late_to) of the first pass are
     // only available from late_at (seconds after vblank 0); 0: none late.
     int late_from, late_to;
@@ -60,11 +63,20 @@ static bool available(const sim_t *s, int pass_no, int index, double now) {
     return true;
 }
 
-// What's been heard at time `now` (seconds after vblank 0): seconds within
-// the audio's loop, negative before its first sample comes out.
-static double heard_at(const sim_t *s, double now) {
-    double t = now - s->start;              // seconds since its first sample came out
-    return t < 0 ? t : fmod(t, s->loop);
+// The mixer at time `now` (seconds after vblank 0): where it has written the
+// audio up to (seconds within its loop) and how long until a sample written
+// now is heard. It keeps `ahead` seconds written beyond what's heard; before
+// it has started on the audio, it has written none of it, and what's still
+// to come out before the first sample is silence.
+static void mixer_at(const sim_t *s, double now, double *mixed, double *latency) {
+    double ahead = s->ahead > 0 ? s->ahead : 0.1;
+    double heard = now - s->start;          // seconds since the first sample came out
+    double written = heard + ahead;
+    if (written < 0) {
+        written = 0;
+    }
+    *mixed = fmod(written, s->loop);
+    *latency = written - heard;
 }
 
 static void simulate(const sim_t *s, result_t *r) {
@@ -75,13 +87,16 @@ static void simulate(const sim_t *s, result_t *r) {
     int current = 0, next = 0;              // frame indexes
     int current_pass_no = 0, next_pass_no = 0;
 
+    int queue = s->queue > 0 ? s->queue : 1;
     for (int vb = 0; vb < s->vblanks; vb++) {
         double now = vb / s->hz;
-        // A frame drawn now appears at the next vblank: the renderer's lead.
-        double lead = 1 / s->hz;
-        vine_sync_audio_reached(&sync, heard_at(s, now));
+        double mixed, audio_latency;
+        mixer_at(s, now, &mixed, &audio_latency);
+        double video_latency = queue / s->hz;   // a frame obtained now appears `queue` vblanks on
+        vine_sync_audio_reached(&sync, mixed);
         int became = 0;
-        while (available(s, next_pass_no, next, now) && vine_sync_frame_due(&sync, next, lead)) {
+        while (available(s, next_pass_no, next, now) &&
+               vine_sync_frame_due(&sync, next, audio_latency, video_latency)) {
             if (became > 0 && r->skipped < 64) {
                 // It came due and went in the same moment: never on screen.
                 r->skipped_index[r->skipped] = current;
@@ -96,12 +111,12 @@ static void simulate(const sim_t *s, result_t *r) {
             next = (current + 1) % s->frames;
             next_pass_no = current_pass_no + (next == 0);
             if (r->num_shown < MAX_SHOWN) {
-                r->shown[r->num_shown++] = (shown_t){ current, sync.video_pass, current_pass_no, vb + 1, 0 };
+                r->shown[r->num_shown++] = (shown_t){ current, sync.video_pass, current_pass_no, vb + queue, 0 };
             }
             became++;
         }
         if (has_current && r->num_shown > 0) {
-            // What's on screen during the field starting at vblank vb + 1.
+            // What's on screen during the field starting at vblank vb + queue.
             r->shown[r->num_shown - 1].held++;
         }
     }
@@ -205,12 +220,58 @@ static void seam(const char *name, int frames, double mismatch) {
     check(mismatch < 0 || res.skipped == 0, name, "audio longer, yet a frame was let go");
 }
 
+// The latencies only move when a frame is decided, never what's on screen:
+// the frame that appears at a vblank is the one due at the audio heard
+// then, however far ahead the mixer writes and however many frames the
+// display holds queued. The simulation `s` runs as given, then with the
+// mixer 0.3 s ahead and three frames queued; the frame on screen at each
+// vblank must be the same. (Not at the very start, which the queued run
+// can't decide for, nor in the last few vblanks, which it decides beyond.)
+static result_t res_latent;
+
+// The frame on screen at vblank vb: its index and pass number, or false
+// if none.
+static bool on_screen(const result_t *r, int vb, int *index, int *pass_no) {
+    for (int i = 0; i < r->num_shown; i++) {
+        const shown_t *p = &r->shown[i];
+        if (vb >= p->first_vblank && vb < p->first_vblank + p->held) {
+            *index = p->index;
+            *pass_no = p->pass_no;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void same_with_latencies(sim_t s) {
+    simulate(&s, &res);
+    sim_t latent = s;
+    latent.ahead = 0.3;
+    latent.queue = 3;
+    simulate(&latent, &res_latent);
+    int compared = 0, differ = 0;
+    for (int vb = 4; vb < s.vblanks - 4; vb++) {
+        int ia, pa, ib, pb;
+        bool a = on_screen(&res, vb, &ia, &pa);
+        bool b = on_screen(&res_latent, vb, &ib, &pb);
+        if (!a && !b) {
+            continue;           // nothing on screen yet in either
+        }
+        if (a != b || ia != ib || pa != pb) {
+            differ++;
+        }
+        compared++;
+    }
+    printf("SYNC %s, mixer 0.3 s ahead and 3 frames queued: %d vblanks compared, %d differ\n",
+        s.name, compared, differ);
+    check(compared > 0 && differ == 0, s.name, "the latencies changed what's on screen");
+}
+
 int hi_sync_test(void) {
     failures = 0;
 
-    // Places, in a clip of 94 frames at 30 fps with a 3.1 s loop. The
-    // video's pass bit flips when its index goes down, only then; the
-    // audio's when it goes back by more than half a loop, only then.
+    // Places, in a clip of 94 frames at 30 fps with a 3.1 s loop. Each pass
+    // bit flips when its position goes down, only then.
     vine_sync_t s;
     vine_sync_init(&s, 30, 3.1);
     vine_sync_video_reached(&s, 92); bool p92 = s.video_pass;
@@ -220,22 +281,45 @@ int hi_sync_test(void) {
     check(!p92 && !p93 && p0 && p1, "places", "the video's pass bit");
     vine_sync_init(&s, 30, 3.1);
     vine_sync_audio_reached(&s, 1.0);   bool a1 = s.audio_pass;
-    vine_sync_audio_reached(&s, 0.999); bool a2 = s.audio_pass;     // a step back, not a wrap
-    vine_sync_audio_reached(&s, 3.09);  bool a3 = s.audio_pass;
-    vine_sync_audio_reached(&s, 0.02);  bool a4 = s.audio_pass;     // the wrap
-    check(!a1 && !a2 && !a3 && a4, "places", "the audio's pass bit");
-    // The wrap, both ways.
+    vine_sync_audio_reached(&s, 3.09);  bool a2 = s.audio_pass;
+    vine_sync_audio_reached(&s, 0.02);  bool a3 = s.audio_pass;     // the wrap
+    vine_sync_audio_reached(&s, 0.5);   bool a4 = s.audio_pass;
+    check(!a1 && !a2 && a3 && a4, "places", "the audio's pass bit");
+    // The wrap, both ways (no latencies: what's mixed is heard, and a frame
+    // appears video_latency from now).
     vine_sync_init(&s, 30, 3.1);
     vine_sync_video_reached(&s, 93);
     vine_sync_audio_reached(&s, 3.09);
-    check(!vine_sync_frame_due(&s, 0, 0), "places", "frame 0 of the next pass, audio not wrapped yet");
-    check(vine_sync_frame_due(&s, 0, 0.015), "places",
+    check(!vine_sync_frame_due(&s, 0, 0, 0), "places", "frame 0 of the next pass, audio not wrapped yet");
+    check(vine_sync_frame_due(&s, 0, 0, 0.015), "places",
         "frame 0 of the next pass, the audio past its loop's end at the moment it appears");
     vine_sync_init(&s, 30, 3.1);
     vine_sync_video_reached(&s, 92);
     vine_sync_audio_reached(&s, 3.09);
     vine_sync_audio_reached(&s, 0.02);
-    check(vine_sync_frame_due(&s, 93, 0), "places", "the old pass's last frame, audio wrapped");
+    check(vine_sync_frame_due(&s, 93, 0, 0), "places", "the old pass's last frame, audio wrapped");
+    // The mixer has wrapped, but the old pass's end is still coming out:
+    // mixed 0.05 s into the new pass with 0.2 s not heard yet, a frame
+    // appearing 1/60 s from now appears at 2.967 s of the old pass. Frame 88
+    // (2.933 s) is due then, frame 91 (3.033 s) isn't.
+    vine_sync_init(&s, 30, 3.1);
+    vine_sync_video_reached(&s, 87);
+    vine_sync_audio_reached(&s, 3.09);
+    vine_sync_audio_reached(&s, 0.05);
+    check(vine_sync_frame_due(&s, 88, 0.2, 1 / 60.0), "places",
+        "the mixer wrapped: an old-pass frame whose time has come at the moment it appears");
+    vine_sync_video_reached(&s, 90);
+    check(!vine_sync_frame_due(&s, 91, 0.2, 1 / 60.0), "places",
+        "the mixer wrapped: an old-pass frame whose time hasn't come yet");
+    // Before the first sample: mixed only 0.05 s in, 0.15 s of silence still
+    // to come out first. Frame 0 isn't due; once the mixer is 0.2 s in with
+    // 0.1 s not heard yet, frames 0..3 are (up to 0.1167 s), frame 4 isn't.
+    vine_sync_init(&s, 30, 3.1);
+    vine_sync_audio_reached(&s, 0.05);
+    check(!vine_sync_frame_due(&s, 0, 0.2, 1 / 60.0), "places", "frame 0 before the first sample");
+    vine_sync_audio_reached(&s, 0.2);
+    check(vine_sync_frame_due(&s, 0, 0.1, 1 / 60.0) && vine_sync_frame_due(&s, 3, 0.1, 1 / 60.0) &&
+          !vine_sync_frame_due(&s, 4, 0.1, 1 / 60.0), "places", "the first frames once the audio is heard");
     printf("SYNC places: pass bits and the wrap both ways checked\n");
 
     // Cadences, exact refresh rates (a 0.5 ms phase keeps clear of ties).
@@ -305,6 +389,19 @@ int hi_sync_test(void) {
         check(lag >= 0 && lag < 1 / 60.0, name, "frame 0 with its first sample (within a vblank)");
         check(res.shown[0].held == 2, name, "frame 0 held 2");
     }
+
+    // Latencies: a long audio buffer and a deep display queue change when
+    // frames are decided, not which frame is on screen when.
+    same_with_latencies((sim_t){ .name = "30 fps on 60 Hz", .fps = 30, .hz = 60, .frames = 1000,
+                                 .loop = 1000 / 30.0, .start = 0.0005, .vblanks = 240 });
+    same_with_latencies((sim_t){ .name = "30 fps on 50 Hz", .fps = 30, .hz = 50, .frames = 1000,
+                                 .loop = 1000 / 30.0, .start = 0.0005, .vblanks = 200 });
+    same_with_latencies((sim_t){ .name = "seam, audio 21.9 ms shorter", .fps = 30, .hz = 60, .frames = 94,
+                                 .loop = 94 / 30.0 - 0.0219, .start = 0.0005, .vblanks = 1128 });
+    same_with_latencies((sim_t){ .name = "seam, audio 22.2 ms longer", .fps = 30, .hz = 60, .frames = 170,
+                                 .loop = 170 / 30.0 + 0.0222, .start = 0.0005, .vblanks = 2040 });
+    same_with_latencies((sim_t){ .name = "first pass, audio 150 ms away", .fps = 30, .hz = 60,
+                                 .frames = 1000, .loop = 1000 / 30.0, .start = 0.1503, .vblanks = 120 });
 
     printf("SYNC TEST %s\n", failures ? "FAILED" : "PASSED");
     return failures;
