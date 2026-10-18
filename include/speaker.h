@@ -28,8 +28,8 @@ void speaker_stop(void);
 
 // How much of the playing audio has been heard: its time in seconds within
 // its loop, of the sample coming out of the audio interface now (what the
-// mixer has mixed, minus what the audio interface hasn't played yet:
-// audio_get_unplayed_samples). Negative before the audio's first sample
+// mixer has mixed, minus what the audio output's latency covers:
+// audio_get_output_latency). Negative before the audio's first sample
 // comes out (the buffers mixed before it are still playing). Only while
 // audio is playing.
 double speaker_heard(void);

@@ -50,7 +50,7 @@ double speaker_heard(void) {
     // The mixer only moves the position inside speaker_mix, on this thread,
     // so it matches what the audio interface hasn't played yet, read now.
     float wave_hz = playing->wave.frequency;
-    double unheard = audio_get_unplayed_samples() * wave_hz / audio_get_frequency();
+    double unheard = audio_get_output_latency() * wave_hz;
     double heard = mixer_ch_get_pos(SPEAKER_MIXER_CH) - unheard;
     if (heard < 0 && looped) {
         heard += playing->wave.loop_len;    // the previous pass's last samples, still coming out

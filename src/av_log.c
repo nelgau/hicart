@@ -13,9 +13,9 @@
 typedef struct {
     uint32_t vblank;    // the vblank the frame appears at
     int32_t mixed;      // samples mixed on the channel (wave rate); INT32_MIN: unknown
+    float audio_latency;    // seconds until a sample mixed now is heard (audio_get_output_latency)
     uint16_t idx;       // the frame's index in the clip
-    uint16_t unplayed;  // samples (AI rate) mixed but not played yet (audio_get_unplayed_samples)
-    uint8_t latency;    // vblanks from the show being queued to the frame appearing
+    uint8_t show_to_appear; // vblanks from the show being queued to the frame appearing
 } av_event_t;
 
 typedef struct {
@@ -58,14 +58,13 @@ static void vblank_handler(void *arg) {
     }
     onscreen_serial = fb->serial;
 
-    int unplayed = audio_get_unplayed_samples();
-    uint32_t lat = vblanks - fb->drawn_vblank;
+    uint32_t show_to_appear = vblanks - fb->drawn_vblank;
     events[num_events++] = (av_event_t){
         .vblank = vblanks,
         .mixed = mixing ? INT32_MIN : mixed_snapshot,
+        .audio_latency = audio_get_output_latency(),
         .idx = fb->idx,
-        .unplayed = unplayed > 0xFFFF ? 0xFFFF : unplayed,
-        .latency = lat > 255 ? 255 : lat,
+        .show_to_appear = show_to_appear > 255 ? 255 : show_to_appear,
     };
 }
 
@@ -136,15 +135,15 @@ void av_log_print_summary(void) {
     int checked = 0, jumps = 0;
 
 #ifdef HI_AV_DUMP
-    printf("av: dump vblank idx mixed unplayed latency\n");
+    printf("av: dump vblank idx mixed audio_latency_ms show_to_appear\n");
 #endif
     for (int i = 0; i < num_events; i++) {
         av_event_t *e = &events[i];
 #ifdef HI_AV_DUMP
-        printf("av: ev %lu %u %ld %u %u\n", e->vblank, e->idx, (long)e->mixed,
-            e->unplayed, e->latency);
+        printf("av: ev %lu %u %ld %.3f %u\n", e->vblank, e->idx, (long)e->mixed,
+            e->audio_latency * 1000.0, e->show_to_appear);
 #endif
-        lat_hist[e->latency > 3 ? 3 : e->latency]++;
+        lat_hist[e->show_to_appear > 3 ? 3 : e->show_to_appear]++;
         bool first_of_pass = (int)e->idx < prev_idx || i == 0;
         if (first_of_pass && i > 0) pass++;
         prev_idx = e->idx;
@@ -156,10 +155,10 @@ void av_log_print_summary(void) {
             }
             continue;
         }
-        // Heard = mixed - not yet played (the speaker's arithmetic), within
-        // the audio's loop; the offset and the steps between frames are
-        // taken the short way round it.
-        double heard_ms = (e->mixed - (double)e->unplayed * wave_hz / ai_hz) * 1000.0 / wave_hz;
+        // Heard = mixed - the audio output's latency (the speaker's
+        // arithmetic), within the audio's loop; the offset and the steps
+        // between frames are taken the short way round it.
+        double heard_ms = (e->mixed - (double)e->audio_latency * wave_hz) * 1000.0 / wave_hz;
         float off = round_loop(heard_ms - e->idx * 1000.0 / fps, loop_ms);
         if (have_prev) {
             double err = round_loop(heard_ms - prev_heard, loop_ms) - (e->vblank - prev_vblank) * vblank_ms;
@@ -170,8 +169,8 @@ void av_log_print_summary(void) {
         prev_vblank = e->vblank;
         have_prev = true;
         if (first_of_pass) {
-            printf("av: pass %d starts: f%u offset %+.1f ms (heard %+.1f ms, %u samples unplayed)\n",
-                pass, e->idx, off, heard_ms, e->unplayed);
+            printf("av: pass %d starts: f%u offset %+.1f ms (heard %+.1f ms, audio latency %.1f ms)\n",
+                pass, e->idx, off, heard_ms, e->audio_latency * 1000.0);
         } else if (e->idx >= 3) {
             steady[n_steady++] = off;
         }
