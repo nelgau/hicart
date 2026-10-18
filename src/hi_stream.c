@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <libdragon.h>
 #include <fatfs/ff.h>
 
@@ -28,6 +29,7 @@ typedef struct {
 
 struct hi_stream_s {
     bool open;
+    char name[48];              // the file, for logs
     uint32_t size;              // file size in bytes
     uint32_t file_units;        // units in the file
     extent_t ext[MAX_EXTENTS];
@@ -252,6 +254,21 @@ static bool make_room(hi_stream_t *s, uint32_t n) {
     s->run.first_slot = (s->run.first_slot + drop) % s->num_slots;
     s->run.length = len - drop;
     return true;
+}
+
+// Bytes cached from the read position on, to the run's end: whole units
+// after the reader's, and the rest of the reader's own. The file's last unit
+// is usually shorter than a unit.
+static uint32_t cached_ahead(hi_stream_t *s) {
+    uint32_t bytes = 0;
+    uint32_t u = reader_unit(s);
+    for (uint32_t d = reader_distance(s); d < s->run.length; d++) {
+        uint32_t start = u * HI_STREAM_UNIT;
+        bytes += s->size - start < HI_STREAM_UNIT ? s->size - start : HI_STREAM_UNIT;
+        u = (u + 1) % s->file_units;
+    }
+    uint32_t in = s->pos % HI_STREAM_UNIT;
+    return bytes > in ? bytes - in : 0;
 }
 
 // Milliseconds of playback cached ahead of the read position. For a reader
@@ -552,6 +569,10 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     s->byte_rate = parms->byte_rate > 0 ? parms->byte_rate : DEFAULT_BYTE_RATE;
     s->stats.trace = 2166136261u;
 
+    if (strncmp(name, "sdhi:/", 6) == 0) {
+        name += 6;
+    }
+    snprintf(s->name, sizeof(s->name), "%s", name);
     map_file(s, name);
     return s;
 }
@@ -565,6 +586,14 @@ void hi_stream_close(hi_stream_t *s) {
 
 uint32_t hi_stream_size(hi_stream_t *s) {
     return s->size;
+}
+
+const char *hi_stream_name(hi_stream_t *s) {
+    return s->name;
+}
+
+uint32_t hi_stream_cached_ahead(hi_stream_t *s) {
+    return cached_ahead(s);
 }
 
 hi_stream_stats_t hi_stream_stats(hi_stream_t *s) {

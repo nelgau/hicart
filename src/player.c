@@ -139,8 +139,21 @@ static bool start_pass(int *passes, int last_index) {
     return true;
 }
 
+// Pre-roll: before its clock starts, make the Vine ready (vine_ready): its
+// first pictures decoded and waiting, the beginning of its sound cached.
+// Nothing is on screen and no sound plays yet. Then frame 0 goes up with
+// frames 1.. already behind it, instead of them being decoded in a race
+// with the clock just started (DESIGN item 4).
+static void pre_roll(vine_t *v) {
+    while (!vine_ready(v)) {
+        pump();
+        work(v);
+    }
+}
+
 void hi_video_play(const char *clip)
 {
+    uint32_t t_open = TICKS_READ();
     vine_deck_t deck;
     vine_deck_alloc(&deck);
     vine_t vine, *v = &vine;
@@ -150,7 +163,11 @@ void hi_video_play(const char *clip)
     av_log_init(SPEAKER_MIXER_CH, info.framerate, vine_sound(v)->wave.frequency);
     mem_probe("clip open");
 
+    pre_roll(v);
+    uint32_t t_ready = TICKS_READ();
+
     int passes = 0, last_index = 0;
+    bool first = true;
     frame_budget_start();
     while (true) {
         pump();
@@ -165,6 +182,11 @@ void hi_video_play(const char *clip)
         draw(fb, vine_head(v));
         if (index == 0) {
             restart_sound(v);
+        }
+        if (first) {
+            debugf("pre-roll: ready %.1f ms after open, frame 0 drawn %.1f ms after open\n",
+                TICKS_TO_US(t_ready - t_open) / 1000.0, TICKS_TO_US(TICKS_READ() - t_open) / 1000.0);
+            first = false;
         }
         frame_budget_frame();
     }

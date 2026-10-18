@@ -52,6 +52,7 @@
 typedef struct {
     const char *clip;
     video_t *video;
+    hi_stream_t *stream;    // its video stream
     uint8_t *slots;         // its video stream's cache memory (hi_stream.h)
     uint32_t *hashes;       // one per picture: recorded alone, or checked against
     bool record;
@@ -71,17 +72,20 @@ static void dec_open(dec_t *d, const char *clip, uint32_t *hashes, bool record) 
     snprintf(path, sizeof(path), "sdhi:/%s.m1v", clip);
     d->slots = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(TD_VIDEO_SLOTS));
     assertf(d->slots, "two decoders: out of memory for the slots");
-    video_reader_t r = hi_stream_video_reader(path,
+    d->stream = hi_stream_open(path,
         &(hi_stream_parms_t){ .slots = d->slots, .num_slots = TD_VIDEO_SLOTS,
                               .byte_rate = TD_VIDEO_BYTE_RATE });
+    video_reader_t r = hi_stream_video_reader(d->stream);
     d->video = video_open_reader(&mpeg1_codec, &r,
         &(video_parms_t){ .buffered_pics = TD_BUFFERED_PICS });
     video_set_loop(d->video, true);
 }
 
 static void dec_close(dec_t *d) {
-    video_close(d->video);      // closes its stream
+    video_close(d->video);
     d->video = NULL;
+    hi_stream_close(d->stream);
+    d->stream = NULL;
     free(d->slots);
     d->slots = NULL;
 }

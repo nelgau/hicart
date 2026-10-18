@@ -53,13 +53,20 @@ typedef struct {
     uint32_t byte_rate;     // playback rate in bytes/s, for runway (default 64 KB/s)
 } hi_stream_parms_t;
 
-// Open a file on the SD card (a name on the sdhi:/ volume, without the
-// prefix), cached in parms->slots. Asserts if it can't be opened, no stream
-// is free, or the slots are missing or misaligned.
+// Open a file on the SD card (a name on the sdhi:/ volume; a leading
+// "sdhi:/" is accepted), cached in parms->slots. Asserts if it can't be
+// opened, no stream is free, or the slots are missing or misaligned.
 hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms);
 void hi_stream_close(hi_stream_t *s);
 
 uint32_t hi_stream_size(hi_stream_t *s);
+
+// The file's name, without the "sdhi:/" prefix (for logs).
+const char *hi_stream_name(hi_stream_t *s);
+
+// How many bytes are cached from the read position on: what a reader there
+// can read without waiting (going round the file, like prefetching does).
+uint32_t hi_stream_cached_ahead(hi_stream_t *s);
 
 // Copy up to len bytes at offset from the cache. Returns the number of bytes
 // copied: everything cached contiguously from offset, 0 if the unit at

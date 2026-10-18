@@ -6,6 +6,8 @@
 #include <video_sync.h>
 #include <wav64.h>
 
+#include "hi_stream.h"
+
 // A Vine produces pictures and sound, and consumes time (DESIGN, "The Vine:
 // the story"). It's one clip: its video decoder, its sound, the two streams
 // they read from the card, and its clock (the sync controller). It never
@@ -32,8 +34,10 @@ void vine_deck_free(vine_deck_t *deck);
 
 // Use the functions below, not the fields.
 typedef struct {
-    video_t *video;         // the decoder, reading the clip's .m1v stream
-    wav64_t *sound;         // the clip's .wav64, reading its own stream
+    hi_stream_t *video_stream;  // the clip's .m1v on the card
+    hi_stream_t *sound_stream;  // the clip's .wav64 on the card
+    video_t *video;         // the decoder, reading the video stream
+    wav64_t *sound;         // the clip's sound, reading the sound stream
     video_sync_t *sync;     // the clock: which pictures to skip
     video_frame_t head;     // the picture to draw
 } vine_t;
@@ -50,6 +54,11 @@ video_info_t vine_info(vine_t *v);
 // One step of decoding ahead. Returns false if there was nothing to do (the
 // queue of decoded pictures is full).
 bool vine_work(vine_t *v);
+
+// Is it ready to start? Enough pictures decoded and waiting, and enough of
+// the sound cached, that starting its clock now doesn't make frame 0's
+// successors race the clock, or the sound wait on the card (pre-roll).
+bool vine_ready(vine_t *v);
 
 // Move to the next picture to show. time is the clip's time by its sound in
 // seconds (speaker_time), or negative if no sound is playing; by it the sync
