@@ -74,6 +74,25 @@ Open:
   `work`, `take_picture`, `draw`, `restart_sound` are the story's steps
   with the instrumentation around them, so the loop itself reads like the
   story but the helpers mix doing and measuring.
+- **The frame log's "held" counts draws, not what's on screen** (step 3).
+  It's the vblanks between two pictures' `frame_log_show`, called when the
+  picture is drawn. In steady state that's the same, but at a start both
+  framebuffers are free, so frame 1 can be drawn one vblank after frame 0
+  while the screen still holds frame 0 for two: the log says "held 1"
+  (seen directly, "step 3: pre-roll"). The A/V log's appearance events are
+  the true measure; the two should be one.
+- **Decoding ahead can't make room in the bitstream buffer** (step 3). In
+  reader mode only taking a frame discards consumed bytes, so decoding
+  ahead with no frame taken (pre-roll; later, neighbors) stalls once the
+  first pictures fill the 32 KB buffer, silently. K = 2 fits every clip we
+  have (worst 25.9 KB); K = 3 hangs on the hard clip (33.3 KB). A fix is on
+  fork branch `poll-room` (42797e2), not merged: see "step 3: pre-roll".
+- **The pre-roll print in the loop** (step 3): `hi_video_play` keeps two
+  tick counts and a `first` flag only to print one line; more doing and
+  measuring mixed in the loop.
+- **`vine_ready`'s sound condition never binds on our clips** (step 3): the
+  2 pictures always take longer than the sound's second unit. Kept so
+  being ready doesn't depend on that, but it's a guard nothing exercises.
 
 Resolved (2026-10-17 evening, frames know their decoder; see that entry):
 
@@ -136,6 +155,128 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-17 (evening): step 3: pre-roll
+
+Branch `pre-roll` (hi-player e200156; fork `pre-roll` 87f6de8, off
+`hi-player` 470c33e). Built as in the story Nelson approved (18:29): the
+Vine is started only when it's ready. Before the loop, the player makes
+it ready (`while (!vine_ready(v)) { pump(); work(v); }`), with nothing
+on screen and no sound; then today's loop runs unchanged (today's clock,
+"frame 0 restarts the sound", libdragon's `video_sync`).
+
+    bool vine_ready(vine_t *v) {
+        return video_frames_waiting(v->video) >= VINE_READY_PICTURES &&
+            hi_stream_cached_ahead(v->sound_stream) >= VINE_READY_SOUND_BYTES;
+    }
+
+**What it needed.**
+- *Fork:* `video_frames_waiting(v)`, the frames `video_poll` has decoded
+  that `video_next_frame` hasn't returned; the one it last returned isn't
+  counted. MPEG-1 counts its output queue; other codecs assert (they can't
+  count, and answering 0 would make a player wait forever).
+- *Streams:* `hi_stream_cached_ahead(s)`, the bytes cached from the read
+  position on (exact at the file's short last unit, going round the file).
+  To reach the sound's stream without a hack, the Vine now opens and closes
+  its own two streams, and a reader wraps a stream its owner opened
+  (`hi_stream_video_reader(s)`, `hi_stream_wav64_reader(s)`); the reader's
+  close still prints the stream's stats, in the same format and order. A
+  stream keeps its name (for that line) and accepts the `sdhi:/` prefix,
+  which the reader used to strip. two_decoders.c opens its streams the
+  same way.
+- *The sound's threshold:* one unit (4 KB, 250 ms) cached past its reader.
+  Derived from where the extra blocking read came from: without pre-roll,
+  a TEMP log of the sound's reads showed it reading 576 bytes at a time,
+  ~265 apart (16 KB/s), starting at byte 480 when the sound starts; it
+  blocked at byte 3593, ~200 ms after the start, on its second unit,
+  because the loader (least runway first) kept serving the video while the
+  decoder filled its queue. Pre-roll removes most of that catch-up (up to
+  2 pictures are left, ~40 ms), and a unit is the smallest amount the cache
+  deals in that covers it. On the hard clip it never binds: with it at 0,
+  the same runs are ready at the same moment, with the same one blocking
+  read.
+
+**Choosing K** (ares, hard clip, NTSC; "F0" are the first pass's first six
+pictures, frame-log holds, which count draws; "held 3" is anywhere in the
+run). Builds: *normal* (the frame-event hash and the F0 print patched in),
+*hash* (every picture hashed too), *padded* (normal plus 512 bytes after
+player.c's start, to move the code), *plain* (nothing patched).
+
+| K | ready after open | F0 holds (normal / hash / padded) | held 3 (n/h/p) |
+|---|---|---|---|
+| 0 (no pre-roll) | 20 ms; frame 0 drawn at 104 | 3 3 2 3 2 3 / 3 2 2 2 3 2 / - | 4 / 2 / - |
+| 1 | 102 ms (78 hash) | 3 2 3 2 2 3 / 2 3 1 3 2 2 / as normal | 3 / 2 / 3 |
+| 2 | 147 ms (109 hash, 106 plain) | all 2 / all 2 / all 2 | 0 / 0 / 0 (plain 0) |
+| 3 | hangs | | |
+| 4 | hangs | | |
+
+- **K = 2**: frame 0 on screen for exactly 2 vblanks and nothing held 3,
+  in every build, plain included. In the plain build the frame log says
+  frame 0 "held 1": frame 1 was drawn a vblank after frame 0, because both
+  framebuffers were free. The screen still held frame 0 for 2. The A/V
+  log's show-to-appear counts say so (one more 1-vblank latency than the
+  drift's five, no 3s; frames appear in order, one per usable vblank), and
+  a build that dumps every appearance showed it directly in a run where
+  the log said "held 1": frame 0 appeared at vblank 12 (one after it was
+  drawn), frame 1 at 14.
+- **K = 1** isn't enough: frame 1 is still decoded in a race with the
+  clock (held 3 at the start in every build).
+- **K = 3 and 4 hang.** 3 pictures waiting means I, P, B, B decoded, and
+  decoding the second B needs the next picture's start code in the
+  decoder's 32 KB bitstream buffer: byte 33,293 on the hard clip. In
+  reader mode only taking a frame makes room in that buffer
+  (`mpeg1_next_frame_status`); decoding ahead doesn't, so pre-roll stalls
+  for good. Every clip fits K = 2 (worst 2015-11-23, 25,928 bytes) and all
+  but the hard clip fit K = 3. A fix (fork branch `poll-room`, 42797e2):
+  `video_poll` makes room too, only when stuck with room in the picture
+  queue. With it, K = 3 and 4 work (ready 195 and 231 ms; frame 0 on
+  screen for 2, the log saying "held 1"; held 3: 0 in normal and padded),
+  and the normal build plays exactly as without it (K = 0: the same
+  frame events, fdcc8096). But the hash build then holds frames 3 vblanks
+  in steady state (18-21 per run, at any K, against 0-2 without it): its
+  `rspq_wait` per picture waits on the deeper decode-ahead the fix allows.
+  Not merged; for Nelson to decide (below).
+
+**The start latency:** frame 0 drawn 104 ms after open without pre-roll
+(the take loop decodes frame 0 itself); with K = 2, 107-148 ms depending on
+the build (ready at 106-147; frame 0 is drawn 1.5-6.5 ms after). That's
+what a flip would cost if a neighbor weren't made ready in advance.
+
+**Blocking reads:** the sound's extra one is gone. Before: wav64
+blocking=2 in step 2's own runs in these builds (base, normal and hash)
+and in K = 0; after (K = 2): 1 in every build, the open's (the header). The
+video's 1 is its open too.
+
+**The rest, against step 2** (K = 2):
+- *Pictures:* 941/1d600477 (hash build).
+- *Streams:* wav64 139 transfers, 544a37ca, identical everywhere. m1v: hash
+  build 780/9c13e482, normal 774-782 (a transfer is always the next unit,
+  one at a time, so only the count at close moves: the loader a little
+  further ahead, or not).
+- *Card set:* hash build 80c05c4a (step 1/2's), plain ac5d4136 (step 2's
+  normal run after frames-know-their-decoder), PAL 1d46efb6 (step 2's).
+- *A/V steady median:* -90 ms (hash), -120 (plain), -87 (PAL): in the
+  ranges each build shows on step 2 itself (in the same harness: -115.5
+  normal, -86.6 hash). It moves with the phase each pass's restart lands
+  at, not with pre-roll.
+- *PAL:* held 0:0 1:316 2:623 3:0 4+:0; frame 0's 1 is PAL's 2,2,1 cadence
+  (30 fps on 50 Hz), no 3s.
+- 940 pictures lent to the RDP, 940 taken back. Stream test passes (card
+  trace 7e701feb). Two-decoders: every pair as alone, the different-matrix
+  ones included; tests (a) and (b) pass.
+- Frame events differ, as they must: the start is different.
+
+**For Nelson to decide: the fork's `poll-room` fix.** Without it, being
+ready depends on the clip: K pictures in decode order must fit the 32 KB
+bitstream buffer, and a clip with a bigger first GOP would make pre-roll
+wait forever (no assert says so). Neighbors decoding ahead with nothing
+taken (flipping) hit the same wall. With it, that's gone, and the normal
+build is unchanged, but the picture-hash build, our picture-identity
+instrument, stops being a clean timing reference (its `rspq_wait` per
+picture). Options: merge it and hash pictures where the CPU doesn't wait
+on the RSP; leave it out and assert in `mpeg1_poll` when stuck on a full
+buffer (so it fails loudly); or raise the bitstream buffer (32 KB per
+decoder, three decks).
 
 ## 2026-10-17 (evening): frames know their decoder
 

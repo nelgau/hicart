@@ -587,7 +587,12 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    video's.
 2. *`vine_open` onto a new clip without reallocating the decoder* (fork:
    can a decoder be pointed at a new reader and keep its buffers?).
-3. *K*, the depth that counts as ready: measured, likely 2 or 3.
+3. *K*, the depth that counts as ready: **2** (measured, step 3). Decoding
+   ahead with no frame taken can't make room in the decoder's bitstream
+   buffer, so the first K+2 pictures in decode order must fit its 32 KB;
+   for neighbors that decode ahead without taking (flipping) this is the
+   same wall: decide on the fork's `poll-room` fix first (NOTES, "step 3:
+   pre-roll").
 4. *Two pictures in one frame* (a flip draws two Vines): libdragon's YUV
    blitter interleaves a picture's U and V planes into one internal buffer
    (yuv.c, `yuv_tex_blit_setup`) that the RDP reads later, so the second
@@ -616,8 +621,12 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    draw, and today's "frame 0 restarts the sound"). Step 2's Vine is
    today's: `vine_advance(v, time)` takes the next picture and libdragon's
    `video_sync` lets go of late ones; the Vine holds one picture at a time.
-3. *Pre-roll*: `vine_ready`, the start only when ready, K measured; frame
-   0 held exactly 2.
+3. *Pre-roll* (step 3, 2026-10-17 evening): `vine_ready` (K = 2 pictures
+   waiting, measured over 1-4; one unit of the sound cached past its
+   reader), and the loop starts the Vine only once it's ready. Frame 0 on
+   screen for exactly 2 vblanks. The Vine now opens and closes its own
+   streams (readers wrap them), so it can ask its sound stream what's
+   cached.
 4. *The new clock*: the heard clock (speaker), the sound looping by
    itself, `vine_advance(v, heard, appears_at)` with the one rule and the
    seam's two bits, the offset dial; current and next (the Vine's half of
@@ -736,6 +745,14 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    few pictures into the queue, and have the audio's first units loaded,
    before showing frame 0 and starting the audio), which is also where
    neighbor pre-decode would plug in.
+   **Solved by step 3** (2026-10-17 evening, NOTES "step 3: pre-roll"):
+   `vine_ready` (2 pictures waiting, one unit of the sound cached past its
+   reader) and the loop starts the Vine only when it's ready. Frame 0 is
+   on screen for exactly 2 vblanks, nothing is held 3, in every build;
+   the sound's extra blocking read is gone. Open from it: decoding ahead
+   with no frame taken can't make room in the decoder's 32 KB bitstream
+   buffer (K = 3 doesn't fit the hard clip; fork branch `poll-room` has a
+   fix, not merged, for Nelson to decide).
 
 5. **One scheduler** (Nelson, 2026-10-16). Today the loop decides who runs
    next in seven places (NOTES evening, "the video streams too"). With
