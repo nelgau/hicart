@@ -58,35 +58,83 @@ Open:
   breaking my brain right now"). Two names a letter apart, and `sdhi`
   doesn't say it's the glue between FatFs and the card. To talk through
   another time.
-- **`vine_advance` returns false for two reasons** (step 2): nothing is
-  decoded yet, or the picture it took was already late and was let go.
-  The loop does the same either way (pump, call again), so a bool works,
-  but it hides which. Step 4's rule replaces it.
-- **`vine_head` after a let-go picture** (step 2): the head is the last
-  picture taken, valid until the next `vine_advance`, as
-  `video_next_frame`'s rule; it's only drawn after `vine_advance` said
-  true. Current and next (step 4) make "the picture to draw" a picture
-  the Vine holds.
-- **`speaker_time` returns -1 for "no sound playing"** (step 2): a
-  sentinel, kept to match today's "no clock before frame 0, or once the
-  sound has ended". The heard clock (step 4) replaces it.
 - **The loop's helpers carry the frame budget** (step 2): `mix`, `load`,
-  `work`, `take_picture`, `draw`, `restart_sound` are the story's steps
-  with the instrumentation around them, so the loop itself reads like the
-  story but the helpers mix doing and measuring.
+  `work`, `advance`, `spare`, `draw`, `start` are the story's steps with
+  the instrumentation around them, so the loop itself reads like the
+  story but the helpers mix doing and measuring. (`advance` relabels its
+  time when the answer is no; `spare` enters FB_IDLE when there was
+  nothing to do.)
 - **The frame log's "held" counts draws, not what's on screen** (step 3).
   It's the vblanks between two pictures' `frame_log_show`, called when the
-  picture is drawn. In steady state that's the same, but at a start both
-  framebuffers are free, so frame 1 can be drawn one vblank after frame 0
-  while the screen still holds frame 0 for two: the log says "held 1"
-  (seen directly, "step 3: pre-roll"). The A/V log's appearance events are
-  the true measure; the two should be one.
+  picture is drawn. At a start both framebuffers are free, so frame 1
+  could be drawn one vblank after frame 0 while the screen still held
+  frame 0 for two: the log said "held 1". Since step 4 the A/V log prints
+  how long pictures stayed on screen too (from its appearance events),
+  and the two agree exactly (the loop draws right after a vblank now). Two
+  instruments for one thing: they should be one.
+- **The rule's test simulates the Vine's advance** (step 4):
+  `src/rule_test.c` has its own copy of `vine_advance`'s loop (take the
+  next while it's due), around the real `rule_due`, because
+  `vine_advance` takes real frames from a decoder. So the test proves the
+  rule, and the copy, not `vine.c`'s loop. A Vine over a fake decoder, or
+  the loop as a pure function over places, would test the code that runs.
+- **Who keeps the pass bits** (step 4): the sound's in the Vine
+  (`sound_pass`, `last_heard`, flipped in `hear`), the pictures' in their
+  places (`rule_place_after`), and the test harness counts passes from the
+  current picture's bit (`vine_current_place`). Three places know about
+  passes; the harness's use is the odd one out.
+- **`renderer_lead` hides a sharp edge** (step 4): the lead is a step
+  function of where the beam is, and pictures come due exactly at its
+  steps. With an allowance for drawing (4 ms), pictures came due 4 ms
+  before a vblank, most made it anyway (the RDP needs ~1.4 ms), and 92%
+  appeared a field early (measured, step 4). It's right with no
+  allowance, but nothing in the code says why beyond its comment.
 - **The pre-roll print in the loop** (step 3): `hi_video_play` keeps two
   tick counts and a `first` flag only to print one line; more doing and
   measuring mixed in the loop.
+- **The player as a whole** (Nelson, 2026-10-17 night: "a bit hard to
+  read right now... fragmented... hard to check for correctness"). To
+  check the loop you read ten small helpers across four files, and three
+  things are tangled into it that aren't the player: the frame budget's
+  bookkeeping (above), the test harness (ten passes, `start_pass`,
+  `last_index`, the frame log's loop markers: a real player never stops),
+  and one-off prints (above). Also: pictures come back from the RDP
+  (`renderer_take_back`) from three places (`pump`, `work`, close).
+  Agreed to hold off until step 4 has reshaped the loop (it removes the
+  sound restart and changes `vine_advance`); then the cleanup aims for a
+  loop that reads as the story with the instruments and the harness
+  hooking in at named points, not woven through it.
+  *Step 4 has reshaped it* (2026-10-17 night): the sound restart and the
+  fps limiter are gone, and the loop is pump, then draw if `vine_advance`
+  says a newer picture is current, else spare time. The harness now counts
+  passes by the current picture's pass bit. Still tangled as above.
+  *A candidate shape* (Nelson, for the cleanup, not built): "the renderer
+  knows the Vines and tries to render: grabs a framebuffer and draws if it
+  can." Today the loop asks the Vine, then asks the renderer for a
+  framebuffer and hands it the picture. With the renderer owning that step
+  (is a framebuffer free, and does a visible Vine have something new?),
+  the loop reads as pump, try to render, spare; and two visible Vines
+  during a flip (the Vine story's open question 4) become the renderer's
+  business too.
 - **`vine_ready`'s sound condition never binds on our clips** (step 3): the
   2 pictures always take longer than the sound's second unit. Kept so
   being ready doesn't depend on that, but it's a guard nothing exercises.
+
+Resolved (2026-10-17 night, step 4: the heard clock; see that entry):
+
+- `vine_advance` returned false for two reasons (step 2): nothing decoded
+  yet, or the picture it took was late and let go. Now it returns whether
+  a newer picture is current, and false always means the current one is
+  held: nothing newer is due, or the decoder hasn't got that far (then
+  spare time decodes). Let-go pictures are part of a true. One reason per
+  line inside it, too.
+- `vine_head` after a let-go picture (step 2): the head was the last
+  picture taken, valid until the next call. Now the Vine holds two
+  pictures it took, current and next, each with a reference;
+  `vine_current_frame` is the one on screen.
+- `speaker_time` returned -1 for "no sound playing" (step 2): gone.
+  `speaker_heard` asserts a sound is playing, and a negative time means
+  only "before the first sample".
 
 Resolved (2026-10-17 night, poll-room; see that entry):
 
@@ -160,6 +208,205 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-17 (night): step 4: the heard clock
+
+Branch `clock` (hi-player 358a396, off main 150e7e2; fork `clock`
+06608f5, off `hi-player` e6604ba). Built as in the story shown to Nelson
+(20:32), with his two changes: there's no separate must(v), since `vine_advance` takes
+what it needs itself, never waits, and says whether a newer picture is now
+current (when the decoder is behind it says no, the current picture is
+held, and the loop's spare time decodes first); and `vine_head` became
+`vine_current_frame`. Frame 0 waits for its sound (Nelson: yes). The Vine
+takes and releases pictures, no peek; the offset dial starts at 0.
+
+**The loop** (`src/player.c`; the helpers carry the frame budget):
+
+    pre_roll(v);
+    start(v);                   // speaker_play(vine_sound(v)); vine_start(v)
+    while (true) {
+        pump();                 // mix, take pictures back from the RDP
+        if (!advance(v)) {      // vine_advance(v, speaker_heard(), renderer_lead())
+            spare(v);           // decode ahead and load, both, every turn
+            continue;
+        }
+        (the harness: a new pass when the current picture's pass bit flips; ten, then stop)
+        draw(framebuffer(v), vine_current_frame(v));
+    }
+
+**The rule** (`src/vine_rule.c`, a pure function; `vine_advance` applies
+it at heard + lead + dial):
+
+    double rule_time(rule_picture_t picture, rule_sound_t sound, double fps) {
+        double t = picture.index / fps;
+        if (picture.pass == sound.pass) return t;
+        // A pass apart. The one earlier in the loop is the one that wrapped.
+        if (t < sound.time) return t + sound.loop;   // the picture is a pass ahead of the sound
+        else return t - sound.loop;                  // the sound is a pass ahead of the picture
+    }
+    bool rule_due(rule_picture_t picture, rule_sound_t sound, double fps) {
+        return rule_time(picture, sound, fps) <= sound.time;
+    }
+
+A picture's pass bit flips when its index goes down (`rule_place_after`);
+the sound's when heard goes down by more than half a loop (`hear` in
+`vine.c`). Never more than half a loop apart, so "a pass apart" is never
+ambiguous.
+
+**What else changed.**
+- *Speaker:* plays the sound once, and it loops by itself (wav64 loop: the
+  loop is the audio's length, from its header). `speaker_heard()`: seconds
+  heard within the loop, to the sample: the mixer's position minus what's
+  still in the AI's buffers (the queued ones, and the current one's length
+  register), read with interrupts off, the A/V log's arithmetic, now
+  shared (`speaker_unheard_samples`). Negative before the first sample;
+  negative after the mixer has gone round means the previous pass's tail
+  is still coming out, so the loop's length is added (the wrap is where
+  heard goes down). `speaker_time` and its -1 are gone.
+- *Renderer:* `renderer_lead()`, how long until a picture drawn now
+  appears: the time to the next vblank, from where the display is in its
+  field (the VI's current half-line against its total; libdragon's vblank
+  interrupt is at line 2), with no allowance for drawing (below). The fps
+  limiter is gone: a picture is shown (`display_show` from the RDP's
+  callback) at the vblank after the RDP finishes it. The RDP's time per
+  frame is measured and printed at close.
+- *Vine:* current and next, each taken with a reference and released;
+  `vine_advance(v, heard, lead)`, no libdragon `video_sync`.
+- *Fork:* `video_take_frame` replaces `video_next_frame` (take/release,
+  DESIGN change C; no compatibility wrapper). fmv.c takes and releases;
+  the videoplayer example only calls `fmv_play` and links (its clip can't
+  be downloaded here). Two-decoders takes and releases too.
+- *A/V log:* offsets and self-check steps are taken the short way round the
+  loop (the sound no longer restarts), and it now prints how long pictures
+  stayed on screen: the first ones, the last of each pass, and all.
+- *Rule-test ROM* (`make rule-test`, `make ares-test-rule`).
+
+**The rule's tests** (`src/rule_test.c`: a simulated display, sound and
+decoder around the real `rule_due`; ares and host agree, RULE TEST PASSED):
+
+| test | result |
+|---|---|
+| 30 fps on 60 Hz | every picture held 2 (118 shown) |
+| 24 fps on 60 Hz | 3,2,3,2,... (47 held 3, 47 held 2) |
+| 30 fps on 50 Hz | 2,2,1,... (79 held 2, 39 held 1) |
+| 25 fps on 50 Hz | every picture held 2 (98 shown) |
+| 30 fps on 59.826 Hz (drift) | 2998 shown: 18 held 1, the rest 2, none let go |
+| seam, audio 21.9 ms shorter (hard clip, 94 pictures) | away from the seam all 2; the last picture held 1 at 4 seams, let go at 2 |
+| seam, audio 22.2 ms longer (2014-05-11, 170 pictures) | away from the seam all 2; the last picture held 3, 3, 4, 3, 3 |
+| late decoder (pictures 40-49 ready only at picture 50's time) | picture 39 held 22 vblanks, 40-49 let go, 50 shown, then all 2 |
+| first pass (sound's first sample at 150.3 ms) | frame 0 up at the first vblank after it (16.4 ms after), held 2, then 2 |
+
+The places check the pass bits and both wraps (picture a pass ahead of the
+sound, and the sound a pass ahead of the picture).
+
+**Found: an allowance in the lead made pictures early.** The first build
+allowed 4 ms for drawing (a picture drawn closer to a vblank than that
+would appear at the one after). Offsets came out -16.6 to +4 ms (median
+-8): a field early. A TEMP build logged heard + lead at every draw
+against the heard time the A/V log saw when the picture appeared: 92%
+appeared exactly one field (16.6 ms) before the lead said, the rest as
+said. Why: heard + lead jumps by a field where the allowance starts, so
+that's the moment pictures come due, 4 ms before a vblank, and the RDP
+needs only ~1.4 ms: they make that vblank. With no allowance a picture
+comes due at a vblank and has the whole field to be drawn; only one drawn
+in the last couple of ms before a vblank (the loop busy) would appear a
+field later than said. None did (show-to-appear 1 vblank for every
+picture). (The first build also kept the time of the last vblank with a
+vblank handler: libdragon allows 4, and the display, the joypad, the
+frame log and the A/V log already use them, so it asserted. The VI's line
+counter needs none.)
+
+**Measured** (ares, hard clip 2016-05-01, 10 passes; the normal build
+unless said; on screen from the A/V log's appearances):
+
+A/V offset, heard time minus the picture's time when it goes up (positive:
+the picture after its sound):
+
+| | before (steps 2-3) | NTSC | PAL |
+|---|---|---|---|
+| start (pass 0, frame 0) | -103 (PAL -120) | +15.4 | +11.7 |
+| seams (frame 0, passes 1-9) | -112 to -127 (PAL -79 to -139) | +1.2 to +16.2 | +3.6 to +17.9 |
+| steady (frame 3 on), median | -85 to -120 by build and pass phase | +8.1 | +10.9 |
+| steady, min to max | (p5 to p95: -133 to -99) | +0.1 to +16.8 | +0.1 to +20.0 |
+
+("Before": the afternoon's table, "the clock, measured and read", and
+step 3's medians.) The picture-hash build: start +16.0, steady median
++8.2, 0.0 to +16.8. Between 0 and a field, by the rule: a picture goes up
+at the first vblank at or after its time, so the offset is the wait for
+that vblank, spread evenly over the field (median half a field). The
+seams' frame-0 offsets step 1.8 ms a pass on NTSC (the loop, 3.1114 s,
+isn't a whole number of fields). The heard clock's self-check: 0 of ~900
+steps off by more than 1 ms. The dial at -8 ms would center the offsets
+on 0 (±8), if wanted.
+
+What ares can't show: the A/V log sees the sample at the DAC and the
+field the VI scans out next. ares presents the field at once; a TV scans
+it top to bottom over ~16 ms (the picture's middle ~8 ms after the vblank)
+and may add its own processing delay; and the host's audio output has
+latency of its own. That's the clapperboard's to measure (DESIGN item 6),
+and the dial's to correct.
+
+Held, on screen (the frame log says exactly the same now):
+- *NTSC:* held 1:12 2:924 3:0 4+:0. Frames 0-5 of the first pass all 2.
+  The seam: the hard clip's audio is 21.9 ms shorter than its 94 pictures,
+  so the last picture is shortened, held 1 at 6 seams, and let go at the
+  other 3 (picture 92 held 2, then frame 0: the frame log's 3 skips). The
+  other 6 held 1 are the refresh drift (59.826 Hz: one every ~172
+  pictures). Nothing held 3. Hash build: the same counts.
+- *PAL:* held 1:319 2:616 3:0: the 2,2,1 cadence (frames 0-5: 2 1 2 2 1
+  2); 4 skips, all at seams (the last picture let go).
+
+Frame 0 and its first sample: frame 0 goes up at the first vblank after
+its first sample comes out, 15.4 ms after it on NTSC, 11.7 on PAL (16.0 in
+the hash build): within a field, as the rule says.
+
+Start latency (open to frame 0 on screen): ready 107.5 ms after open
+(step 3: 148.4), frame 0 drawn at 260.9 (step 3: 150.1), on screen at the
+next vblank (every picture appears one vblank after it's drawn), so by
+277.6 ms against step 3's 166.8: about 110 ms more. Pre-roll got 41 ms
+quicker (not chased: a pre-roll turn does what step 3's did, mix, load,
+take back, decode, but decodes before loading now; step 3's builds
+already differed by 35 ms here, normal against hash), and then frame 0
+waits ~153 ms for its sound: the 10 AI buffers of 512 samples (160 ms)
+mixed at the start come out first. Fewer AI buffers would shorten that,
+16 ms each.
+
+Pictures: the first 941 the Vine takes hash to 1d600477, the same as
+steps 1-3 (a TEMP print at 941; the hash build itself prints 942
+2fe70bd0: the Vine holds the next picture too, so it has taken one more by
+the end).
+
+The rest:
+- *Streams:* wav64 140 transfers, fe3c2f22 (139, 544a37ca before: the sound
+  no longer restarts each pass); m1v 783, 3b829692; one blocking read each
+  (the opens), in every build. Card set 60258b94.
+- *The RDP:* 937 pictures lent, 937 taken back (PAL 936; the hash build
+  937). A frame takes it 1.38 ms on average, 2.63 at the most (PAL 1.45 and
+  2.55).
+- *Frame budget* (ms per 33.3 ms frame): decoding ahead 17.9, idle 13.3,
+  taking 0.5 (before, poll-room's runs: ahead 21.3, next 0.5, idle 10.1).
+- *Stream test* passes (card trace 7e701feb).
+- *Two-decoders* passes: every pair as alone (the different-matrix ones
+  too), refs (a) and (b). Timing as before: 18.00 and 15.73 ms per picture
+  alone, 18.69 and 17.39 in turns (step 3: 18.03 alone, 18.6-18.7 and
+  17.3 in turns). The test now releases each frame as soon as it has
+  hashed it, so its decoders may run 4 ahead instead of 3 + 1; a variant
+  holding the last frame until the next take, as `video_next_frame` did,
+  gives 18.78 and 17.47. (A first run, with an earlier build of this
+  branch, printed 20.9 and 18.8 in turns; not reproduced since.) Also
+  fixed: the test's printout overflowed past 11.45 s (`TICKS_TO_US` in 32
+  bits): that first run printed 0.75 ms per picture for hard + hard.
+- All ROMs build clean (cart, fake, stream test, two-decoders, rule test,
+  with and without HI_PICTURE_HASH), and the fork's own videoplayer links.
+
+**Found by the rule's tests: audio longer than the video.** Shorter audio
+(the hard clip) shortens or lets go of the last picture: invisible. Longer
+by more than a vblank (2014-05-11, +22.2 ms) holds the last picture 3,
+sometimes 4 vblanks at every seam (the sound's tail plays under it): a
+visible stall by the definition of done. Not the default clip. Remedies:
+trim the sound's loop to the video's length (wav64's loop end, once the
+video's length is known from the first pass: only possible when the audio
+is longer, which is the case that needs it), or pad/trim at encode.
 
 ## 2026-10-17 (night): poll-room: decoding ahead makes its own room
 

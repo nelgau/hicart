@@ -287,36 +287,45 @@ points, so the hardware path must still give `skips=2, held 4+:9`. A
 video-only fake-SD trace (audio from ROM) must be unchanged for B, and an
 audio-only one (video from ROM) for A.
 
-### C. Pictures are reference counted (built 2026-10-17 evening, step 1)
+### C. Pictures are reference counted (built 2026-10-17 evening, step 1; take/release, step 4)
 
-The mechanism under "A picture has two holders" (the Vine story). Public
-names provisional (Nelson is reconsidering the shape: peek/pop, or
-take/release); the mechanism is the same either way.
+The mechanism under "A picture has two holders" (the Vine story). The
+names settled in step 4 (Nelson: the Vine takes and releases pictures, no
+peek): a consumer **takes** a frame, which comes with a reference that is
+now the taker's, and **releases** it when done. `video_take_frame`
+replaced `video_next_frame` (fork, branch `clock`), with no compatibility
+wrapper.
 
 ```c
-void video_frame_ref(const video_frame_t *frame);    // keep its picture valid
-void video_frame_unref(const video_frame_t *frame);  // ...until this
+video_status_t video_take_frame(video_t *v, video_frame_t *frame);  // the next frame, and a reference to it
+void video_frame_ref(const video_frame_t *frame);    // another holder
+void video_frame_unref(const video_frame_t *frame);  // a holder lets go (the taker too)
 ```
 
 A frame knows the video it came from (`video_frame_t::video`, stamped by
-`video_next_frame` next to `picture_id`), so ref and unref take only the
+`video_take_frame` next to `picture_id`), so ref and unref take only the
 frame (fork 470c33e, 2026-10-17 evening): nobody carries a decoder
 alongside a picture. A referenced frame must not outlive its video.
 
 - A decoded picture's buffer is reused only once nobody references it: the
-  output queue references what it holds, the consumer the picture it took
-  (`video_next_frame`, until its next call), anyone else through
-  `video_frame_ref`. In pl_mpeg, the 0/1 lock became a count.
-- Rewinding drops the queue's and the consumer's references, not the
-  others: a picture referenced elsewhere (a frozen picture on screen)
-  stays intact, and decoding avoids its buffer like any referenced one.
+  output queue references what it holds, a taker the picture it took
+  until it releases it, anyone else through `video_frame_ref`. Any number
+  may be taken at once (the Vine holds two: current and next). In
+  pl_mpeg, the 0/1 lock became a count, and `plm_video_take_output` hands
+  the queue's reference to the caller.
+- Rewinding drops the queue's references only: a picture taken or
+  referenced elsewhere (a frozen picture on screen) stays intact, and
+  decoding avoids its buffer like any referenced one.
 - Closing asserts that no picture is still referenced (its memory is
   freed: whoever references it would read freed memory).
-- The decoder's own accounting is unchanged: the queue's capacity still
-  counts the consumer's picture; an extra reference only keeps a buffer
-  busy.
-- Only MPEG-1 implements it (the others assert). h264, fmv.c and the
-  examples are untouched until the names settle.
+- The queue's capacity (4) counts only the pictures waiting in it
+  (`video_frames_waiting`); taken ones don't count, but keep buffers busy.
+  (Before step 4 the one picture `video_next_frame` had returned counted
+  too: 3 waiting + 1.)
+- Only MPEG-1 counts references. A codec that can't (h264) keeps the last
+  frame taken itself, valid until the next take, and releasing does
+  nothing. fmv.c takes and releases; the videoplayer example only calls
+  `fmv_play`, and links.
 
 The player lends each drawn picture to the RDP: a reference when the blit
 is queued, dropped in the main loop once the frame's full-sync callback
@@ -484,6 +493,34 @@ every picture, a stopped Vine can't rewind while its frozen picture is
 still on screen. An audio-less clip would need another clock (the vblank
 count); none of ours has no audio.
 
+**Built (step 4, 2026-10-17 night; NOTES "step 4: the heard clock").**
+- *The sound* is started once (at the Vine's start) and loops by itself
+  (`wav64_set_loop`; the loop is the audio's length from its header).
+- *Heard:* `speaker_heard()`, seconds within the loop of the sample
+  coming out of the DAC: the mixer's position minus what's still in the
+  AI's buffers (the queued buffers, and the current one's length
+  register), read with interrupts off. Negative before the first sample;
+  across the wrap, the previous pass's tail comes out as the loop's last
+  samples.
+- *When a picture drawn now appears:* `renderer_lead()`, the time to the
+  next vblank, read from where the display is in its field (the VI's
+  current half-line against its total; libdragon's vblank interrupt is at
+  line 2). No allowance for drawing: a picture comes due at the vblank
+  before the one it's for and has the whole field to be drawn (an
+  allowance made pictures come due just before a vblank and appear a
+  field early: measured, NOTES). The fps limiter is gone.
+- *The rule*, a pure function with its own tests (`src/vine_rule.c`,
+  `make rule-test`): the newest picture whose time has come at heard +
+  lead + dial (dial 0). A picture's time is index / fps, its pass bit
+  flips when its index goes down, the sound's when heard goes down by more
+  than half a loop; a pass apart, the one earlier in the loop has wrapped.
+- *Measured* (ares, hard clip): the picture appears 0 to +17 ms after its
+  sound on NTSC (median +8, a vblank's worth of quantization: a picture
+  goes up at the first vblank at or after its time), 0 to +20 on PAL;
+  before, it led the sound by about 115 ms. Every picture on screen for 2
+  vblanks except the seam's shortened last picture and the refresh drift
+  (59.826 Hz: one held 1 every ~172 pictures); PAL 2,2,1.
+
 ## The Vine: the story (2026-10-17, for review)
 
 Talked through with Nelson, late afternoon. The shape, before any code:
@@ -516,10 +553,10 @@ stores one fact, **playing**; everything else is asked.
     vine_sound(v)            my audio, for the loop to play on the speaker (looping)
     vine_start(v)            I'm playing: start my clock fresh
     vine_stop(v)             I'm not: back to my start, kept ready
-    vine_head(v)             the picture due now (playing), or my frozen one (not)
-    vine_advance(v, heard, appears_at)
-                             once per frame, when playing: show the newest picture
-                             whose time has come, by the timing handed in
+    vine_current_frame(v)    the picture on screen (playing), or my frozen one (not)
+    vine_advance(v, heard, lead)
+                             when playing: make the newest picture whose time has
+                             come current, by the timing handed in; did it change?
 
 Not in a Vine: drawing, the speaker (the mixer channel), the card,
 neighbors.
@@ -544,7 +581,7 @@ gives 2,2,1; 25 on 50 gives 2. It replaces libdragon's `video_sync`
 only go up; we never decode slower than real time, so letting go of
 what's past is enough to catch up.
 
-**One frame of the loop:**
+**One frame of the loop** (as first sketched):
 
     pump();                                        // mixer and loader
     while (some visible Vine has no head) {        // must (every visible Vine)
@@ -555,6 +592,17 @@ what's past is enough to catch up.
     }
     draw(heads of the visible Vines); show();      // the renderer
     vine_advance(playing, speaker_heard(), renderer_appears_at());
+
+As built in step 4 (one Vine; there's no "must" any more: `vine_advance`
+takes what it needs itself, never waits, and says whether a newer picture
+is now current; when the decoder is behind it says no, the current picture
+is held, and spare time decodes first):
+
+    pump();                                        // mixer, pictures back from the RDP
+    if (vine_advance(v, speaker_heard(), renderer_lead()))
+        draw(framebuffer(), vine_current_frame(v));
+    else
+        spare(v);                                  // decode ahead, load: both, every turn
 
 Serving work in priority order batches it by decoder, which is also the
 cheap way to take turns (NOTES, "two decoders side by side": about 1%
@@ -577,14 +625,17 @@ step 1: libdragon change C; the decoder counts references, rewind keeps
 referenced pictures, and the player lends drawn pictures to the RDP.)
 
 **Still open, each inside one operation:**
-1. *The seam*, in `vine_advance`: comparing the head with the set point
-   across the wrap. Candidate (talked through, not yet built): two bits,
-   which pass the sound is in (flips when the heard position goes down)
-   and which pass the head is in (flips when its index goes down); never
-   more than one pass apart. Same pass: compare indices. Head in the next
-   pass, sound not: hold. Sound in the next pass, head not: let go. Needs
-   the audio's loop length (in the wav64 header, known at open), never the
-   video's.
+1. *The seam*, in `vine_advance`: **built** (step 4) as talked through:
+   two bits, which pass the sound is in (flips when the heard position goes
+   down) and which pass a picture is in (flips when its index goes down);
+   never more than one pass apart. Needs the audio's loop length, never
+   the video's. Found by its tests: audio *shorter* than the video (the
+   hard clip, 21.9 ms) shortens the last picture to 1 vblank or lets it go;
+   audio *longer* by more than a vblank (2014-05-11, 22.2 ms) holds the
+   last picture 3, sometimes 4 vblanks, at every seam (the sound's tail
+   plays under it). Remedy if wanted: trim the audio's loop to the video's
+   length (wav64's loop end, once the video's length is known from the
+   first pass) or at encode.
 2. *`vine_open` onto a new clip without reallocating the decoder* (fork:
    can a decoder be pointed at a new reader and keep its buffers?).
 3. *K*, the depth that counts as ready: **2** (measured, step 3). With
@@ -629,11 +680,15 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    screen for exactly 2 vblanks. The Vine now opens and closes its own
    streams (readers wrap them), so it can ask its sound stream what's
    cached.
-4. *The new clock*: the heard clock (speaker), the sound looping by
-   itself, `vine_advance(v, heard, appears_at)` with the one rule and the
-   seam's two bits, the offset dial; current and next (the Vine's half of
-   "two holders", and where the consumer API's names settle). Today's
-   "frame 0 restarts the sound" goes away.
+4. *The heard clock* (step 4, 2026-10-17 night): `speaker_heard`, the
+   sound looping by itself, `renderer_lead` (the fps limiter gone),
+   `vine_advance(v, heard, lead)` with the one rule (a pure function with
+   its own tests) and the seam's two bits, the offset dial at 0; current
+   and next, taken and released (libdragon change C: `video_take_frame`).
+   "Frame 0 restarts the sound" and libdragon's `video_sync` are gone.
+   Frame 0 waits for its sound: it appears at the first vblank after its
+   first sample, ~110 ms later than step 3 (the AI's 10 buffers, 160 ms,
+   are the sound's own latency).
 5. *Flipping*: three decks, `vine_stop`, the carousel; needs open
    questions 2 and 4.
 
@@ -739,6 +794,8 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
      and 29.913 fps, the audio resampled to match, a 0.16% / 0.29% change),
      or at playback, run the audio a hair slow (`mixer_ch_set_freq` scaled
      by refresh / (2 × fps)) so the audio clock is the display's. Open.
+     With the heard clock (step 4) it's the rule's answer, as expected: on
+     NTSC 30 fps, one picture held 1 every ~172 (6 in 10 passes).
 
 4. **A clip's start** (found 2026-10-16, NOTES evening "the audio streams").
    The player shows frame 0 as soon as it's decoded, then decodes frame 1
@@ -825,6 +882,10 @@ referenced pictures, and the player lends drawn pictures to the RDP.)
    maybe drawn several times while frozen), **pop** (release it when its
    time has passed), and something like "decode until there's a head"
    (must-work), next to `video_poll` (one bounded step, may-work).
+   *Settled in step 4:* take and release (`video_take_frame`,
+   `video_frame_unref`; libdragon change C), no peek; the Vine holds what
+   it took (current and next), and must-work went away (`vine_advance`
+   only takes what's decoded; spare time decodes).
 
    **The loader stays the only owner of SD reads and DMAs**; streams stay
    passive caches; no stream wakes its consumer (the decoder's next cheap
