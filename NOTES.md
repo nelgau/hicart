@@ -114,6 +114,97 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-17 (evening): step 1, pictures with references
+
+Branches `peek-pop` (fork, 85b7b7f, off `hi-player`) and `peek-pop`
+(hi-player, 7e16f92), for review. Step 1 of the Vine plan (DESIGN, "The
+Vine: the story"): "a picture has two holders; whoever lets go last sends
+it back to the decoder." Nelson is reconsidering the API's shape (peek and
+pop, or take and release), so this builds the mechanism, which is needed
+either way, under provisional names, and leaves the consumer side
+(`video_next_frame`), h264, fmv.c and the examples as they are.
+
+**The problem was real, every frame.** The blit queues commands the RDP
+runs after the CPU has moved on, and `video_next_frame` gave the previous
+picture back to the decoder at its next call. Counting, at that call,
+whether the RDP had finished the frame that drew the previous picture: it
+hadn't at **940 of 941 takes**. The decoder could then decode into a
+buffer the RDP was still reading; whether it ever did depends on which
+free buffer it picked and when the RSP got there. It worked because the
+RDP is fast.
+
+**The mechanism (fork, libdragon change C in DESIGN).**
+- pl_mpeg's 0/1 lock per picture is now a reference count. The output
+  queue references each picture it holds; the consumer the picture it took;
+  `video_frame_ref` adds one, `video_frame_unref` drops it. A buffer is
+  reused only at 0 (the existing redirect for I/P pictures and the
+  free-buffer search for B already skip referenced buffers).
+- Rewind drops the queue's and the consumer's references instead of
+  clearing every lock, so a picture referenced elsewhere stays intact.
+- Close asserts that nothing is still referenced (its memory is freed).
+- The queue's capacity still counts the consumer's picture, as before;
+  an extra reference only keeps a buffer busy.
+- Only MPEG-1 implements it; `video_frame_ref` asserts for other codecs.
+
+**The RDP side (player.c, "Pictures lent to the RDP").** Presenting a
+frame lends its picture: `video_frame_ref` when the blit is queued, and the
+frame ends with `rdpq_detach_cb(rdp_frame_drawn, disp)` instead of
+`rdpq_detach_show()`. The callback runs under interrupt when the RDP has
+finished everything before the frame's full sync (rdpq.c,
+`__rdpq_interrupt`, lines 425-447; rdpq_attach.c lines 174-186 for
+`rdpq_detach_cb` and `rdpq_detach_show`): it shows the framebuffer, as
+`rdpq_detach_show` did, and counts the frame as drawn. It never touches the
+decoder. The main loop drops the references of drawn frames
+(`rdp_take_back`): at the top of the loop, while waiting for data, and
+before each decode-ahead step, which is when a free buffer is needed.
+Closing waits for the RSP and RDP, takes everything back, and checks.
+
+**Proof (ares, fake SD).** First the fork alone, with main's player (which
+doesn't use the new calls): identical everything (pictures 941/1d600477,
+stream traces, frame events 29136540, held 0:5:934:0:0, card set
+80c05c4a). Then the branch, 2016-05-01:
+
+| | main | branch |
+|---|---|---|
+| NTSC frame events, held | 29136540, 0:5:934:0:0 | same |
+| NTSC streams (wav64, m1v), card set | 544a37ca, 780/9c13e482, 80c05c4a | same |
+| PAL frame events, held | e59cb29e, 0:315:624:0:0 | same |
+| PAL streams, card set | 544a37ca, 777/185bddf7, 1d46efb6 | same |
+| picture-hash build: pictures, held | 941/1d600477, 0:5:932:2:0 | same |
+| pictures lent to the RDP / taken back | | 940 / 940 |
+
+Only the card trace's audio/video interleaving and the picture-hash
+build's frame-event hash differ: timing, as before (the hash build's events
+move with code layout). The stream test is identical and passes.
+
+**Two new tests** (two-decoders ROM, section 4; all pairs still pass,
+including the different-matrix one):
+- **(a) hold:** reference picture 5 of the hard clip, then take 40 more
+  pictures, decoding ahead as far as the decoder can before each (until it
+  can't: the queue full or no buffer free). The held picture hashes the same
+  throughout, no picture comes out in its buffer, every picture is as
+  alone; after the reference is dropped, the buffer is reused by the very
+  next picture (1-2 after, by timing). So a reference holds against the
+  decoder at full pressure, and dropping it gives the buffer back.
+- **(b) rewind:** reference picture 40 (the frozen picture), with pictures
+  queued ahead, rewind, take the new pass's first 24 pictures decoding ahead
+  in full: indices 0.., every one as pass 1's, none in the frozen buffer,
+  the frozen picture intact. So rewinding keeps a referenced picture, and
+  decoding around it is still correct.
+- **Negative control** (references made no-ops, not committed): both fail.
+  In (a) a picture comes out in the held buffer two pictures later and the
+  held picture changes; in (b) the new pass's picture 1 lands in the frozen
+  buffer. So the tests can see the hazard.
+
+**Found on the way (for flips, not now):** libdragon's YUV blitter copies a
+picture's interleaved U and V into one internal buffer that the RDP reads
+later (yuv.c, `yuv_tex_blit_setup`), so two pictures drawn in one frame
+would share it. Added to the Vine story's open questions.
+
+**Built:** all four ROMs (no `***`, errors or warnings), and the fork's
+videoplayer example's program (its sample video can't be downloaded
+here). Names to settle with Nelson; then fmv.c, h264 and the examples.
+
 ## 2026-10-17 (late afternoon): stream memory belongs to its owner
 
 Branch `stream-memory`, for review. Nelson approved it after we talked

@@ -287,6 +287,37 @@ points, so the hardware path must still give `skips=2, held 4+:9`. A
 video-only fake-SD trace (audio from ROM) must be unchanged for B, and an
 audio-only one (video from ROM) for A.
 
+### C. Pictures are reference counted (built 2026-10-17 evening, step 1)
+
+The mechanism under "A picture has two holders" (the Vine story). Public
+names provisional (Nelson is reconsidering the shape: peek/pop, or
+take/release); the mechanism is the same either way.
+
+```c
+void video_frame_ref(video_t *v, const video_frame_t *frame);    // keep its picture valid
+void video_frame_unref(video_t *v, const video_frame_t *frame);  // ...until this
+```
+
+- A decoded picture's buffer is reused only once nobody references it: the
+  output queue references what it holds, the consumer the picture it took
+  (`video_next_frame`, until its next call), anyone else through
+  `video_frame_ref`. In pl_mpeg, the 0/1 lock became a count.
+- Rewinding drops the queue's and the consumer's references, not the
+  others: a picture referenced elsewhere (a frozen picture on screen)
+  stays intact, and decoding avoids its buffer like any referenced one.
+- Closing asserts that no picture is still referenced (its memory is
+  freed: whoever references it would read freed memory).
+- The decoder's own accounting is unchanged: the queue's capacity still
+  counts the consumer's picture; an extra reference only keeps a buffer
+  busy.
+- Only MPEG-1 implements it (the others assert). h264, fmv.c and the
+  examples are untouched until the names settle.
+
+The player lends each drawn picture to the RDP: a reference when the blit
+is queued, dropped in the main loop once the frame's full-sync callback
+(`rdpq_detach_cb`, under interrupt) has counted the frame as drawn. NOTES
+2026-10-17 evening has the proof.
+
 ## Memory budget (4 MB, measured)
 
 Measured with `mem_probe` in ares at 4 MB (ares defaults to the 8 MB
@@ -439,8 +470,9 @@ audio loops by itself through our streams with no gap, but a loop can't
 be longer than the audio, so a mismatch is padded at encode or absorbed
 by the set point; the video's length in frames is known from the first
 pass, in time for the first seam; `video_rewind` drops the pictures
-decoded ahead; and nothing stops the decoder reusing a picture the RDP is
-still drawing (it works because the RDP is faster). Two consequences to
+decoded ahead; and nothing stopped the decoder reusing a picture the RDP was
+still drawing (it worked because the RDP is faster; now prevented,
+libdragon change C). Two consequences to
 design for, not yet decided: a popped picture goes back to the decoder
 only once the RDP has finished drawing it, and since rewinding frees
 every picture, a stopped Vine can't rewind while its frozen picture is
@@ -532,9 +564,9 @@ until the RDP's done callback (the full sync at the end of the frame).
 **Whoever lets go last sends it back to the decoder.** The Vine never
 thinks about the RDP, the renderer never thinks about time, and a stopped
 Vine's frozen picture still on screen during a slide-out can't be freed
-by its rewind: the renderer still holds it. (Fork change: the decoder
-counts holders instead of one lock, and rewind doesn't free held
-pictures.)
+by its rewind: the renderer still holds it. (Built 2026-10-17 evening,
+step 1: libdragon change C; the decoder counts references, rewind keeps
+referenced pictures, and the player lends drawn pictures to the RDP.)
 
 **Still open, each inside one operation:**
 1. *The seam*, in `vine_advance`: comparing the head with the set point
@@ -548,6 +580,13 @@ pictures.)
 2. *`vine_open` onto a new clip without reallocating the decoder* (fork:
    can a decoder be pointed at a new reader and keep its buffers?).
 3. *K*, the depth that counts as ready: measured, likely 2 or 3.
+4. *Two pictures in one frame* (a flip draws two Vines): libdragon's YUV
+   blitter interleaves a picture's U and V planes into one internal buffer
+   (yuv.c, `yuv_tex_blit_setup`) that the RDP reads later, so the second
+   blit of a frame would overwrite what the first is still drawing from.
+   The renderer needs a buffer per picture drawn in a frame, or a sync
+   between the two blits. Found while building step 1; not a problem with
+   one picture per frame.
 
 ## Decided (2026-10-16)
 
