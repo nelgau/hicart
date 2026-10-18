@@ -255,6 +255,31 @@ collected elsewhere.
   (`src/vine.c` is now `src/core/vine.c`, and so on); the cleanup list
   above uses the new ones.
 
+Shown unchanged, against main (767ac71):
+
+- **The code is the same, byte for byte.** Built with the old link order
+  (the old `src/*.c` alphabetical order) and the old `__FILE__` names
+  (`-fmacro-prefix-map`, new path to old), every ROM's loadable bytes
+  (`objcopy -O binary` of the ELF) are identical to main's: cart, fake,
+  frame-hash, stream test, two decoders, sync test. So what moves in
+  ares below is layout, not code.
+- **The real build links in folder order** (core, logging, sd, tests)
+  and its asserts name the new paths, so code and strings sit at other
+  addresses (the fake ROM's card image starts 4 KiB later). As with
+  every layout change (the 20% decode swing in "the clock follow-up"),
+  near-ties move:
+  - hard clip NTSC: frame log identical (held 1:12 2:924); on screen,
+    one first frame held 1 instead of 2; A/V median +8.0 → +8.1 ms;
+    the run ends 3 card reads sooner.
+  - hard clip PAL: skips 4 → 3, held 1:319 → 1:320; A/V median
+    +10.5 → +9.0 ms (p95 +19.4 both).
+  - 2013 PAL: held 1:11 → 1:10; median +10.2 → +10.9 ms.
+  - 2014-05-11 NTSC: holds identical; median +8.4 both; the seam's last
+    frame held 3 or 4 in a different order across the passes.
+  - Frame hash identical: 942 frames, 2fe70bd0. Sync test (ares and
+    host), stream test (same traces) and two decoders all pass; decode
+    18.01 → 18.03 ms per frame alone.
+
 ## 2026-10-18 (afternoon): the sync takes positions and latencies
 
 Branch `clock`. Nelson: positions should be reported raw, and the sync
