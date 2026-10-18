@@ -60,6 +60,8 @@ typedef struct {
     int pics;
     int bad;                // pictures that hash differently than alone
     int first_bad;
+    video_frame_t last;     // the last picture taken (next_picture), still held
+    bool has_last;
 } dec_t;
 
 static uint32_t ref_hard[TD_PICS], ref_other[TD_PICS], ref_qmat[TD_PICS];
@@ -82,6 +84,7 @@ static void dec_open(dec_t *d, const char *clip, uint32_t *hashes, bool record) 
 }
 
 static void dec_close(dec_t *d) {
+    if (d->has_last) video_frame_unref(&d->last);
     video_close(d->video);
     d->video = NULL;
     hi_stream_close(d->stream);
@@ -90,11 +93,12 @@ static void dec_close(dec_t *d) {
     d->slots = NULL;
 }
 
-// The next picture, waiting for the loader to bring the data if needed.
+// The next picture, waiting for the loader to bring the data if needed;
+// hashed (and checked), then released.
 static void take(dec_t *d, bool hash) {
     video_frame_t f;
     for (;;) {
-        video_status_t st = video_next_frame(d->video, &f);
+        video_status_t st = video_take_frame(d->video, &f);
         if (st == VIDEO_FRAME) {
             break;
         }
@@ -122,6 +126,7 @@ static void take(dec_t *d, bool hash) {
             d->bad++;
         }
     }
+    video_frame_unref(&f);
     d->pics++;
 }
 
@@ -202,15 +207,19 @@ static uint32_t y_hash(const video_frame_t *f) {
     return h;
 }
 
-// The next picture (the decoder's reference to the previous one is
-// dropped), waiting for the loader if needed.
+// The next picture, waiting for the loader if needed. The test holds the
+// last picture taken until it takes the next one (then it lets go of it):
+// one held picture at a time, besides the ones a test references itself.
 static video_frame_t next_picture(dec_t *d) {
     video_frame_t f;
     video_status_t st;
-    while ((st = video_next_frame(d->video, &f)) == VIDEO_NEED_DATA) {
+    while ((st = video_take_frame(d->video, &f)) == VIDEO_NEED_DATA) {
         hi_loader_poll();
     }
     assertf(st == VIDEO_FRAME, "TD: %s ended", d->clip);
+    if (d->has_last) video_frame_unref(&d->last);
+    d->last = f;
+    d->has_last = true;
     return f;
 }
 
@@ -330,7 +339,7 @@ static void timed(const char *ca, const char *cb) {
     int pics = nd * (TD_TIME_PICS - TD_WARMUP);
     printf("TD time %s%s%s: %d pictures in %lu ms, %.2f ms per picture\n",
         ca, cb ? " + " : " alone", cb ? cb : "", pics,
-        (unsigned long)(TICKS_TO_US(ticks) / 1000), TICKS_TO_US(ticks) / 1000.0 / pics);
+        (unsigned long)(TICKS_TO_US((uint64_t)ticks) / 1000), TICKS_TO_US((uint64_t)ticks) / 1000.0 / pics);
     if (cb) dec_close(&b);
     dec_close(&a);
 }

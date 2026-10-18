@@ -10,8 +10,15 @@
 
 // See vine.h.
 
-// Decoded pictures the decoder may queue ahead of the one on screen.
+// Decoded pictures the decoder may queue ahead (not counting the ones the
+// Vine has taken: the current and the next).
 #define VINE_BUFFERED_PICS      4
+
+// The offset dial (DESIGN, the clock): added to the sound's time when
+// judging pictures, in seconds. Positive shows pictures earlier (for a
+// display that delays them: a TV), negative later. 0 until the clapperboard
+// clip, end to end on the console, says otherwise (DESIGN item 6).
+#define VINE_DIAL_S             0.0
 
 // Ready to start (pre-roll, DESIGN item 4; NOTES, 2026-10-17 evening, "step
 // 3: pre-roll"):
@@ -19,11 +26,9 @@
 // - Pictures: 2 waiting, the smallest number with frame 0 on screen for
 //   exactly 2 vblanks and nothing held 3 in the first pass, in every build
 //   we have (measured, K = 1 to 4). With 1, frame 1 is still decoded in a
-//   race with the clock.
-//   2 waiting means the first 4 pictures in decode order (I P B B) are in
-//   the decoder's 32 KB bitstream buffer at once, since decoding ahead
-//   doesn't make room in it (only taking a frame does): our worst clip needs
-//   25.9 KB for 2, and the hard clip 33.3 KB for 3, which doesn't fit.
+//   race with the clock. 3 and 4 work too (decoding ahead makes room in the
+//   decoder's bitstream buffer itself: NOTES, "poll-room") but only add
+//   latency before frame 0.
 // - Sound: one unit (4 KB, 250 ms at 16 KB/s) cached past where its reader
 //   is. Until the sound starts, its reader is at its beginning (it has read
 //   the header); the open brought in the unit it's in, so this asks for the
@@ -101,16 +106,24 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
                               .byte_rate = VINE_AUDIO_BYTE_RATE });
     wav64_reader_t sound_reader = hi_stream_wav64_reader(v->sound_stream);
     v->sound = wav64_load_reader(&sound_reader, sound_fn, NULL);
+    // The sound loops by itself, the whole file: it's the clock, and it
+    // never stops (NOTES, "the clock, measured and read", 3: going back to
+    // its start is reading on, for its stream).
+    wav64_set_loop(v->sound, true);
 
-    v->sync = video_sync_create(v->video, NULL);
+    v->fps = video_get_info(v->video).framerate;
+    v->loop = v->sound->wave.loop_len / (double)v->sound->wave.frequency;
 }
 
 void vine_close(vine_t *v) {
-    // The sound and the decoder first (their readers print the streams'
-    // stats), then the streams; the deck's memory stays with the deck.
+    // The pictures it holds go back first (the decoder asserts that none is
+    // still referenced when it closes); then the sound and the decoder
+    // (their readers print the streams' stats), then the streams. The deck's
+    // memory stays with the deck.
+    if (v->has_next) video_frame_unref(&v->next);
+    if (v->has_current) video_frame_unref(&v->current);
     wav64_close(v->sound);
     hi_stream_close(v->sound_stream);
-    video_sync_destroy(v->sync);
     video_close(v->video);
     hi_stream_close(v->video_stream);
     *v = (vine_t){0};
@@ -136,41 +149,82 @@ bool vine_ready(vine_t *v) {
         hi_stream_cached_ahead(v->sound_stream) >= VINE_READY_SOUND_BYTES;
 }
 
-// Is the picture just taken already late, by time? Then it isn't shown.
-// Frame 0 is always shown: showing it is what starts the sound (the loop),
-// so there's no clock before it; nor is there while no sound is playing.
-static bool too_late(vine_t *v, const video_frame_t *frame, double time) {
-    if (frame->index == 0 || time < 0) {
-        return false;
-    }
-    video_sync_action_t a = video_sync_step(v->sync, time, frame->index);
-    // SEEK_AND_RENDER (way behind) would need video_seek, which libdragon's
-    // MPEG-1 codec doesn't implement; such a picture is just shown.
-    return a.kind == VIDEO_SYNC_SKIP_NEXT;
+void vine_start(vine_t *v) {
+    v->sound_pass = 0;
+    v->last_heard = -1e9;       // nothing heard yet: the first time can't look like a wrap
 }
 
-bool vine_advance(vine_t *v, double time) {
-    // Taking the next picture lets go of the one before (video_next_frame);
-    // if the RDP is still drawing it, its reference keeps it intact.
+// The sound's pass bit flips when its time goes down: the loop wrapped. A
+// wrap goes from the end of the loop to its start; any other step back (the
+// heard clock is exact to well under a millisecond, but stay clear of
+// noise) isn't one.
+static void hear(vine_t *v, double heard) {
+    if (heard < v->last_heard - v->loop / 2) {
+        v->sound_pass = !v->sound_pass;
+    }
+    v->last_heard = heard;
+}
+
+// Take the next picture, if the decoder has one ready (never decodes: that
+// waits for spare time). Its place: after the current picture's.
+static bool take_next(vine_t *v) {
+    if (v->has_next) {
+        return true;
+    }
+    if (video_frames_waiting(v->video) == 0) {
+        return false;               // the decoder hasn't got that far
+    }
     video_frame_t frame;
-    video_status_t st = video_next_frame(v->video, &frame);
-    if (st == VIDEO_NEED_DATA) {
-        return false;               // nothing decoded yet: the loader brings data
-    }
-    assertf(st == VIDEO_FRAME, "looping video ended");
+    video_status_t st = video_take_frame(v->video, &frame);
+    assertf(st == VIDEO_FRAME, "vine: no frame although one was waiting (%d)", st);
     picture_hash_taken(&frame);
-    v->head = frame;
-    if (too_late(v, &frame, time)) {
-        frame_log_skip(frame.index);
-        return false;
-    }
+    v->next = frame;
+    v->next_place = v->has_current ? rule_place_after(v->current_place, frame.index)
+                                   : (rule_picture_t){ frame.index, 0 };
+    v->has_next = true;
     return true;
 }
 
-const video_frame_t *vine_head(vine_t *v) {
-    return &v->head;
+// The next picture becomes the current one; the Vine is done with the old
+// current one (the renderer keeps its own reference while the RDP draws it).
+static void make_next_current(vine_t *v) {
+    if (v->has_current) {
+        video_frame_unref(&v->current);
+    }
+    v->current = v->next;
+    v->current_place = v->next_place;
+    v->has_current = true;
+    v->has_next = false;
 }
 
-void vine_start(vine_t *v) {
-    video_sync_reset(v->sync, 0);
+bool vine_advance(vine_t *v, double heard, double lead) {
+    hear(v, heard);
+    // The sound's time when a picture drawn now appears.
+    rule_sound_t sound = { heard + lead + VINE_DIAL_S, v->sound_pass, v->loop };
+    bool changed = false;
+    while (true) {
+        if (!take_next(v)) {
+            break;                  // the decoder hasn't got that far yet
+        }
+        if (!rule_due(v->next_place, sound, v->fps)) {
+            break;                  // the next picture's time hasn't come
+        }
+        if (changed) {
+            // The current picture only just became current: it's let go
+            // without ever being on screen.
+            frame_log_skip(v->current.index);
+        }
+        make_next_current(v);
+        changed = true;
+    }
+    return changed;
+}
+
+const video_frame_t *vine_current_frame(vine_t *v) {
+    assertf(v->has_current, "vine: no current picture yet");
+    return &v->current;
+}
+
+rule_picture_t vine_current_place(vine_t *v) {
+    return v->current_place;
 }

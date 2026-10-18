@@ -15,6 +15,7 @@ OUT_Z64 = hicart.z64
 OUT_FAKE_Z64 = hicart-fake.z64
 OUT_STREAM_TEST_Z64 = hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = hicart-two-decoders.z64
+OUT_RULE_TEST_Z64 = hicart-rule-test.z64
 
 .DEFAULT_GOAL := build
 
@@ -64,6 +65,16 @@ build-two-decoders:
 .PHONY: ares-test-two-decoders
 ares-test-two-decoders: build-two-decoders
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_TWO_DEC_Z64)
+
+# Rule test: the rule that picks the picture on screen (src/vine_rule.c),
+# through made-up timings. Prints RULE lines, then RULE TEST PASSED/FAILED.
+.PHONY: build-rule-test
+build-rule-test:
+	$(LIBDRAGON_MAKE) rule-test
+
+.PHONY: ares-test-rule
+ares-test-rule: build-rule-test
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_RULE_TEST_Z64)
 
 .PHONY: program
 program: build

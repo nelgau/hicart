@@ -3,21 +3,27 @@
 
 #include <libdragon.h>
 #include <video.h>
-#include <video_sync.h>
 #include <wav64.h>
 
 #include "hi_stream.h"
+#include "vine_rule.h"
 
 // A Vine produces pictures and sound, and consumes time (DESIGN, "The Vine:
 // the story"). It's one clip: its video decoder, its sound, the two streams
-// they read from the card, and its clock (the sync controller). It never
-// draws, never touches the mixer and never reads the card itself: the
-// renderer, the speaker and the loader do (src/renderer.c, src/speaker.c,
+// they read from the card, and the pictures it holds. It never draws, never
+// touches the mixer and never reads the card itself: the renderer, the
+// speaker and the loader do (src/renderer.c, src/speaker.c,
 // src/hi_stream.c), and the loop (src/player.c) connects them.
 //
-// Step 2 (NOTES, 2026-10-17 evening): today's behavior in this shape. The
-// clock is the speaker's time as it is today, and libdragon's video_sync
-// decides which pictures to skip; the loop restarts the sound at frame 0.
+// Its clock is its own sound, as heard (step 4, NOTES 2026-10-17 night, "the
+// heard clock"). The sound loops by itself; the loop hands the Vine, at
+// every turn, how much of it has been heard and how long until a picture
+// drawn now would appear, and the Vine applies the rule (vine_rule.h): the
+// picture on screen is the newest one whose time has come. It holds two
+// pictures: the current one (on screen, or about to be) and the next one
+// (decoded and taken, waiting for its time). Each is taken from the decoder
+// with a reference (video_take_frame) and released when the Vine is done
+// with it; the renderer holds its own reference while the RDP draws.
 
 // A deck: the memory one Vine plays from, allocated once by its owner and
 // kept across clips (a flip loads another clip into the same deck). For now
@@ -37,9 +43,20 @@ typedef struct {
     hi_stream_t *video_stream;  // the clip's .m1v on the card
     hi_stream_t *sound_stream;  // the clip's .wav64 on the card
     video_t *video;         // the decoder, reading the video stream
-    wav64_t *sound;         // the clip's sound, reading the sound stream
-    video_sync_t *sync;     // the clock: which pictures to skip
-    video_frame_t head;     // the picture to draw
+    wav64_t *sound;         // the clip's sound, reading the sound stream; it loops
+    double fps;             // pictures per second
+    double loop;            // the sound's loop, in seconds
+
+    // The pictures it holds, each with a reference, and where they are.
+    bool has_current, has_next;
+    video_frame_t current;  // on screen, or about to be
+    video_frame_t next;     // the one after it, waiting for its time
+    rule_picture_t current_place, next_place;
+
+    // The sound's pass bit (vine_rule.h), and its time at the last turn, to
+    // see it wrap.
+    int sound_pass;
+    double last_heard;
 } vine_t;
 
 // Open clip (an .m1v, with its .wav64 next to it) in deck: not playing, at
@@ -60,22 +77,29 @@ bool vine_work(vine_t *v);
 // successors race the clock, or the sound wait on the card (pre-roll).
 bool vine_ready(vine_t *v);
 
-// Move to the next picture to show. time is the clip's time by its sound in
-// seconds (speaker_time), or negative if no sound is playing; by it the sync
-// controller lets go of pictures that are already late. Returns false if no
-// picture is decoded yet, or if the one it took was too late (call again).
-bool vine_advance(vine_t *v, double time);
-
-// The picture to draw, once vine_advance has returned true. It stays valid
-// until the next vine_advance; whoever needs it longer (the renderer, while
-// the RDP draws it) adds a reference (video_frame_ref: the frame knows its
-// decoder).
-const video_frame_t *vine_head(vine_t *v);
-
-// The clip's sound, for the loop to play on the speaker.
+// The clip's sound, for the loop to play on the speaker. It loops by itself.
 wav64_t *vine_sound(vine_t *v);
 
-// The sound just started from the beginning: the clock starts over.
+// Its sound just started, from its beginning: its clock starts there.
 void vine_start(vine_t *v);
+
+// Is a newer picture due? heard is how much of its sound has been heard
+// (speaker_heard: seconds within the loop, negative before the first sample
+// comes out), lead how long until a picture drawn now appears
+// (renderer_lead). The Vine applies the rule: the newest picture whose time
+// has come at heard + lead (+ the offset dial) becomes the current one; the
+// ones passed over on the way are let go without being shown. Never waits:
+// it only takes pictures already decoded. Returns true if the current
+// picture changed (draw it), false if it stays (nothing newer is due yet, or
+// the decoder hasn't got that far: then decoding is what's needed).
+bool vine_advance(vine_t *v, double heard, double lead);
+
+// The current picture: on screen, or to draw once vine_advance has said so.
+// Valid until the next vine_advance; whoever needs it longer (the renderer,
+// while the RDP draws it) adds a reference (video_frame_ref).
+const video_frame_t *vine_current_frame(vine_t *v);
+
+// Where the current picture is: its index and its pass bit (vine_rule.h).
+rule_picture_t vine_current_place(vine_t *v);
 
 #endif

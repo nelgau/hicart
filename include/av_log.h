@@ -17,13 +17,18 @@
 // It sees what the console sees. It can't see delay after the DAC: ares's
 // own audio output on the host, or a TV's processing.
 //
+// The sound loops by itself (speaker.h), so heard time is taken within the
+// loop, and an offset is the picture's distance from the sound the short
+// way round the loop: a picture at the end of a pass and the sound just past
+// the wrap are a few milliseconds apart, not a loop.
+//
 // Recording is a few register reads per vblank; the analysis happens in
 // av_log_print_summary(), after playback.
 
 // Start watching: the clip's audio plays on mixer channel ch, its pictures
-// at fps, its samples at wave_hz. Call after display_init, audio_init and
-// mixer_init.
-void av_log_init(int ch, float fps, int wave_hz);
+// at fps, its samples at wave_hz, looping every loop_samples. Call after
+// display_init, audio_init and mixer_init.
+void av_log_init(int ch, float fps, int wave_hz, int loop_samples);
 
 // A picture (frame_idx) was drawn into fb and its show queued.
 void av_log_drawn(int frame_idx, const surface_t *fb);
@@ -38,7 +43,8 @@ void av_log_mix_begin(void);
 void av_log_mix_end(void);
 
 // Print the offsets: each pass's first picture (the start, then the
-// seams), and the rest. Uses printf.
+// seams), and the rest; then how long pictures stayed on screen (the first
+// ones, the last of each pass, and all). Uses printf.
 void av_log_print_summary(void);
 
 #endif

@@ -33,6 +33,10 @@
 #include "two_decoders.h"
 #endif
 
+#ifdef HI_RULE_TEST
+#include "rule_test.h"
+#endif
+
 // Where the media lives: on the SD card, for every build. The cart build
 // reaches the card through the MCU; the fake-SD emulator build (-DHI_FAKE_SD)
 // through a simulated card (src/sd_fake.c). rom:/ is for the player's own
@@ -60,6 +64,17 @@ int main(void)
     debug_init_emulog();
     debug_init_usblog();
     mem_probe("boot");
+
+#ifdef HI_RULE_TEST
+    {
+        // The rule-test ROM: the rule that picks the picture on screen,
+        // through made-up timings (src/rule_test.c). Nothing else needed.
+        console_init();
+        hi_rule_test();
+        printf("DONE\n");
+        return 0;
+    }
+#endif
 
     dfs_init(DFS_DEFAULT_LOCATION);
     sdhi_init();

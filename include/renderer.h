@@ -5,13 +5,16 @@
 #include <video.h>
 
 // The renderer: the framebuffers, the blit, and showing (DESIGN, "The Vine:
-// the story"). It draws the pictures it's given; it never thinks about
-// time. A picture it draws is lent to the RDP, which reads it after the CPU
-// has moved on: the renderer holds a reference to it until the RDP has
-// finished that frame, so the decoder can't reuse it before (renderer.c).
+// the story"). It draws the pictures it's given; it never decides which (the
+// Vine's clock does), but it says when a picture drawn now would appear
+// (renderer_lead). A picture it draws is lent to the RDP, which reads it
+// after the CPU has moved on: the renderer holds a reference to it until the
+// RDP has finished that frame, so the decoder can't reuse it before
+// (renderer.c).
 
-// Set up drawing pictures like info's (size, colorspace) on the display,
-// and pace showing to info's frame rate (libdragon's fps limiter).
+// Set up drawing pictures like info's (size, colorspace) on the display.
+// Nothing paces showing: a picture is drawn when its time comes, and shown
+// from the next vblank on.
 void renderer_open(const video_info_t *info);
 
 // Wait until the RDP is idle, take every lent picture back, and tear down.
@@ -26,5 +29,12 @@ void renderer_draw(surface_t *fb, const video_frame_t *picture);
 // Give back the pictures whose frames the RDP has finished: they're free
 // for their decoders again. Cheap; the loop calls it all the time.
 void renderer_take_back(void);
+
+// Seconds from now until a picture drawn now appears: it's shown once the
+// RDP has drawn it (renderer_draw), and scanned out from the vblank after
+// that. So: the time to the next vblank, read from where the display is in
+// its field. (A picture drawn in the last couple of milliseconds before a
+// vblank misses it: see renderer.c.)
+double renderer_lead(void);
 
 #endif

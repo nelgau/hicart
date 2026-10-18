@@ -3,6 +3,7 @@
 #include <libdragon.h>
 
 #include "av_log.h"
+#include "speaker.h"
 
 // See av_log.h. Raw values are recorded at the vblank; heard time and the
 // offsets are worked out in av_log_print_summary.
@@ -45,6 +46,7 @@ static volatile uint32_t vblanks;
 static int channel;
 static float clip_fps;
 static int clip_wave_hz;
+static int clip_loop;           // samples
 static volatile bool mixing;
 static volatile int32_t mixed_snapshot = INT32_MIN;
 
@@ -87,10 +89,11 @@ static void vblank_handler(void *arg) {
     };
 }
 
-void av_log_init(int ch, float fps, int wave_hz) {
+void av_log_init(int ch, float fps, int wave_hz, int loop_samples) {
     channel = ch;
     clip_fps = fps;
     clip_wave_hz = wave_hz;
+    clip_loop = loop_samples;
     vi_install_vblank_handler(vblank_handler, NULL);
 }
 
@@ -119,6 +122,13 @@ void av_log_mix_end(void) {
     mixing = false;
 }
 
+// x moved by whole loops into [-loop/2, loop/2): the short way round.
+static double round_loop(double x, double loop) {
+    while (x >= loop / 2) x -= loop;
+    while (x < -loop / 2) x += loop;
+    return x;
+}
+
 static int cmp_f(const void *a, const void *b) {
     float x = *(const float *)a, y = *(const float *)b;
     return x < y ? -1 : x > y;
@@ -130,14 +140,15 @@ void av_log_print_summary(void) {
     }
     float fps = clip_fps;
     int wave_hz = clip_wave_hz;
+    double loop_ms = clip_loop * 1000.0 / wave_hz;
     int buf_len = audio_get_buffer_length();
     int ai_hz = audio_get_frequency();
     static float steady[AV_LOG_MAX];
     int n_steady = 0, unknown = 0, pass = 0;
     int lat_hist[4] = {0};
     int prev_idx = -1;
-    // Self-check: between two pictures of a pass, the heard clock must have
-    // moved as much as the vblanks did.
+    // Self-check: between two pictures, the heard clock must have moved as
+    // much as the vblanks did (across the seams too: the sound never stops).
     double vblank_ms = 1000.0 / vi_get_refresh_rate();
     double prev_heard = 0;
     uint32_t prev_vblank = 0;
@@ -157,9 +168,6 @@ void av_log_print_summary(void) {
         bool first_of_pass = (int)e->idx < prev_idx || i == 0;
         if (first_of_pass && i > 0) pass++;
         prev_idx = e->idx;
-        if (first_of_pass) {
-            have_prev = false;          // the audio restarts with the pass
-        }
         if (e->mixed == INT32_MIN) {
             unknown++;
             have_prev = false;
@@ -168,20 +176,14 @@ void av_log_print_summary(void) {
             }
             continue;
         }
-        // The buffer playing is counted in queued; so is one finished but not
-        // yet processed (its interrupt pending). An AI interrupt is taken
-        // within microseconds, so a pending one means the next buffer has
-        // only just started: only then is it the finished one's (in ares, one
-        // in a thousand vblanks also shows it pending with the buffer nearly
-        // done; that one isn't).
-        bool just_switched = (e->ai_status & 4) && e->ai_len >= buf_len * 2;
-        int playing_or_done = 1 + just_switched;
-        int unheard = e->queued >= playing_or_done
-            ? (e->queued - playing_or_done) * buf_len + e->ai_len / 4 : 0;
+        // Heard = mixed - not yet played (the speaker's arithmetic), within
+        // the sound's loop; the offset and the steps between pictures are
+        // taken the short way round it.
+        int unheard = speaker_unheard_samples(e->queued, e->ai_len, e->ai_status & 4);
         double heard_ms = (e->mixed - (double)unheard * wave_hz / ai_hz) * 1000.0 / wave_hz;
-        float off = heard_ms - e->idx * 1000.0 / fps;
+        float off = round_loop(heard_ms - e->idx * 1000.0 / fps, loop_ms);
         if (have_prev) {
-            double err = (heard_ms - prev_heard) - (e->vblank - prev_vblank) * vblank_ms;
+            double err = round_loop(heard_ms - prev_heard, loop_ms) - (e->vblank - prev_vblank) * vblank_ms;
             checked++;
             if (err > 1.0 || err < -1.0) jumps++;
         }
@@ -206,4 +208,22 @@ void av_log_print_summary(void) {
         audio_get_num_buffers(), buf_len, ai_hz);
     printf("av: heard clock self-check: %d of %d steps off by more than 1 ms from the vblanks\n",
         jumps, checked);
+
+    // On screen: how long each picture stayed, in vblanks to the next one's
+    // appearance (the last picture isn't counted). The first pass's first
+    // pictures, and the last picture of each pass (at the seam), separately.
+    int held[5] = {0};
+    printf("av: on screen, first pictures held:");
+    for (int i = 0; i + 1 < num_events && i < 6; i++) {
+        printf(" f%u %lu", events[i].idx, events[i + 1].vblank - events[i].vblank);
+    }
+    printf("\nav: on screen, the last picture of each pass held:");
+    for (int i = 0; i + 1 < num_events; i++) {
+        uint32_t h = events[i + 1].vblank - events[i].vblank;
+        held[h > 4 ? 4 : h]++;
+        if (events[i + 1].idx < events[i].idx) {
+            printf(" f%u %lu", events[i].idx, h);
+        }
+    }
+    printf("\nav: on screen, held 0:%d 1:%d 2:%d 3:%d 4+:%d\n", held[0], held[1], held[2], held[3], held[4]);
 }
