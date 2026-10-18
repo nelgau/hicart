@@ -72,23 +72,15 @@ Open:
   how long pictures stayed on screen too (from its appearance events),
   and the two agree exactly (the loop draws right after a vblank now). Two
   instruments for one thing: they should be one.
-- **The rule's test simulates the Vine's advance** (step 4):
-  `src/rule_test.c` has its own copy of `vine_advance`'s loop (take the
-  next while it's due), around the real `rule_due`, because
-  `vine_advance` takes real frames from a decoder. So the test proves the
-  rule, and the copy, not `vine.c`'s loop. A Vine over a fake decoder, or
-  the loop as a pure function over places, would test the code that runs.
-- **Who keeps the pass bits** (step 4): the sound's in the Vine
-  (`sound_pass`, `last_heard`, flipped in `hear`), the pictures' in their
-  places (`rule_place_after`), and the test harness counts passes from the
-  current picture's bit (`vine_current_place`). Three places know about
-  passes; the harness's use is the odd one out.
-- **`renderer_lead` hides a sharp edge** (step 4): the lead is a step
-  function of where the beam is, and pictures come due exactly at its
-  steps. With an allowance for drawing (4 ms), pictures came due 4 ms
-  before a vblank, most made it anyway (the RDP needs ~1.4 ms), and 92%
-  appeared a field early (measured, step 4). It's right with no
-  allowance, but nothing in the code says why beyond its comment.
+- **The sync's test simulates the Vine's advance** (step 4; narrower
+  since the sync, 2026-10-18): `src/sync_test.c` has its own copy of
+  `vine_advance`'s loop, because `vine_advance` takes real frames from a
+  decoder. The copy now calls the same three sync operations in the same
+  order, so only the loop itself (take, ask, reach) is copied. A Vine over
+  a fake decoder would test the code that runs.
+- **The harness counts passes from the video's pass bit** (step 4): it
+  asks `vine_current_pass`. The bits themselves now live in one place, the
+  sync; the harness's use is the odd one out, for the player's shape.
 - **The pre-roll print in the loop** (step 3): `hi_video_play` keeps two
   tick counts and a `first` flag only to print one line; more doing and
   measuring mixed in the loop.
@@ -99,7 +91,8 @@ Open:
   bookkeeping (above), the test harness (ten passes, `start_pass`,
   `last_index`, the frame log's loop markers: a real player never stops),
   and one-off prints (above). Also: pictures come back from the RDP
-  (`renderer_take_back`) from three places (`pump`, `work`, close).
+  (`renderer_release_drawn`, was `renderer_take_back`) from three places
+  (`pump`, `work`, close).
   Agreed to hold off until step 4 has reshaped the loop (it removes the
   sound restart and changes `vine_advance`); then the cleanup aims for a
   loop that reads as the story with the instruments and the harness
@@ -119,6 +112,22 @@ Open:
 - **`vine_ready`'s sound condition never binds on our clips** (step 3): the
   2 pictures always take longer than the sound's second unit. Kept so
   being ready doesn't depend on that, but it's a guard nothing exercises.
+
+Resolved (2026-10-18, the clock follow-up; see that entry):
+
+- Who keeps the pass bits (step 4): the audio's in the Vine (`hear`), the
+  frames' in their places (`rule_place_after`), the harness's from the
+  current place. Now both bits and both wraps are in the sync
+  (`src/vine_sync.c`), each wrap noticed in one place, the same way.
+- `renderer_lead` hid a sharp edge (step 4): its comment now says what it
+  does, that it assumes two framebuffers (asserted in `renderer_open`),
+  and why there's no allowance for drawing.
+- The speaker read the audio interface's registers and guessed whether a
+  pending interrupt belonged to the buffer just finished: libdragon's
+  `audio_get_unplayed_samples` now counts it as its own interrupt handler
+  does.
+- `take_next` inside `if (!take_next(v))` (a side effect in a condition)
+  and two single-caller helpers in `vine_advance`: it reads top to bottom.
 
 Resolved (2026-10-17 night, step 4: the heard clock; see that entry):
 
@@ -208,6 +217,84 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-18 (midday): the clock follow-up
+
+Nelson's review of `clock` (Sunday morning, from the Waymo and the gate)
+left a list; this is that list, except the player's shape, which is
+proposed first and not built yet. Branch `clock`; fork branch `clock`.
+
+- **Words** (cb7f9da): audio and video; the unit of video is a frame
+  (libdragon's `video_frame_t`); "picture" only inside the decoder; the
+  renderer counts draws. DESIGN's Vine story says the same, with a
+  paragraph naming them. The picture hash is the frame hash
+  (`HI_FRAME_HASH=1`, "frames: N hash=H").
+- **The Vine's sync** (ed98a91): `src/vine_sync.c` replaces `vine_rule.c`.
+  The Vine tells it where the audio and the video have reached and asks
+  whether the next frame is due (`vine_sync_audio_reached`,
+  `vine_sync_frame_due`, `vine_sync_video_reached`). Both pass bits
+  (bool) and both wraps live there, each wrap noticed in one place the
+  same way (its position went back). It starts before frame 0, in pass 0.
+  The test drives those three operations as `vine_advance` does, and runs
+  on the host: `make sync-test-host` (milliseconds); `make sync-test` is
+  the ROM.
+- **`vine_advance` top to bottom** (7b06e75): no single-caller helpers, no
+  side effect in a condition.
+- **The renderer** (1db9ca4): `renderer_lead`'s comment says what it does
+  and that it assumes two framebuffers; `renderer_open` asserts two (the
+  lead and the blit's one U/V buffer); `vblank_period`;
+  `renderer_release_drawn`.
+- **`audio_get_unplayed_samples`** (fork 1183757; 99299d2): libdragon
+  counts the samples the AI hasn't played, leaving out a buffer it just
+  finished exactly as its interrupt handler does (FULL clear: one slot
+  done; BUSY clear: the other). The speaker and the A/V log call it; the
+  register addresses and the "just switched" guess are gone.
+- **DESIGN rule 6** (417d709): the project is application code; anything
+  generic goes in the fork, in its subsystem, upstream-shaped.
+
+**How "no behavior change" was shown.** Byte-identical ares logs aren't
+on offer: the pure rename alone moves emulated timing by a sample or two
+(code and strings move), so each commit was compared with that rename as
+the noise floor, on the hard clip NTSC and PAL, 2013 on PAL (25 fps on 50
+Hz), 2014-05-11 on NTSC (audio 22 ms longer), the hash build and the sync
+test. Final against the baseline (fa06378):
+
+| run | held (base) | held (final) | A/V median, p95 | self-check |
+|---|---|---|---|---|
+| hard clip, NTSC | 1:12 2:924 | 1:12 2:924 | +8.1, +15.9 ms (same) | 0 steps off |
+| hard clip, PAL | 1:319 2:616 | 1:319 2:616 | +10.9, +19.4 / +19.5 | 0 |
+| 2013, PAL | 1:11 2:1628 | 1:11 2:1628 | +10.2, +18.9 / +18.8 | 0 |
+| 2014-05-11, NTSC | 3:5 4+:4 (the seam) | 3:5 4+:4 | +8.4, +16.0 (same) | 0 |
+
+The frame hash is unchanged (942 frames, 2fe70bd0) and the sync test's
+output is line for line the rule test's. The one wobble: the hash build's
+last frame at a seam flips between f92 held 2 and f93 held 1 from build
+to build (the hard clip's audio is 21.9 ms short, so its last frame sits
+on the edge), and it did so for the pure rename too. The sync itself was
+checked against the old rule directly: a host fuzzer fed both the same
+random turns (24-30 fps on 50-60 Hz, audio up to 60 ms longer or shorter
+than the video, turns at random moments in the field, a decoder 1-4x real
+time with stalls): 7.3 million decisions, 0 differences.
+
+**Found: code layout moves decode time by ~20%.** The renderer commit
+(comments, a rename, one assert) made decoding ahead 21% slower in ares
+(17.98 to 21.84 ms per frame, idle 13.3 to 9.4), and pre-roll 43 ms
+later; the next commit put it back to the digit. Nothing in the decoder
+changed: the VR4300's caches are direct-mapped, and moving code moves
+which hot loops evict each other. So a decode-time difference between two
+builds means little unless it's bigger than this. Worth a look later
+(where libdragon's hot decode loops land; aligning or ordering them).
+
+**A mixer loop count: not added.** The mixer wraps a looping channel's
+position in two places (`mixer_advance` for resident or cached loops,
+`mixer_large_loop_wrap` for streamed ones), so a per-channel count of
+loops would be easy to keep. It would replace the speaker's `looped` flag
+(the mixed position going down) with the mixer's own count. But the sync
+would still notice the audio's wrap from its time going back, as decided,
+so the wrap would still be noticed in two places, not one. For one place
+the speaker would hand the sync an unwrapped time (seconds since the
+start) and the sync would take the pass from it by division: a change to
+the sync's shape, for Nelson to decide.
 
 ## 2026-10-17 (night): step 4: the heard clock
 
