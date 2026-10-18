@@ -1,0 +1,11 @@
+finished: yes
+passes: 10
+skips: 10
+back: 0
+frame log held: 0:0 1:11 2:1628 3:0 4+:0
+on screen held: 0:0 1:11 2:1628 3:0 4+:0
+shown late: 2:0 3+:0
+heard clock steps off: 0
+av median ms: +10.2
+av p95 ms: +18.9
+peak used KB: 1491

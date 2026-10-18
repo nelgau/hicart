@@ -1,0 +1,29 @@
+finished: yes
+STREAM read: extents=1 transfers=207 sectors=2258 blocking=207 trace=c3c4ad54
+STREAM random: extents=1 transfers=299 sectors=4192 blocking=299 trace=d31e296d
+STREAM 2013-06-21.huXPjbKqlra.m1v: start cached at 0 of 2 rewinds
+STREAM try_read: extents=1 transfers=426 sectors=3387 blocking=0 trace=84453782
+STREAM back: extents=1 transfers=16 sectors=128 blocking=0 trace=fb6d47c5
+STREAM seek-reading: extents=1 transfers=32 sectors=256 blocking=0 trace=0c485065
+STREAM seek-copying: extents=1 transfers=32 sectors=256 blocking=0 trace=0c485065
+STREAM 2013-06-21.huXPjbKqlra.m1v ok (578048 bytes)
+STREAM read: extents=1 transfers=38 sectors=422 blocking=38 trace=1b1e03f9
+STREAM random: extents=1 transfers=291 sectors=3954 blocking=291 trace=96979f76
+STREAM 2013-06-21.huXPjbKqlra.wav64: start cached at 0 of 2 rewinds
+STREAM try_read: extents=1 transfers=81 sectors=633 blocking=0 trace=b63d52d7
+STREAM back: extents=1 transfers=16 sectors=128 blocking=0 trace=fb6d47c5
+STREAM seek-reading: extents=1 transfers=32 sectors=251 blocking=0 trace=9b56e93e
+STREAM seek-copying: extents=1 transfers=32 sectors=251 blocking=0 trace=9b56e93e
+STREAM 2013-06-21.huXPjbKqlra.wav64 ok (107611 bytes)
+STREAM read: extents=4 transfers=60 sectors=636 blocking=60 trace=28423f46
+STREAM random: extents=4 transfers=308 sectors=3914 blocking=308 trace=3e0f0676
+STREAM frag.bin: start cached at 0 of 2 rewinds
+STREAM try_read: extents=4 transfers=120 sectors=954 blocking=0 trace=2816fdc5
+STREAM back: extents=4 transfers=16 sectors=128 blocking=0 trace=fb6d47c5
+STREAM seek-reading: extents=4 transfers=32 sectors=256 blocking=0 trace=0c485065
+STREAM seek-copying: extents=4 transfers=32 sectors=256 blocking=0 trace=0c485065
+STREAM frag.bin ok (162606 bytes)
+STREAM TEST PASSED
+fake SD: reads=2204 sectors=24107 (1:99 64:24) busy=2026 ms
+fake SD: dmas=2198 (512B:99) bytes=12318208
+fake SD: trace=7e701feb set=83371296

@@ -9,7 +9,13 @@ HOST_CC ?= cc
 NPX ?= npx
 
 LIBDRAGON_CLI = $(NPX) --yes libdragon@$(LIBDRAGON_CLI_VER)
+# The toolchain runs in the libdragon CLI's container, or, where it's
+# installed locally (N64_INST set), directly.
+ifeq ($(N64_INST),)
 LIBDRAGON_MAKE = $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
+else
+LIBDRAGON_MAKE = $(MAKE) --no-print-directory -f $(LIBDRAGON_MAKEFILE)
+endif
 
 BITSTREAM = fpga/top.bit
 # The ROMs, all in build/ (Makefile.libdragon lists what each one is);
@@ -100,6 +106,30 @@ build-sync-test:
 .PHONY: ares-test-sync
 ares-test-sync: build-sync-test
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_SYNC_TEST_Z64)
+
+# The checks, in tiers by what a change can break (scripts/verify.sh says
+# what each covers and when to use it). Each prints one screen and exits 1 on
+# a failure.
+#   make verify               tier 0, seconds: every ROM builds, host tests
+#   make verify BASE=<ref>    ...and every ROM's code is the same bytes as BASE's
+#   make verify-smoke         tier 1, about a minute: the playback test (2
+#                             passes, NTSC and PAL) and the sync test in ares
+#   make verify-full          tier 2, a few minutes: everything in ares
+#   make verify-baseline TIER=smoke|full
+#                             record tests/baselines/ (after an approved change
+#                             of behavior)
+VERIFY = LIBDRAGON_MAKE="$(LIBDRAGON_MAKE)" ARES="$(ARES)" HOST_CC="$(HOST_CC)" \
+	BASE="$(BASE)" scripts/verify.sh
+
+.PHONY: verify verify-smoke verify-full verify-baseline
+verify:
+	$(VERIFY) build
+verify-smoke:
+	$(VERIFY) smoke
+verify-full:
+	$(VERIFY) full
+verify-baseline:
+	$(VERIFY) baseline $(TIER)
 
 .PHONY: program
 program: build

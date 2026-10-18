@@ -226,6 +226,66 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-18 (afternoon): each program its own main; make verify
+
+Branch `verify`. Nelson: main should converge on the product, with testing
+distinct; and checks should cost what a change's risk calls for, so we can
+iterate faster.
+
+**Mains.** `src/core/main.c` is the product: `boot()`, `boot_display()`,
+`hi_video_play(clip, PLAYER_FOREVER)`. The tests' mains are in `tests/`:
+`playback.c` (HI_PASSES passes, default 10, then the summaries),
+`stream_test.c`, `two_decoders.c`, `sync_test_rom.c`. The #ifdefs were all
+in main.c, so every source now compiles once, with the same flags, and a
+ROM is a main plus its parts, the card picked at link time. The card's
+summary goes through the card (`sd_report`), so the playback test also
+builds for the cart: `build/hicart-playback-cart.z64`, for hardware
+measurements after Montreal. `build/hicart-fake.z64` is now the product on
+the simulated card (`make emulate`); the 10-pass run that used to be "the
+fake ROM" is `build/hicart-playback.z64` (`make ares-test`).
+With PLAYER_FOREVER the player counts no passes (nothing grows forever),
+so the frame log gets no loop markers; nobody reads them in the product.
+
+Shown unchanged against main (9f184db), the full set in ares: the frame
+hash (942, 2fe70bd0), the sync test, the stream test's traces and two
+decoders identical; the playback runs differ as layout does (a near-tie
+or two, PAL hard clip skips 3 -> 4, A/V medians within 0.8 ms). Those
+runs, with the same ROMs, are what the full baselines recorded: ares is
+deterministic for a given ROM, so a re-run of unchanged code compares
+exactly.
+
+**make verify.** Tiers, measured here (2 cores):
+
+| tier | command | runs | wall time |
+|---|---|---|---|
+| 0 | `make verify` | builds, host sync test | 0-4 s (up to date / one file changed), 12 s from clean |
+| 0 | `make verify BASE=<ref>` | + same bytes, both trees built | 15 s |
+| 1 | `make verify-smoke` | playback 2x hard NTSC + PAL, sync ROM | 15 s |
+| 2 | `make verify-full` | 8 runs | 4.5 min (two decoders alone is 2.5-4.5 min of it) |
+
+Same bytes: both sides build with `-D__LINE__=0 -D__FILE__=__func__`
+(asserts embed their file and line), so a comment-only change or a moved
+file compares equal; checked both ways (a comment above every line of
+vine.c and hi_stream.c: same; against main: every ROM differs, two new).
+Builds in copies (a worktree for BASE, the working tree copied with its
+uncommitted changes), never in build/, so neutralized objects can't leak
+into a real build. It needs the toolchain locally (N64_INST, objcopy): in
+this workspace, not through the libdragon CLI's container.
+
+A real change is caught: the sync's dial at +10 ms fails the smoke tier on
+both playback runs (A/V median +4.9 -> +2.2 NTSC, +8.8 -> +0.9 PAL) and the
+sync test.
+
+In this workspace: `export N64_INST=/opt/libdragon
+ARES=/home/claude/n64leak/ares148/build/rundir/bin/ares`; the Makefile then
+runs Makefile.libdragon directly instead of through the CLI.
+
+Gotchas met building it: after the workspace restarts, a dead Xvfb leaves
+its lock in /tmp (/tmp/.X98-lock) and a new one won't start, so ares
+segfaults with no display; verify.sh removes the lock when no server is
+running. And `wait` with no pids waits for the X server too, which never
+ends; verify.sh waits on its runs' pids.
+
 ## 2026-10-18 (afternoon): the files, by what they're for
 
 Branch `files`. Nelson: "organize our files... so that the implementation

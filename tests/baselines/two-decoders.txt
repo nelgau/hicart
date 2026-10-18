@@ -1,0 +1,23 @@
+finished: yes
+TD alone 2016-05-01.ixWOBgjwE76: 941 pictures, hash 1d600477
+TD alone 2015-11-23.izrBBVvWQb5: 941 pictures, hash 28e9b471
+TD alone qmat: 941 pictures, hash 39a3905d
+TD pair 2016-05-01.ixWOBgjwE76 + 2016-05-01.ixWOBgjwE76 (A opened first):
+TD   A 2016-05-01.ixWOBgjwE76: 941 pictures, all as alone (hash 1d600477)
+TD   B 2016-05-01.ixWOBgjwE76: 941 pictures, all as alone (hash 1d600477)
+TD pair 2016-05-01.ixWOBgjwE76 + 2015-11-23.izrBBVvWQb5 (A opened first):
+TD   A 2016-05-01.ixWOBgjwE76: 941 pictures, all as alone (hash 1d600477)
+TD   B 2015-11-23.izrBBVvWQb5: 941 pictures, all as alone (hash 28e9b471)
+TD pair 2016-05-01.ixWOBgjwE76 + qmat (A opened first):
+TD   A 2016-05-01.ixWOBgjwE76: 941 pictures, all as alone (hash 1d600477)
+TD   B qmat: 941 pictures, all as alone (hash 39a3905d)
+TD pair qmat + 2016-05-01.ixWOBgjwE76 (A opened first):
+TD   A qmat: 941 pictures, all as alone (hash 39a3905d)
+TD   B 2016-05-01.ixWOBgjwE76: 941 pictures, all as alone (hash 1d600477)
+decode ms per picture, 2016-05-01.ixWOBgjwE76 alone: 17.99
+decode ms per picture, 2015-11-23.izrBBVvWQb5 alone: 15.78
+decode ms per picture, 2016-05-01.ixWOBgjwE76 + 2016-05-01.ixWOBgjwE76: 18.66
+decode ms per picture, 2016-05-01.ixWOBgjwE76 + 2015-11-23.izrBBVvWQb5: 17.35
+TD refs (a) hold: picture 5 held for 40 pictures (decoding ahead in full): intact, all as alone; its buffer reused after release
+TD refs (b) rewind: picture 40 frozen across a rewind, then the new pass's first 24 pictures: frozen picture intact; indices 0.., all as pass 1's
+TWO DECODERS PASSED (0 failures)

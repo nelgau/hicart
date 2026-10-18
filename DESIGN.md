@@ -48,6 +48,39 @@ it, and it survives a long soak.
    likely be vendored whole into the cart project for preservation, so
    keeping fork changes upstream-shaped keeps that copy readable.
 
+## Programs and checks (2026-10-18)
+
+**One product, and tests beside it.** `src/core/main.c` is the product and
+nothing else: boot, then play (for now one clip, forever; later the start
+screen and the carousel). Each test ROM is its own program with its own
+main in `tests/` (the playback test, the stream test, two decoders, the sync
+test), sharing the start-up in `src/core/boot.c`. Nothing in the product
+exists only for testing; the player is told how long to play
+(`PLAYER_FOREVER`, or a number of passes for the playback test).
+
+**Checks in tiers, by what a change can break** (`scripts/verify.sh`):
+
+- **Tier 0, `make verify`, seconds:** every ROM builds, the host tests pass.
+  For refactors, moves, renames and comments, add `BASE=<ref>`: every ROM's
+  code must be the same bytes as BASE's, built with `__LINE__` and
+  `__FILE__` neutralized so comments and moves don't count. Same bytes end
+  the argument; no emulator needed.
+- **Tier 1, `make verify-smoke`, under a minute:** the playback test (two
+  passes of the hard clip: both directions of the pass bit, NTSC and PAL)
+  and the sync-test ROM in ares. For ordinary changes.
+- **Tier 2, `make verify-full`, a few minutes:** everything in ares, in
+  parallel. For anything that touches timing: the sync, the decoder, the
+  loop.
+
+Each tier prints one screen, PASS or exactly what differs, against
+`tests/baselines/`: what each run promises, as facts. Some must match
+exactly (frames held 3 or more, the frame hash, the tests' own lines);
+some may move by stated amounts, because where the code sits in memory
+moves near-ties by a vblank and A/V by a millisecond or two
+(`scripts/verify_facts.py` has the rules and why). The baselines change
+only with `make verify-baseline TIER=smoke|full`, after a change of
+behavior Nelson approved.
+
 ## Facts today (measured or read from code)
 
 - **4 MB of RAM.** Assume no Expansion Pak.
