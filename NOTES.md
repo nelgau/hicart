@@ -81,18 +81,23 @@ Open:
   while the screen still holds frame 0 for two: the log says "held 1"
   (seen directly, "step 3: pre-roll"). The A/V log's appearance events are
   the true measure; the two should be one.
-- **Decoding ahead can't make room in the bitstream buffer** (step 3). In
-  reader mode only taking a frame discards consumed bytes, so decoding
-  ahead with no frame taken (pre-roll; later, neighbors) stalls once the
-  first pictures fill the 32 KB buffer, silently. K = 2 fits every clip we
-  have (worst 25.9 KB); K = 3 hangs on the hard clip (33.3 KB). A fix is on
-  fork branch `poll-room` (42797e2), not merged: see "step 3: pre-roll".
 - **The pre-roll print in the loop** (step 3): `hi_video_play` keeps two
   tick counts and a `first` flag only to print one line; more doing and
   measuring mixed in the loop.
 - **`vine_ready`'s sound condition never binds on our clips** (step 3): the
   2 pictures always take longer than the sound's second unit. Kept so
   being ready doesn't depend on that, but it's a guard nothing exercises.
+
+Resolved (2026-10-17 night, poll-room; see that entry):
+
+- Decoding ahead couldn't make room in the bitstream buffer (step 3), so
+  pre-roll stalled silently once a clip's first pictures filled the 32 KB
+  buffer. Now `video_poll` makes room when stuck with room in the picture
+  queue, and a picture that can't fit asserts (fork e6604ba, on 42797e2).
+- `mpeg1_poll`'s `if (!plm_video_out_full(...) && mpeg1_make_room(...) &&
+  plm_video_poll(...))` (Nelson: hard to read): three reasons for being
+  stuck in one condition, with a side effect inside the `&&`. Now one
+  reason per line, in order (e6604ba).
 
 Resolved (2026-10-17 evening, frames know their decoder; see that entry):
 
@@ -155,6 +160,110 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-17 (night): poll-room: decoding ahead makes its own room
+
+Branch `poll-room` (hi-player 877e780 and 449794c; fork `poll-room`
+e6604ba, on step 3's 42797e2, off `hi-player` 87f6de8). Nelson approved
+(20:00) the three follow-ups to step 3's open question, after reading
+42797e2: make `mpeg1_poll` readable, add the assert it was missing, and
+fix the instrument the fix had disturbed.
+
+**1. `mpeg1_poll` reads as its reasons for being stuck**, one per line, in
+order, no side effect inside a condition:
+
+    if (plm_video_poll(mp1->v))
+        return 1;
+    // Stuck. A full picture queue is a reason: wait for a frame to be taken.
+    if (plm_video_out_full(mp1->v))
+        return 0;
+    // Otherwise the bitstream buffer may be full of bytes already decoded:
+    // make room, and try once more. [...] Only when stuck: making room
+    // copies every byte not yet read, too costly for every step.
+    if (!mpeg1_make_room(mp1)) {
+        mpeg1_assert_picture_fits(mp1);
+        return 0;
+    }
+    return plm_video_poll(mp1->v) ? 1 : 0;
+
+**2. A picture too big for the buffer asserts, instead of a silent wait.**
+`mpeg1_make_room` returned true whenever the buffer was full, even when
+every byte in it was still unread (nothing to discard), so the retry could
+loop forever. It now says whether it made room. When it can't, the buffer
+is either not full (waiting for data, normal) or full of one compressed
+picture that will never fit: `mpeg1_assert_picture_fits`, the assert taking
+a frame already had, now one helper for both paths. Tested: with the
+bitstream buffer cut to 4 KB (temporary, `video_parms_t::reader_buffer_size`),
+the hard clip stops in pre-roll, where only decoding ahead runs, with
+"unread < b->capacity" ("too small for a compressed picture"), before
+"pre-roll: ready" prints. Without the assert that run would wait forever.
+
+**3. The picture hash is a build option, and never waits on the RSP.**
+`make fake HI_PICTURE_HASH=1` (include/picture_hash.h, src/picture_hash.c;
+the scratchpad patches hashpatch3/4.py are retired). The old instrument
+hashed each picture right after the Vine took it, after an `rspq_wait`:
+waiting on *everything* queued on the RSP, which is more the further the
+decoder runs ahead. That's why 42797e2 made the hash build hold 18-21
+frames for 3 vblanks: the instrument measured by stopping the world, and
+the fix put more in flight. Now a picture is hashed once the RDP has
+finished a frame queued after the picture was taken: the RSP runs one
+queue in order, so the picture was decoded by the time it reached that
+frame's commands. The hash holds a reference to the picture until then
+(a drawn picture: exactly as long as the renderer holds it, so no extra
+wait), reads it uncached (the data cache may hold lines of whatever that
+buffer held last time), and hashes in the order taken (display order,
+skipped pictures too), with the same FNV-1a, so the numbers stay
+comparable. Hooks: the Vine (a picture taken), the renderer (a frame
+queued, frames drawn), the loop (finish after `renderer_close`).
+- *Proof against the old instrument*, the same code (main 2551d5e, fork
+  87f6de8, no poll-room), hard clip, NTSC: old 941/1d600477, new
+  941/1d600477.
+- *Compiled out it costs nothing:* the normal build's .text is the same
+  size and differs in six instructions, all assert line numbers (`li
+  a1,N`) moved by the added `#include`s. (877e780's message says four;
+  it's six.)
+- Without poll-room the new hash build held 0:5:933:1:0 (old instrument:
+  0:5:934:0:0); the 1 is frame 0's log "held 3", on screen 2 (it appeared
+  at vblank 8, frame 1 at 10: the A/V log's appearance dump).
+
+**Measured with poll-room** (hard clip, ares, fake SD; K is the pictures
+waiting before the start, 2 as built; "on screen" read from the A/V log's
+appearance dump, HI_AV_DUMP):
+
+| build | K | ready / frame 0 drawn (ms after open) | held 0:1:2:3:4+ | first pass, on screen |
+|---|---|---|---|---|
+| normal NTSC | 2 | 148.4 / 150.1 | 0:5:934:0:0 | all 2 |
+| padded layout | 2 | 148.4 / 150.1 | 0:5:934:0:0 | all 2 |
+| picture hash | 2 | 113.6 / 115.2 | 0:5:934:0:0 | all 2 |
+| PAL | 2 | 147.8 / 149.5 | 0:316:623:0:0 | f0 2, then 2,2,1 |
+| normal NTSC | 3 | 193.2 / 197.5 | 0:6:933:0:0 | all 2 (the log: f0 1) |
+| picture hash | 3 | 147.0 / 151.2 | 0:5:934:0:0 | all 2 |
+| normal NTSC | 4 | 228.7 / 230.9 | 0:6:933:0:0 | all 2 (the log: f0 1) |
+| picture hash | 4 | 173.2 / 175.4 | 0:5:933:1:0 | all 2 (the log: f0 3) |
+
+- **Normal playback is unchanged by poll-room:** frame events e5ad1458 and
+  held 0:5:934:0:0, the same as the same code with the fork without it;
+  the padded build plays identically.
+- **No frame held 3 in steady state in any build** (with the old
+  instrument, 18-21 in the hash build). The "held 1"/"held 3" for frame 0
+  in some rows are the frame log counting draws, not the screen (on the
+  "Reads badly" list): on screen frame 0 is held exactly 2 at K = 2, 3 and
+  4 in every build, PAL included.
+- **K = 3 and 4 no longer hang.** K stays 2: on the normal build 3 and 4
+  only add 45 and 80 ms before frame 0, and 2 is already clean.
+- **Pictures** 941/1d600477 in every hash build (K = 2, 3, 4). The hash
+  build's frame events with poll-room, 53fc7cc9, are the old instrument's
+  without it.
+- Streams: wav64 139 transfers, 544a37ca, everywhere; m1v 775-777 (only
+  the count at close moves); one blocking read each (the opens). 940
+  pictures lent, 940 taken back, everywhere. A/V steady medians -92 ms
+  (normal), -85 (hash), -88 (PAL), within the ranges seen before.
+- Stream test passes (card trace 7e701feb). Two-decoders: every pair as
+  alone, the different-matrix ones included; tests (a) and (b) pass;
+  18.03 ms per picture alone, 18.71 in turns.
+- All four ROMs build clean, with and without HI_PICTURE_HASH. (The fork's
+  own build prints one warning, libdragon's rdpq.c:854 unused variable,
+  not ours.)
 
 ## 2026-10-17 (evening): step 3: pre-roll
 
