@@ -146,55 +146,42 @@ void vine_start(vine_t *v) {
     vine_sync_init(&v->sync, fps, loop);
 }
 
-// Take the next frame, if the decoder has one ready (never decodes: that
-// waits for spare time).
-static bool take_next(vine_t *v) {
-    if (v->has_next) {
-        return true;
-    }
-    if (video_frames_waiting(v->video) == 0) {
-        return false;               // the decoder hasn't got that far
-    }
-    video_frame_t frame;
-    video_status_t st = video_take_frame(v->video, &frame);
-    assertf(st == VIDEO_FRAME, "vine: no frame although one was waiting (%d)", st);
-    frame_hash_taken(&frame);
-    v->next = frame;
-    v->has_next = true;
-    return true;
-}
-
-// The next frame becomes the current one; the Vine is done with the old
-// current one (the renderer keeps its own reference while the RDP draws it).
-static void make_next_current(vine_t *v) {
-    if (v->has_current) {
-        video_frame_unref(&v->current);
-    }
-    v->current = v->next;
-    v->has_current = true;
-    v->has_next = false;
-    vine_sync_video_reached(&v->sync, v->current.index);
-}
-
 bool vine_advance(vine_t *v, double heard, double lead) {
     vine_sync_audio_reached(&v->sync, heard);
-    bool changed = false;
+    bool advanced = false;
     while (true) {
-        if (!take_next(v)) {
-            break;                  // the decoder hasn't got that far yet
+        // The next frame: taken from the decoder if it has one ready. This
+        // never decodes; that waits for spare time.
+        if (!v->has_next) {
+            if (video_frames_waiting(v->video) == 0) {
+                break;              // the decoder hasn't got that far yet
+            }
+            video_status_t st = video_take_frame(v->video, &v->next);
+            assertf(st == VIDEO_FRAME, "vine: no frame although one was waiting (%d)", st);
+            frame_hash_taken(&v->next);
+            v->has_next = true;
         }
         if (!vine_sync_frame_due(&v->sync, v->next.index, lead)) {
-            break;                  // the next frame's time hasn't come
+            break;                  // its time hasn't come
         }
-        if (changed) {
-            // The current frame only just became current: it's let go
-            // without ever being on screen.
+
+        // It's due: the video reaches it, and it becomes the current frame.
+        // A current frame that only just became current is let go without
+        // ever being on screen. The Vine is done with the old current frame
+        // (the renderer keeps its own reference while the RDP draws it).
+        if (advanced) {
             frame_log_skip(v->current.index);
         }
-        make_next_current(v);
-        changed = true;
+        if (v->has_current) {
+            video_frame_unref(&v->current);
+        }
+        v->current = v->next;
+        v->has_current = true;
+        v->has_next = false;
+        vine_sync_video_reached(&v->sync, v->current.index);
+        advanced = true;
     }
-    return changed;
+    return advanced;
 }
 
 const video_frame_t *vine_current_frame(vine_t *v) {
