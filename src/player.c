@@ -313,6 +313,13 @@ static void player_present(player_t *p, video_frame_t *frame) {
 
     frame_budget_enter(FB_BLIT);
     rdpq_attach(disp, NULL);
+    // The blit first has the RSP interleave the picture's U and V planes into
+    // libdragon's one U/V buffer (yuv.c, internal_buffer), which the RDP reads
+    // while drawing. Reusing it every frame is safe only because there are two
+    // framebuffers: the next frame can't start until this one has been shown,
+    // and with rdpq_detach_cb that's after the RDP finished drawing it. Two
+    // pictures in one frame (a flip) would need a U/V buffer each (DESIGN,
+    // the Vine story, open question 4).
     yuv_blitter_run(&p->yuv, &frame->yuv);
     rdp_lend(p->video, frame, ++rdp_frames_sent);
     rdpq_detach_cb(rdp_frame_drawn, disp);

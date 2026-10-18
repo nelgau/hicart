@@ -145,6 +145,10 @@ RDP is fast.
 - The queue's capacity still counts the consumer's picture, as before;
   an extra reference only keeps a buffer busy.
 - Only MPEG-1 implements it; `video_frame_ref` asserts for other codecs.
+- A frame says which picture it is: the codec stamps `video_frame_t::
+  picture_id` (pl_mpeg's buffer number) when it hands the frame out, and
+  ref/unref use it directly (Nelson found the first version's lookup, a
+  fake pl_mpeg frame holding only the Y pointer, hacky; follow-up commit).
 
 **The RDP side (player.c, "Pictures lent to the RDP").** Presenting a
 frame lends its picture: `video_frame_ref` when the blit is queued, and the

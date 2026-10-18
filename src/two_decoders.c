@@ -258,7 +258,7 @@ static void refs_hold(void) {
     for (int i = 0; i < HOLD_FOR; i++, pic++) {
         decode_ahead_all(&d);
         f = next_picture(&d);
-        if (f.yuv.y.buffer == held.yuv.y.buffer) refs_fail("a picture came out in the held buffer", pic);
+        if (f.picture_id == held.picture_id) refs_fail("a picture came out in the held buffer", pic);
         if (y_hash(&f) != ref_hard[pic]) refs_fail("picture isn't as alone", pic);
         if (y_hash(&held) != held_hash) refs_fail("held picture changed", pic);
     }
@@ -269,7 +269,7 @@ static void refs_hold(void) {
         decode_ahead_all(&d);
         f = next_picture(&d);
         if (y_hash(&f) != ref_hard[pic]) refs_fail("picture isn't as alone", pic);
-        if (f.yuv.y.buffer == held.yuv.y.buffer) reused_at = pic;
+        if (f.picture_id == held.picture_id) reused_at = pic;
     }
     if (reused_at < 0) refs_fail("released buffer never reused", pic);
     printf("TD refs (a) hold: picture %d held for %d pictures (decoding ahead in full): %s; "
@@ -305,7 +305,7 @@ static void refs_rewind(void) {
         decode_ahead_all(&d);
         f = next_picture(&d);
         if (f.index != i) refs_fail("new pass's picture has the wrong index", i);
-        if (f.yuv.y.buffer == frozen.yuv.y.buffer) refs_fail("a picture came out in the frozen buffer", i);
+        if (f.picture_id == frozen.picture_id) refs_fail("a picture came out in the frozen buffer", i);
         if (y_hash(&f) != ref_hard[i]) refs_fail("new pass's picture isn't pass 1's", i);
         if (y_hash(&frozen) != frozen_hash) refs_fail("frozen picture changed", i);
     }
