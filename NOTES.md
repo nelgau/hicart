@@ -590,6 +590,71 @@ the story, "I/O: the story"; this is where it came from.
   would wait for one DMA, "a small price, but a real one"; two asserts
   (reentrancy, and an idle DMA engine during delivery) keep both rules loud.
 
+## 2026-10-19 (small hours): starting over (stop and rewind)
+
+Branch `rewind` (carried onto `restart` on 2026-10-19 evening, above). Nelson, late at night, before flipping: the mechanism
+first, a way to stop a Vine and send it back to its start, in two steps
+(the crash cut does both at once; a slide later keeps the frozen frame up
+between them). What's built:
+
+- `vine_stop` halts the clock; the current frame stays, still drawable.
+  `vine_rewind` (stopped Vines only) lets go of the Vine's two frames,
+  `video_rewind`s the decoder, and puts both streams' readers back at the
+  clip's beginning (`hi_stream_seek`, new; the audio's to where the open
+  left it, in its header). The Vine is then loading, and the same pre-roll
+  as at the open makes it ready.
+- The player starts a Vine over on `PLAYER_RESTART` (`pre_roll_and_start`
+  serves the open and the restart). The frame log, the A/V log and the
+  frame hash mark a restart (the frame up meanwhile is counted apart; the
+  heard clock's check doesn't step across it; the hash prints a line per
+  run from the start).
+- `tests/rewind.c` (`build/hicart-rewind.z64`): a whole pass, restart at
+  the next pass's start; half a pass, restart at f47 (decoder and streams
+  mid-file); a whole pass, stop. In smoke (NTSC) and full (NTSC, PAL).
+
+Measured (ares, fake card):
+
+- **Starting over takes 16-18 vblanks on NTSC, 13-14 on PAL** (~270-300
+  ms): stop, rewind and the pre-roll from an empty cache. No frame held 3
+  in the runs after (NTSC 2:232; PAL 1:79 2:153), A/V at each restart's
+  frame 0 within 2 ms of the open's, the heard clock's check 0 steps off,
+  memory the same across both restarts (used, free, top chunk).
+- **Rewinding never blocks.** `video_rewind` reads nothing (the reader's
+  position goes to 0; the bitstream buffer empties). `hi_stream_seek` only
+  moves the reader: outside the run, the run starts over and a transfer
+  under way for it is abandoned, never waited for.
+- **Opening a Vine blocks about 17 ms**, NTSC and PAL alike: the video
+  stream's open 5.7 ms (FatFs maps the file), `video_open_reader` 4.2 ms
+  (one blocking 4 KB read for the header), the audio stream's open 4.8 ms,
+  the wav64 open 1.9 ms (one blocking read). That's a vblank of stall if a
+  deck took a new clip mid-playback: open question 2, the deck-memory work.
+
+Found: **the decoder can drop a picture after a rewind while frames from
+before it are still held.** With the frame hash on (it keeps each frame
+until a draw after it finishes, and no draw happens during the pre-roll),
+the run after the pass-end restart lost f6 and f15: never emitted (its
+hash line says `frames: 47`, f0 to f48 without those two, and the frame
+log shows f5 and f14 held 4). Traced with temporary prints (not committed): pl_mpeg decoded the
+P picture f6 into picture buffer 5, which still held f3 (taken, and
+referenced by the hash), and then didn't emit it because its buffer was
+referenced (`plm_video_poll`, the reference rotation's emit: "if
+(!plm_video_is_frame_referenced(self, out))"). So a held frame's pixels
+were written over, and a frame was dropped instead of waiting. Without the
+hash (only the renderer's short loans) it doesn't happen in this test, and
+runs 1 and 3 take the same frames either way (96 frames, `b36466f4`). The
+fix is in the fork's decoder (after a rewind, never decode into a
+referenced buffer; wait instead of dropping), not made here. To see it:
+`make -f Makefile.libdragon rewind HI_FRAME_HASH=1`, run in ares.
+
+Verify: tier 0 passes. Smoke and full each fail one check, both layout:
+the PAL 2-pass run has one frame held 3, and the 2014 clip one frame
+shown 2 vblanks after its show (both 0 in the baselines). With 64, 160 or
+400 bytes of padding added to `boot()` (an experiment, not committed),
+both match their baselines exactly, and `playback-hash-ntsc` (942 frames,
+`2fe70bd0`) passes: the change's code is never on the playback path but
+moves everything after it. Nelson's call: re-record those two, pin the
+decoder's hot code (the 512-byte effect), or loosen the two exact rules.
+
 ## 2026-10-18 (later that night): decks own the memory
 
 Branch `io`, DESIGN only, written the next afternoon. DESIGN has the
