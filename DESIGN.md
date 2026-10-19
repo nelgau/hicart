@@ -711,23 +711,26 @@ ready (normally already), play `vine_audio(new)` on the speaker and
 slot. The old Vine is rewound (`vine_rewind`) once nothing needs its
 frozen frame, so it's ready again from its start.
 
-**Starting over** is built (2026-10-19 night, branch `rewind`): stop and
-rewind are two steps, so a frozen frame can stay drawable between them.
-`vine_stop` halts the clock; `vine_rewind` lets go of the Vine's own two
-frames, rewinds the decoder (`video_rewind` keeps its header and buffers,
-and a frame on loan to the RDP stays valid), and puts both streams' readers
-back at the clip's beginning (`hi_stream_seek`, which never touches the
-card: the loader brings the beginning next). Then the pre-roll makes it
-ready, as at the open. The player starts a Vine over when its caller
-answers `PLAYER_RESTART` (player.h); `tests/rewind.c` does it at a pass's
-end and in the middle of the clip, and `make verify` runs it. Open: the
-decoder can drop a picture after a rewind while frames from before it are
-still held (NOTES, "starting over").
+**Starting over** is built (branch `restart`; NOTES 2026-10-18 late night
+and 2026-10-19 evening): stop and rewind are two steps, so a frozen frame
+can stay drawable between them. `vine_stop` halts the clock; `vine_rewind`
+lets go of the Vine's own two frames, rewinds the decoder (`video_rewind`
+keeps its header and buffers, and a frame on loan to the RDP stays valid),
+and puts both streams' readers back at the clip's beginning
+(`hi_stream_seek`, which never touches the card: the loader brings the
+beginning next). Then the pre-roll makes it ready, as at the open. The
+player starts a Vine over when its caller answers `PLAYER_RESTART`
+(player.h); `tests/rewind.c` does it at a pass's end and in the middle of
+the clip, and the smoke and full tiers run it. A rewind can come in the
+middle of a picture; the decoder then puts its references back as they were
+before that picture began, so it still never decodes into a referenced
+picture and never drops one it decoded (an assert): with no free buffer, it
+waits.
 
 Opening a Vine blocks: about 17 ms on the simulated card (each stream's
 open walks FatFs, ~5 ms; each header is one blocking read, ~2-4 ms).
 Rewinding doesn't. A deck that takes a new clip mid-playback needs an
-open that doesn't block (open question 2).
+open that doesn't block ("Decks own the memory", open item 2).
 
 In `player_play` the Vine on screen and on the speaker is one variable,
 `playing`. A flip slots in as a step of the turn: on a flip, stop the
