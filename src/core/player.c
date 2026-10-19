@@ -90,7 +90,8 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 
     frame_budget_start();
 
-    while (true) {
+    player_next_t next = PLAYER_KEEP_PLAYING;
+    while (next != PLAYER_STOP) {
         // Keep the audio buffers full.
         bool did_mix = speaker_mix();
         frame_budget_step(FB_AUDIO, did_mix);
@@ -120,11 +121,28 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
         if (vine_current_begins_pass(playing)) {
             event.kinds |= PLAYER_PASS_BEGAN;
         }
-        player_next_t next = on_frame(ctx, event);
-        if (next == PLAYER_STOP) {
+        next = on_frame(ctx, event);
+
+        switch (next) {
+        case PLAYER_KEEP_PLAYING: {
+            // Draw it, in a free framebuffer. Usually one is free at once
+            // (the frame before went up at least a vblank ago); until one
+            // is, spare time, keeping the audio mixed.
+            surface_t *fb = renderer_framebuffer();
+            while (fb == NULL) {
+                decode_ahead_and_load(playing);
+                did_mix = speaker_mix();
+                frame_budget_step(FB_AUDIO, did_mix);
+                fb = renderer_framebuffer();
+            }
+            renderer_draw(fb, frame);
+
+            frame_budget_drawn();
+            frame_log_show(frame->index);
             break;
         }
-        if (next == PLAYER_RESTART) {
+
+        case PLAYER_RESTART:
             // Start over from the first frame: the audio and the Vine stop,
             // the Vine goes back to its start, and it's pre-rolled and
             // started again. The frame on screen stays up meanwhile.
@@ -136,23 +154,13 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
             av_log_restart();
 
             pre_roll_and_start(playing);
-            continue;
-        }
+            break;
 
-        // Draw it, in a free framebuffer. Usually one is free at once (the
-        // frame before went up at least a vblank ago); until one is, spare
-        // time, keeping the audio mixed.
-        surface_t *fb = renderer_framebuffer();
-        while (fb == NULL) {
-            decode_ahead_and_load(playing);
-            did_mix = speaker_mix();
-            frame_budget_step(FB_AUDIO, did_mix);
-            fb = renderer_framebuffer();
+        case PLAYER_STOP:
+            // The frame isn't drawn: the loop ends (its condition), and the
+            // clip closes.
+            break;
         }
-        renderer_draw(fb, frame);
-
-        frame_budget_drawn();
-        frame_log_show(frame->index);
     }
 
     // Close. The renderer goes first: it waits for the RDP and releases every
