@@ -70,22 +70,27 @@ BUILDS=(
 )
 
 # A run: a name (its baseline is tests/baselines/<name>.txt), what kind of
-# log it prints (verify_facts.py), its build, and the console's region.
-# Longest first, so the slow ones don't start last.
+# log it prints (verify_facts.py), its build, the console's region, and how
+# many seconds it may take before it counts as hung. Longest first, so the
+# slow ones don't start last.
+#
+# The smoke tier's playback runs are "playback-short": two passes are too
+# few frames for an A/V p95 to mean anything (verify_facts.py). Two decoders
+# takes about 160 s alone and 280 s beside another ares, so it gets 600.
 SMOKE_RUNS=(
-    "playback-hard-2x-ntsc  playback      hard-2x  NTSC"
-    "playback-hard-2x-pal   playback      hard-2x  PAL"
-    "sync-test              sync          sync     NTSC"
+    "playback-hard-2x-ntsc  playback-short  hard-2x  NTSC  300"
+    "playback-hard-2x-pal   playback-short  hard-2x  PAL   300"
+    "sync-test              sync            sync     NTSC  300"
 )
 FULL_RUNS=(
-    "two-decoders           two-decoders  two-dec  NTSC"
-    "playback-2013-pal      playback      2013     PAL"
-    "playback-2014-ntsc     playback      2014     NTSC"
-    "playback-hard-ntsc     playback      hard     NTSC"
-    "playback-hard-pal      playback      hard     PAL"
-    "playback-hash-ntsc     playback      hash     NTSC"
-    "stream-test            stream        stream   NTSC"
-    "sync-test              sync          sync     NTSC"
+    "two-decoders           two-decoders    two-dec  NTSC  600"
+    "playback-2013-pal      playback        2013     PAL   300"
+    "playback-2014-ntsc     playback        2014     NTSC  300"
+    "playback-hard-ntsc     playback        hard     NTSC  300"
+    "playback-hard-pal      playback        hard     PAL   300"
+    "playback-hash-ntsc     playback        hash     NTSC  300"
+    "stream-test            stream          stream   NTSC  300"
+    "sync-test              sync            sync     NTSC  300"
 )
 
 # Building with __LINE__ and __FILE__ neutralized, for comparing bytes: an
@@ -226,9 +231,9 @@ build_spec() {      # build-name
 # Build each ROM the runs need, once, and keep a copy under its build's name.
 # Then build the defaults again, so build/ is left as a plain build makes it.
 build_run_roms() {  # runs...
-    local built=" " r name kind build region target options
+    local built=" " r name kind build region timeout target options
     for r in "$@"; do
-        read -r name kind build region <<< "$r"
+        read -r name kind build region timeout <<< "$r"
         case "$built" in *" $build "*) continue ;; esac
         read -r target options <<< "$(build_spec "$build")"
         if ! $LIBDRAGON_MAKE "$target" $options > "$OUT/build-$build.txt" 2>&1; then
@@ -269,10 +274,10 @@ trap stop_x EXIT
 # One run in ares; what it printed is in <name>.log, how long it took in
 # <name>.seconds.
 # (ares boots NTSC unless told otherwise.)
-run_one() {         # name build region
+run_one() {         # name build region timeout
     local t=$SECONDS region=$3
     [ "$region" = NTSC ] && region=
-    ARES_REGION="$region" ARES_LOG="$OUT/$1.log" \
+    ARES_REGION="$region" ARES_LOG="$OUT/$1.log" ARES_TIMEOUT="$4" \
         scripts/ares-test.sh "$OUT/$2.z64" > "$OUT/$1.ares-test.txt" 2>&1
     echo $((SECONDS - t)) > "$OUT/$1.seconds"
 }
@@ -287,14 +292,14 @@ running() {         # pids...
     echo $n
 }
 run_all() {         # runs...
-    local r name kind build region pids=()
+    local r name kind build region timeout pids=()
     for r in "$@"; do
-        read -r name kind build region <<< "$r"
+        read -r name kind build region timeout <<< "$r"
         [ -f "$OUT/$build.z64" ] || continue        # its build failed
         while [ "$(running "${pids[@]}")" -ge "$JOBS" ]; do
             sleep 1
         done
-        run_one "$name" "$build" "$region" &
+        run_one "$name" "$build" "$region" "$timeout" &
         pids+=($!)
     done
     wait "${pids[@]}"
@@ -304,9 +309,9 @@ run_all() {         # runs...
 # compare prints PASS or FAIL and a note on its first line, then for a FAIL
 # a line per broken rule.
 check_runs() {      # runs...
-    local r name kind build region secs result verdict note
+    local r name kind build region timeout secs result verdict note
     for r in "$@"; do
-        read -r name kind build region <<< "$r"
+        read -r name kind build region timeout <<< "$r"
         if [ ! -f "$OUT/$name.log" ]; then
             report "$name" FAIL "didn't run"
             continue
@@ -326,9 +331,9 @@ check_runs() {      # runs...
 
 # Record each run's facts as its baseline, if it finished.
 record_runs() {     # runs...
-    local r name kind build region
+    local r name kind build region timeout
     for r in "$@"; do
-        read -r name kind build region <<< "$r"
+        read -r name kind build region timeout <<< "$r"
         if ! grep -q '^DONE' "$OUT/$name.log" 2> /dev/null; then
             report "$name" FAIL "didn't finish; baseline not recorded"
             continue

@@ -248,6 +248,16 @@ s (near-ties and A/V medians within tolerance); `make verify-full` PASS in
 286 s, every run, including the frame hash, the stream test and two
 decoders (279 s, running beside another ares).
 
+**The smoke tier, fixed** (the same branch, next commit). Its playback
+runs are now kind `playback-short`, with no A/V p95: two passes are about
+190 frames on PAL, so the p95 is about the 9th-latest frame, and layout
+alone moved it past the 2 ms tolerance on the rewrite (+17.3 against
++19.4, NOTES above). The median stays; the full tier's 10-pass runs keep
+the p95. The two smoke baselines lost their p95 line and nothing else.
+Each run now has its own timeout in `scripts/verify.sh`: two decoders
+gets 600 s (about 160 s alone, 280 s beside another ares; 300 timed out
+once). Smoke PASS in 15 s, full PASS in 284 s.
+
 ## 2026-10-18 (evening): the player, rewritten to read top to bottom
 
 Branch `player`. Nelson (from the Uber to Goretti's): rewrite the player

@@ -4,7 +4,8 @@
     verify_facts.py facts KIND LOG            print the facts of one run
     verify_facts.py compare BASELINE FACTS    one line: PASS or FAIL, and why
 
-KIND is what the ROM is: playback, sync, stream or two-decoders. Facts are
+KIND is what the ROM is: playback, playback-short, sync, stream or
+two-decoders. Facts are
 "key: value" lines, the same format as the baselines in tests/baselines/, so
 a baseline can be read as a list of what a run promises.
 
@@ -21,7 +22,10 @@ compare exits 1 when a rule fails. The rules (scripts/verify.sh prints them):
     sits in memory (NOTES: the clock follow-up, the files move).
   - Frames let go (skips): within SKIPS_TOLERANCE, for the same reason.
   - A/V median and p95: within AV_TOLERANCE_MS. Layout alone has moved the
-    PAL hard clip's median between +9.0 and +11.1 ms.
+    PAL hard clip's median between +9.0 and +11.1 ms. A short run
+    (playback-short: the smoke tier's two passes, about 190 frames on PAL)
+    has no p95: there it's about the 9th-latest frame, which layout alone
+    moves by more than the tolerance. Only the full runs compare it.
   - Peak memory: within MEMORY_TOLERANCE_KB.
   - Decode time per picture: within DECODE_TOLERANCE of the baseline. Layout
     alone has moved decode time by up to 20% in ares (direct-mapped caches).
@@ -49,7 +53,7 @@ def finished(log):
     return "finished: " + ("yes" if re.search(r"^DONE", log, re.M) else "no")
 
 
-def playback_facts(log):
+def playback_facts(log, with_p95=True):
     facts = [finished(log)]
     m = re.search(r"^n=\d+ loops=(\d+) skips=(\d+) back=(\d+)", log, re.M)
     if m:
@@ -71,7 +75,8 @@ def playback_facts(log):
     m = re.search(r"^av: steady .* median ([+-][\d.]+) p95 ([+-][\d.]+)", log, re.M)
     if m:
         facts.append("av median ms: " + m.group(1))
-        facts.append("av p95 ms: " + m.group(2))
+        if with_p95:
+            facts.append("av p95 ms: " + m.group(2))
     m = re.search(r"^mem: peak used +(\d+) KB", log, re.M)
     if m:
         facts.append("peak used KB: " + m.group(1))
@@ -114,8 +119,13 @@ def two_decoders_facts(log):
     return facts
 
 
+def playback_short_facts(log):
+    return playback_facts(log, with_p95=False)
+
+
 KINDS = {
     "playback": playback_facts,
+    "playback-short": playback_short_facts,
     "sync": sync_facts,
     "stream": stream_facts,
     "two-decoders": two_decoders_facts,
