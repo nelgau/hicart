@@ -161,8 +161,10 @@ bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_la
             assertf(st == VIDEO_FRAME, "vine: no frame although one was waiting (%d)", st);
             frame_hash_taken(&v->next);
             v->has_next = true;
+            v->next_begins_pass = v->next.index == 0;   // a pass starts at frame 0 (the decoder counts from 0 again at each loop)
         }
-        if (!vine_sync_frame_due(&v->sync, v->next.index, audio_latency, video_latency)) {
+        if (!vine_sync_frame_due(&v->sync, v->next.index, v->next_begins_pass,
+                                 audio_latency, video_latency)) {
             break;                  // its time hasn't come
         }
 
@@ -173,15 +175,15 @@ bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_la
         if (advanced) {
             frame_log_skip(v->current.index);
         }
-        bool first_frame = !v->has_current;
         if (v->has_current) {
             video_frame_unref(&v->current);
         }
+        bool begins_pass = v->next_begins_pass;
         v->current = v->next;
         v->has_current = true;
         v->has_next = false;
-        bool wrapped = vine_sync_video_reached(&v->sync, v->current.index);
-        if (first_frame || wrapped) {
+        vine_sync_video_reached(&v->sync, begins_pass);
+        if (begins_pass) {
             pass_began = true;
         }
         advanced = true;

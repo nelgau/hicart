@@ -70,8 +70,10 @@ Open:
   since the sync, 2026-10-18): `tests/sync_test.c` has its own copy of
   `vine_advance`'s loop, because `vine_advance` takes real frames from a
   decoder. The copy now calls the same three sync operations in the same
-  order, so only the loop itself (take, ask, reach) is copied. A Vine over
-  a fake decoder would test the code that runs.
+  order, so only the loop itself (take, ask, reach) is copied, and with it
+  the convention that a pass starts at frame 0 (accepted: a test restates
+  what it tests). A Vine over a fake decoder would test the code that
+  runs.
 - **`vine_ready`'s sound condition never binds on our clips** (step 3): the
   2 pictures always take longer than the sound's second unit. Kept so
   being ready doesn't depend on that, but it's a guard nothing exercises.
@@ -83,6 +85,23 @@ Open:
   `v->audio->wave.loop_len / (double)v->audio->wave.frequency`; a wave's
   loop length in seconds may be generic enough for libdragon (DESIGN,
   rule 6).
+- **The audio's wrap is still inferred** (Nelson, 2026-10-18 night: to
+  design in the next few days). The sync flips the audio's pass bit when
+  the mixed position goes back. It can't be fooled (between two calls the
+  mixer writes far less than a loop), but the mixer is what loops the wave
+  and knows when it does, the way the Vine knows when the video's pass
+  begins. A mixer-level signal (likely at the wave's first sample) would
+  end the last inference; mind that the mixer can run in interrupt
+  context.
+
+Resolved (2026-10-18 night, the video's pass begins explicitly; see that
+entry):
+
+- The sync inferred the video's wrap from the index going down, and
+  `vine_sync_frame_due` worked out a frame's pass by running
+  `vine_sync_video_reached` on a copy of the sync (Nelson: "it works, but
+  it looks like a bug"). Now `vine_advance` says where a pass begins (one
+  line: frame 0) and both sync calls are told.
 
 Resolved (2026-10-18 evening, the player rewrite; see that entry):
 
@@ -211,6 +230,46 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-18 (night): the video's pass begins explicitly
+
+Branch `player`. Nelson, reading `vine_sync_frame_due`: it copied the sync
+and ran `vine_sync_video_reached` on the copy to learn which pass a frame
+is in. It worked (the copy's answer is read on the next line; the real
+sync is untouched), but it looked like a bug, and it was an inference: the
+video's wrap deduced from the index going down. Something knows where a
+pass begins: `vine_advance`, which takes every frame from the decoder,
+including one it then lets go. So it says so, once, where a frame is
+taken: `v->next_begins_pass = v->next.index == 0;` (the decoder counts
+from 0 again at each loop). If the decoder ever marks it, only that line
+changes.
+
+- Both sync calls are told: `vine_sync_frame_due(s, index, begins_pass,
+  ...)` works out the frame's pass in one line (the current frame's, or
+  the next if it begins one), and `vine_sync_video_reached(s,
+  begins_pass)` flips the video's bit. The sync no longer keeps the
+  current index: it only ever used it to infer the wrap.
+- The video starts in the pass before the audio's (`video_pass = true` at
+  init, commented): frame 0 begins a pass, which flips it into the
+  audio's. Every pass, the first included, begins the same way, so
+  `vine_advance` no longer special-cases the first frame.
+- The audio's wrap stays inferred, for now, on purpose (Reads badly).
+
+Shown unchanged:
+
+- A host fuzzer fed the old sync (index inference, first frame special-
+  cased) and the new one identical runs through a model of
+  `vine_advance`: 10,000 runs (24-30 fps, 50-60 Hz, audio ±60 ms against
+  the video, mixer 0.02-0.3 s ahead, display queue 1-3, decoder 1-4x with
+  stalls): 17.7 M frame_due decisions, 0 vblanks differ (current frame,
+  next frame held, pass begun), 39,786 passes begun, frame 0 let go 242
+  times, 88,304 vblanks before the first sample.
+- The host sync test's output is identical, line for line (its direct
+  checks now reach frame 0 first, as the Vine does).
+- `make verify`, `verify-smoke` (16 s) and `verify-full` (293 s) PASS
+  against main's baselines: hold histograms and the frame hash as before;
+  A/V medians within noise (smoke NTSC +4.8 vs +4.9, PAL +8.7 vs +8.8;
+  full hard clip PAL +9.5 vs +9.8).
 
 ## 2026-10-18 (night): the player asks one question
 

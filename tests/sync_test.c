@@ -16,7 +16,7 @@
 // vine_advance): the audio reached where the mixer has written it; while
 // the next frame is due when obtained now (it appears `queue` vblanks
 // later), the video reaches it; the newest one wins, the ones passed over
-// are let go. Then it checks what came out: how long each frame stayed on
+// are let go. As in vine_advance, a pass starts at frame 0. Then it checks what came out: how long each frame stayed on
 // screen, which were let go, when the first one appeared.
 //
 // It prints a SYNC line per test and SYNC TEST PASSED (or FAILED).
@@ -96,7 +96,7 @@ static void simulate(const sim_t *s, result_t *r) {
         vine_sync_audio_reached(&sync, mixed);
         int became = 0;
         while (available(s, next_pass_no, next, now) &&
-               vine_sync_frame_due(&sync, next, audio_latency, video_latency)) {
+               vine_sync_frame_due(&sync, next, next == 0, audio_latency, video_latency)) {
             if (became > 0 && r->skipped < 64) {
                 // It came due and went in the same moment: never on screen.
                 r->skipped_index[r->skipped] = current;
@@ -107,7 +107,7 @@ static void simulate(const sim_t *s, result_t *r) {
             current = next;
             current_pass_no = next_pass_no;
             has_current = true;
-            vine_sync_video_reached(&sync, current);
+            vine_sync_video_reached(&sync, current == 0);
             next = (current + 1) % s->frames;
             next_pass_no = current_pass_no + (next == 0);
             if (r->num_shown < MAX_SHOWN) {
@@ -270,16 +270,17 @@ static void same_with_latencies(sim_t s) {
 int hi_sync_test(void) {
     failures = 0;
 
-    // Places, in a clip of 94 frames at 30 fps with a 3.1 s loop. Each pass
-    // bit flips when its position goes down, only then.
+    // Places, in a clip of 94 frames at 30 fps with a 3.1 s loop. The
+    // video's pass bit flips when a frame begins a pass (frame 0), only
+    // then; the audio's when its position goes down, only then.
     vine_sync_t s;
     vine_sync_init(&s, 30, 3.1);
-    bool w92 = vine_sync_video_reached(&s, 92); bool p92 = s.video_pass;
-    bool w93 = vine_sync_video_reached(&s, 93); bool p93 = s.video_pass;
-    bool w0 = vine_sync_video_reached(&s, 0);   bool p0 = s.video_pass;
-    bool w1 = vine_sync_video_reached(&s, 1);   bool p1 = s.video_pass;
-    check(!p92 && !p93 && p0 && p1, "places", "the video's pass bit");
-    check(!w92 && !w93 && w0 && !w1, "places", "the video's wrap, said once, at frame 0");
+    vine_sync_video_reached(&s, true);  bool p0 = s.video_pass;     // frame 0, the first pass
+    vine_sync_video_reached(&s, false); bool p1 = s.video_pass;     // frames 1..93
+    vine_sync_video_reached(&s, true);  bool q0 = s.video_pass;     // frame 0, the next pass
+    vine_sync_video_reached(&s, false); bool q1 = s.video_pass;
+    check(p0 == s.audio_pass && p1 == p0 && q0 != p0 && q1 == q0, "places",
+        "the video's pass bit: the first pass alongside the audio's, then a flip at each frame 0");
     vine_sync_init(&s, 30, 3.1);
     vine_sync_audio_reached(&s, 1.0);   bool a1 = s.audio_pass;
     vine_sync_audio_reached(&s, 3.09);  bool a2 = s.audio_pass;
@@ -287,40 +288,50 @@ int hi_sync_test(void) {
     vine_sync_audio_reached(&s, 0.5);   bool a4 = s.audio_pass;
     check(!a1 && !a2 && a3 && a4, "places", "the audio's pass bit");
     // The wrap, both ways (no latencies: what's mixed is heard, and a frame
-    // appears video_latency from now).
+    // appears video_latency from now). The video at frame 93 of the first
+    // pass: frame 0 reached, then the frames after it.
     vine_sync_init(&s, 30, 3.1);
-    vine_sync_video_reached(&s, 93);
+    vine_sync_video_reached(&s, true);
+    vine_sync_video_reached(&s, false);
     vine_sync_audio_reached(&s, 3.09);
-    check(!vine_sync_frame_due(&s, 0, 0, 0), "places", "frame 0 of the next pass, audio not wrapped yet");
-    check(vine_sync_frame_due(&s, 0, 0, 0.015), "places",
+    check(!vine_sync_frame_due(&s, 0, true, 0, 0), "places", "frame 0 of the next pass, audio not wrapped yet");
+    check(vine_sync_frame_due(&s, 0, true, 0, 0.015), "places",
         "frame 0 of the next pass, the audio past its loop's end at the moment it appears");
     vine_sync_init(&s, 30, 3.1);
-    vine_sync_video_reached(&s, 92);
+    vine_sync_video_reached(&s, true);
+    vine_sync_video_reached(&s, false);     // at frame 92
     vine_sync_audio_reached(&s, 3.09);
     vine_sync_audio_reached(&s, 0.02);
-    check(vine_sync_frame_due(&s, 93, 0, 0), "places", "the old pass's last frame, audio wrapped");
+    check(vine_sync_frame_due(&s, 93, false, 0, 0), "places", "the old pass's last frame, audio wrapped");
     // The mixer has wrapped, but the old pass's end is still coming out:
     // mixed 0.05 s into the new pass with 0.2 s not heard yet, a frame
     // appearing 1/60 s from now appears at 2.967 s of the old pass. Frame 88
     // (2.933 s) is due then, frame 91 (3.033 s) isn't.
     vine_sync_init(&s, 30, 3.1);
-    vine_sync_video_reached(&s, 87);
+    vine_sync_video_reached(&s, true);
+    vine_sync_video_reached(&s, false);     // at frame 87
     vine_sync_audio_reached(&s, 3.09);
     vine_sync_audio_reached(&s, 0.05);
-    check(vine_sync_frame_due(&s, 88, 0.2, 1 / 60.0), "places",
+    check(vine_sync_frame_due(&s, 88, false, 0.2, 1 / 60.0), "places",
         "the mixer wrapped: an old-pass frame whose time has come at the moment it appears");
-    vine_sync_video_reached(&s, 90);
-    check(!vine_sync_frame_due(&s, 91, 0.2, 1 / 60.0), "places",
+    vine_sync_video_reached(&s, false);     // at frame 90
+    check(!vine_sync_frame_due(&s, 91, false, 0.2, 1 / 60.0), "places",
         "the mixer wrapped: an old-pass frame whose time hasn't come yet");
     // Before the first sample: mixed only 0.05 s in, 0.15 s of silence still
     // to come out first. Frame 0 isn't due; once the mixer is 0.2 s in with
     // 0.1 s not heard yet, frames 0..3 are (up to 0.1167 s), frame 4 isn't.
     vine_sync_init(&s, 30, 3.1);
     vine_sync_audio_reached(&s, 0.05);
-    check(!vine_sync_frame_due(&s, 0, 0.2, 1 / 60.0), "places", "frame 0 before the first sample");
+    check(!vine_sync_frame_due(&s, 0, true, 0.2, 1 / 60.0), "places", "frame 0 before the first sample");
     vine_sync_audio_reached(&s, 0.2);
-    check(vine_sync_frame_due(&s, 0, 0.1, 1 / 60.0) && vine_sync_frame_due(&s, 3, 0.1, 1 / 60.0) &&
-          !vine_sync_frame_due(&s, 4, 0.1, 1 / 60.0), "places", "the first frames once the audio is heard");
+    bool due0 = vine_sync_frame_due(&s, 0, true, 0.1, 1 / 60.0);
+    vine_sync_video_reached(&s, true);
+    vine_sync_video_reached(&s, false);
+    vine_sync_video_reached(&s, false);     // at frame 2
+    bool due3 = vine_sync_frame_due(&s, 3, false, 0.1, 1 / 60.0);
+    vine_sync_video_reached(&s, false);     // at frame 3
+    bool due4 = vine_sync_frame_due(&s, 4, false, 0.1, 1 / 60.0);
+    check(due0 && due3 && !due4, "places", "the first frames once the audio is heard");
     printf("SYNC places: pass bits and the wrap both ways checked\n");
 
     // Cadences, exact refresh rates (a 0.5 ms phase keeps clear of ties).

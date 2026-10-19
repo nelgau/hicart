@@ -49,6 +49,7 @@ typedef struct {
     bool has_current, has_next;
     video_frame_t current;  // on screen, or about to be
     video_frame_t next;     // the one after it, waiting for its time
+    bool next_begins_pass;      // the next frame is the first of a pass
     bool current_begins_pass;   // the current frame is the first of a pass
 
     vine_sync_t sync;       // where the audio and the video have reached

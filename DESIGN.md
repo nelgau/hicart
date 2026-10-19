@@ -62,8 +62,9 @@ night): once for each new frame of the playing Vine, before drawing it,
 what should it do next? The answer is `PLAYER_KEEP_PLAYING` or
 `PLAYER_STOP`; what the player says with the question is a
 `player_event_t`, the frame's index and, as bits in `kinds`, what's
-happening on it (`PLAYER_PASS_BEGAN`, reported by the Vine from where the
-sync notices the wrap, never inferred by the caller). The product's answer
+happening on it (`PLAYER_PASS_BEGAN`, reported by the Vine, which says
+where a pass begins: `vine_advance`, at frame 0; never inferred by the
+caller). The product's answer
 is always to keep playing (later: its buttons); the playback test's counts
 passes and stops. The rules that keep it small:
 
@@ -583,9 +584,11 @@ count); none of ours has no audio.
   the video have reached (`vine_sync_audio_reached` with the mixed
   position, `vine_sync_video_reached`) and asks whether the next frame is
   due (`vine_sync_frame_due`, with the two latencies). A frame's time is
-  index / fps; each pass bit flips when its position goes down (the mixed
-  position's and the video's index, the same test); a pass apart, the one
-  earlier in the loop has wrapped.
+  index / fps. The video's pass bit flips when a frame begins a pass,
+  which the Vine says (`vine_advance`: a pass starts at frame 0, one line);
+  the audio's flips when the mixed position goes down (still inferred: the
+  mixer knows when it loops, and saying so is to design; NOTES). A pass
+  apart, the one earlier in the loop has wrapped.
 - *Measured* (ares, hard clip): the frame appears 0 to +17 ms after its
   audio on NTSC (median +8, a vblank's worth of quantization: a frame
   goes up at the first vblank at or after its time), 0 to +20 on PAL;
@@ -719,8 +722,9 @@ referenced frames, and the player lends drawn frames to the RDP.)
 
 **Still open, each inside one operation:**
 1. *The seam*, in `vine_advance`: **built** (step 4) as talked through:
-   two bits, which pass the audio is in (flips when the heard position goes
-   down) and which pass a frame is in (flips when its index goes down);
+   two bits, which pass the audio is in (flips when the mixed position goes
+   down) and which pass a frame is in (flips when a frame begins a pass:
+   frame 0, said by `vine_advance`);
    never more than one pass apart. Needs the audio's loop length, never
    the video's. Found by its tests: audio *shorter* than the video (the
    hard clip, 21.9 ms) shortens the last frame to 1 vblank or lets it go;

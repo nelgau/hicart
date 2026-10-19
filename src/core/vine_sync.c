@@ -9,10 +9,12 @@
 #define VINE_SYNC_DIAL_S        0.0
 
 void vine_sync_init(vine_sync_t *s, double fps, double loop) {
+    // No frame has been reached, so the video is in the pass before the
+    // audio's: frame 0 begins a pass, which flips it into the audio's.
     *s = (vine_sync_t){
         .fps = fps, .loop = loop,
         .mixed = 0, .audio_pass = false,
-        .index = -1, .video_pass = false,
+        .video_pass = true,
     };
 }
 
@@ -23,7 +25,7 @@ void vine_sync_audio_reached(vine_sync_t *s, double t) {
     s->mixed = t;
 }
 
-bool vine_sync_frame_due(const vine_sync_t *s, int index,
+bool vine_sync_frame_due(const vine_sync_t *s, int index, bool begins_pass,
                          double audio_latency, double video_latency) {
     // The target: the audio's time that is heard when a frame obtained now
     // appears. What's heard now is audio_latency behind what's mixed, and
@@ -35,13 +37,12 @@ bool vine_sync_frame_due(const vine_sync_t *s, int index,
     // loop earlier or later on it.
     double target = s->mixed - audio_latency + video_latency + VINE_SYNC_DIAL_S;
 
-    // The frame's pass, as it will be once the video reaches it, and its
-    // time in that pass.
-    vine_sync_t reached = *s;
-    vine_sync_video_reached(&reached, index);
+    // The frame's pass: the current frame's, or the next one if it begins a
+    // pass. Its time in that pass:
+    bool frame_pass = begins_pass ? !s->video_pass : s->video_pass;
     double t = index / s->fps;
 
-    if (reached.video_pass != s->audio_pass) {
+    if (frame_pass != s->audio_pass) {
         // A pass apart. The one earlier in the loop is the one that wrapped.
         if (t < target) {
             t += s->loop;       // the frame is a pass ahead of the audio
@@ -52,11 +53,8 @@ bool vine_sync_frame_due(const vine_sync_t *s, int index,
     return t <= target;
 }
 
-bool vine_sync_video_reached(vine_sync_t *s, int index) {
-    bool wrapped = index < s->index;
-    if (wrapped) {
+void vine_sync_video_reached(vine_sync_t *s, bool begins_pass) {
+    if (begins_pass) {
         s->video_pass = !s->video_pass;
     }
-    s->index = index;
-    return wrapped;
 }
