@@ -83,6 +83,10 @@ fi
 if [ "${ARES_HOMEBREW:-0}" = 1 ]; then homebrew=true; else homebrew=false; fi
 region="${ARES_REGION:-NTSC}"
 
+# Empty the log before ares starts: the shell opens it for ares only once the
+# background job runs, and until then the loop below would find the last
+# run's DONE in it.
+: > "$LOG"
 "$ARES" --system "Nintendo 64" --no-file-prompt --setting Input/Defocus=Allow \
     --setting Nintendo64/ExpansionPak=$pak --setting Audio/Blocking=$blocking \
     --setting "Boot/Prefer=$region" --setting General/HomebrewMode=$homebrew \
