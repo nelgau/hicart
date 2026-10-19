@@ -231,6 +231,38 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-18 (late night): the flipping story
+
+Branch `flipping`, DESIGN only, no code. Talked through with Nelson after
+midnight on his first night back at Goretti's, while he paced. DESIGN has
+the story, "Flipping: the story"; this is where it came from.
+
+- **Crash cut first, the experiment second** (Nelson: "I'll only know it
+  when I see it"; the experience needs room to be tried, but the machinery
+  under it has to be built first). The crash cut carries the decks, the
+  pre-roll inside a playing loop and the press timing; the experiment
+  (slides, fades, two Vines on screen) waits until it has taught us how the
+  decks behave.
+- **The active bit** (Nelson's idea, refined in the same conversation: he
+  first said "want play", then "active"): whoever decides only says which
+  Vine should be active; each Vine moves toward it by itself, like a
+  thermostat. Nothing marks a Vine ready, and hammering stops being a
+  special case.
+- **The projectionist and the director** (Nelson's split, for step 2):
+  the player keeps the machinery and the rules (one playing, at most two on
+  screen); a director is the policy (input, which Vine is active, where
+  frames go, animation and feel). Experiences are compared by swapping
+  directors, not branches (Nelson: branches would get confusing as soon as
+  the plumbing changes).
+- **Found while writing it down:** the press-to-picture time is mostly the
+  audio interface's queue (frame 0 waits for its first sample, ~110-160 ms
+  after the start, measured at step 4), so the queue is the term to look at
+  for a fast flip; and the player only asks its question while a Vine plays,
+  so while the active Vine is still loading a press would go unseen (both
+  open questions in DESIGN).
+- Not tonight, from the same conversation: ending the audio's loop at the
+  video's length (the seam stall) is a puzzle for a rested day.
+
 ## 2026-10-18 (night): the video's pass begins explicitly
 
 Branch `player`. Nelson, reading `vine_sync_frame_due`: it copied the sync

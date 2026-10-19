@@ -696,6 +696,9 @@ Serving work in priority order batches it by decoder, which is also the
 cheap way to take turns (NOTES, "two decoders side by side": about 1%
 grouped against 3% every slice).
 
+(Told in full in "Flipping: the story" below: a flip moves which Vine is
+*active*, and each Vine starts or stops by itself.)
+
 **A flip:** stop the speaker and `vine_stop(current)`; when the new Vine is
 ready (normally already), play `vine_audio(new)` on the speaker and
 `vine_start(new)`, together. The carousel decides which clip goes in which
@@ -763,7 +766,9 @@ referenced frames, and the player lends drawn frames to the RDP.)
    hold the list of all the Vines, or does whoever answers hold it and
    hand the player one Vine at a time? And what does the callback need to
    be told then (which Vine a frame is from)? To settle with the flipping
-   story, before building it.
+   story, before building it. For the crash cut the answer grows by *flip
+   next* and *flip previous* ("Flipping: the story"); who holds the list is
+   still open.
 
 **Built so far, and next** (NOTES has each step):
 1. *Frames with references* (step 1, 2026-10-17 evening): the decoder
@@ -793,8 +798,159 @@ referenced frames, and the player lends drawn frames to the RDP.)
    Frame 0 waits for its audio: it appears at the first vblank after its
    first sample, ~110 ms later than step 3 (the AI's 10 buffers, 160 ms,
    are the audio's own latency).
-5. *Flipping*: three decks, `vine_stop`, the carousel; needs open
-   questions 2 and 4.
+5. *Flipping* (see "Flipping: the story" below): first the crash cut
+   (three decks, the active Vine, `vine_stop`; needs open questions 2 and
+   5), then the experiment (needs open question 4).
+
+## Flipping: the story (2026-10-18 night, for review)
+
+The shape before any code, in two steps. Plain words; every number here is
+an estimate until it's measured.
+
+**Two steps, in this order.**
+
+1. **The crash cut.** A press, and the next Vine is simply there in place
+   of the last. It carries all the real machinery: the decks' states,
+   neighbors pre-rolling in spare time inside a loop that's already
+   playing, stopping and rewinding the outgoing Vine, reusing the far deck,
+   nothing starting before it's ready, and the time from press to picture.
+   It needs none of the experiment's: nothing drawn every vblank, never two
+   Vines on screen, no color-buffer question in the renderer (open question
+   4), no audio crossfade. The loop's rhythm stays as it is; the player's
+   one question gets two more answers, *flip next* and *flip previous*. At
+   the end of this step, Alex can use it.
+2. **The experiment.** Slides, fades, easing: several ways a flip could
+   look, tried side by side to see which feels right. Designed story-first
+   once step 1 has shown how the decks really behave (sketched at the end).
+
+**The decks.** Three equal decks: the playing Vine in the middle and a
+neighbor each way, the Vine before it and the Vine after it in the feed.
+A Vine in a deck is always in one of these states:
+
+- **loading:** its streams filling from its start, its decoder
+  pre-rolling, in spare time. Nothing to show yet.
+- **ready:** its first frames decoded (K = 2) and the start of its audio
+  cached. Waiting.
+- **playing:** on the speaker, its clock running, its frames following
+  its audio.
+- **stopping:** on the way back from playing: off the speaker, its decoder
+  rewound, its streams back to their start. From there it's loading again,
+  and soon ready.
+
+**One Vine is active.** Whoever decides (the player's one question in the
+crash cut; a director later) only says which Vine should be **active**. It
+never starts or stops a Vine, and never marks one ready. Each Vine moves
+toward that by itself, turn after turn:
+
+- active and ready: it starts playing;
+- active but still loading: it keeps loading, and starts the moment it's
+  ready, with nobody coming back to ask;
+- playing and no longer active: it stops, rewinds and settles back into
+  ready, so flipping back is instant (and starts that Vine over, as decided
+  before: item 7 under "Still open");
+- not active and not playing: it loads until it's ready, then waits.
+
+Like a thermostat: you set what you want, and the machinery works out
+when. Exactly one Vine is active, so at most one plays; for a moment none
+may, while the active one isn't ready yet. Readiness happens by itself,
+because a Vine is in a deck. Hammering stops being a special case: five
+fast presses move the active mark five times, and whichever Vine it ends
+on plays as soon as it can.
+
+**A press, in the crash cut** (estimates, to measure; the target is about
+100-200 ms from the press to the new Vine seen and heard):
+
+1. *The press is seen.* The player asks its question once for each new
+   frame of the playing Vine, so a press waits for the next new frame: up
+   to one frame, 33 ms at 30 fps (40 at 25). That's when the controller is
+   read.
+2. *The active mark moves* to the neighbor. The outgoing Vine stops: off
+   the speaker, its picture no longer wanted. The incoming one is normally
+   ready (it had all of the last Vine's playing to get there), so it starts
+   on the same turn: its audio on the speaker, its clock from zero.
+3. *Its first sample comes out* after the audio's own output latency, the
+   audio already queued in the audio interface: up to about 160 ms
+   (measured at step 4: frame 0 goes up about 110 ms after the start). By
+   far the biggest term.
+4. *Frame 0 goes up* at the first vblank after its first sample is heard:
+   up to one more vblank (17 or 20 ms).
+
+That's roughly 110 to 210 ms, and the audio interface's queue decides it.
+It raises two open questions: the audio queued when the press comes is the
+outgoing Vine's, so it plays out under whatever is on screen (unless the
+queue can be cut short at a flip, which would also bring the new audio
+sooner); and what the screen shows for those ~110 ms (the outgoing Vine's
+last frame, held; the incoming Vine's frame 0, held until its audio comes;
+or nothing).
+
+**After a flip** the window moves one Vine along the feed. The Vine that
+was playing is now the neighbor behind: it rewinds at once (in the crash
+cut it's off screen at once) and is soon ready again. The deck on the far
+side, holding the Vine two back, takes the Vine after the new neighbor
+ahead: it closes the old clip and opens the new one in the same deck, with
+no memory allocated or freed (open question 2: a decoder pointed at a new
+clip, keeping its buffers), and starts loading.
+
+**Priorities** (the crash cut forces them; partly settled). Settled (item 7
+under "Still open"): a stream knows only whether its Vine is playing;
+playing streams come first, least runway first; a stream that isn't
+playing keeps its beginning ready, at lower priority. Open:
+
+- "Least runway" means a deadline for the playing Vine's streams (its
+  frames and audio come due) and only "eventually" for a neighbor's (it has
+  no deadline until it's wanted). How the low-water mark follows from the
+  card's worst-case refill time is still open too.
+- Between the two neighbors: probably the one in the direction of travel
+  first, since the next press is likely the same way.
+- The same question for decoding: spare time decoding ahead for the
+  playing Vine, against pre-rolling a neighbor to ready. Probably the
+  playing Vine until it's comfortably ahead, then the neighbor in the
+  direction of travel, then the other.
+
+**Open questions for the crash cut:**
+
+1. *The screen while the active Vine isn't ready* (hammering past what's
+   pre-rolled): refuse the press (honest, but it feels unresponsive), show
+   a placeholder card until a frame exists and let it come alive, or
+   remember the press and flip the moment it's ready. The placeholder looks
+   the most alive, if it looks deliberate rather than broken.
+2. *Asking while nothing plays.* The player asks once per new frame of the
+   playing Vine. While the active Vine is still loading nothing plays and
+   no new frames come, so a press then would go unseen until one does. The
+   question has to be asked at least once a turn, or a vblank, while
+   nothing is playing.
+3. *Input:* up and down, on the d-pad or the stick. A discrete feed that
+   snaps: one press, one Vine; holding repeats at a capped rate. Not an
+   emulated scroll view: there's no touchscreen, and a drag would leave
+   "which Vine is playing" ambiguous.
+4. *Who holds the list of Vines* (open question 5 under "The Vine: the
+   story").
+5. *The outgoing audio:* cut at the press, or a quick fade. A fade means
+   two sounds at once for a moment, on two mixer channels; the clock is
+   only ever the playing Vine's.
+
+**Step 2, sketched (later): the projectionist and the director.** The
+player is the projectionist: the decks, the playing Vine's clock, the
+speaker, the renderer, color planes into pictures. It guarantees the rules:
+at most one Vine playing, at most two on screen. A director is the policy:
+it reads the controller, says which Vine is active, and says where each
+visible Vine's current frame goes on screen (a rectangle, maybe partly off
+screen). It owns the animation and the feel: rate limits, held buttons,
+slide timing, the hammering policy, tricks to hide pre-roll. It never loads
+anything, never marks anything ready, and never touches a framebuffer.
+Comparing experiences means swapping directors over the same machinery (a
+crash-cut director, a slide director, an eased one, picked by a button or a
+build option), not keeping branches. To settle then:
+
+- drawing every vblank while something moves (today the player draws only
+  when a newer frame is due), so the player's question becomes "what's on
+  screen this vblank?";
+- two placements in one draw: open question 4, the renderer's color
+  buffers;
+- an outgoing Vine's frozen frame still drawn while it slides off, so it
+  rewinds once it's off screen (the frame's references already allow it);
+- an outgoing sound fading on its own mixer channel while the clock
+  belongs only to the playing Vine.
 
 ## Decided (2026-10-16)
 
@@ -958,7 +1114,8 @@ referenced frames, and the player lends drawn frames to the RDP.)
    bottom, each line a small bounded helper):
    1. Update the animation; decide which Vines are **visible** and which
       one is **playing** (Nelson: "active" means playing; the others are
-      frozen).
+      frozen). (Since "Flipping: the story", *active* names which Vine is
+      wanted and *playing* what a Vine is doing.)
    2. **Must-work:** do what it takes for every visible Vine to have a
       picture at the head of its queue. Only those Vines, most urgent
       first.
@@ -1027,7 +1184,11 @@ referenced frames, and the player lends drawn frames to the RDP.)
    covers neighbors waiting their turn and Vines that just left alike (you
    can flip back). The decoder isn't polled while not playing, so its
    frozen head picture stays drawable for the slide-out; when the Vine
-   plays again, the decoder rewinds and finds its start cached. **Flipping
+   plays again, the decoder rewinds and finds its start cached. (Refined in
+   "Flipping: the story": a Vine rewinds when it stops, at once in the
+   crash cut and once it's off screen with a slide, so it's ready again
+   before it's wanted; the renderer's references keep a frozen frame
+   drawable meanwhile.) **Flipping
    back starts a Vine over**, like the original app (Nelson: people flip
    to see the beginning again). A "leaving" state (wants nothing) was
    considered and not needed: the card has ~25x the bandwidth one playing
