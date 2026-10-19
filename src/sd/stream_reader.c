@@ -22,14 +22,11 @@ static sr_t *sr_new(hi_stream_t *s) {
 
 // The reader moves to offset, and its stream with it: a stream's run follows
 // its reader the moment it moves (hi_stream.c, move_reader), so a rewind or a
-// seek starts the loader on the bytes there now, not at the next read. At the
-// very end there's nothing to bring (a read there returns nothing, and leaves
-// the stream where it is), so the stream stays.
+// seek starts the loader on the bytes there now, not at the next read. A seek
+// lands inside the file: hi_stream_seek asserts it.
 static void sr_move(sr_t *r, uint32_t offset) {
     r->pos = offset;
-    if (offset < hi_stream_size(r->s)) {
-        hi_stream_seek(r->s, offset);
-    }
+    hi_stream_seek(r->s, offset);
 }
 
 // The reader is done (video_close, wav64_close): print the stream's stats.
@@ -88,12 +85,10 @@ video_reader_t hi_stream_video_reader(hi_stream_t *s) {
 // ---------------------------------------------------------------------------
 // wav64_reader_t
 
+// wav64 ignores what a seek returns, so a seek outside the file can't be
+// reported: the stream's assert stops it instead.
 static int sa_seek(void *ctx, uint32_t offset) {
-    sr_t *r = ctx;
-    if (offset > hi_stream_size(r->s)) {
-        return -1;
-    }
-    sr_move(r, offset);
+    sr_move(ctx, offset);
     return 0;
 }
 
