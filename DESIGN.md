@@ -1066,7 +1066,11 @@ and only the DMA touches the requester's memory. So:
 
 That wait is the only blocking in cancel: rare (a cancel has to land inside
 a DMA), and bounded by one DMA, a few milliseconds (to be measured). It's
-counted from the start: how many cancels waited, and for how long.
+counted from the start: how many cancels waited, and for how long. Only a
+cancel from the main loop (a seek, a flip, a close) can meet it. A cancel
+from inside a completion never does: completions run while the DMA engine
+is idle ("One I/O call does everything that's ready", below), so there its
+target is always pending or on the card.
 
 Considered and not chosen:
 
@@ -1179,7 +1183,9 @@ layer ever learns of completions by interrupt, the interrupt only sets a
 bit and delivery still waits for that call), so when they run is a known
 point in the loop. A completion is bounded. It **may**: change its own
 bookkeeping (flags, a cache entry, a tank's counters, a list insert);
-submit or cancel transfers; tell its owner, which follows the same rules.
+submit or cancel transfers (a cancel there never waits: the DMA engine is
+idle while completions run, below); tell its owner, which follows the same
+rules.
 It **may not**: decode, draw, mix, poll the video, wait for anything (a
 blocking read included), touch the RSP or RDP, or loop over an amount of
 data that isn't fixed. A completion never hears about a cancelled transfer:
@@ -1199,19 +1205,40 @@ transfers, since each call delivers what finished: like interrupts serviced
 during a wait. That's what keeps the other streams flowing during a slow
 open. Two rules make it safe:
 
-- *A blocking read is never issued from inside a completion.* It would nest
-  a wait inside a callback.
+- *A blocking read is never issued from inside a completion.* Waiting means
+  calling the I/O layer, and inside a completion the I/O layer is already on
+  the stack, partway through delivering: its lists half-walked, the current
+  completion unfinished. Allowing it would make the I/O layer reentrant
+  (Nelson's point). Forbidding it keeps the I/O layer a plain, one-level
+  machine.
 - *Don't block while your own state is half-updated.* Your own callbacks may
   run during the wait, so be consistent before you start waiting.
 
 In practice blocking reads happen at opens, outside any stream's
 bookkeeping, so both are easy to keep.
 
-**One I/O call does everything that's ready.** Deliver what finished, start
-what can start on each free resource, and go round again until a pass
-changes nothing. So the order of those steps inside a call doesn't matter
-for correctness. It's bounded: each pass either delivers a completion or
-starts something on a free resource, and there are at most N slots.
+**One I/O call does everything that's ready.** Each pass delivers what
+finished, then starts what can start on each free resource, and the call
+goes round again until a pass changes nothing. It's bounded: each pass
+either delivers a completion or starts something on a free resource, and
+there are at most N slots.
+
+The order inside a pass matters for one property. A transfer completes
+exactly when its DMA finishes, and it's delivered before the next DMA is
+started, so **while any completion runs, the DMA engine is idle**. That
+holds with N = 2 too: while A's completion runs, B may be on the card, but
+its DMA hasn't been started. It's what lets a completion cancel without
+ever waiting (cancel, above). If delivery ever moved so that a completion
+could run while a DMA is in flight, a cancel from a completion would wait
+for that DMA: a small but real price (Nelson), which the assert below makes
+visible rather than silent.
+
+**Two asserts, so the rules fail loudly, not quietly:**
+
+- *Reentrancy.* The I/O layer keeps a "delivering" flag, and asserts if its
+  main call or a blocking wait is entered while it's set.
+- *Cancel during delivery.* Cancel asserts that, when it's called during
+  delivery, the DMA engine is idle.
 
 **The player** calls the I/O layer once a turn, for bounded work: everything
 that's ready, as above. Each call is small, because the work itself happens

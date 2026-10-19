@@ -281,6 +281,14 @@ the story, "I/O: the story"; this is where it came from.
   his: completions of other transfers arrive during a blocking wait (two
   rules make it safe), and one I/O call does everything that's ready,
   until a pass changes nothing.
+- **Nelson's review, about 4 pm:** a blocking read inside a completion would
+  need the I/O layer to be reentrant, his reason for forbidding it. He
+  wanted completions to be able to cancel ("if you can start a transfer
+  from a completion, I really want to allow cancelling from one"): a pass
+  delivers, then starts, so while a completion runs the DMA engine is idle
+  and its cancel never waits. If delivery timing ever changes, that cancel
+  would wait for one DMA, "a small price, but a real one"; two asserts
+  (reentrancy, and an idle DMA engine during delivery) keep both rules loud.
 
 ## 2026-10-18 (later that night): decks own the memory
 
