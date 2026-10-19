@@ -245,8 +245,9 @@ verify-smoke PASS (21 s), verify-full PASS (377 s; the two-decoders,
 stream and sync tests in it).
 
 **The sweeps** (hard clip NTSC, 2 passes, as in the hunt). One thing to
-read them by: the fix made our code 32 bytes smaller (text 429880 ->
-429848), so bss starts 32 bytes earlier and the bands trade places. The old
+read them by: the fix made the program's code 32 bytes smaller (text
+429880 -> 429848), so bss starts 32 bytes earlier and the bands trade
+places. The old
 slow layouts are now the even multiples of 64; they cost 18.17-18.22 ms
 instead of 21.42-21.47.
 
