@@ -231,7 +231,56 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
-## 2026-10-19 (evening): starting over, on main; a rewind mid-picture
+## 2026-10-19 (night): rewinding through the readers; wav64_rewind
+
+Branch `restart-readers` (on `restart`, fd975df; fork `wav64-rewind`, on
+`rewind`). Nelson, reviewing `restart`: the Vine recorded `audio_start`
+(the audio stream's read position once wav64 had read its header) and
+seeked both streams by hand, which ties the Vine to how wav64 lays out its
+file. His call: no knowledge that a WAV64's data starts after a header may
+leak into the Vine or the player; "if we have to just create a Wave 64
+rewind that does absolutely nothing except execute one seek call to the
+position just after the header", do that. And the player's answer as a
+switch, in the form `while (next != PLAYER_STOP)`.
+
+**What changed.**
+- Fork: `wav64_rewind(wav)` seeks the WAV64's reader to its first sample
+  (`base_offset`) and nothing else; a preloaded WAV64 has no reader left,
+  and it does nothing.
+- `stream_reader.c`: a reader that moves (the video reader's rewind, the
+  wav64 reader's seek) moves its stream too (`hi_stream_seek`), so the
+  loader starts there at once, as `hi_stream.c` already says ("the run
+  follows its reader, the moment it moves"). A seek to the very end leaves
+  the stream where it is, as a read there does.
+- `vine_rewind`: `video_rewind`, then `wav64_rewind`. No `hi_stream_seek`,
+  no `audio_start`; `hi_stream_read_position` had no other caller and is
+  gone.
+- `player_play`: the answer is a switch; STOP ends the loop by its
+  condition.
+
+**Checked before relying on it.** The fork's `mpeg1_rewind` calls the
+reader's rewind (reader mode), and `plm_video_rewind` reads nothing. Our
+clips' audio is VADPCM (format 1, mono, 32 kHz; `start_offset` 264, 288 or
+480), not raw: with our reader (no `dma_async`), every VADPCM read path
+seeks and then reads at the same offset with nothing between, as the raw
+one does, so moving the stream at the seek instead of at the read changes
+nothing. `audio_start` was exactly `base_offset`: the open reads the
+32-byte header, then `start_offset - 32` bytes of extended header, and
+the codec's init reads nothing more. So the stream positions are the
+same, in the same order.
+
+**Verify:** tier 0 PASS. Full: FAIL (2), both "shown late 2:1, baseline
+2:0" (`playback-2014-ntsc`, `playback-hash-ntsc`: one frame appeared 2
+vblanks after it was shown); everything else passes, the rewind tests
+included, and the frame hash is the baseline's (942 frames, `2fe70bd0`).
+Not re-recorded. Layout check: the same code with `HI_PAD_DATA` 16, 32,
+48 and `HI_PAD_TEXT_END` 16 shows 2:0 in every 2014 and hash run, so the
+miss moves with layout alone (the same 2014 miss as on `rewind`, entry
+below). In those padded runs the 2014 clip's holds move too (3:6 4+:3 at
+16 and 48 against the baseline's 3:5 4+:4), which the exact rule would
+also fail: these facts are layout-sensitive on that clip. Also seen:
+two-decoders, one clip twice, 21.20 ms a picture against the baseline's
+18.66 (passes).
 
 Branch `restart` (from main 98444aa; fork `rewind`, 9a53354da). Nelson
 approved finishing stop and rewind as he headed out for a walk.
