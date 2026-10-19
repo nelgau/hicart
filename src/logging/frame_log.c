@@ -10,6 +10,7 @@ typedef enum {
     EV_SEEK = 1,
     EV_SHOW = 2,
     EV_LOOP = 3,
+    EV_RESTART = 4,
 } frame_ev_t;
 
 typedef struct {
@@ -71,17 +72,25 @@ void frame_log_loop(int from_idx) {
     record(EV_LOOP, 0, from_idx);
 }
 
+void frame_log_restart(void) {
+    record(EV_RESTART, 0, 0);
+}
+
 void frame_log_print_summary(void) {
     int hist[5] = {0};          // frames held 0,1,2,3,4+ vblanks (0 = never actually displayed)
     int skips = 0, back = 0, loops = 0, shown = 0;
-    bool have_prev = false, loop_since = false;
+    bool have_prev = false, loop_since = false, restart_since = false;
     uint32_t prev_vb = 0; uint16_t prev_idx = 0;
 
     for (int i = 0; i < num_events; i++) {
         frame_event_t *e = &events[i];
         switch (e->ev) {
         case EV_SHOW:
-            if (have_prev) {
+            if (have_prev && restart_since) {
+                // The frame before stayed up while the Vine started over.
+                printf("restart: f%u held %lu vblanks while the Vine started over\n",
+                    prev_idx, e->vblank - prev_vb);
+            } else if (have_prev) {
                 uint32_t h = e->vblank - prev_vb;      // how long prev frame was on screen
                 hist[h >= 4 ? 4 : h]++;
                 if (h >= 4 && shown < 20) {
@@ -89,8 +98,10 @@ void frame_log_print_summary(void) {
                     shown++;
                 }
             }
-            prev_vb = e->vblank; prev_idx = e->idx; have_prev = true; loop_since = false;
+            prev_vb = e->vblank; prev_idx = e->idx; have_prev = true;
+            loop_since = false; restart_since = false;
             break;
+        case EV_RESTART: restart_since = true; break;
         case EV_SKIP_RENDER: skips++; break;
         case EV_SEEK:
             if (e->idx < e->from) back++; else skips += e->idx - e->from;

@@ -53,13 +53,14 @@ it, and it survives a long soak.
 **One product, and tests beside it.** `src/core/main.c` is the product and
 nothing else: boot, then play (for now one clip, forever; later the start
 screen and the carousel). Each test ROM is its own program with its own
-main in `tests/` (the playback test, the stream test, two decoders, the sync
-test), sharing the start-up in `src/core/boot.c`. Nothing in the product
+main in `tests/` (the playback test, the rewind test, the stream test, two
+decoders, the sync test), sharing the start-up in `src/core/boot.c`. Nothing in the product
 exists only for testing.
 
 **The player asks its caller one question** (`player.h`, 2026-10-18
 night): once for each new frame of the playing Vine, before drawing it,
-what should it do next? The answer is `PLAYER_KEEP_PLAYING` or
+what should it do next? The answer is `PLAYER_KEEP_PLAYING`,
+`PLAYER_RESTART` (the Vine starts over from its first frame) or
 `PLAYER_STOP`; what the player says with the question is a
 `player_event_t`, the frame's index and, as bits in `kinds`, what's
 happening on it (`PLAYER_PASS_BEGAN`, reported by the Vine, which says
@@ -83,8 +84,9 @@ passes and stops. The rules that keep it small:
   `__FILE__` neutralized so comments and moves don't count. Same bytes end
   the argument; no emulator needed.
 - **Tier 1, `make verify-smoke`, under a minute:** the playback test (two
-  passes of the hard clip: both directions of the pass bit, NTSC and PAL)
-  and the sync-test ROM in ares. For ordinary changes.
+  passes of the hard clip: both directions of the pass bit, NTSC and PAL),
+  the rewind test (NTSC) and the sync-test ROM in ares. For ordinary
+  changes.
 - **Tier 2, `make verify-full`, a few minutes:** everything in ares, in
   parallel. For anything that touches timing: the sync, the decoder, the
   loop.
@@ -636,7 +638,9 @@ stores one fact, **playing**; everything else is asked.
     vine_ready(v)            K frames waiting, and the audio's beginning cached
     vine_audio(v)            my audio, for the loop to play on the speaker (looping)
     vine_start(v)            I'm playing: start my clock fresh
-    vine_stop(v)             I'm not: back to my start, kept ready
+    vine_stop(v)             I'm not: my clock halts; my current frame stays, still drawable
+    vine_rewind(v)           (stopped) back to my start: frames I hold go back, my decoder
+                             and both streams start over; loading again, then ready
     vine_current_frame(v)    the frame on screen (playing), or my frozen one (not)
     vine_advance(v, heard, lead)
                              when playing: make the newest frame whose time has
@@ -704,7 +708,26 @@ grouped against 3% every slice).
 **A flip:** stop the speaker and `vine_stop(current)`; when the new Vine is
 ready (normally already), play `vine_audio(new)` on the speaker and
 `vine_start(new)`, together. The carousel decides which clip goes in which
-slot.
+slot. The old Vine is rewound (`vine_rewind`) once nothing needs its
+frozen frame, so it's ready again from its start.
+
+**Starting over** is built (2026-10-19 night, branch `rewind`): stop and
+rewind are two steps, so a frozen frame can stay drawable between them.
+`vine_stop` halts the clock; `vine_rewind` lets go of the Vine's own two
+frames, rewinds the decoder (`video_rewind` keeps its header and buffers,
+and a frame on loan to the RDP stays valid), and puts both streams' readers
+back at the clip's beginning (`hi_stream_seek`, which never touches the
+card: the loader brings the beginning next). Then the pre-roll makes it
+ready, as at the open. The player starts a Vine over when its caller
+answers `PLAYER_RESTART` (player.h); `tests/rewind.c` does it at a pass's
+end and in the middle of the clip, and `make verify` runs it. Open: the
+decoder can drop a picture after a rewind while frames from before it are
+still held (NOTES, "starting over").
+
+Opening a Vine blocks: about 17 ms on the simulated card (each stream's
+open walks FatFs, ~5 ms; each header is one blocking read, ~2-4 ms).
+Rewinding doesn't. A deck that takes a new clip mid-playback needs an
+open that doesn't block (open question 2).
 
 In `player_play` the Vine on screen and on the speaker is one variable,
 `playing`. A flip slots in as a step of the turn: on a flip, stop the

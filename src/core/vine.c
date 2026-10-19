@@ -101,9 +101,12 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
     wav64_reader_t audio_reader = hi_stream_wav64_reader(v->audio_stream);
     v->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
     // The audio loops by itself, the whole file: it's the clock, and it
-    // never stops (NOTES, "the clock, measured and read", 3: going back to
-    // its start is reading on, for its stream).
+    // only stops when the Vine does (NOTES, "the clock, measured and read",
+    // 3: going back to its start is reading on, for its stream).
     wav64_set_loop(v->audio, true);
+    // Its header read, the audio stream's reader is at the file's beginning,
+    // where the header is: a rewind puts it back there.
+    v->audio_start = hi_stream_read_position(v->audio_stream);
 }
 
 void vine_close(vine_t *v) {
@@ -144,9 +147,41 @@ void vine_start(vine_t *v) {
     double fps = video_get_info(v->video).framerate;
     double loop = v->audio->wave.loop_len / (double)v->audio->wave.frequency;
     vine_sync_init(&v->sync, fps, loop);
+    v->playing = true;
+}
+
+void vine_stop(vine_t *v) {
+    v->playing = false;
+}
+
+void vine_rewind(vine_t *v) {
+    assertf(!v->playing, "vine: rewound while playing (vine_stop first)");
+
+    // The frames it holds go back. One the renderer still draws stays
+    // valid: the renderer holds its own reference until the RDP is done.
+    if (v->has_next) video_frame_unref(&v->next);
+    if (v->has_current) video_frame_unref(&v->current);
+    v->has_next = false;
+    v->has_current = false;
+    v->next_begins_pass = false;
+    v->current_begins_pass = false;
+
+    // The decoder starts over: it drops the frames it decoded ahead, keeps
+    // the header and its buffers, and reads its stream again from the start
+    // (its reader goes back to 0; nothing is read now).
+    video_rewind(v->video);
+    frame_hash_rewound();
+
+    // Both streams' readers go back to the clip's beginning, so the loader
+    // brings that in next: the video's to 0, the audio's to where it was
+    // once the Vine was opened (in its header). The mixer reads from
+    // there when the audio is played again.
+    hi_stream_seek(v->video_stream, 0);
+    hi_stream_seek(v->audio_stream, v->audio_start);
 }
 
 bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency) {
+    assertf(v->playing, "vine: advanced while not playing");
     vine_sync_audio_reached(&v->sync, mixed);
     bool advanced = false;
     bool pass_began = false;    // by any frame reached on the way, shown or let go

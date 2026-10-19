@@ -16,6 +16,7 @@ typedef struct {
     float audio_latency;    // seconds until a sample mixed now is heard (audio_get_output_latency)
     uint16_t idx;       // the frame's index in the clip
     uint8_t show_to_appear; // vblanks from the show being queued to the frame appearing
+    bool after_restart; // the first frame to appear since the Vine started over
 } av_event_t;
 
 typedef struct {
@@ -23,6 +24,7 @@ typedef struct {
     uint32_t serial;        // bumped at every draw into it
     uint32_t drawn_vblank;
     uint16_t idx;
+    bool after_restart;     // the first frame drawn since the Vine started over
 } av_fb_t;
 
 static av_event_t events[AV_LOG_MAX];
@@ -39,6 +41,7 @@ static int clip_wave_hz;
 static int clip_loop;           // samples
 static volatile bool mixing;
 static volatile int32_t mixed_snapshot = INT32_MIN;
+static bool restart_pending;    // the Vine started over; no frame has been drawn since
 
 static void vblank_handler(void *arg) {
     vblanks++;
@@ -65,6 +68,7 @@ static void vblank_handler(void *arg) {
         .audio_latency = audio_get_output_latency(),
         .idx = fb->idx,
         .show_to_appear = show_to_appear > 255 ? 255 : show_to_appear,
+        .after_restart = fb->after_restart,
     };
 }
 
@@ -88,8 +92,13 @@ void av_log_drawn(int frame_idx, const surface_t *fb) {
         if (!fbs[i].end) slot = &fbs[i];
     }
     assertf(slot, "av_log: more than %d framebuffers", AV_MAX_FB);
-    *slot = (av_fb_t){ start, end, ++serial, vblanks, frame_idx };
+    *slot = (av_fb_t){ start, end, ++serial, vblanks, frame_idx, restart_pending };
+    restart_pending = false;
     enable_interrupts();
+}
+
+void av_log_restart(void) {
+    restart_pending = true;
 }
 
 void av_log_mix_begin(void) {
@@ -144,9 +153,12 @@ void av_log_print_summary(void) {
             e->audio_latency * 1000.0, e->show_to_appear);
 #endif
         lat_hist[e->show_to_appear > 3 ? 3 : e->show_to_appear]++;
-        bool first_of_pass = (int)e->idx < prev_idx || i == 0;
+        bool first_of_pass = (int)e->idx < prev_idx || i == 0 || e->after_restart;
         if (first_of_pass && i > 0) pass++;
         prev_idx = e->idx;
+        if (e->after_restart) {
+            have_prev = false;      // the audio started over: no step to check
+        }
         if (e->mixed == INT32_MIN) {
             unknown++;
             have_prev = false;
@@ -169,8 +181,8 @@ void av_log_print_summary(void) {
         prev_vblank = e->vblank;
         have_prev = true;
         if (first_of_pass) {
-            printf("av: pass %d starts: f%u offset %+.1f ms (heard %+.1f ms, audio latency %.1f ms)\n",
-                pass, e->idx, off, heard_ms, e->audio_latency * 1000.0);
+            printf("av: pass %d starts%s: f%u offset %+.1f ms (heard %+.1f ms, audio latency %.1f ms)\n",
+                pass, e->after_restart ? " (restart)" : "", e->idx, off, heard_ms, e->audio_latency * 1000.0);
         } else if (e->idx >= 3) {
             steady[n_steady++] = off;
         }
@@ -196,12 +208,20 @@ void av_log_print_summary(void) {
         printf(" f%u %lu", events[i].idx, events[i + 1].vblank - events[i].vblank);
     }
     printf("\nav: on screen, the last frame of each pass held:");
+    int restarts = 0;
     for (int i = 0; i + 1 < num_events; i++) {
         uint32_t h = events[i + 1].vblank - events[i].vblank;
+        if (events[i + 1].after_restart) {
+            restarts++;             // up while the Vine started over: not counted
+            continue;
+        }
         held[h > 4 ? 4 : h]++;
         if (events[i + 1].idx < events[i].idx) {
             printf(" f%u %lu", events[i].idx, h);
         }
     }
     printf("\nav: on screen, held 0:%d 1:%d 2:%d 3:%d 4+:%d\n", held[0], held[1], held[2], held[3], held[4]);
+    if (restarts > 0) {
+        printf("av: on screen, %d frames up while the Vine started over aren't counted\n", restarts);
+    }
 }

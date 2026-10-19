@@ -68,6 +68,15 @@ const char *hi_stream_name(hi_stream_t *s);
 // can read without waiting (going round the file, like prefetching does).
 uint32_t hi_stream_cached_ahead(hi_stream_t *s);
 
+// The read position: where the last read (or seek) began.
+uint32_t hi_stream_read_position(hi_stream_t *s);
+
+// Move the read position to offset without reading anything, as a read
+// there would: if it's outside the run, the run starts over there (a
+// transfer under way for the old run is abandoned), so what the loader
+// brings next is the data from offset on. Never touches the card.
+void hi_stream_seek(hi_stream_t *s, uint32_t offset);
+
 // Copy up to len bytes at offset from the cache. Returns the number of bytes
 // copied: everything cached contiguously from offset, 0 if the unit at
 // offset isn't cached yet (or offset is at the end). Never blocks.

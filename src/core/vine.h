@@ -44,6 +44,9 @@ typedef struct {
     hi_stream_t *audio_stream;  // the clip's .wav64 on the card
     video_t *video;         // the decoder, reading the video stream
     wav64_t *audio;         // the clip's audio, reading the audio stream; it loops
+    uint32_t audio_start;   // the audio stream's read position once opened (in its header)
+
+    bool playing;           // started, and not stopped since
 
     // The frames it holds, each with a reference.
     bool has_current, has_next;
@@ -78,6 +81,19 @@ wav64_t *vine_audio(vine_t *v);
 
 // Its audio just started, from its beginning: its clock starts there.
 void vine_start(vine_t *v);
+
+// Its audio just stopped (speaker_stop): its clock halts, and no newer
+// frame comes due until it's started again. The current frame stays as it
+// is, still valid to draw; the Vine holds it until it's rewound.
+void vine_stop(vine_t *v);
+
+// Back to the start, for a stopped Vine. The frames it holds go back; its
+// decoder starts over (it keeps the header it read and its buffers, and a
+// frame still on loan to the RDP stays valid); both streams' readers go back
+// to the clip's start, so that's what the loader brings next. Never waits on
+// the card. Afterwards it's as if just opened: vine_ready says when it's
+// ready again (pre-roll), and vine_start plays it from frame 0.
+void vine_rewind(vine_t *v);
 
 // Is a newer frame due? mixed is where the mixer has written its audio up
 // to (speaker_mixed: seconds within the loop), audio_latency how long until

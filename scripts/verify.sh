@@ -10,12 +10,13 @@
 #                               bytes as BASE's.
 #   scripts/verify.sh smoke     tier 1 (make verify-smoke), about a minute: in
 #                               ares, the playback test (2 passes of the hard
-#                               clip, NTSC and PAL) and the sync-test ROM.
+#                               clip, NTSC and PAL), the rewind test (NTSC)
+#                               and the sync-test ROM.
 #   scripts/verify.sh full      tier 2 (make verify-full), a few minutes:
 #                               everything in ares (10 passes of the hard clip
 #                               NTSC and PAL, 2013 PAL, 2014-05-11 NTSC, the
-#                               frame hash, the stream test, two decoders, the
-#                               sync test).
+#                               frame hash, the rewind test NTSC and PAL, the
+#                               stream test, two decoders, the sync test).
 #   scripts/verify.sh baseline smoke|full
 #                               run a tier and record what its runs printed
 #                               as the new baselines (tests/baselines/). Only
@@ -66,6 +67,7 @@ BUILDS=(
     "hash       playback HI_FRAME_HASH=1"
     "stream     stream-test"
     "two-dec    two-decoders"
+    "rewind     rewind"
     "sync       sync-test"
 )
 
@@ -80,6 +82,7 @@ BUILDS=(
 SMOKE_RUNS=(
     "playback-hard-2x-ntsc  playback-short  hard-2x  NTSC  300"
     "playback-hard-2x-pal   playback-short  hard-2x  PAL   300"
+    "rewind-ntsc            rewind          rewind   NTSC  300"
     "sync-test              sync            sync     NTSC  300"
 )
 FULL_RUNS=(
@@ -89,6 +92,8 @@ FULL_RUNS=(
     "playback-hard-ntsc     playback        hard     NTSC  300"
     "playback-hard-pal      playback        hard     PAL   300"
     "playback-hash-ntsc     playback        hash     NTSC  300"
+    "rewind-ntsc            rewind          rewind   NTSC  300"
+    "rewind-pal             rewind          rewind   PAL   300"
     "stream-test            stream          stream   NTSC  300"
     "sync-test              sync            sync     NTSC  300"
 )

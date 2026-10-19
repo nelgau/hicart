@@ -22,13 +22,15 @@ typedef struct {
     uint32_t kinds;         // bits: PLAYER_PASS_BEGAN, ...
 } player_event_t;
 
-typedef enum { PLAYER_KEEP_PLAYING, PLAYER_STOP } player_next_t;
+typedef enum { PLAYER_KEEP_PLAYING, PLAYER_RESTART, PLAYER_STOP } player_next_t;
 
 // Called once for each new frame, before it's drawn: what should the player do next?
 typedef player_next_t (*player_on_frame_t)(void *ctx, player_event_t event);
 
-// PLAYER_STOP: the frame isn't drawn, and the player closes the clip and
-// returns.
+// PLAYER_RESTART: the frame isn't drawn; the Vine starts over from its
+// first frame (stopped, rewound, pre-rolled and started again), and the
+// frame on screen stays up meanwhile. PLAYER_STOP: the frame isn't drawn,
+// and the player closes the clip and returns.
 void player_play(const char *clip, player_on_frame_t on_frame, void *ctx);
 
 #endif

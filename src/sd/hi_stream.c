@@ -636,6 +636,16 @@ static int copy_cached(hi_stream_t *s, uint32_t offset, uint8_t *dst, int len) {
     return done;
 }
 
+uint32_t hi_stream_read_position(hi_stream_t *s) {
+    return s->pos;
+}
+
+void hi_stream_seek(hi_stream_t *s, uint32_t offset) {
+    assertf(offset < s->size, "stream: seek to %lu, past the end of %s (%lu bytes)",
+        offset, s->name, s->size);
+    move_reader(s, offset);
+}
+
 int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
     if (offset >= s->size || len <= 0) {
         return 0;

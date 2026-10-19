@@ -43,6 +43,12 @@ void av_log_drawn(int frame_idx, const surface_t *fb);
 void av_log_mix_begin(void);
 void av_log_mix_end(void);
 
+// The Vine started over (player.h): its audio stopped and played again from
+// the start. The next frame drawn begins a new run: the heard clock's
+// self-check doesn't step across it, and the frame on screen meanwhile isn't
+// counted in how long frames stayed up.
+void av_log_restart(void);
+
 // Print the offsets: each pass's first frame (the start, then the
 // seams), and the rest; then how long frames stayed on screen (the first
 // ones, the last of each pass, and all). Uses printf.

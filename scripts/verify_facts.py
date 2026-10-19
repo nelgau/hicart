@@ -4,7 +4,7 @@
     verify_facts.py facts KIND LOG            print the facts of one run
     verify_facts.py compare BASELINE FACTS    one line: PASS or FAIL, and why
 
-KIND is what the ROM is: playback, playback-short, sync, stream or
+KIND is what the ROM is: playback, playback-short, rewind, sync, stream or
 two-decoders. Facts are
 "key: value" lines, the same format as the baselines in tests/baselines/, so
 a baseline can be read as a list of what a run promises.
@@ -123,9 +123,24 @@ def playback_short_facts(log):
     return playback_facts(log, with_p95=False)
 
 
+def rewind_facts(log):
+    """The rewind test (tests/rewind.c): a short playback's facts, how many
+    times the Vine started over, the runs played, and whether memory was the
+    same across each restart (its KB move with the code's size: layout)."""
+    facts = playback_facts(log, with_p95=False)
+    facts.append("restarts: %d" % len(re.findall(r"^restart: ", log, re.M)))
+    for m in re.finditer(r"^REWIND memory across restart (\d+): .*: (the same|DIFFERENT)$", log, re.M):
+        facts.append("memory across restart %s: %s" % (m.group(1), m.group(2)))
+    m = re.search(r"^REWIND runs played: (\d+)", log, re.M)
+    if m:
+        facts.append("runs played: " + m.group(1))
+    return facts
+
+
 KINDS = {
     "playback": playback_facts,
     "playback-short": playback_short_facts,
+    "rewind": rewind_facts,
     "sync": sync_facts,
     "stream": stream_facts,
     "two-decoders": two_decoders_facts,

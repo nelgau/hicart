@@ -24,9 +24,13 @@ void frame_log_show(int frame_idx);                 // frame went on screen
 void frame_log_skip(int frame_idx);                 // sync dropped a render
 void frame_log_seek(int new_idx, int from_idx);     // sync jumped frames
 void frame_log_loop(int from_idx);                  // video wrapped to frame 0
+void frame_log_restart(void);                       // the Vine started over (player.h)
 
 // Print the stalls (frames held 4+ vblanks), the totals and the histogram.
-// Uses printf, so call it once a console is up.
+// The frame on screen while the Vine started over (stopped, rewound and
+// pre-rolled) isn't in the histogram: its time includes the start-over. It
+// gets a line of its own, "restart: ...". Uses printf, so call it once a
+// console is up.
 void frame_log_print_summary(void);
 
 #endif

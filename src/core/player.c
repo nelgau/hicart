@@ -21,8 +21,9 @@
 // the audio, which loops by itself from then on, and turn after turn asks
 // the Vine whether a newer frame is due by the time a frame drawn now would
 // appear. If one is, it asks its caller what to do next (on_frame, player.h)
-// and, unless told to stop, draws it. If not, the turn is spare time:
-// decoding ahead and loading from the card.
+// and draws it, unless told to stop or to start over (then the Vine stops,
+// rewinds, and is pre-rolled and started again). If not, the turn is spare
+// time: decoding ahead and loading from the card.
 //
 // The logging stays out of the steps' way. Each step is followed by one
 // line for the frame budget (where the loop's time goes, frame_budget.h);
@@ -48,6 +49,25 @@ static void decode_ahead_and_load(vine_t *v)
     }
 }
 
+// Pre-roll, then start: decode the first frames and cache the start of the
+// audio before the clock starts, so frame 0 goes up with the frames after it
+// already decoded instead of racing the clock. Nothing plays meanwhile; the
+// speaker keeps the audio buffers full of silence. Then the audio starts
+// from its first sample; it loops by itself from then on, and the Vine's
+// clock follows how far it has been mixed. At the open, and at a restart.
+static void pre_roll_and_start(vine_t *v)
+{
+    while (!vine_ready(v)) {
+        speaker_mix();
+        decode_ahead_and_load(v);
+    }
+
+    frame_log_ready();
+
+    speaker_play(vine_audio(v));
+    vine_start(v);
+}
+
 void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 {
     frame_log_opening();
@@ -66,21 +86,7 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
     av_log_init(SPEAKER_MIXER_CH, info.framerate, wave->frequency, wave->loop_len);
     mem_probe("clip open");
 
-    // Pre-roll: decode the first frames and cache the start of the audio
-    // before the clock starts, so frame 0 goes up with the frames after it
-    // already decoded instead of racing the clock. Nothing plays yet; the
-    // speaker keeps the audio buffers full of silence.
-    while (!vine_ready(playing)) {
-        speaker_mix();
-        decode_ahead_and_load(playing);
-    }
-
-    frame_log_ready();
-
-    // Start the audio from its first sample. It loops by itself from now
-    // on, and the Vine's clock follows how far it has been mixed.
-    speaker_play(vine_audio(playing));
-    vine_start(playing);
+    pre_roll_and_start(playing);
 
     frame_budget_start();
 
@@ -117,6 +123,20 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
         player_next_t next = on_frame(ctx, event);
         if (next == PLAYER_STOP) {
             break;
+        }
+        if (next == PLAYER_RESTART) {
+            // Start over from the first frame: the audio and the Vine stop,
+            // the Vine goes back to its start, and it's pre-rolled and
+            // started again. The frame on screen stays up meanwhile.
+            speaker_stop();
+            vine_stop(playing);
+            vine_rewind(playing);
+
+            frame_log_restart();
+            av_log_restart();
+
+            pre_roll_and_start(playing);
+            continue;
         }
 
         // Draw it, in a free framebuffer. Usually one is free at once (the
