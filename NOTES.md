@@ -231,6 +231,172 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-19 (afternoon): the layout hunt
+
+Branch `layout`. The swing in decode time that follows code size around
+(about 18% on the hard clip, and 40 ms more pre-roll: "the 512-byte
+thing", 10-18 above) is the CPU's data cache, not its instruction cache.
+Two small things the decoder writes for every coefficient, the MPEG-1 bit
+reader's position and libdragon's RSP command cursor, sometimes land on
+the same line of the data cache, and then each coefficient throws the
+other out, writeback and all.
+
+**The instruments** (all kept, none in an ordinary build):
+
+- `tests/layout_pad.c` with `HI_PAD_TEXT`, `HI_PAD_TEXT_END`,
+  `HI_PAD_DATA` (Makefile.libdragon): runs of zero bytes linked into the
+  playback test at the start of our code (everything after moves), at the
+  end of all code (code stays; rodata, data, bss and the heap move), or at
+  the start of our data (code, rodata, libc's and libdragon's data stay;
+  ours, bss and the heap move). A padded build also counts cycles, cache
+  misses and writebacks over the play with ares's profiler (emux.h, ares in
+  homebrew mode, `ARES_HOMEBREW=1` for `scripts/ares-test.sh`): one
+  `emux:` line. Its slot is `PROFILE_SLOT_USER`: slot 0 is libdragon's
+  audio slot, and the mixer's own start/stop on it made the first
+  counts nonsense.
+- `scripts/layout-sweep.sh KIND FIRST LAST STEP`: builds every padding,
+  runs them in ares two at a time, prints one line each.
+- `scripts/ares-dcache-trace.patch` (ares 0aafd85, the one verify runs;
+  under 40 lines; built here beside it as `ares-dcache-trace`): with
+  `ARES_DCACHE_TRACE=file`, every data-cache miss inside the play's
+  profiler slot is counted by the line it evicts and the line it brings
+  in, and by the pc. Without the variable it runs exactly as ares does
+  (same cycles, same counts). `HI_PAD_TRACE=1` makes the playback test
+  print every heap call, and `scripts/dcache-conflicts.py ELF TRACE LOG`
+  names both lines of each eviction by the objects in them. A whole run
+  is three commands, at the top of the script.
+
+**The sweep** (hard clip NTSC, 2 passes; ahead = decode ms per frame,
+ready = pre-roll ready after open; misses and writebacks over the play, in
+thousands). Code padding, 32-byte steps (functions are 32-aligned, so
+that's the smallest move):
+
+| pad | ahead ms | ready ms | held 3+ | I-miss k | D-miss k | D-wb k |
+|---|---|---|---|---|---|---|
+| 0 | 18.09 | 106.6 | 0 | 2048 | 1946 | 366 |
+| 32 | 21.42 | 146.7 | 0 | 1697 | 3349 | 2064 |
+| 64 | 18.09 | 106.7 | 0 | 2054 | 1950 | 368 |
+| 96 | 21.43 | 146.7 | 0 | 1760 | 3181 | 1979 |
+| 128 | 18.10 | 106.7 | 0 | 2080 | 1956 | 255 |
+| 160 | 21.45 | 146.8 | 0 | 1764 | 3179 | 1979 |
+| 192 | 18.11 | 106.6 | 0 | 2130 | 1727 | 257 |
+| 224 | 21.45 | 146.4 | 0 | 1717 | 3360 | 1982 |
+| 256 | 18.05 | 106.2 | 0 | 2059 | 1973 | 377 |
+| 288 | 21.47 | 146.2 | 0 | 1760 | 3194 | 1986 |
+| 320 | 18.11 | 105.9 | 0 | 2125 | 1734 | 260 |
+| 352 | 21.45 | 146.1 | 0 | 1637 | 3513 | 2147 |
+| 384 | 18.08 | 106.0 | 0 | 2126 | 1742 | 264 |
+| 416 | 21.45 | 146.1 | 0 | 1688 | 3364 | 2073 |
+| 448 | 18.09 | 106.1 | 0 | 2131 | 1743 | 265 |
+| 480 | 21.46 | 146.1 | 0 | 1689 | 3368 | 2075 |
+| 512 | 18.10 | 106.1 | 0 | 2035 | 1981 | 385 |
+
+**The period is 64 bytes**, and the slow layouts write back six to eight
+times as many data-cache lines. Instruction-cache misses go *down* in the
+slow layouts (less idle time spinning), so the code is not it.
+
+**Code or data:** the two paddings that leave the code where it is swing
+just the same (16-byte steps):
+
+| pad | end of code: ahead ms | ready ms | D-wb k | start of our data: ahead ms | ready ms | D-wb k |
+|---|---|---|---|---|---|---|
+| 0 | 18.09 | 106.6 | 366 | 18.09 | 106.6 | 366 |
+| 16 | 18.21 | 107.6 | 793 | 18.21 | 107.7 | 783 |
+| 32 | 21.44 | 146.8 | 2064 | 21.82 | 149.7 | 2132 |
+| 48 | 18.21 | 107.7 | 792 | 18.40 | 110.0 | 849 |
+| 64 | 18.09 | 106.7 | 368 | 18.12 | 107.0 | 436 |
+| 80 | 18.21 | 107.6 | 793 | 18.26 | 108.9 | 802 |
+| 96 | 21.45 | 146.7 | 1980 | 21.62 | 148.4 | 1980 |
+| 112 | 18.22 | 107.8 | 681 | 18.40 | 112.0 | 742 |
+| 128 | 18.10 | 106.6 | 255 | 18.11 | 106.8 | 273 |
+
+No frame was held 3 or more in any run. So it's data, and something in
+bss or the early heap (the data padding leaves rodata and libc's and
+libdragon's .data put).
+
+**Why 64:** the heap starts where bss ends, and early on it hands out the
+framebuffers, 64-byte aligned. A padding moves bss and the blocks before
+the framebuffers; the framebuffers and everything allocated after them
+(the decks, the decoder) only move when the padding crosses 64. So
+padding by 32 slides bss 32 bytes against the decoder's memory, and 64
+puts it back. Code size moves everything after it the same way, which is
+why a code change of any size could flip it.
+
+**The culprit, named** (`dcache-conflicts.py` on a slow and a fast traced
+build; the trace's own bss shifts layouts, so these are data paddings 16
+and 48 of the traced build, 21.97 and 18.03 ms ahead):
+
+- Slow: line `0x80083620` (bss: `rspq_rdp_dynamic_buffers`,
+  `rspq_cur_sentinel`, `rspq_cur_pointer`, the cursor every
+  `rspq_write` reads and moves) and line `0x8018b620` (heap: the last
+  bytes of the `mpeg1_t`, then `plm_buffer_t` from `0x8018b628`, whose
+  first field is `bit_index`, the bit reader's position) are
+  `0x108000` apart, a multiple of 8 KB: the same slot (`0x162`) of a
+  cache that has one line per slot. 872,720 evictions one way and 868,962
+  the other, all dirty: per coefficient, `plm_buffer_showbits2` /
+  `plm_video_decode_block` advance `bit_index`, and
+  `rsp_mpeg1_block_coeff` writes a command and moves the cursor. Writebacks
+  over the play: 2.36 M slow against 0.66 M fast; the pair alone is
+  1.74 M dirty evictions, more than the 1.70 M difference (the fast
+  layout has smaller conflicts of its own).
+- The slot arithmetic predicts all four traced layouts: the cursor's slot
+  minus `bit_index`'s is 0 (pad 16: slow), 1 (pads 0 and 32: the cursor
+  meets the next line of `plm_buffer_t`, which is read but not written,
+  and `bit_index` meets `rspq_syncpoints_genid`, read: half the cost,
+  18.25 ms), 2 (pad 48: a line of `plm_buffer_t` nobody touches in the
+  loop: fast).
+- The swing, 3.9 ms a frame over 188 frames, is 0.74 s: about 40 CPU
+  cycles for each of the 1.74 M, a plausible price for a writeback and a
+  refill.
+
+Conflicts in every layout, smaller and steady: the stack against
+`hi_stream.c`'s `streams` array (about 300 K dirty evictions, in the
+loader's `room`, `neediest_stream`, `hi_loader_poll`; plausibly the
+10x idle-poll swing of 10-17), `plm_video_t` against the VLC table
+`qtable0` (175 K, half dirty), and the bitstream buffer against itself and
+the stream cache (the copy into it). Also seen: `LIBDRAGON_PROFILE` is on
+by default, and the decoder's per-block `PROFILE_START`/`STOP` read
+`__profile_counters` and `__acct_system_ticks` (they show up in the
+conflict lists). Worth one measurement with it off in the fork.
+
+**The fix (proposed, not built).** Placement can't fix it: aligning
+either object moves the collision somewhere else, and any change to bss
+or the early heap brings it back. The fix is for the decoder's inner loop
+to stop writing memory for every coefficient:
+
+1. In the fork's pl_mpeg, keep the bit reader's position in a local
+   through a block: `plm_video_decode_block` loads `bit_index` (and
+   `bytes`) into locals, reads its bits from them, and stores the position
+   back once at the end of the block. A local whose address isn't taken
+   can stay in a register; today it's memory, touched for every
+   coefficient right after the cursor (the slow layout's hottest miss is
+   `lw v1,0(a2)`, loading `bit_index`, one instruction after
+   `sw a0,-30676(gp)` stores `rspq_cur_pointer`). Then a collision with
+   the cursor costs a refill per block, not two dirty misses per
+   coefficient.
+2. Only if the sweep isn't flat after 1: hand a block's coefficients to
+   the RSP in one command (gathered into a small local array during the
+   VLC loop), so the cursor is read and moved once per block. That's a
+   ucode change in `rsp_mpeg1.S`, and fewer command words besides.
+
+**How to prove it:** the frame hashes don't change (`HI_FRAME_HASH=1`,
+the hash build: same pictures); the sweeps go flat (`text 0 512 32` and
+`data 0 128 16`: ahead within a few hundredths of a ms, writebacks flat);
+`dcache-conflicts.py` on the formerly slow traced layout shows no pair of
+written lines trading places per coefficient; and verify stops failing on
+layout (the smoke PAL p95 of 10-18, the two layout failures on `rewind`).
+
+**On hardware:** the VR4300's data cache is the same shape (8 KB,
+direct-mapped, 16-byte lines, indexed by virtual address), so the effect
+is real there, at whatever a dirty miss costs over RDRAM. Watch the frame
+budget's `ahead` across cart builds: a jump of about 3 ms a frame with no
+decoder change, or pre-roll about 40 ms slower (which a flip's press
+timeline would feel), is this. The cart ROM has its own code, bss and
+heap, so whether it's in a slow layout today is its own question; the
+playback test's answer doesn't carry over. Until the fix, a decode-time
+comparison between two builds on hardware means nothing unless both
+are known to be in the same layout state.
+
 ## 2026-10-19 (afternoon): the I/O story
 
 Branch `io`, DESIGN only, no code. Talked through with Nelson over his

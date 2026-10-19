@@ -1,0 +1,88 @@
+diff --git a/ares/n64/cpu/cpu.cpp b/ares/n64/cpu/cpu.cpp
+index ec4a52d..9befc56 100644
+--- a/ares/n64/cpu/cpu.cpp
++++ b/ares/n64/cpu/cpu.cpp
+@@ -1,5 +1,8 @@
+ #include <n64/n64.hpp>
+ #include <nall/gdb/server.hpp>
++#include <unordered_map>
++#include <cstdio>
++#include <cstdlib>
+ 
+ namespace ares::Nintendo64 {
+ 
+diff --git a/ares/n64/cpu/dcache.cpp b/ares/n64/cpu/dcache.cpp
+index 5496d75..be85182 100644
+--- a/ares/n64/cpu/dcache.cpp
++++ b/ares/n64/cpu/dcache.cpp
+@@ -1,3 +1,34 @@
++// Which lines evict which, for finding data that fights over a cache line
++// (hi-player: scripts/dcache-conflicts.py, NOTES "the layout hunt"). With
++// ARES_DCACHE_TRACE=file, every miss between the program starting and
++// stopping profiler slot 64 (libdragon's PROFILE_SLOT_USER, which hi-player's
++// tests/layout_pad.c profiles the play in) is counted by the line it evicts
++// and the line it brings in, by the pc of the access and whether the evicted
++// line was invalid, clean or dirty; the counts go to the file when the slot
++// stops.
++namespace dcacheTrace {
++  static bool on = false;
++  static std::unordered_map<u64, u64> evictions;  // evicted line << 32 | incoming line | dirty
++  static std::unordered_map<u64, u64> misses;     // pc << 2 | 0 invalid, 1 clean, 2 dirty
++
++  static void miss(const CPU::DataCache::Line& line, u32 paddr, u64 pc) {
++    u32 state = !line.valid() ? 0 : line.dirty ? 2 : 1;
++    if(state) evictions[(u64)((line.tagKey & ~0xfffu) | line.index) << 32 | (paddr & ~0xfu) | (state == 2)]++;
++    misses[(pc & 0xffffffffull) << 2 | state]++;
++  }
++
++  static void dump() {
++    const char *path = getenv("ARES_DCACHE_TRACE");
++    FILE *f = path ? fopen(path, "w") : nullptr;
++    if(!f) return;
++    for(auto& [k, n] : evictions) fprintf(f, "evict %08x %08x %d %llu\n", (u32)(k >> 32), (u32)k & ~1u, (int)(k & 1), (unsigned long long)n);
++    for(auto& [k, n] : misses) fprintf(f, "miss %08x %d %llu\n", (u32)(k >> 2), (int)(k & 3), (unsigned long long)n);
++    fclose(f);
++    evictions.clear();
++    misses.clear();
++  }
++}
++
+ auto CPU::DataCache::Line::hit(u32 paddr) const -> bool {
+   const u32 t = paddr & ~0x0000'0fffu;
+   return valid() && (tagKey & ~1u) == t;
+@@ -52,6 +83,7 @@ template<u32 Size>
+ auto CPU::DataCache::read(u64 vaddr, u32 paddr) -> u64 {
+   auto& line = this->line(vaddr);
+   if(!line.hit(paddr)) {
++    if(dcacheTrace::on) dcacheTrace::miss(line, paddr, cpu.ipu.pc);
+     if(line.valid() && line.dirty) {
+       line.writeBack();
+       self.profile.dcacheWritebacks++;
+@@ -81,6 +113,7 @@ template<u32 Size>
+ auto CPU::DataCache::write(u64 vaddr, u32 paddr, u64 data) -> void {
+   auto& line = this->line(vaddr);
+   if(!line.hit(paddr)) {
++    if(dcacheTrace::on) dcacheTrace::miss(line, paddr, cpu.ipu.pc);
+     if(line.valid() && line.dirty) {
+       line.writeBack();
+       self.profile.dcacheWritebacks++;
+diff --git a/ares/n64/cpu/emux.cpp b/ares/n64/cpu/emux.cpp
+index 2d1f444..7c4bcf2 100644
+--- a/ares/n64/cpu/emux.cpp
++++ b/ares/n64/cpu/emux.cpp
+@@ -107,6 +107,7 @@ auto CPU::XPROF(cr64& rd, u64 code) -> void {
+             prof.rdram.metrics[i].writes -= global.rdram.metrics[i].writes;
+         }
+         prof.started = 1;
++        if(slot == 64 && getenv("ARES_DCACHE_TRACE")) dcacheTrace::on = true;
+     }
+     if(code == 2) { //stop profiling
+         for (int i=0; i<sizeof(prof.cpu.data)/sizeof(prof.cpu.data[0]); i++) {
+@@ -117,6 +118,7 @@ auto CPU::XPROF(cr64& rd, u64 code) -> void {
+             prof.rdram.metrics[i].writes += global.rdram.metrics[i].writes;
+         }
+         prof.started = 0;
++        if(slot == 64 && dcacheTrace::on) { dcacheTrace::on = false; dcacheTrace::dump(); }
+     }
+     if(code == 3) { //clear profiling data
+         prof = {};
