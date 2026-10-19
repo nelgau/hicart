@@ -231,6 +231,65 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-19 (evening): starting over, on main; a rewind mid-picture
+
+Branch `restart` (from main 98444aa; fork `rewind`, 9a53354da). Nelson
+approved finishing stop and rewind as he headed out for a walk.
+
+**The carry.** The `rewind` branch's two commits, cherry-picked: the code
+(066b6ce, was fa83128) applied cleanly; NOTES (6ede585, was adf4049)
+conflicted only on where its entry goes. It's under 2026-10-18 late night,
+where the commit times and DESIGN's references put it. In DESIGN, the
+open that doesn't block now points at "Decks own the memory", open item 2,
+and the decoder's open item is closed. The `rewind` branch is untouched:
+the carried commits have new IDs.
+
+**The decoder bug: a rewind in the middle of a picture.** The poll decodes
+a picture a slice at a time, so a rewind can come inside one. Traced with
+temporary prints (not committed): the pass-end restart came in the middle
+of a P picture. That picture's start had already moved frame_backward into
+frame_forward, and the rewind left it so: both named buffer 5. With two
+buffers for three roles, a later P picture was decoded over its own
+reference, and the emits of f6 and f15, both from buffer 5, found it
+referenced and were skipped. With prints on every picture the timing
+moved, and the rewind came in the middle of a B picture instead (its
+redirect leaves frame_current on the free buffer and loses the real one:
+harmless, but the same half-move).
+
+The fix, in the fork (9a53354da): `plm_video_rewind` puts an abandoned
+picture's references back as they were before it began (frame_forward
+from the saved old one for an I or P picture, frame_current from the
+saved one for a B picture). The emit asserts instead of skipping: a
+picture is only decoded into an unreferenced buffer, and nothing
+references it before it's emitted, so a referenced one there is a bug,
+never a picture to drop. Without the fix, that assert fires in the hash
+build's run 2.
+
+**Measured.** Hash build: `frames: 96 hash=b36466f4`, `49 29cfa295`, `96
+b36466f4`; nothing held 3 or more. Run 2 is exactly run 1's first 49
+frames (a temporary print of run 1's hash at 49 frames: `29cfa295`), and
+it's the same with the per-picture prints' timing. The normal rewind test
+passes (NTSC re-recorded, below); `playback-hash-ntsc` 942 frames,
+`2fe70bd0`.
+
+**Verify:** tier 0 PASS (4 s), smoke PASS (25 s), full PASS (386 s). The
+two layout misses on `rewind` (PAL 2-pass one frame held 3; the 2014 clip
+one frame shown late) are gone on main.
+
+**Re-recorded: `rewind-ntsc`.** Each of its three runs now starts 12-16 ms
+behind and catches up by showing one frame for 1 vblank (f10, f18, f48):
+held `1:3 2:229` against `1:0 2:232`, one near-tie more than the two
+allowed. With the old decoder (06fb02474) on this branch it's the same;
+with the fork the `rewind` branch was built on (8e077cd5a) the baseline
+comes back exactly (starts +0.4 to +1.6 ms). So it's main's faster AC loop,
+not the fix. `rewind-pal` passes as recorded, with one skip (f93, as run 1
+reaches its pass's end, a pass-end let-go like the playback runs'; with
+the old decoder too).
+
+For Nelson, kept as they are: `PLAYER_RESTART` as an answer to the
+player's question, and the player stopping the speaker beside `vine_stop`
+(the speaker isn't in a Vine).
+
 ## 2026-10-19 (late afternoon): the bit reader in locals
 
 Branch `bitreader` (fork `bitreader`, 7e9f96721, comment 06fb02474). Step 1
@@ -590,9 +649,41 @@ the story, "I/O: the story"; this is where it came from.
   would wait for one DMA, "a small price, but a real one"; two asserts
   (reentrancy, and an idle DMA engine during delivery) keep both rules loud.
 
-## 2026-10-19 (small hours): starting over (stop and rewind)
+## 2026-10-18 (later that night): decks own the memory
 
-Branch `rewind` (carried onto `restart` on 2026-10-19 evening, above). Nelson, late at night, before flipping: the mechanism
+Branch `io`, DESIGN only, written the next afternoon. DESIGN has the
+design, "Decks own the memory"; this is where it came from, talked through
+with Nelson in the small hours, pacing and then in bed.
+
+- Started from what flipping needs to reopen a deck with a different clip,
+  and the fork's rule that every reference must be dropped before
+  `video_close`.
+- **"Close waits for its frames to come back" turned down** (Nelson): he
+  wants to operate with the fewest constraints possible, since "every
+  constraint we accept is one we design against forever." The cost isn't
+  the milliseconds but the bookkeeping: a pending intention that something
+  has to remember. He cited the line about debugging needing twice the
+  cleverness it took to write the code, applied to juggling constraints.
+- **A half-reinitialized decoder turned down** (Nelson): `video_open` is
+  where the header is read and the one-time setup happens; re-pointing a
+  decoder is more invasive than factoring its memory out.
+- **The decks own the memory** (Nelson's idea, first as one free list all
+  decoders draw from, scoped per deck after the starvation point): the
+  picture pool and the decoder's working memory, a decoder made on it. He
+  liked that it also guards against fragmentation.
+- His two questions, answered from the fork's code: `video_open_reader`
+  already takes the codec explicitly, so a memory object the codec makes
+  keeps the video layer generic; with no free picture MPEG-1 doesn't decode
+  and `video_take_frame` returns `VIDEO_NEED_DATA`. He suspected an
+  overloaded status; it gets its own.
+- Kept apart from stop and rewind (built the same night on `rewind`): a
+  rewind keeps the decoder, its header and buffers, and frames on loan
+  survive it.
+
+## 2026-10-18 (late night): starting over (stop and rewind)
+
+Branch `rewind`; carried onto main as `restart` the next evening
+(2026-10-19, above). Nelson, late at night, before flipping: the mechanism
 first, a way to stop a Vine and send it back to its start, in two steps
 (the crash cut does both at once; a slide later keeps the frozen frame up
 between them). What's built:
@@ -634,57 +725,29 @@ before it are still held.** With the frame hash on (it keeps each frame
 until a draw after it finishes, and no draw happens during the pre-roll),
 the run after the pass-end restart lost f6 and f15: never emitted (its
 hash line says `frames: 47`, f0 to f48 without those two, and the frame
-log shows f5 and f14 held 4). Traced with temporary prints (not committed): pl_mpeg decoded the
-P picture f6 into picture buffer 5, which still held f3 (taken, and
-referenced by the hash), and then didn't emit it because its buffer was
-referenced (`plm_video_poll`, the reference rotation's emit: "if
-(!plm_video_is_frame_referenced(self, out))"). So a held frame's pixels
-were written over, and a frame was dropped instead of waiting. Without the
-hash (only the renderer's short loans) it doesn't happen in this test, and
-runs 1 and 3 take the same frames either way (96 frames, `b36466f4`). The
-fix is in the fork's decoder (after a rewind, never decode into a
-referenced buffer; wait instead of dropping), not made here. To see it:
-`make -f Makefile.libdragon rewind HI_FRAME_HASH=1`, run in ares.
+log shows f5 and f14 held 4). Traced with temporary prints (not
+committed): pl_mpeg decoded the P picture f6 into picture buffer 5, which
+still held f3 (taken, and referenced by the hash), and then didn't emit it
+because its buffer was referenced (`plm_video_poll`, the reference
+rotation's emit: "if (!plm_video_is_frame_referenced(self, out))"). So a
+held frame's pixels were written over, and a frame was dropped instead of
+waiting. Without the hash (only the renderer's short loans) it doesn't
+happen in this test, and runs 1 and 3 take the same frames either way (96
+frames, `b36466f4`). The fix is in the fork's decoder (after a rewind,
+never decode into a referenced buffer; wait instead of dropping), not made
+here. To see it: `make -f Makefile.libdragon rewind HI_FRAME_HASH=1`, run
+in ares. (Fixed 2026-10-19 evening, above: the rewind came in the middle
+of a picture and left two references on one buffer.)
 
 Verify: tier 0 passes. Smoke and full each fail one check, both layout:
-the PAL 2-pass run has one frame held 3, and the 2014 clip one frame
-shown 2 vblanks after its show (both 0 in the baselines). With 64, 160 or
-400 bytes of padding added to `boot()` (an experiment, not committed),
-both match their baselines exactly, and `playback-hash-ntsc` (942 frames,
+the PAL 2-pass run has one frame held 3, and the 2014 clip one frame shown
+2 vblanks after its show (both 0 in the baselines). With 64, 160 or 400
+bytes of padding added to `boot()` (an experiment, not committed), both
+match their baselines exactly, and `playback-hash-ntsc` (942 frames,
 `2fe70bd0`) passes: the change's code is never on the playback path but
 moves everything after it. Nelson's call: re-record those two, pin the
 decoder's hot code (the 512-byte effect), or loosen the two exact rules.
-
-## 2026-10-18 (later that night): decks own the memory
-
-Branch `io`, DESIGN only, written the next afternoon. DESIGN has the
-design, "Decks own the memory"; this is where it came from, talked through
-with Nelson in the small hours, pacing and then in bed.
-
-- Started from what flipping needs to reopen a deck with a different clip,
-  and the fork's rule that every reference must be dropped before
-  `video_close`.
-- **"Close waits for its frames to come back" turned down** (Nelson): he
-  wants to operate with the fewest constraints possible, since "every
-  constraint we accept is one we design against forever." The cost isn't
-  the milliseconds but the bookkeeping: a pending intention that something
-  has to remember. He cited the line about debugging needing twice the
-  cleverness it took to write the code, applied to juggling constraints.
-- **A half-reinitialized decoder turned down** (Nelson): `video_open` is
-  where the header is read and the one-time setup happens; re-pointing a
-  decoder is more invasive than factoring its memory out.
-- **The decks own the memory** (Nelson's idea, first as one free list all
-  decoders draw from, scoped per deck after the starvation point): the
-  picture pool and the decoder's working memory, a decoder made on it. He
-  liked that it also guards against fragmentation.
-- His two questions, answered from the fork's code: `video_open_reader`
-  already takes the codec explicitly, so a memory object the codec makes
-  keeps the video layer generic; with no free picture MPEG-1 doesn't decode
-  and `video_take_frame` returns `VIDEO_NEED_DATA`. He suspected an
-  overloaded status; it gets its own.
-- Kept apart from stop and rewind (built the same night on `rewind`): a
-  rewind keeps the decoder, its header and buffers, and frames on loan
-  survive it.
+(Both gone on main, 2026-10-19 evening, above.)
 
 ## 2026-10-18 (late night): the flipping story
 
