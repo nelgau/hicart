@@ -231,6 +231,44 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-19 (afternoon): the I/O story
+
+Branch `io`, DESIGN only, no code. Talked through with Nelson over his
+first morning and early afternoon at Goretti's, while he paced. DESIGN has
+the story, "I/O: the story"; this is where it came from.
+
+- **Mapping as a phase of a read** (Nelson): not "map everything at boot"
+  as the mechanism (3 seconds that would be hard to make go away), but
+  reads that skip what's cached, with how much to prefill as a knob. The
+  minimal prefill, where every file begins, he accepted because a name scan
+  can't be made incremental cheaply. He's skeptical of FatFs's efficiency
+  and its synchronous model, and expects not to use it at runtime in the
+  end; **FatFs as the test oracle** was the part he took to at once.
+- **Push with handles, keyed by deadlines** (Nelson's pushback on an
+  arbiter that asks every requester what it needs: he wants a component he
+  can think about on its own, not bound up with streams). Deadlines don't
+  go stale, so a queue with handles works; earliest deadline first is the
+  loader's least-runway rule in absolute time.
+- **Two classes, must and should** (from his question about neighbors);
+  **(class, key) ordering** was his observation, once should work turned
+  out to carry its own tie-break (the direction of travel).
+- **A chain's deadline is the chain's** (Nelson's wrinkle): every step
+  carries it as an ordering key; any splitting of it is the read's
+  business, never the queue's.
+- **The entrance and the pipeline** (Nelson: "once something reserves a
+  buffer, it has to get out of the way"): only admission is ordered; the
+  card and the DMA serve admitted transfers in order. He brought the
+  gateware lever (a buffer-offset argument, two halves) and the bitstream
+  size vs CIC timing concern.
+- **Completions as callbacks, not state** (Nelson's pushback on polling
+  handles, naming a tendency of Claude's to reconstruct facts after the
+  fact instead of using them when they're known; and a completion that can
+  submit the next transfer at once keeps the card busy). Bounded: delivered
+  only inside the I/O call on the main loop.
+- Agreed to build only what today needs (one buffer slot, SD transfers, the
+  two classes) and to keep FatFs's lookups as blocking reads until our own
+  walker agrees with it.
+
 ## 2026-10-18 (late night): the flipping story
 
 Branch `flipping`, DESIGN only, no code. Talked through with Nelson after

@@ -240,7 +240,9 @@ grows); otherwise it starts one for the stream with the **least runway**
   transfer and its DMA, which small transfers keep short (about 3 ms worst
   case with 8-sector transfers).
 - **Where the file's sectors are:** from FatFs, unit by unit (or fast seek's
-  compact cluster table; a contiguous file is one entry).
+  compact cluster table; a contiguous file is one entry). Fast seek is off
+  in libdragon's FatFs; "I/O: the story" makes mapping a phase of a read,
+  with FatFs as the test oracle.
 - **Instrumentation:** a trace fingerprint per stream (each stream's loads are
   deterministic even though the interleaving between streams isn't), and a
   counter of blocking reads (a health metric; should stay near zero).
@@ -894,7 +896,9 @@ clip, keeping its buffers), and starts loading.
 **Priorities** (the crash cut forces them; partly settled). Settled (item 7
 under "Still open"): a stream knows only whether its Vine is playing;
 playing streams come first, least runway first; a stream that isn't
-playing keeps its beginning ready, at lower priority. Open:
+playing keeps its beginning ready, at lower priority. "I/O: the story"
+turns these into two classes of transfer (must by a deadline, should by a
+rank) and gives the low-water mark its meaning. Open:
 
 - "Least runway" means a deadline for the playing Vine's streams (its
   frames and audio come due) and only "eventually" for a neighbor's (it has
@@ -951,6 +955,232 @@ build option), not keeping branches. To settle then:
   rewinds once it's off screen (the frame's references already allow it);
 - an outgoing sound fading on its own mixer channel while the clock
   belongs only to the playing Vine.
+
+## I/O: the story (2026-10-19, for review)
+
+What reading the card becomes once several Vines load at once: the playing
+one, its neighbors, opens and rewinds while something plays. Plain words;
+the numbers are estimates until measured. It generalizes the loader
+("Loader", above) rather than replacing it: "least runway first" survives
+as earliest deadline first.
+
+**The cast, in layers.**
+
+```
+  streams      decide what they need next and how urgently
+     │         (a playing stream below its mark: must, by when it runs dry)
+     ▼
+  reads        one need each: "unit 41 of this file into this slot".
+     │         Each step asks "do I already know X?" and turns the first
+     │         "no" into one sector transfer. They consult the caches.
+     ▼
+  I/O layer    knows only transfers: sectors from the card into memory,
+     │         with a class and a key. Nothing about files or streams.
+     ▼
+  devices      the SD controller (one command at a time, through the
+               mailbox) and the PI DMA engine
+
+  caches (data, not a layer): where files begin; where a file continues
+  (the chain map); the stream's units (the existing cache, U/S/N)
+```
+
+- **A stream** decides what it needs next and how urgently, and creates a
+  read for it. It has at most one read at a time.
+- **A read** is the state machine for one need. Its steps are questions,
+  each answered by a cache: where does this file begin? where does this
+  part of it live on the card? is the data already here? A step whose
+  answer is cached is skipped; the first one that isn't becomes **one
+  transfer**, of the sector that answers it. A read has at most one
+  transfer outstanding, and its state lives entirely inside it.
+- **The I/O layer** runs transfers. It decides whose goes next, starts it,
+  notices when it's done and says so. It never sees a read's state, a
+  file, or a stream.
+- **The caches** are data. Where every file begins is prefilled at boot;
+  the chain map fills as reads need it; the unit cache is the stream's own,
+  as today.
+
+**Mapping is a phase of a read, not a boot step.** How much of the map is
+known before anything plays is a knob, not a mechanism: none, where every
+file begins, or everything. The mechanism is the same in every case (a read
+skips the steps whose answers are cached), so the knob can be turned later
+without touching it. The minimal prefill is where every file begins: that's
+a name lookup, a scan through the directory, and it's the one part that
+can't be made incremental cheaply.
+
+What a mapping step costs: on FAT32, one sector of the allocation table
+describes 128 clusters, about 4 MB of file at the usual 32 KB clusters, so
+a ~700 KB Vine's whole chain is usually one table sector, sometimes two.
+exFAT can mark a file as one contiguous piece, which needs no table reads at
+all. So mapping is one ordinary sector read at a sector we can compute, not
+a new kind of operation.
+
+Measured (branch `rewind`, NOTES 2026-10-18 late night): opening a Vine
+blocks about 16.6 ms on the fake card today: the video stream's open 5.7 ms,
+`video_open_reader` 4.2 ms (one blocking 4 KB header read), the audio
+stream's open 4.8 ms, wav64's open 1.9 ms. The two stream opens cost about
+the same although the video file is about five times the audio's, so most
+of that cost is fixed per open, not proportional to the file: it isn't the
+chain walk. Where it goes is still to be measured (count the fake card's
+reads for one open). FatFs's fast seek is off (`FF_USE_FASTSEEK 0` in
+libdragon's `ffconf.h`); "Where the file's sectors are", under "Loader", is
+FatFs's ordinary path.
+
+**FatFs is the oracle.** On the host, FatFs compiles next to our own small
+read-only FAT walker, and the two must agree on where every file is, over
+many generated card images: fragmented files, long names, odd cluster
+sizes, exFAT. The walker is a few hundred lines; the format is simple. At
+runtime, the first step keeps FatFs's lookups as blocking reads (must,
+now; below); our walker replaces them once it agrees with the oracle.
+Nelson's expectation is that FatFs isn't used at runtime in the end.
+
+**A transfer and the order.** A request to the I/O layer is: these sectors,
+into this memory, with a **class** and a **key**:
+
+- **must**, keyed by a **deadline**: an absolute time;
+- **should**, keyed by a **rank**: a number, lower first.
+
+The order is lexicographic, on (class, key): every must before every
+should; among musts, the earlier deadline first; among shoulds, the lower
+rank first; on a tie, whichever was submitted first, taken from the
+pending list's order, not from a counter (nothing that grows forever). Time
+and rank stay two keys, never folded into one number ("a should is a must
+with a far deadline" would read like a bug later).
+
+A request comes with a **handle**. While the request is pending, the handle
+moves its key or cancels it. A transfer already on the card can't be
+stopped: it completes, and a requester that no longer wants it ignores the
+result (what an eager seek does today).
+
+**Deadlines don't go stale.** An urgency would: a stream's runway shrinks
+every frame whether or not anything happens. A deadline is a moment ("by
+12:47:03.250"); it stays true as time passes and changes only at events the
+requester already handles: a unit lands, the stream seeks, its role
+changes. Earliest deadline first is the loader's "least runway first"
+restated in absolute time (deadline = now + runway): the same choice, kept
+fresh without anyone updating it.
+
+**Roles become classes.** The three tiers under "Still open", item 7, and
+the flipping story's priorities map onto the two classes:
+
+- a **playing stream below its low-water mark**: must, its deadline when it
+  runs dry;
+- **neighbors' pre-roll**: should, ranked, the neighbor in the direction of
+  travel first, then the other;
+- a **playing stream above its mark, topping up**: should, ranked after the
+  neighbors.
+
+The rank values are named in one place by the layer that knows decks and
+streams; to the I/O layer they're numbers. Must always goes before should:
+no "slack stealing" (running background work while provably safe), since
+the card has about 25 times the bandwidth one playing Vine uses. The
+trade-off between must and should is made once, by where the low-water mark
+sits, not at every decision.
+
+**The low-water mark** is where a playing stream switches class. Picture a
+tank of runway that playback drains at a steady rate:
+
+```
+  full window  ─────────────  as full as its slot memory allows
+               ░░░░░░░░░░░░░  above the line: should (top up when the card is free)
+  low-water    ─────────────
+               ▓▓▓▓▓▓▓▓▓▓▓▓▓  below the line: must, by when it runs dry
+  empty        ─────────────  starved: a frame or a sound comes late
+```
+
+Too high, and playing streams go must early and crowd out the neighbors'
+pre-roll; too low, and a stream that goes must hasn't time left to be
+refilled. Its lowest safe position is computed, not tuned: the one capped
+operation that may already be on the card when the stream crosses its
+mark, plus the worst-case chain to refill it (the lookups whose answers
+aren't cached, then the data), plus a margin. With the fake card's model
+("Transfer cost": 342 + 152.8·n µs) that's a few milliseconds, well under
+one unit of video. Real cards occasionally stall far longer than average,
+so the margin is the real term: **open** until a histogram of worst cases
+from the console (after Montreal).
+
+**Chains.** A chain's deadline is a promise about the chain, not about any
+one step: no single step must be done by T, only the last. So every step
+carries its chain's T as an **ordering key, not a promise**. That's enough
+to order chains: each time a chain submits its next step it re-enters with
+the same T, so earliest deadline first always serves the most urgent
+chain's next step first. The **read owns the promise**: it checks at the
+end whether it finished by T and counts a miss if not. Any scheme for
+splitting T into step deadlines (four equal steps, the first due a quarter
+of the way from now to T, say) belongs to the read, never to the I/O layer.
+This is also why the low-water mark is sized by the worst-case chain, not
+the worst-case transfer.
+
+**The entrance and the pipeline.** A transfer needs resources in turn. Only
+the **entrance** is ordered by the class and key: getting a slot in the
+cart's SD buffer. At most N transfers are admitted at once, N being the
+number of buffer slots; after admission, each resource there's one of (the
+card, the DMA engine) serves admitted transfers in the order they were
+admitted.
+
+- **Today N = 1:** the card reads into the buffer at address 0, and the DMA
+  must empty it before the next read. One compound resource and one line:
+  today's loader, unchanged in shape.
+- **A gateware lever, later:** a buffer-offset argument for the SD read
+  command and the buffer split in two make N = 2: the card fills one half
+  while the DMA empties the other, and each stage stays busy with no
+  decisions behind the entrance. (A bigger buffer could hold more slots;
+  its size trades against the bitstream's load time and the CIC's.)
+- **Priority inversion is bounded by construction:** nothing new starts
+  until a slot frees, and at most N capped operations are ever in progress,
+  so an urgent request waits at worst for the oldest one's current step,
+  then goes through first.
+- **Completions come out in admission order,** so a stream's data arrives
+  in the order it was asked for.
+- **A transfer can say which stages it needs:** an SD read needs the card
+  and then the DMA; a cartridge ROM read or a write needs only the DMA. Other
+  PI transfers fit behind the same entrance when they're wanted.
+
+**Completions.** When a transfer is done, the I/O layer calls its
+requester back. Completions are delivered **only inside the I/O call the
+player makes**, on the main loop, never under an interrupt (if the I/O
+layer ever learns of completions by interrupt, the interrupt only sets a
+bit and delivery still waits for that call), so when they run is a known
+point in the loop. A completion is bounded. It **may**: change its own
+bookkeeping (flags, a cache entry, a tank's counters, a list insert);
+submit or cancel transfers; tell its owner, which follows the same rules.
+It **may not**: decode, draw, mix, poll the video, wait for anything, touch
+the RSP or RDP, or loop over an amount of data that isn't fixed. Who tells
+whom is short and fixed: transfer → read → stream, and it stops there (a
+stream still never wakes its consumer: the decoder's next cheap poll finds
+the data, as under "Still open", item 7). A completion can submit the
+chain's next transfer at once, which keeps the card busy.
+
+**A blocking read** is a must whose deadline is now. Its caller waits on the
+handle, calling the I/O layer until the transfer is done. At worst it waits
+for what's already in flight, which the per-operation cap keeps short
+("Blocking requests jump the queue", under "Loader", is this).
+
+**The player** calls the I/O layer once a turn, for bounded work: deliver
+what finished, start what's next. Each call is small, because the work
+itself happens in the hardware. Decoding, mixing and drawing stay in the
+player's loop, where they're read. There's no CPU scheduler (item 5 under
+"Still open" stays the player's order of lines); if one is ever needed, it's
+a component of its own that the I/O layer's completions could wake, not
+part of this one.
+
+**Not built yet, deliberately:** more than one buffer slot (N > 1), other PI
+transfer kinds, slack stealing, a CPU scheduler, our own FAT walker. The
+interface is shaped so each can come later without changing anyone above
+the I/O layer; building them now would be designing for problems we don't
+have.
+
+**Open:**
+
+1. *Real card timings*, and with them the low-water mark's margin: a
+   histogram of worst cases on the console.
+2. *Where the ~5 ms of a stream's open goes*: count the fake card's reads
+   for one open.
+3. *The walker*: our read-only FAT code, verified against FatFs on the host.
+4. *The decoder's `VIDEO_NEED_DATA`* also means "no free picture" today
+   (MPEG-1 doesn't decode when no picture is free, and `video_take_frame`
+   reports it as needing data). Two reasons share one name; it gets a
+   status of its own with the decks owning their memory (the flipping
+   story's open question 2).
 
 ## Decided (2026-10-16)
 
@@ -1171,7 +1401,10 @@ build option), not keeping branches. To settle then:
    (2) neighbors short of a **pre-roll target** (their first few pictures
    and first stretch of audio), nearest neighbor first; (3) playing
    streams topping up to a full window. A flip swaps roles. The low-water
-   mark should come from the worst-case refill time, not tuning.
+   mark should come from the worst-case refill time, not tuning. (In "I/O:
+   the story" (1) is the must class and (2) and (3) are should ranks; the
+   low-water mark is where a playing stream switches from one to the
+   other.)
 
    **Settled later the same evening (Nelson, after thinking it over in the
    shower):** the simplest thing that works. A stream knows one thing about
