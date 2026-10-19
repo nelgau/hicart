@@ -268,6 +268,19 @@ the story, "I/O: the story"; this is where it came from.
 - Agreed to build only what today needs (one buffer slot, SD transfers, the
   two classes) and to keep FatFs's lookups as blocking reads until our own
   walker agrees with it.
+- **Nelson's review notes, the same afternoon** (folded into the story):
+  cancelled means never told, so cancel returns only once the requester's
+  memory is safe (it waits out a DMA already running, the one bounded block
+  in cancel). He turned down an asynchronous "cancelled" completion (every
+  layer would have to know about cancellation, and object lifetimes would
+  suffer) and a cancelled DMA left to finish with the I/O layer guarding
+  overlapping destinations ("memory written for some indeterminate time
+  after cancel makes me very uncomfortable"); "every time we introduce
+  blocking, our opponent scores a point", so the wait is counted from the
+  start, and the contract can grow a "cancelled" completion later. Also
+  his: completions of other transfers arrive during a blocking wait (two
+  rules make it safe), and one I/O call does everything that's ready,
+  until a pass changes nothing.
 
 ## 2026-10-18 (later that night): decks own the memory
 

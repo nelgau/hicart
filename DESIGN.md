@@ -1050,9 +1050,43 @@ and rank stay two keys, never folded into one number ("a should is a must
 with a far deadline" would read like a bug later).
 
 A request comes with a **handle**. While the request is pending, the handle
-moves its key or cancels it. A transfer already on the card can't be
-stopped: it completes, and a requester that no longer wants it ignores the
-result (what an eager seek does today).
+moves its key. Any time, it can cancel it.
+
+**Cancelled means never told.** The contract is one sentence: **when cancel
+returns, your memory is yours, and you'll never hear about that transfer
+again.** It can be that simple because the requester's memory is written in
+one stage only: the data goes card → the cart's SD buffer → PI DMA → RDRAM,
+and only the DMA touches the requester's memory. So:
+
+- *pending:* cancel returns at once;
+- *on the card:* cancel returns at once; the card finishes into the cart
+  buffer, the I/O layer discards that data, and the DMA never runs;
+- *DMA running:* a PI DMA can't be stopped, so cancel waits for that one DMA
+  to end, then returns.
+
+That wait is the only blocking in cancel: rare (a cancel has to land inside
+a DMA), and bounded by one DMA, a few milliseconds (to be measured). It's
+counted from the start: how many cancels waited, and for how long.
+
+Considered and not chosen:
+
+- *A "cancelled" completion, later.* Cancel would never block, but every
+  layer would have to know about cancellation: a read couldn't go away until
+  its transfer's cancellation arrived, nor a stream until its read's. That's
+  a pending intention spread through every layer, the same bookkeeping
+  refused for "close waits for its frames" (decks owning the memory, below).
+- *Letting a cancelled DMA finish writing while the I/O layer refuses to
+  start any transfer over memory still being written.* Cancel would never
+  block either, but memory would go on being written for a while after
+  cancel returned, and the I/O layer would track overlapping destinations
+  (Nelson: uncomfortable, both).
+- *Relying on the pipeline's order* (a later transfer into the same memory
+  lands after the cancelled one's DMA). Correct, but an invisible rule to
+  remember.
+
+If the wait ever matters, the contract can grow: a completion that says
+"cancelled" can be added later without touching the requesters that don't
+want it.
 
 **Deadlines don't go stale.** An urgency would: a stream's runway shrinks
 every frame whether or not anything happens. A deadline is a moment ("by
@@ -1146,8 +1180,10 @@ bit and delivery still waits for that call), so when they run is a known
 point in the loop. A completion is bounded. It **may**: change its own
 bookkeeping (flags, a cache entry, a tank's counters, a list insert);
 submit or cancel transfers; tell its owner, which follows the same rules.
-It **may not**: decode, draw, mix, poll the video, wait for anything, touch
-the RSP or RDP, or loop over an amount of data that isn't fixed. Who tells
+It **may not**: decode, draw, mix, poll the video, wait for anything (a
+blocking read included), touch the RSP or RDP, or loop over an amount of
+data that isn't fixed. A completion never hears about a cancelled transfer:
+cancelling ends it silently (above). Who tells
 whom is short and fixed: transfer → read → stream, and it stops there (a
 stream still never wakes its consumer: the decoder's next cheap poll finds
 the data, as under "Still open", item 7). A completion can submit the
@@ -1158,9 +1194,28 @@ handle, calling the I/O layer until the transfer is done. At worst it waits
 for what's already in flight, which the per-operation cap keeps short
 ("Blocking requests jump the queue", under "Loader", is this).
 
-**The player** calls the I/O layer once a turn, for bounded work: deliver
-what finished, start what's next. Each call is small, because the work
-itself happens in the hardware. Decoding, mixing and drawing stay in the
+While it waits, the I/O layer goes on delivering the completions of other
+transfers, since each call delivers what finished: like interrupts serviced
+during a wait. That's what keeps the other streams flowing during a slow
+open. Two rules make it safe:
+
+- *A blocking read is never issued from inside a completion.* It would nest
+  a wait inside a callback.
+- *Don't block while your own state is half-updated.* Your own callbacks may
+  run during the wait, so be consistent before you start waiting.
+
+In practice blocking reads happen at opens, outside any stream's
+bookkeeping, so both are easy to keep.
+
+**One I/O call does everything that's ready.** Deliver what finished, start
+what can start on each free resource, and go round again until a pass
+changes nothing. So the order of those steps inside a call doesn't matter
+for correctness. It's bounded: each pass either delivers a completion or
+starts something on a free resource, and there are at most N slots.
+
+**The player** calls the I/O layer once a turn, for bounded work: everything
+that's ready, as above. Each call is small, because the work itself happens
+in the hardware. Decoding, mixing and drawing stay in the
 player's loop, where they're read. There's no CPU scheduler (item 5 under
 "Still open" stays the player's order of lines); if one is ever needed, it's
 a component of its own that the I/O layer's completions could wake, not
