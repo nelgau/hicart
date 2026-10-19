@@ -104,9 +104,6 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
     // only stops when the Vine does (NOTES, "the clock, measured and read",
     // 3: going back to its start is reading on, for its stream).
     wav64_set_loop(v->audio, true);
-    // Its header read, the audio stream's reader is at the file's beginning,
-    // where the header is: a rewind puts it back there.
-    v->audio_start = hi_stream_read_position(v->audio_stream);
 }
 
 void vine_close(vine_t *v) {
@@ -168,16 +165,15 @@ void vine_rewind(vine_t *v) {
 
     // The decoder starts over: it drops the frames it decoded ahead, keeps
     // the header and its buffers, and reads its stream again from the start
-    // (its reader goes back to 0; nothing is read now).
+    // (its reader goes back to 0, and the stream with it, so the loader
+    // brings the beginning in next; nothing is read now).
     video_rewind(v->video);
     frame_hash_rewound();
 
-    // Both streams' readers go back to the clip's beginning, so the loader
-    // brings that in next: the video's to 0, the audio's to where it was
-    // once the Vine was opened (in its header). The mixer reads from
-    // there when the audio is played again.
-    hi_stream_seek(v->video_stream, 0);
-    hi_stream_seek(v->audio_stream, v->audio_start);
+    // The audio's reader goes back to its first sample, and the stream with
+    // it, so the loader brings that in next too. The mixer reads from there
+    // when the audio is played again.
+    wav64_rewind(v->audio);
 }
 
 bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency) {

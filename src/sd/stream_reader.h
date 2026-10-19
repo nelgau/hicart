@@ -7,9 +7,11 @@
 #include "sd/hi_stream.h"
 
 // libdragon's reader interfaces over streams (hi_stream.h). A reader reads
-// one open stream and keeps its own read position; the stream belongs to
-// whoever opened it, who closes it after the reader is done. The reader's
-// close (called by video_close or wav64_close) prints the stream's stats.
+// one open stream and keeps its own read position; when that moves (a
+// rewind, a seek), the stream moves with it, so the loader starts bringing
+// the bytes there at once. The stream belongs to whoever opened it, who
+// closes it after the reader is done. The reader's close (called by
+// video_close or wav64_close) prints the stream's stats.
 //
 // The bytes arrive as fast as the loader brings them (hi_loader_poll, called
 // by the player), so:

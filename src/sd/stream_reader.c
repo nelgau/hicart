@@ -20,6 +20,18 @@ static sr_t *sr_new(hi_stream_t *s) {
     return r;
 }
 
+// The reader moves to offset, and its stream with it: a stream's run follows
+// its reader the moment it moves (hi_stream.c, move_reader), so a rewind or a
+// seek starts the loader on the bytes there now, not at the next read. At the
+// very end there's nothing to bring (a read there returns nothing, and leaves
+// the stream where it is), so the stream stays.
+static void sr_move(sr_t *r, uint32_t offset) {
+    r->pos = offset;
+    if (offset < hi_stream_size(r->s)) {
+        hi_stream_seek(r->s, offset);
+    }
+}
+
 // The reader is done (video_close, wav64_close): print the stream's stats.
 // The stream stays open: it's its opener's to close.
 static void sr_close(void *ctx) {
@@ -59,7 +71,7 @@ static int sv_try_read(void *ctx, void *dst, int len) {
 }
 
 static int sv_rewind(void *ctx) {
-    ((sr_t *)ctx)->pos = 0;
+    sr_move(ctx, 0);
     return 0;
 }
 
@@ -81,7 +93,7 @@ static int sa_seek(void *ctx, uint32_t offset) {
     if (offset > hi_stream_size(r->s)) {
         return -1;
     }
-    r->pos = offset;
+    sr_move(r, offset);
     return 0;
 }
 

@@ -68,9 +68,6 @@ const char *hi_stream_name(hi_stream_t *s);
 // can read without waiting (going round the file, like prefetching does).
 uint32_t hi_stream_cached_ahead(hi_stream_t *s);
 
-// The read position: where the last read (or seek) began.
-uint32_t hi_stream_read_position(hi_stream_t *s);
-
 // Move the read position to offset without reading anything, as a read
 // there would: if it's outside the run, the run starts over there (a
 // transfer under way for the old run is abandoned), so what the loader

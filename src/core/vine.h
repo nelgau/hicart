@@ -44,7 +44,6 @@ typedef struct {
     hi_stream_t *audio_stream;  // the clip's .wav64 on the card
     video_t *video;         // the decoder, reading the video stream
     wav64_t *audio;         // the clip's audio, reading the audio stream; it loops
-    uint32_t audio_start;   // the audio stream's read position once opened (in its header)
 
     bool playing;           // started, and not stopped since
 
