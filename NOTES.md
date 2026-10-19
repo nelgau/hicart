@@ -282,6 +282,25 @@ also fail: these facts are layout-sensitive on that clip. Also seen:
 two-decoders, one clip twice, 21.20 ms a picture against the baseline's
 18.66 (passes).
 
+**Then (aec20fa): a seek lands inside the file.** Nelson, reading
+`sr_move`: why skip the stream at offset == size? Only that case got
+there, and wav64 ignores what a seek returns, so a bad seek would read
+from the old position silently. Now the reader always moves its stream,
+and `hi_stream_seek`'s assert stops a seek outside the file. Smoke PASS.
+
+**The old code at seven layouts (Claude, by hand).** `restart` (fd975df),
+2014 clip, NTSC: plain, `HI_PAD_DATA` 16/32/48, `HI_PAD_TEXT_END`
+16/32/48. All seven PASS against `playback-2014-ntsc`, holds identical in
+every one (`1:11 2:1679 3:5 4+:4`, shown late `2:0`), decode ("ahead")
+17.42 to 17.85 ms. The new code, plain: 17.64 ms, inside that range, yet
+one frame shown late; padded, the late frame goes but the holds move. So
+the old code is steady under data nudges where the new code isn't, and
+decode time doesn't explain it. Two caveats: these nudges move data, not
+code, and the new code's code placement differs (player, vine, reader).
+Agreed with Nelson: hold the merge, don't chase it tonight. First place
+to look: the player's switch, the one change that runs every frame of a
+normal play.
+
 Branch `restart` (from main 98444aa; fork `rewind`, 9a53354da). Nelson
 approved finishing stop and rewind as he headed out for a walk.
 
