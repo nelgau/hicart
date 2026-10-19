@@ -231,6 +231,139 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-19 (late afternoon): the bit reader in locals
+
+Branch `bitreader` (fork `bitreader`, 7e9f96721, comment 06fb02474). Step 1
+of the layout hunt's fix (below): `plm_video_decode_block`'s AC loop loads
+the buffer's `bytes` and `bit_index` into locals, reads its bits from them
+(`plm_buffer_showbits_at`, which `plm_buffer_showbits2` now calls too), and
+stores the position back once when the loop ends (and on the invalid
+coefficient's early return). Nothing else in pl_mpeg changes.
+
+**Same pictures:** the hash build gives 942 frames, `2fe70bd0`, as before.
+verify-smoke PASS (21 s), verify-full PASS (377 s; the two-decoders,
+stream and sync tests in it).
+
+**The sweeps** (hard clip NTSC, 2 passes, as in the hunt). One thing to
+read them by: the fix made our code 32 bytes smaller (text 429880 ->
+429848), so bss starts 32 bytes earlier and the bands trade places. The old
+slow layouts are now the even multiples of 64; they cost 18.17-18.22 ms
+instead of 21.42-21.47.
+
+| code pad | ahead before | ahead after | ready before | ready after | D-wb k before | D-wb k after |
+|---|---|---|---|---|---|---|
+| 0 | 18.09 | 18.21 | 106.6 | 107.5 | 366 | 979 |
+| 32 | 21.42 | 18.09 | 146.7 | 106.7 | 2064 | 365 |
+| 64 | 18.09 | 18.20 | 106.7 | 107.4 | 368 | 980 |
+| 96 | 21.43 | 18.09 | 146.7 | 106.6 | 1979 | 367 |
+| 128 | 18.10 | 18.21 | 106.7 | 107.4 | 255 | 868 |
+| 160 | 21.45 | 18.10 | 146.8 | 106.5 | 1979 | 254 |
+| 192 | 18.11 | 18.22 | 106.6 | 107.3 | 257 | 868 |
+| 224 | 21.45 | 18.11 | 146.4 | 106.5 | 1982 | 256 |
+| 256 | 18.05 | 18.17 | 106.2 | 107.0 | 377 | 876 |
+| 288 | 21.47 | 18.05 | 146.2 | 106.1 | 1986 | 376 |
+| 320 | 18.11 | 18.18 | 105.9 | 107.0 | 260 | 878 |
+| 352 | 21.45 | 18.11 | 146.1 | 106.0 | 2147 | 259 |
+| 384 | 18.08 | 18.19 | 106.0 | 106.8 | 264 | 1087 |
+| 416 | 21.45 | 18.08 | 146.1 | 106.0 | 2073 | 265 |
+| 448 | 18.09 | 18.19 | 106.1 | 106.7 | 265 | 989 |
+| 480 | 21.46 | 18.10 | 146.1 | 106.0 | 2075 | 263 |
+| 512 | 18.10 | 18.21 | 106.1 | 106.8 | 385 | 996 |
+
+| data pad | ahead before | ahead after | ready before | ready after | D-wb k before | D-wb k after |
+|---|---|---|---|---|---|---|
+| 0 | 18.09 | 18.21 | 106.6 | 107.5 | 366 | 979 |
+| 16 | 18.21 | 18.20 | 107.7 | 107.1 | 783 | 782 |
+| 32 | 21.82 | 18.10 | 149.7 | 106.7 | 2132 | 357 |
+| 48 | 18.40 | 18.34 | 110.0 | 108.9 | 849 | 849 |
+| 64 | 18.12 | 18.22 | 107.0 | 108.1 | 436 | 988 |
+| 80 | 18.26 | 18.21 | 108.9 | 107.8 | 802 | 798 |
+| 96 | 21.62 | 18.11 | 148.4 | 106.8 | 1980 | 386 |
+| 112 | 18.40 | 18.30 | 112.0 | 110.2 | 742 | 841 |
+| 128 | 18.11 | 18.34 | 106.8 | 109.5 | 273 | 899 |
+
+No frame held 3 or more in any run. Decode time is now 18.05-18.34 ms a
+frame over all 26 layouts (it was 18.05-21.82); the best layouts are no
+faster than before, the worst are 3.5 ms faster, and pre-roll's 40 ms swing
+is 4 ms. **Not flat**, though: 0.1-0.3 ms of swing is left.
+
+**The trace, same addresses both sides.** The traced build's data pad 48
+now lands exactly where the hunt's slow pad 16 did: the cursor at
+`0x8008362c`, `plm_buffer_t` at `0x8018b628`, the same slot. So this is
+the old collision, before and after:
+
+| | ahead ms | writebacks | cursor line evicted by the bit reader's | and back |
+|---|---|---|---|---|
+| before (hunt, data pad 16) | 21.97 | 2,366,527 | 872,720 (all dirty) | 872,893 (868,962 dirty) |
+| after (data pad 48) | 18.28 | 1,389,300 | 377,369 (all dirty) | 377,512 (252,147 dirty) |
+
+The pair still trades, but 377 K times, not 873 K: the AC loop no longer
+writes that line, so it doesn't trade per coefficient. By slot distance
+(the cursor's slot minus `bit_index`'s; all four traced layouts each side):
+
+| distance | before ahead ms | after ahead ms |
+|---|---|---|
+| 0 | 21.97 | 18.28 |
+| 1 | 18.25 | 18.20, 18.22 |
+| 2 | 18.03 | 18.10 |
+
+Distance 1 is the cursor against the next line of `plm_buffer_t` (`length`,
+`has_ended`: read, not written), and the fix didn't touch it: 255,952
+evictions before and 255,949 after.
+
+**What's left, and where from.** Two things move with layout now:
+
+1. The cursor and the bit reader still meet outside the AC loop:
+   `plm_buffer_has` at the top of every block, the DC coefficient, the
+   macroblock's own reads (type, pattern, motion), all between
+   `rspq_write`s (`rsp_mpeg1_block_begin`, the dequant, the
+   coefficients). That they're per block is from reading the code: the
+   trace counts evictions by line and misses by pc, not the two together.
+   The layouts where the pair meets (377 K trades at distance 0, 256 K at
+   1) run 0.11-0.18 ms slower than the one where it doesn't.
+2. The stack against `hi_stream.c`'s `streams` (the loader's `room`,
+   `hi_loader_poll`, `neediest_stream`): 130 K to 392 K dirty evictions
+   across these four layouts, since bss moves and the stack doesn't. The
+   loader polls in idle time too, so not all of it is decode time; some of
+   the 0.11-0.18 ms above may be this.
+
+**Step 2 would not make it flat.** Sending a block's coefficients in one
+command (gathered into a small local array in the loop, one `rspq_write`
+at the end; a `rsp_mpeg1.S` change) stops the cursor moving per
+coefficient, which is fewer stores and fewer command words, but the cursor
+is still written once or twice a block and the bit reader still read and
+written between them, so the per-block trading stays. What would flatten
+item 1 is a larger pl_mpeg change: the macroblock (or the slice) keeps the
+position in locals, so the buffer's line is touched per macroblock, not per
+block. Proposed, not built. The leftover is at most 0.3 ms a frame (1.6%
+of decode, 1% of the frame, with 13 ms of it idle), and a code change can
+still flip a build between the ends of it, but no longer by 3.5 ms.
+
+**The profiler, off (A/B, not kept).** With the decoder's `PROFILE_START`
+and `PROFILE_STOP` compiled out (mpeg1.c and pl_mpeg; the code sweep
+again): ahead 18.08-18.19 ms against 18.05-18.22 with them, the same
+within 0.03; data-cache misses down 400-700 K, instruction-cache misses up
+about 200 K, writebacks the same. So the per-block profiling costs nothing
+worth turning off. `LIBDRAGON_PROFILE 0` for the whole library doesn't
+build: `src/profile.c` calls `emux_detect` and friends, whose header it
+includes only when the profiler is on (an upstream bug, small).
+
+**Surprises:**
+
+- ares saves every `--setting` into its settings file, so a setting left
+  off a command line is whatever the last run used. The first verify-full
+  after the fix failed its three NTSC runs: they booted PAL (49.92 Hz),
+  left over from a PAL run. `scripts/ares-test.sh` now passes the region
+  and homebrew mode every time, defaults too (b0ab5da).
+- `scripts/ares-test.sh` could find the last run's `DONE` in its log
+  before ares had opened (and emptied) it, and call a run that never
+  happened finished: 0 s, an empty log. Four of today's sweep runs
+  (reruns into old logs). It empties the log first now (3459a8d).
+- Two `ares-test.sh` started at once without `DISPLAY` share one Xvfb,
+  and the first to finish kills it under the other. The sweep and verify
+  bring their own X server, so only hand-run parallel runs meet it. Not
+  fixed.
+
 ## 2026-10-19 (afternoon): the layout hunt
 
 Branch `layout`. The swing in decode time that follows code size around
