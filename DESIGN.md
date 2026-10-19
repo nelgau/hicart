@@ -621,7 +621,7 @@ the same deck; the decks never come or go. Every slot is the same size
 (enough to play), so a flip changes who plays, not memory; a neighbor is
 ready at K frames and keeps decoding ahead up to 4 in spare time. (A
 shared picture pool would free ~300 KB if memory gets tight; held in
-reserve.) "Ready" is pre-roll in the tape sense: rolled up to speed
+reserve, and not chosen: "Decks own the memory", one pool per deck.) "Ready" is pre-roll in the tape sense: rolled up to speed
 before it's needed. (In code the slot is called a **deck**, `vine_deck_t`:
 a stream's cache is already made of slots, and "a slot's slots" reads
 badly. Built in step 2; for now a deck owns the two streams' caches, and
@@ -738,8 +738,11 @@ referenced frames, and the player lends drawn frames to the RDP.)
    plays under it). Remedy if wanted: trim the audio's loop to the video's
    length (wav64's loop end, once the video's length is known from the
    first pass) or at encode.
-2. *`vine_open` onto a new clip without reallocating the decoder* (fork:
-   can a decoder be pointed at a new reader and keep its buffers?).
+2. *`vine_open` onto a new clip without reallocating the decoder.*
+   Answered by "Decks own the memory": the deck owns the picture pool and
+   the decoder's working memory, a decoder is made on it and owns none of
+   it, so closing frees nothing and a picture still on loan is just busy.
+   Not "point a decoder at a new reader": that was turned down.
 3. *K*, the depth that counts as ready: **2** (measured, step 3). With
    the fork's `poll-room` (branch `poll-room`, e6604ba; NOTES, "poll-room:
    decoding ahead makes its own room") decoding ahead makes room in the
@@ -890,8 +893,8 @@ was playing is now the neighbor behind: it rewinds at once (in the crash
 cut it's off screen at once) and is soon ready again. The deck on the far
 side, holding the Vine two back, takes the Vine after the new neighbor
 ahead: it closes the old clip and opens the new one in the same deck, with
-no memory allocated or freed (open question 2: a decoder pointed at a new
-clip, keeping its buffers), and starts loading.
+no memory allocated or freed (the deck owns the memory: "Decks own the
+memory"), and starts loading.
 
 **Priorities** (the crash cut forces them; partly settled). Settled (item 7
 under "Still open"): a stream knows only whether its Vine is playing;
@@ -1179,8 +1182,109 @@ have.
 4. *The decoder's `VIDEO_NEED_DATA`* also means "no free picture" today
    (MPEG-1 doesn't decode when no picture is free, and `video_take_frame`
    reports it as needing data). Two reasons share one name; it gets a
-   status of its own with the decks owning their memory (the flipping
-   story's open question 2).
+   status of its own with the decks owning their memory ("Decks own the
+   memory").
+
+## Decks own the memory (2026-10-18 night, for review)
+
+What a deck holds, once a flip can put a different Vine in it while the RDP
+may still be drawing the last one's frame. This answers open question 2
+under "The Vine: the story".
+
+**The problem.** Today each decoder allocates its own pictures, and
+`video_close` needs every reference dropped first ("Every reference must be
+dropped before #video_close", `video.h`). So a deck can't close its Vine
+while the RDP still holds one of its frames. Two ways around that are
+turned down:
+
+- **Close waits for its frames to come back.** The wait is short (one RDP
+  sync), but that isn't the cost. The cost is a pending intention:
+  something has to remember "open a Vine here once the closing finishes",
+  which is new state, and every later design has to work around it. A
+  constraint that creates bookkeeping is refused.
+- **Don't close; point the decoder at the new clip.** A decoder
+  reinitialized halfway, keeping some of what it built from the old
+  header, is more invasive than it sounds, and confusing. `video_open` is
+  where the header is read and the one-time setup happens; it stays that.
+
+**The design: the deck owns the memory.** It's allocated once, when the
+deck is made, and it's two different things:
+
+- **the picture pool:** the pictures frames are decoded into, lent out,
+  reference-counted and returned;
+- **the decoder's working memory:** the compressed-data (bitstream) buffer
+  and the rest of what decoding needs.
+
+A decoder is made **on** that memory and owns none of it. Closing it frees
+nothing. A picture the RDP still holds from the old clip is simply **busy**
+in the pool: the new decoder decodes into the free ones, and the busy one
+becomes free when its last reference drops. Close and open happen at once,
+with nothing deferred and nothing to remember.
+
+It's the rule the project already follows elsewhere: the caller owns the
+memory and the module borrows it (a stream's slots are its caller's,
+"Stream" above). And it makes the deck literal: the deck is the memory and
+the Vine is the tape; swapping tapes never touches the deck.
+
+**Rewind is a different thing, and already safe.** Rewinding is the same
+tape back to its start; reopening is a different tape in the same deck. A
+frame can be kept across `video_rewind` (`video.h`), and the decoder keeps
+its header and its buffers, so a rewind needs none of this and never
+blocks.
+
+**Sizes.** The memory is sized once, for the format we encode: width,
+height, number of pictures. A clip whose header doesn't fit asserts at open,
+as the fork already does when a picture doesn't fit its buffer. On a 4 MB
+machine that limit exists anyway; this names it rather than adding it. For
+MPEG-1, width and height are what size a picture (the color layout is fixed
+by the format); the decoder's other allocations are small.
+
+**The video layer stays codec-agnostic.** `video_open_reader` already takes
+the codec explicitly (`&mpeg1_codec`); only `video_open` picks one by the
+file's extension. So the codec makes the memory ("MPEG-1 picture memory for
+this width and height, this many pictures"), the generic open parameters
+carry it to the chosen codec without looking inside, and the video layer
+stays as generic as it is. It's a fork change, upstream-shaped: any program
+that switches between videos would want it.
+
+**Fragmentation.** Decks allocated early, once, as large blocks, and never
+freed while flipping, are the strongest guard against a fragmented heap.
+Rule 5's check (enter, leave, enter: the same free memory and the same
+largest free block) proves it, with one new check: close a clip while the
+RDP still holds one of its frames, open another at once, and everything
+comes back clean.
+
+**One pool per deck, not one for all.** A pool shared by every deck would
+use memory more flexibly (the ~300 KB held in reserve under "The Vine: the
+story"), but it reopens starvation: a neighbor's pre-roll could take
+pictures the playing Vine needs, and preventing that takes a limit per
+decoder, which is equal decks again under another name. A pool per deck
+keeps the guarantee: each deck can always decode, whatever the others do.
+
+**When no picture is free.** Today MPEG-1 simply doesn't decode
+(`plm_video_poll`: "no free output buffers"): `video_poll` reports nothing
+to do, and `video_take_frame` returns `VIDEO_NEED_DATA`, which otherwise
+means the reader has no bytes yet. Two reasons share one name. With the
+decks owning their memory, pictures are lent out more often, so it gets a
+status of its own ("need a free picture").
+
+**Opening while another Vine plays.** Opening a Vine blocks about 16.6 ms
+today (measured, branch `rewind`, NOTES 2026-10-18 late night), about a
+vblank on NTSC. Reopening the far deck while the middle one plays must not
+disturb it. The lookups stop blocking with "I/O: the story" (mapping as a
+phase of a read, through the I/O layer); the header read has to stop
+blocking too.
+
+**Open:**
+
+1. *The fork's API:* names, where the memory object is made, and how the
+   open parameters carry it.
+2. *A header read that doesn't block,* so an open mid-play costs the
+   playing Vine nothing.
+3. *The renderer's color buffers* (open question 4 under "The Vine: the
+   story"): whether they come from deck memory too, or stay the renderer's
+   own (its direction today: at most two, owned by the renderer, with no
+   deck association).
 
 ## Decided (2026-10-16)
 

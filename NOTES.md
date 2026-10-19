@@ -269,6 +269,37 @@ the story, "I/O: the story"; this is where it came from.
   two classes) and to keep FatFs's lookups as blocking reads until our own
   walker agrees with it.
 
+## 2026-10-18 (later that night): decks own the memory
+
+Branch `io`, DESIGN only, written the next afternoon. DESIGN has the
+design, "Decks own the memory"; this is where it came from, talked through
+with Nelson in the small hours, pacing and then in bed.
+
+- Started from what flipping needs to reopen a deck with a different clip,
+  and the fork's rule that every reference must be dropped before
+  `video_close`.
+- **"Close waits for its frames to come back" turned down** (Nelson): he
+  wants to operate with the fewest constraints possible, since "every
+  constraint we accept is one we design against forever." The cost isn't
+  the milliseconds but the bookkeeping: a pending intention that something
+  has to remember. He cited the line about debugging needing twice the
+  cleverness it took to write the code, applied to juggling constraints.
+- **A half-reinitialized decoder turned down** (Nelson): `video_open` is
+  where the header is read and the one-time setup happens; re-pointing a
+  decoder is more invasive than factoring its memory out.
+- **The decks own the memory** (Nelson's idea, first as one free list all
+  decoders draw from, scoped per deck after the starvation point): the
+  picture pool and the decoder's working memory, a decoder made on it. He
+  liked that it also guards against fragmentation.
+- His two questions, answered from the fork's code: `video_open_reader`
+  already takes the codec explicitly, so a memory object the codec makes
+  keeps the video layer generic; with no free picture MPEG-1 doesn't decode
+  and `video_take_frame` returns `VIDEO_NEED_DATA`. He suspected an
+  overloaded status; it gets its own.
+- Kept apart from stop and rewind (built the same night on `rewind`): a
+  rewind keeps the decoder, its header and buffers, and frames on loan
+  survive it.
+
 ## 2026-10-18 (late night): the flipping story
 
 Branch `flipping`, DESIGN only, no code. Talked through with Nelson after
