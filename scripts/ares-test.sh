@@ -11,11 +11,15 @@
 #   ARES_EXPANSION_PAK  1 to emulate the 8 MB Expansion Pak (default: 0, a
 #                 stock 4 MB console, which is what the player must fit in)
 #   ARES_REGION   PAL to boot the ROM as a PAL console (50 Hz), like Alex's
-#                 (default: ares's preference, NTSC). Our ROMs are region
-#                 free, so ares's boot preference picks the console.
+#                 (default: NTSC). Our ROMs are region free, so ares's boot
+#                 preference picks the console.
 #   ARES_HOMEBREW 1 to run ares in homebrew mode, which turns on the
 #                 emulator extensions (libdragon's emux.h: the profiler the
 #                 layout sweep reads; default: 0)
+#
+# Every run passes every setting it depends on, defaults included: ares saves
+# a --setting into its settings file, so one left out would be whatever the
+# last run used (a PAL run left later "NTSC" runs booting as PAL).
 #   ARES_REALTIME 1 to keep ares paced to real time by its audio output
 #                 (default: 0, run as fast as the host allows; results are
 #                 identical, since the ROM only sees emulated time)
@@ -76,18 +80,12 @@ blocking=false
 if [ "${ARES_REALTIME:-0}" = 1 ]; then
     blocking=true
 fi
-homebrew=()
-if [ "${ARES_HOMEBREW:-0}" = 1 ]; then
-    homebrew=(--setting General/HomebrewMode=true)
-fi
-region=()
-if [ -n "${ARES_REGION:-}" ]; then
-    region=(--setting "Boot/Prefer=$ARES_REGION")
-fi
+if [ "${ARES_HOMEBREW:-0}" = 1 ]; then homebrew=true; else homebrew=false; fi
+region="${ARES_REGION:-NTSC}"
 
 "$ARES" --system "Nintendo 64" --no-file-prompt --setting Input/Defocus=Allow \
     --setting Nintendo64/ExpansionPak=$pak --setting Audio/Blocking=$blocking \
-    ${region[@]+"${region[@]}"} ${homebrew[@]+"${homebrew[@]}"} \
+    --setting "Boot/Prefer=$region" --setting General/HomebrewMode=$homebrew \
     "$ROM" > "$LOG" 2>&1 &
 ARES_PID=$!
 
