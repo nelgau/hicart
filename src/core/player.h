@@ -1,13 +1,13 @@
 #ifndef __PLAYER_H
 #define __PLAYER_H
 
-// Play one clip (video_fn plus the .wav64 next to it) `passes` times, or
-// without end, with audio as the master clock. Expects the display, audio,
-// mixer, RDPQ and the video codecs to be up (boot.h). See src/core/player.c
-// for how a frame flows.
-void hi_video_play(const char *video_fn, int passes);
+// Play one clip (an .m1v, with its .wav64 next to it) `passes` times, or
+// forever, with its audio as the clock. Expects the display, audio, mixer,
+// RDPQ and the video codecs to be up (boot.h). src/core/player.c tells the
+// story.
+void player_play(const char *clip, int passes);
 
-// For hi_video_play's passes: play until the console is switched off. What
+// For player_play's passes: play until the console is switched off. What
 // the product does; a test plays a number of passes and then prints what the
 // logs collected.
 #define PLAYER_FOREVER  0

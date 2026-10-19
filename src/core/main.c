@@ -11,5 +11,5 @@ int main(void)
 {
     boot();
     boot_display();
-    hi_video_play(HI_CLIP_PATH, PLAYER_FOREVER);
+    player_play(HI_CLIP_PATH, PLAYER_FOREVER);
 }

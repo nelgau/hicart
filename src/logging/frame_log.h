@@ -12,6 +12,13 @@
 // Start counting vblanks. Call once, after display_init().
 void frame_log_init(void);
 
+// The player started opening a clip, and later finished its pre-roll. When
+// the clip's first frame is drawn (frame_log_show), one line says how long
+// each took from the open: "pre-roll: ready X ms after open, frame 0 drawn
+// Y ms after open".
+void frame_log_opening(void);
+void frame_log_ready(void);
+
 // Events, recorded in the order they happen.
 void frame_log_show(int frame_idx);                 // frame went on screen
 void frame_log_skip(int frame_idx);                 // sync dropped a render

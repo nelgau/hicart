@@ -58,12 +58,6 @@ Open:
   breaking my brain right now"). Two names a letter apart, and `sdhi`
   doesn't say it's the glue between FatFs and the card. To talk through
   another time.
-- **The loop's helpers carry the frame budget** (step 2): `mix`, `load`,
-  `work`, `advance`, `spare`, `draw`, `start` are the story's steps with
-  the instrumentation around them, so the loop itself reads like the
-  story but the helpers mix doing and measuring. (`advance` relabels its
-  time when the answer is no; `spare` enters FB_IDLE when there was
-  nothing to do.)
 - **The frame log's "held" counts draws, not what's on screen** (step 3).
   It's the vblanks between two pictures' `frame_log_show`, called when the
   picture is drawn. At a start both framebuffers are free, so frame 1
@@ -78,37 +72,6 @@ Open:
   decoder. The copy now calls the same three sync operations in the same
   order, so only the loop itself (take, ask, reach) is copied. A Vine over
   a fake decoder would test the code that runs.
-- **The harness counts passes from the video's pass bit** (step 4): it
-  asks `vine_current_pass`. The bits themselves now live in one place, the
-  sync; the harness's use is the odd one out, for the player's shape.
-- **The pre-roll print in the loop** (step 3): `hi_video_play` keeps two
-  tick counts and a `first` flag only to print one line; more doing and
-  measuring mixed in the loop.
-- **The player as a whole** (Nelson, 2026-10-17 night: "a bit hard to
-  read right now... fragmented... hard to check for correctness"). To
-  check the loop you read ten small helpers across four files, and three
-  things are tangled into it that aren't the player: the frame budget's
-  bookkeeping (above), the test harness (ten passes, `start_pass`,
-  `last_index`, the frame log's loop markers: a real player never stops),
-  and one-off prints (above). Also: pictures come back from the RDP
-  (`renderer_release_drawn`, was `renderer_take_back`) from three places
-  (`pump`, `work`, close).
-  Agreed to hold off until step 4 has reshaped the loop (it removes the
-  sound restart and changes `vine_advance`); then the cleanup aims for a
-  loop that reads as the story with the instruments and the harness
-  hooking in at named points, not woven through it.
-  *Step 4 has reshaped it* (2026-10-17 night): the sound restart and the
-  fps limiter are gone, and the loop is pump, then draw if `vine_advance`
-  says a newer picture is current, else spare time. The harness now counts
-  passes by the current picture's pass bit. Still tangled as above.
-  *A candidate shape* (Nelson, for the cleanup, not built): "the renderer
-  knows the Vines and tries to render: grabs a framebuffer and draws if it
-  can." Today the loop asks the Vine, then asks the renderer for a
-  framebuffer and hands it the picture. With the renderer owning that step
-  (is a framebuffer free, and does a visible Vine have something new?),
-  the loop reads as pump, try to render, spare; and two visible Vines
-  during a flip (the Vine story's open question 4) become the renderer's
-  business too.
 - **`vine_ready`'s sound condition never binds on our clips** (step 3): the
   2 pictures always take longer than the sound's second unit. Kept so
   being ready doesn't depend on that, but it's a guard nothing exercises.
@@ -120,6 +83,28 @@ Open:
   `v->audio->wave.loop_len / (double)v->audio->wave.frequency`; a wave's
   loop length in seconds may be generic enough for libdragon (DESIGN,
   rule 6).
+
+Resolved (2026-10-18 evening, the player rewrite; see that entry):
+
+- The player as a whole (Nelson, 2026-10-17 night: "hard to read...
+  fragmented"): `player_play` is one function that reads top to bottom
+  (open, pre-roll, start, the loop, close), with one helper left,
+  `decode_ahead_and_load`, for the spare work three places share.
+- The loop's helpers carried the frame budget (`mix`, `load`, `work`,
+  `advance`, `spare`, `draw`, `start`, with `enter`/`relabel` around each
+  step): each step is now followed by one line, `frame_budget_step(phase,
+  worked)`; `frame_budget_idle` and `frame_budget_drawn` mark the other
+  two moments.
+- Frames came back from the RDP from three places (`pump`, `work`,
+  close): now from the one place that needs them back, right before
+  decoding (`decode_ahead_and_load`), plus the renderer's own close.
+- The pre-roll print (two tick counts and a `first` flag in the loop): the
+  frame log keeps the two times (`frame_log_opening`, `frame_log_ready`)
+  and prints the line at the clip's first `frame_log_show`.
+- The harness's pass counting (`start_pass`, `last_index`): inline in one
+  block of the loop, named booleans first (does a pass begin, did the
+  video wrap, is every pass played), then its two log lines, then the
+  stop. It still asks `vine_current_pass`; the product skips the block.
 
 Resolved (2026-10-18, the clock follow-up; see that entry):
 
@@ -225,6 +210,58 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-18 (evening): the player, rewritten to read top to bottom
+
+Branch `player`. Nelson (from the Uber to Goretti's): rewrite the player
+from scratch to be "extremely clear"; what made it unclear was many
+functions used once, short names that don't say what they're for, bodies
+that are mostly logging, and no whitespace between the logic and the
+logging. Clarity first; shaped to grow into several Vines and flipping.
+
+- `src/core/player.c`: `player_play(clip, passes)` (was `hi_video_play`)
+  is one function: open the Vine and the renderer, pre-roll, start the
+  audio, the loop, close. One helper, `decode_ahead_and_load`, because
+  spare work happens in three places (pre-roll, nothing due, waiting for a
+  framebuffer). No side effects in conditions: the framebuffer wait gets a
+  framebuffer before the loop and again at its end; decode and load are
+  two statements.
+- Logging: each step is followed by one line for the frame budget; the
+  other logs have a line of their own where something happens.
+  `frame_budget.h`'s API is now `frame_budget_step(phase, worked)`,
+  `frame_budget_idle()` and `frame_budget_drawn()` (was `enter`,
+  `relabel`, `frame`). The pre-roll line moved into the frame log
+  (`frame_log_opening`, `frame_log_ready`, printed at the first show).
+  Every log prints what it printed before.
+- Frames the RDP has finished are released in one place, right before
+  decoding (the decoder is what reuses them). Between two draws there's
+  always a spare round, since the next framebuffer isn't free until the
+  frame before has gone up, so lent frames never pile up.
+
+Shown unchanged:
+
+- Same bytes: the stream test, two decoders and the sync test ROMs are
+  identical to main's (`make verify BASE=origin/main`: 3 the same).
+- `make verify-full`: every playback run PASSes (hard clip NTSC and PAL,
+  2013 PAL, 2014-05-11 NTSC, the hash build: 942 frames, 2fe70bd0), and
+  so do the stream test and the sync test. Two decoders timed out at
+  300 s running beside another ares; its ROM is byte-identical to main's,
+  so that's the machine's load, not this change (the timeout is
+  `ARES_TIMEOUT`, `scripts/ares-test.sh`).
+- `make verify-smoke`: NTSC PASS; PAL FAILs by 0.1 ms: its A/V p95 is
+  +17.3 ms against the baseline's +19.4 (tolerance 2.0), with two frames
+  trading held 1 and held 2 (allowed). Found why: layout, not the code.
+  The new build is 160 bytes shorter, so libdragon and all the data sit
+  160 bytes lower, and decoding is 17% slower (ahead 21.76 ms per frame
+  against 18.57; pre-roll ready 146 ms after open against 106). With 160
+  bytes of padding put back in `boot()` (an experiment, not committed),
+  decoding is 18.59 ms, pre-roll 106.3 ms, the holds match the baseline
+  exactly and the A/V median and p95 are within 0.1 ms. Padding by 512 to
+  8192 bytes changed nothing: what matters is the alignment within 512
+  bytes, not within the 16 KB instruction cache. That narrows the
+  layout effect of "the clock follow-up" (decode time swinging about
+  20%), and the smoke p95's tolerance is tighter than layout noise on two
+  passes (about 186 frames, so p95 is about the 9th latest).
 
 ## 2026-10-18 (afternoon): each program its own main; make verify
 

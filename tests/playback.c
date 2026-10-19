@@ -30,7 +30,7 @@ int main(void)
     boot_display();
     frame_log_init();
 
-    hi_video_play(HI_CLIP_PATH, HI_PASSES);
+    player_play(HI_CLIP_PATH, HI_PASSES);
 
     display_close();
     console_init();

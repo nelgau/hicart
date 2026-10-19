@@ -38,8 +38,25 @@ static inline void record(frame_ev_t ev, int idx, int from) {
     }
 }
 
+static uint32_t opening_ticks, ready_ticks;    // TICKS_READ at the open and at ready
+static bool first_frame_pending;                // the clip's first frame isn't drawn yet
+
+void frame_log_opening(void) {
+    opening_ticks = TICKS_READ();
+    first_frame_pending = true;
+}
+
+void frame_log_ready(void) {
+    ready_ticks = TICKS_READ();
+}
+
 void frame_log_show(int frame_idx) {
     record(EV_SHOW, frame_idx, 0);
+    if (first_frame_pending) {
+        debugf("pre-roll: ready %.1f ms after open, frame 0 drawn %.1f ms after open\n",
+            TICKS_TO_US(ready_ticks - opening_ticks) / 1000.0, TICKS_TO_US(TICKS_READ() - opening_ticks) / 1000.0);
+        first_frame_pending = false;
+    }
 }
 
 void frame_log_skip(int frame_idx) {

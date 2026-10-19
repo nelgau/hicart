@@ -12,18 +12,19 @@
 
 static const char *names[FB_PHASES] = { "other", "next", "ahead", "idle", "blit", "audio", "load" };
 
-static fb_phase_t current;
-static uint32_t last;                       // TICKS_READ at the last switch
+static fb_phase_t background;               // FB_OTHER, or FB_IDLE
+static uint32_t last;                       // TICKS_READ at the last step
 static uint64_t total[FB_PHASES];           // ticks, whole run
 static uint32_t frame[FB_PHASES];           // ticks, current frame
 static uint16_t idle_us[FB_MAX_FRAMES], busy_us[FB_MAX_FRAMES];
 static int frames;
 
-static void charge(void) {
+// The time since the last step goes to phase.
+static void charge(fb_phase_t phase) {
     uint32_t now = TICKS_READ();
     uint32_t dt = now - last;
-    frame[current] += dt;
-    total[current] += dt;
+    frame[phase] += dt;
+    total[phase] += dt;
     last = now;
 }
 
@@ -31,19 +32,17 @@ void frame_budget_start(void) {
     memset(total, 0, sizeof(total));
     memset(frame, 0, sizeof(frame));
     frames = 0;
-    current = FB_OTHER;
+    background = FB_OTHER;
     last = TICKS_READ();
 }
 
-fb_phase_t frame_budget_enter(fb_phase_t phase) {
-    charge();
-    fb_phase_t old = current;
-    current = phase;
-    return old;
+void frame_budget_step(fb_phase_t phase, bool worked) {
+    charge(worked ? phase : background);
 }
 
-void frame_budget_relabel(fb_phase_t phase) {
-    current = phase;
+void frame_budget_idle(void) {
+    charge(background);
+    background = FB_IDLE;
 }
 
 static uint16_t to_us(uint32_t ticks) {
@@ -51,8 +50,9 @@ static uint16_t to_us(uint32_t ticks) {
     return us > 0xFFFF ? 0xFFFF : us;
 }
 
-void frame_budget_frame(void) {
-    charge();
+void frame_budget_drawn(void) {
+    charge(FB_BLIT);
+    background = FB_OTHER;
     if (frames < FB_MAX_FRAMES) {
         uint32_t busy = 0;
         for (int i = 0; i < FB_PHASES; i++) {

@@ -656,16 +656,21 @@ what's past is enough to catch up.
     draw(heads of the visible Vines); show();      // the renderer
     vine_advance(playing, speaker_heard(), renderer_appears_at());
 
-As built in step 4 (one Vine; there's no "must" any more: `vine_advance`
-takes what it needs itself, never waits, and says whether a newer frame
-is now current; when the decoder is behind it says no, the current frame
-is held, and spare time decodes first):
+As built (one Vine; there's no "must" any more: `vine_advance` takes what
+it needs itself, never waits, and says whether a newer frame is now
+current; when the decoder is behind it says no, the current frame is
+held, and spare time decodes first). `player_play` (`src/core/player.c`,
+rewritten 2026-10-18 evening to read top to bottom) does, turn after turn:
 
-    pump();                                        // mixer, frames back from the RDP
-    if (vine_advance(v, speaker_mixed(), audio_get_output_latency(), display_get_output_latency()))
-        draw(framebuffer(), vine_current_frame(v));
+    speaker_mix();                                 // keep the audio buffers full
+    due = vine_advance(playing, speaker_mixed(),   // read together, before
+                       audio_get_output_latency(), // a framebuffer is obtained
+                       display_get_output_latency());
+    if (!due)
+        decode_ahead_and_load(playing);            // release what the RDP drew, decode, load
     else
-        spare(v);                                  // decode ahead, load: both, every turn
+        draw vine_current_frame(playing) in a free framebuffer
+                                                   // (spare work while none is free)
 
 Serving work in priority order batches it by decoder, which is also the
 cheap way to take turns (NOTES, "two decoders side by side": about 1%
@@ -675,6 +680,13 @@ grouped against 3% every slice).
 ready (normally already), play `vine_audio(new)` on the speaker and
 `vine_start(new)`, together. The carousel decides which clip goes in which
 slot.
+
+In `player_play` the Vine on screen and on the speaker is one variable,
+`playing`. A flip slots in as a step of the turn: read the joypad; on a
+flip, stop the speaker and `vine_stop(playing)`, point `playing` at the
+new Vine, and start it as the pre-roll does (`speaker_play`,
+`vine_start`). Spare work then serves the neighbors too, and the draw
+draws two Vines while one slides out (open question 4).
 
 **A frame has two holders** (Nelson: "the Vine borrows it from the
 decoder, and the RDP borrows it from the Vine"). The Vine holds it until
