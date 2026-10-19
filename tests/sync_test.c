@@ -274,11 +274,12 @@ int hi_sync_test(void) {
     // bit flips when its position goes down, only then.
     vine_sync_t s;
     vine_sync_init(&s, 30, 3.1);
-    vine_sync_video_reached(&s, 92); bool p92 = s.video_pass;
-    vine_sync_video_reached(&s, 93); bool p93 = s.video_pass;
-    vine_sync_video_reached(&s, 0);  bool p0 = s.video_pass;
-    vine_sync_video_reached(&s, 1);  bool p1 = s.video_pass;
+    bool w92 = vine_sync_video_reached(&s, 92); bool p92 = s.video_pass;
+    bool w93 = vine_sync_video_reached(&s, 93); bool p93 = s.video_pass;
+    bool w0 = vine_sync_video_reached(&s, 0);   bool p0 = s.video_pass;
+    bool w1 = vine_sync_video_reached(&s, 1);   bool p1 = s.video_pass;
     check(!p92 && !p93 && p0 && p1, "places", "the video's pass bit");
+    check(!w92 && !w93 && w0 && !w1, "places", "the video's wrap, said once, at frame 0");
     vine_sync_init(&s, 30, 3.1);
     vine_sync_audio_reached(&s, 1.0);   bool a1 = s.audio_pass;
     vine_sync_audio_reached(&s, 3.09);  bool a2 = s.audio_pass;

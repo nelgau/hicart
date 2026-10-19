@@ -49,6 +49,7 @@ typedef struct {
     bool has_current, has_next;
     video_frame_t current;  // on screen, or about to be
     video_frame_t next;     // the one after it, waiting for its time
+    bool current_begins_pass;   // the current frame is the first of a pass
 
     vine_sync_t sync;       // where the audio and the video have reached
 } vine_t;
@@ -95,8 +96,10 @@ bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_la
 // while the RDP draws it) adds a reference (video_frame_ref).
 const video_frame_t *vine_current_frame(vine_t *v);
 
-// The current frame's pass bit (vine_sync.h): it flips each time the video
-// wraps.
-bool vine_current_pass(vine_t *v);
+// Does the current frame begin a pass? The first frame shown does, and so
+// does the first frame after the video wraps (usually frame 0; the one after
+// it if frame 0 was let go). The sync notices the wrap (vine_sync.h); the
+// Vine says so here.
+bool vine_current_begins_pass(vine_t *v);
 
 #endif

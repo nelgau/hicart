@@ -52,9 +52,11 @@ bool vine_sync_frame_due(const vine_sync_t *s, int index,
     return t <= target;
 }
 
-void vine_sync_video_reached(vine_sync_t *s, int index) {
-    if (index < s->index) {
+bool vine_sync_video_reached(vine_sync_t *s, int index) {
+    bool wrapped = index < s->index;
+    if (wrapped) {
         s->video_pass = !s->video_pass;
     }
     s->index = index;
+    return wrapped;
 }

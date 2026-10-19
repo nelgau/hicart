@@ -101,10 +101,11 @@ Resolved (2026-10-18 evening, the player rewrite; see that entry):
 - The pre-roll print (two tick counts and a `first` flag in the loop): the
   frame log keeps the two times (`frame_log_opening`, `frame_log_ready`)
   and prints the line at the clip's first `frame_log_show`.
-- The harness's pass counting (`start_pass`, `last_index`): inline in one
-  block of the loop, named booleans first (does a pass begin, did the
-  video wrap, is every pass played), then its two log lines, then the
-  stop. It still asks `vine_current_pass`; the product skips the block.
+- The harness's pass counting (`start_pass`, `last_index`): out of the
+  player altogether (2026-10-18 night). The playback test counts passes in
+  its own answer to the player's question (`tests/playback.c`,
+  `play_the_passes`), from `PLAYER_PASS_BEGAN`, which the Vine reports
+  from where the sync notices the wrap; nobody compares pass bits.
 
 Resolved (2026-10-18, the clock follow-up; see that entry):
 
@@ -210,6 +211,42 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-18 (night): the player asks one question
+
+Branch `player`. Nelson: the player shouldn't be tracking and limiting
+passes; it needs a way to be told to stop (later, to flip), and inferring
+a loop by watching a frame counter jump back is gross: the place that
+notices the wrap should say it.
+
+- `player_play(clip, on_frame, ctx)` (`src/core/player.h`). Once for each
+  new frame of the playing Vine, before drawing it, the player calls
+  `on_frame(ctx, event)` and does what it answers: `PLAYER_KEEP_PLAYING`,
+  or `PLAYER_STOP` (that frame isn't drawn; the player closes and
+  returns). `player_event_t` is the frame's index and `kinds`, bits of
+  what's happening on it; today one, `PLAYER_PASS_BEGAN`. Nelson chose the
+  names (`kinds` deliberately, to try it). `passes` and `PLAYER_FOREVER`
+  are gone; the player counts nothing.
+- `PLAYER_PASS_BEGAN` comes from the Vine (`vine_current_begins_pass`):
+  true for the first frame shown and for the first frame after the video
+  wraps. `vine_sync_video_reached` now returns whether that was the wrap
+  (the one place it's noticed), and `vine_advance` keeps it for the frame
+  that ends up current, so a pass begun by a frame let go on the way is
+  begun by the frame shown instead. `vine_current_pass` is gone.
+- The product (`src/core/main.c`, `keep_playing`) always answers keep
+  playing: the seed of reading the buttons. The playback test
+  (`tests/playback.c`, `play_the_passes`) counts passes, marks each loop in
+  the frame log and checks memory there, and stops as pass HI_PASSES + 1
+  begins: the same frame the old pass block stopped at, with the same log
+  lines in the same order.
+- The sync test checks the new return value: the wrap said once, at frame
+  0 (a check prints only when it fails, so the test's output is
+  unchanged).
+
+Shown unchanged against main's baselines: `make verify-smoke` PASS in 23
+s (near-ties and A/V medians within tolerance); `make verify-full` PASS in
+286 s, every run, including the frame hash, the stream test and two
+decoders (279 s, running beside another ares).
 
 ## 2026-10-18 (evening): the player, rewritten to read top to bottom
 

@@ -62,7 +62,7 @@ bool vine_sync_frame_due(const vine_sync_t *s, int index,
                          double audio_latency, double video_latency);
 
 // The video advanced to frame `index`: it's the current frame now. Its
-// index going down is the video's wrap.
-void vine_sync_video_reached(vine_sync_t *s, int index);
+// index going down is the video's wrap; returns true if it was.
+bool vine_sync_video_reached(vine_sync_t *s, int index);
 
 #endif

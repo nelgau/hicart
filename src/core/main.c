@@ -7,9 +7,20 @@
 // Home Invader: bring the console up, then play. For now that's one clip,
 // forever; the carousel of Vines comes later (DESIGN, "The Vine: the story").
 // The test ROMs have mains of their own, in tests/.
+
+// The player's question for each new frame (player.h): what next? The
+// product keeps playing, always. When there's a controller to read, this is
+// where its buttons are read.
+static player_next_t keep_playing(void *ctx, player_event_t event)
+{
+    (void)ctx;
+    (void)event;
+    return PLAYER_KEEP_PLAYING;
+}
+
 int main(void)
 {
     boot();
     boot_display();
-    player_play(HI_CLIP_PATH, PLAYER_FOREVER);
+    player_play(HI_CLIP_PATH, keep_playing, NULL);
 }

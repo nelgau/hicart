@@ -55,8 +55,24 @@ nothing else: boot, then play (for now one clip, forever; later the start
 screen and the carousel). Each test ROM is its own program with its own
 main in `tests/` (the playback test, the stream test, two decoders, the sync
 test), sharing the start-up in `src/core/boot.c`. Nothing in the product
-exists only for testing; the player is told how long to play
-(`PLAYER_FOREVER`, or a number of passes for the playback test).
+exists only for testing.
+
+**The player asks its caller one question** (`player.h`, 2026-10-18
+night): once for each new frame of the playing Vine, before drawing it,
+what should it do next? The answer is `PLAYER_KEEP_PLAYING` or
+`PLAYER_STOP`; what the player says with the question is a
+`player_event_t`, the frame's index and, as bits in `kinds`, what's
+happening on it (`PLAYER_PASS_BEGAN`, reported by the Vine from where the
+sync notices the wrap, never inferred by the caller). The product's answer
+is always to keep playing (later: its buttons); the playback test's counts
+passes and stops. The rules that keep it small:
+
+- One callback, one question, one answer. Logging never goes through it:
+  the player logs for itself.
+- An event that needs data gets a field in `player_event_t`, meaningful
+  only when its bit in `kinds` is set. It grows by fields, not by hooks.
+- Wanting a second hook is the signal to stop and design the next thing
+  carefully, not to add it.
 
 **Checks in tiers, by what a change can break** (`scripts/verify.sh`):
 
@@ -669,6 +685,7 @@ rewritten 2026-10-18 evening to read top to bottom) does, turn after turn:
     if (!due)
         decode_ahead_and_load(playing);            // release what the RDP drew, decode, load
     else
+        ask on_frame what next: stop, or           // the caller's one question (player.h)
         draw vine_current_frame(playing) in a free framebuffer
                                                    // (spare work while none is free)
 
@@ -682,11 +699,12 @@ ready (normally already), play `vine_audio(new)` on the speaker and
 slot.
 
 In `player_play` the Vine on screen and on the speaker is one variable,
-`playing`. A flip slots in as a step of the turn: read the joypad; on a
-flip, stop the speaker and `vine_stop(playing)`, point `playing` at the
-new Vine, and start it as the pre-roll does (`speaker_play`,
-`vine_start`). Spare work then serves the neighbors too, and the draw
-draws two Vines while one slides out (open question 4).
+`playing`. A flip slots in as a step of the turn: on a flip, stop the
+speaker and `vine_stop(playing)`, point `playing` at the new Vine, and
+start it as the pre-roll does (`speaker_play`, `vine_start`). Spare work
+then serves the neighbors too, and the draw draws two Vines while one
+slides out (open question 4). Where the flip comes from is open question
+5.
 
 **A frame has two holders** (Nelson: "the Vine borrows it from the
 decoder, and the RDP borrows it from the Vine"). The Vine holds it until
@@ -735,6 +753,13 @@ referenced frames, and the player lends drawn frames to the RDP.)
    a flip; ~25 KB each for 224x224), with no deck-to-buffer association at
    all. That means libdragon's YUV blit taking its U/V buffer from the
    caller instead of its one static `internal_buffer` (a fork change).
+5. *Where a flip comes from* (Nelson, 2026-10-18 night). The player asks
+   its caller what to do next once per frame (`player.h`); a flip could
+   be one more answer (`PLAYER_FLIP_NEXT`, ...). Open: does the player
+   hold the list of all the Vines, or does whoever answers hold it and
+   hand the player one Vine at a time? And what does the callback need to
+   be told then (which Vine a frame is from)? To settle with the flipping
+   story, before building it.
 
 **Built so far, and next** (NOTES has each step):
 1. *Frames with references* (step 1, 2026-10-17 evening): the decoder

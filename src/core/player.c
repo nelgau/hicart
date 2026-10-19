@@ -20,8 +20,9 @@
 // the first frames decoded, the start of the audio cached. Then it starts
 // the audio, which loops by itself from then on, and turn after turn asks
 // the Vine whether a newer frame is due by the time a frame drawn now would
-// appear. If one is, it draws it. If not, the turn is spare time: decoding
-// ahead and loading from the card.
+// appear. If one is, it asks its caller what to do next (on_frame, player.h)
+// and, unless told to stop, draws it. If not, the turn is spare time:
+// decoding ahead and loading from the card.
 //
 // The logging stays out of the steps' way. Each step is followed by one
 // line for the frame budget (where the loop's time goes, frame_budget.h);
@@ -47,7 +48,7 @@ static void decode_ahead_and_load(vine_t *v)
     }
 }
 
-void player_play(const char *clip, int passes)
+void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 {
     frame_log_opening();
 
@@ -83,12 +84,6 @@ void player_play(const char *clip, int passes)
 
     frame_budget_start();
 
-    // The playback test plays `passes` passes; the product plays forever and
-    // counts nothing.
-    int passes_begun = 0;
-    bool pass_bit_before = false;       // the pass bit of the frame drawn before
-    int index_before = 0;               // the index of the frame drawn before
-
     while (true) {
         // Keep the audio buffers full.
         bool did_mix = speaker_mix();
@@ -112,27 +107,16 @@ void player_play(const char *clip, int passes)
             continue;
         }
 
-        // A newer frame is due. In the playback test, it may begin a pass:
-        // the first frame does, and so does a frame that is a pass ahead of
-        // the frame before it (its pass bit flipped, usually at frame 0).
-        if (passes != PLAYER_FOREVER) {
-            bool pass_bit = vine_current_pass(playing);
-            bool pass_begins = passes_begun == 0 || pass_bit != pass_bit_before;
-            bool video_wrapped = pass_begins && passes_begun > 0;
-            bool every_pass_played = pass_begins && passes_begun == passes;
-            if (pass_begins) {
-                passes_begun++;
-                pass_bit_before = pass_bit;
-            }
-
-            if (video_wrapped) {
-                frame_log_loop(index_before);
-                mem_probe("playing");
-            }
-
-            if (every_pass_played) {
-                break;
-            }
+        // A newer frame is due. Before drawing it, ask the caller what to do
+        // next, telling it which frame this is and whether it begins a pass.
+        const video_frame_t *frame = vine_current_frame(playing);
+        player_event_t event = { .frame_index = frame->index, .kinds = 0 };
+        if (vine_current_begins_pass(playing)) {
+            event.kinds |= PLAYER_PASS_BEGAN;
+        }
+        player_next_t next = on_frame(ctx, event);
+        if (next == PLAYER_STOP) {
+            break;
         }
 
         // Draw it, in a free framebuffer. Usually one is free at once (the
@@ -145,9 +129,7 @@ void player_play(const char *clip, int passes)
             frame_budget_step(FB_AUDIO, did_mix);
             fb = renderer_framebuffer();
         }
-        const video_frame_t *frame = vine_current_frame(playing);
         renderer_draw(fb, frame);
-        index_before = frame->index;
 
         frame_budget_drawn();
         frame_log_show(frame->index);

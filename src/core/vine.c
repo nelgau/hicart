@@ -149,6 +149,7 @@ void vine_start(vine_t *v) {
 bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency) {
     vine_sync_audio_reached(&v->sync, mixed);
     bool advanced = false;
+    bool pass_began = false;    // by any frame reached on the way, shown or let go
     while (true) {
         // The next frame: taken from the decoder if it has one ready. This
         // never decodes; that waits for spare time.
@@ -172,14 +173,24 @@ bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_la
         if (advanced) {
             frame_log_skip(v->current.index);
         }
+        bool first_frame = !v->has_current;
         if (v->has_current) {
             video_frame_unref(&v->current);
         }
         v->current = v->next;
         v->has_current = true;
         v->has_next = false;
-        vine_sync_video_reached(&v->sync, v->current.index);
+        bool wrapped = vine_sync_video_reached(&v->sync, v->current.index);
+        if (first_frame || wrapped) {
+            pass_began = true;
+        }
         advanced = true;
+    }
+
+    // A pass begun by a frame that was let go on the way is begun by the
+    // frame that's shown instead.
+    if (advanced) {
+        v->current_begins_pass = pass_began;
     }
     return advanced;
 }
@@ -189,6 +200,7 @@ const video_frame_t *vine_current_frame(vine_t *v) {
     return &v->current;
 }
 
-bool vine_current_pass(vine_t *v) {
-    return v->sync.video_pass;
+bool vine_current_begins_pass(vine_t *v) {
+    assertf(v->has_current, "vine: no current frame yet");
+    return v->current_begins_pass;
 }
