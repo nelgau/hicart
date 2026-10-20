@@ -231,6 +231,27 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-19 (late night): step 2, cancel waits for a copy
+
+Branch `cancel-waits` (d1a331d). `io_cancel` on a copy under way waits for
+that one DMA and frees the slot; close is a cancel. Nelson: "Amazing. Yes,
+please!"
+
+**Verify full:** every fact passes but the stream test's card totals,
+re-recorded: the same reads, 3 fewer copies (2246 to 2243), and so a
+different request set. That's close's change: a read still on the card
+when its stream closes is now discarded, not copied. The same in the hash
+run (939 reads, 938 copies, against 939 and 939).
+
+- Every stream's transfer trace is the same as step 1's in every run but
+  two: hard NTSC, where the video stream did one more transfer (783
+  against 782: one more unit, one more card read), most likely the run's
+  end landing a moment later against the card (io.c and hi_stream.c
+  moved code); and two-decoders, whose streams' split moved by one or two
+  transfers each (its facts pass), as between main and step 1.
+- `io:` lines: no cancel waited for a copy in any playback or rewind run;
+  2 waited in two-decoders, 45 µs in all.
+
 ## 2026-10-19 (late night): step 1, the streams on the I/O layer
 
 Branch `io-layer`, built in pieces Nelson watched from his laptop: `io.h`

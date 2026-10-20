@@ -25,5 +25,5 @@ STREAM seek-copying: extents=4 transfers=32 sectors=256 blocking=0 trace=0c48506
 STREAM frag.bin ok (162606 bytes)
 STREAM TEST PASSED
 fake SD: reads=2252 sectors=24491 (1:99 64:24) busy=2063 ms
-fake SD: dmas=2246 (512B:99) bytes=12514816
-fake SD: trace=70eae3cb set=809fb006
+fake SD: dmas=2243 (512B:99) bytes=12502528
+fake SD: trace=816023d7 set=524be95b
