@@ -231,6 +231,49 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-19 (late night): step 1, the streams on the I/O layer
+
+Branch `io-layer`, built in pieces Nelson watched from his laptop: `io.h`
+alone; `io.c`; host tests; `io_move_admitted`; the streams. Nelson's moves
+along the way: the cancelled state (and new: submitted once, done and
+cancelled final), the I/O layer's fields grouped as `t->io`, reserving on
+submit. Claude's: the admitted transfer's card read and copy in the I/O
+layer's own slot (so cancel lets go of the owner at once), `io_poll` one
+thing per call as today (going round is DESIGN step 5), compound literals
+instead of a constructor, and `io_move_admitted` for open and close
+(Nelson: fine as a temporary shim; it goes in steps 2 and 4).
+
+**Host tests** (`make io-test-host`, verify tier 0): 12, on a fake card
+that finishes when told. Two deliberate breaks (the tie rule; freeing the
+slot after the callback instead of before) each failed the right test.
+
+**Verify full** (490b9b8): everything passes but the stream test's case 4,
+changed by design. The proof that step 1 chooses as today, beyond the
+facts:
+
+- Every stream's transfer trace (each stream's units, in order) is the
+  same as main's in every playback and rewind run.
+- The fake card's request set is the same everywhere. Its global trace
+  (how audio and video interleave) differs in three runs (2014 NTSC, hard
+  PAL, hash NTSC). That's timing, not choice: the old code's own global
+  trace took 6 different values over 7 padded builds of identical code
+  (the layout checks earlier tonight), with the set always the same.
+- The stream test's traces are the same for read, random, try_read and
+  both seeks.
+- two-decoders: its two streams split one transfer differently (648/251
+  against 647/252); its facts pass. Probably timing, as above; not proven.
+
+**Re-recorded: `stream-test`, the three "back" lines** (and the card's
+totals, up by exactly 3 × 16 reads). Case 4 is the reader going back past
+what a read's reservation dropped: now a seek (the read cancelled, the
+run refilled from the start: 16 more transfers), where the old loader
+dropped the arriving units and kept the start. DESIGN, "Reserved slots".
+
+**Also seen:** two-decoders, one clip twice, 18.65 ms a picture (baseline
+18.66): the 3 ms gap seen on `restart-readers` (21.2 to 21.8) is gone
+with this layout. More evidence it was a cache collision between the two
+decoders.
+
 ## 2026-10-19 (late night): the I/O story, reviewed before step 1
 
 Talked through with Nelson before building the I/O layer; DESIGN's I/O
