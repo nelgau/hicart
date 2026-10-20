@@ -231,6 +231,66 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (~3:00): three homes in the data cache, built (branch `decoder-block`)
+
+Nelson (2:46): write the fix that was agreed, build it, check the frame
+hash, run the full verify, so the morning starts fresh. DESIGN D has the
+design. Fork `decoder-block` (9aa84977e n64.ld, d27a5d47d mpeg1 and
+pl_mpeg), from main's fork (dc67791); hi-player `decoder-block` from main
+(b3cc49a).
+
+**Why** (the traces on branch `layout-rewind`, NOTES there, 2026-10-20
+from midnight to 2:30; with the 10-19 layout hunt here): the decoder's two
+structs, left to the heap, landed on the same cache slots as the stack's
+hot frames (slots 398 to 472) or as libdragon's small data (the RSP
+queue's cursor against `bit_index`, the 10-19 culprit); the small data,
+left to the layout, met the stack too. Measured over 64 placements of the
+rewind ROM, the prototype (decoder aligned, plus the bit reader swapped
+onto the stack during a slice) and then the small data placed took the
+slow pre-rolls from 5 to 2 and the play's data-cache writebacks from
+669 k to 333 k (median). The swap is gone here: the buffer struct lives in
+the block, next to the decoder, for its whole life.
+
+**Built:** `mpeg1_decoder_t { plm_video_t video; plm_buffer_t buffer; }`,
+904 bytes, from `memalign(8192, ...)`: slots 0 to 56. pl_mpeg's new init
+and deinit functions build both structs in it; create and destroy are now
+allocate + init and deinit + free. A static assert keeps the block under
+2048 bytes. The small data starts 2048 bytes into the 8 KB period. The
+file path (`video_open` on a filename) builds the same way; hi-player only
+opens readers, so that path is compiled, not run.
+
+**Verify full** (621 s; every run 15 to 30% slower in real time than the
+last verify, the machine's load): FAIL (3).
+
+| run | result |
+|---|---|
+| frame hash | 942 frames, `2fe70bd0`: the same |
+| rewind NTSC | PASS, A/V median +5.0 ms (baseline +4.5; main +12.8, FAIL); pre-roll ready 106.5 ms (main 112.5) |
+| rewind PAL | FAIL, skips 2 (baseline 0). Also seen with the same n64.ld line on `layout-rewind` (main has 1). Not shown to move with layout |
+| playback 2014 NTSC | FAIL, one frame shown 2 vblanks late (2:1, baseline 2:0): the clip's known layout miss (10-19, came and went with data paddings alone) |
+| two-decoders | FAIL, timed out at 600 s before its last timing case. Every check it reached passed; decode ms per picture 17.99 / 15.74 / 18.60 against the baseline's 17.99 / 15.78 / 18.66 (emulated time). It took 523 s last verify. Rerun alone (the same ROM, a 1200 s limit, ~9.5 min): PASS, every check, and the last case 17.32 ms against 17.35 |
+| everything else | PASS |
+
+**The tables, where they are in this build** (`hicart-rewind.elf`, slots
+of 512): `qtables1` 398 to 429, `qtable0` 434 to 449, on the stack's hot
+frames; `PLM_VIDEO_MACROBLOCK_TYPE*`, `..._ADDRESS_INCREMENT` and
+`PLM_VIDEO_ZIG_ZAG` 13 to 48, in the block; the DCT size and motion tables
+467 to 493. About 2.6 KB in one run (`0x800778e0` to `0x80078308`), in
+rodata. They move with code, not with data or bss paddings. Nelson, after
+the build: the tables are the other source of these evictions; evaluate
+them. Claude said they're the natural fourth home, with room between the
+small data and the stack. Corrected after measuring: the small data takes
+slots 128 to 273 in this build (sdata 1208 bytes, sbss 1120), so the gap
+up to the stack's hot frames (from about 398) is about 2 KB: the whole run
+doesn't fit there. The AC loop's own tables (`qtable0`, `qtables1`,
+`qtables2`, `qtables34`, `tbl` in `plm_video_decode_block`: about 830
+bytes, the ones read per coefficient) do. Not built; to decide fresh.
+
+**By Nelson's rule** (the frame hash, and verify passes or fails only on
+layout): the hash is the same; two-decoders was the time limit; the 2014
+miss is that clip's known layout miss; rewind PAL's 2 skips are the one
+judgment call (seen with this linker line before, not shown to be layout).
+
 ## 2026-10-20 (just after midnight): step 3, keys are "runs out at", held
 
 Branch `runs-out-at` (63aaa7f). Verify full: everything passes but two
