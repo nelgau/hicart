@@ -231,6 +231,26 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (morning): verify labels what moves with layout (branch `verify-layout`)
+
+Nelson: make verify trustworthy, a failure should mean something's wrong;
+keep the measurement to a minimum, and know what the check costs. DESIGN,
+"A failure that moves with layout is labelled, not counted", has the rule.
+
+**Verify full: PASS (2 layout) in 442 s** (the machine faster than last
+night's 621 s: two-decoders 342 s beside another ares, under its new 900):
+
+- `playback-2014-ntsc` LAYOUT: one frame shown 2 vblanks late (2:1,
+  baseline 2:0); with `HI_PAD_TEXT=4096` PASS, with `HI_PAD_BSS=4096` PASS.
+- `rewind-pal` LAYOUT: 2 skips (baseline 0); with the code moved still 2,
+  with bss moved 1 (within tolerance): PASS. So the PAL skips move with
+  layout, through bss or the heap, not the code.
+- Everything else PASS; the frame hash the same.
+- The layout checks: 4 padded runs, 87 s.
+
+A padded build's emux lines read nothing without ares's homebrew mode
+(verify doesn't turn it on); the facts don't use them.
+
 ## 2026-10-20 (overnight, 3:20 to 3:50): the three homes, swept
 
 Nelson (3:19): merge, then run the sweeps overnight. Main 04a6e32 (fork
