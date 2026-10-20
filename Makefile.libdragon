@@ -27,7 +27,7 @@ CART_CARD = src/sd/cmd.c src/sd/sd_cart.c
 FAKE_CARD = src/sd/sd_fake.c
 SD      = $(filter-out $(CART_CARD) $(FAKE_CARD),$(wildcard src/sd/*.c))
 STREAM  = $(wildcard src/stream/*.c)
-PARTS   = $(CORE) src/stream/hi_stream.c $(SD) src/stream/readers.c $(LOGGING)
+PARTS   = $(CORE) $(STREAM) $(SD) $(LOGGING)
 
 # Layout padding, linked first into the playback test only in a padded build
 # (HI_PAD_*, under "Build options").
