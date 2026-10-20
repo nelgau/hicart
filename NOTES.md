@@ -231,6 +231,33 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (just after midnight): step 3, keys are "runs out at", held
+
+Branch `runs-out-at` (63aaa7f). Verify full: everything passes but two
+rewind runs' A/V median: NTSC +12.8 ms (baseline +4.5), PAL +11.4 (+9.2).
+Not merged; not chased tonight.
+
+- Playback runs: every stream's reads the same as step 2's, the card's
+  request set the same, the interleaving changed (expected: this step is
+  meant to change near-tie choices).
+- The rewind ROM alone pre-rolls ~6 ms later at its first open (NTSC
+  112.5 ms against 106.7; PAL 112.4 against 106.4). The same clip in the
+  playback ROMs pre-rolls as before or slightly sooner (hard NTSC 106.4
+  against 106.6). In rewind NTSC the card's request order is identical to
+  step 2's: the choices didn't change, the time did.
+- Starting later moves the audio's phase against the vblanks. The steady
+  A/V offsets spread across one vblank either way (p5 +0.4/+0.6, p95
+  +16.5/+16.4, max +16.8 in both), and the median lands on the other side
+  of that spread. Each pass's start is in fact ~2.6 ms closer to zero.
+- Suspects: (1) cost per read: runs_out_at runs at every reader move,
+  with get_ticks() (interrupts off) and a 64-bit division by a rate
+  where TICKS_PER_SECOND is a runtime value (`__boot_consoletype ? ...`);
+  the rewind runs' video try_read misses fell (212 against 356), which
+  fits each spin costing more, but the playback ROMs didn't slow. (2) The
+  rewind ROM's layout. A cheap test for (1): work out ticks per byte at
+  open, so a key costs a multiply and get_ticks(); if the rewind pre-roll
+  comes back to ~106.7 ms, it was (1).
+
 ## 2026-10-19 (late night): step 2, cancel waits for a copy
 
 Branch `cancel-waits` (d1a331d). `io_cancel` on a copy under way waits for
