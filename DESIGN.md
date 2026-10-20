@@ -1901,6 +1901,145 @@ pieces; neighbors, decks, the crash cut; musts below a low-water mark.
    on its own: if it still regresses, main can take the finds without it
    (a fast-forward to the commit before).
 
+## Choosing the start, then the loop's shape: the story (2026-10-20, for review)
+
+Two changes, in this order: the Vine's start becomes a moment chosen
+against the vblanks, instead of whenever it happens to be ready; then the
+loop takes the shape Nelson drew, the world first, then the outputs, then
+work for later. The first makes the second safe to do, and possible to
+show it changed nothing.
+
+### Why
+
+**Today the start's phase is luck.** While a Vine plays there are two
+clocks: the heard audio, which is the Vine's clock, and the vblanks, the
+only moments the picture can change (every 16.7 ms on NTSC, 20 on PAL).
+The sync's rule shows, at each vblank, the newest frame whose time has
+come in the heard audio, so a frame appears at the first vblank after its
+audio is heard: the audio leads by 0 to one vblank. Where the audio's
+timeline starts against the vblank grid, the start's phase, is wherever
+the Vine became ready: `vine_work` starts its clock, and `update_speaker`
+puts its audio on the speaker in the same turn, at the next sample the
+mixer writes. Async opens moved it by luck (NOTES 10-20, evening, later):
+the hard clip NTSC's audio heard about 10 ms sooner, frame 0 then 16.3 ms
+behind it against 6.4.
+
+**What the phase decides.** Not only the first frame:
+
+- every frame's A/V offset in the first pass. A 30 fps clip on NTSC isn't
+  quite 2 vblanks a frame (33.33 ms against 33.43), so the offset drifts
+  about 0.1 ms a frame, and where it crosses a vblank a frame is held 1
+  instead of 2. Started near 0, the hard clip's pass (94 frames, about 9
+  ms of drift) holds none; started near 16 ms, one comes within a few
+  frames (the 3 held 1 since async opens);
+- every pass after it, since each seam moves the phase by the difference
+  between the audio's loop and the video's (22.2 ms on 2014, 21.9 on the
+  hard clip): the f93 skips and the f169 long holds;
+- every flip, later: each starts a Vine;
+- verify: every change in when the start happens moves these facts.
+
+### The start becomes a moment
+
+**The sync chooses it.** When the Vine starts, its sync answers one more
+question from what the loop already reads each turn (the audio latency:
+how long until a sample written now is heard; the video latency: how long
+until a frame obtained now appears; and the refresh rate): the vblank V
+where frame 0 appears, the first one its first sample can reach (V is the
+next appearance plus whole vblanks, the first at or after now plus the
+audio latency); and the moment its first sample is heard, a little before
+V (a lead of about 1 ms, so rounding never puts frame 0 a vblank later).
+It's arithmetic, so it's in `vine_sync.c` with the rest, tested on the
+host with made-up timings (`sync-test`).
+
+**A moment, not a delay.** The Vine keeps the start as a moment on
+`get_ticks()`'s clock: "my first sample is heard at t". Like "runs out
+at", a moment stays true however late someone acts on it; a delay goes
+stale. So it doesn't matter when the speaker hears of it.
+
+**The speaker meets it, to the sample.** `update_speaker` gives the
+speaker the Vine's audio and its moment; the speaker works out how many
+samples from now its first sample must be written, (t - now - the audio
+latency, read then) times the rate, and asks the mixer to start the
+channel there: `mixer_add_event`, which runs a callback at an exact output
+sample (the mixer splits its mixing there, at most one sample late, about
+0.03 ms). `speaker.c` stays the only code that touches the mixer.
+
+**The clock before the first sample** needs nothing: the clock is the
+heard audio, and until the channel starts nothing plays, so no frame is
+due. From the first sample on, frame 0 comes due at V, and every frame
+after by the same rule as today.
+
+**What it costs:** under a vblank of start time, if anything (frame 0
+can't appear before V anyway). The renderer isn't involved: only the
+display's latency, which the loop already reads.
+
+**A restart** is a start like the first (the Vine's clock starts again
+from its first sample), so it gets a chosen moment too.
+
+### Then the loop's shape (Nelson)
+
+Once the start is a moment, where the speaker's calls sit in a turn no
+longer affects timing, and the loop can take the shape that reads:
+
+```
+each turn:
+    // the world
+    read mixed, audio latency, video latency
+    due = vine_advance(v, ...)               the Vine's clock: is a newer frame due?
+    if (due) next = on_frame(...)            the caller's say (later: flips)
+    if (next == RESTART) { vine_restart(v); due = false; }
+
+    // the outputs, from the world
+    update_speaker(v)                        audio: what plays (a start at its moment, or a stop)
+    speaker_mix()                            ...and the audio device kept fed
+    if (due) draw it                         video (waiting for a framebuffer runs spare time)
+
+    // work for later: once a turn
+    if (!spared) spare_time(v)               the I/O's step, the Vine's step
+```
+
+- **The world first:** the Vine's clock, and the caller's answer, since a
+  restart changes the world (today it's inside drawing). Then the outputs
+  follow the world in the same turn, and a restart draws nothing, as now.
+- **The outputs, both every turn:** audio (what plays, and mixing it:
+  mixing is to the audio device what drawing is to a framebuffer) and
+  video when a newer frame is due. Today's `continue` skips the speaker
+  with the drawing. Drawing every vblank, later, is `if (due)` becoming
+  always.
+- **Spare time once a turn** (Nelson's flag): in the wait for a
+  framebuffer, or at the bottom. `spared` is the turn's own, not carried
+  across turns. (Unconditional spare time at the bottom would add a Vine
+  step after every turn that waited.)
+- `update_speaker` has one place, and so has `speaker_mix`; the restart's
+  extra call goes.
+
+### Built in commits, measured
+
+1. **The start, chosen** (`vine_sync.c`, the Vine, `speaker.c`), the loop
+   as it is. Host: the sync test gets the start's arithmetic (NTSC, PAL,
+   latencies at every phase). Measured: frame 0's A/V offset at every
+   pass-0 start (`av: pass 0 starts`), expected about 1 ms in every run;
+   when frame 0 appears after the open; pass 0's holds; and the same
+   timing facts on two runs of the same ROM.
+2. **The loop's shape.** Measured: the timing facts the same as step 1's
+   (the claim is that it changes nothing); the heard clock's self-check
+   (the audio never runs dry: 0 steps off); the frame budget.
+
+Then new baselines, with Nelson's OK: the start's offsets, holds and A/V
+medians move, deliberately.
+
+**Not now:** the seam itself (trimming the audio's loop to the video's
+length, so every pass starts at the first one's phase); drawing every
+vblank.
+
+**For Nelson:**
+
+1. The lead before V: about 1 ms, or frame 0 and its first sample exactly
+   together?
+2. Which phase is best may differ by frame rate and region (PAL's 2,2,1
+   at 30 fps). Start with "frame 0 with its audio" everywhere, and compute
+   the alternatives from the measurements?
+
 ## Decks own the memory (2026-10-18 night, for review)
 
 What a deck holds, once a flip can put a different Vine in it while the RDP
