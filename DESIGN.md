@@ -991,13 +991,20 @@ What reading the card becomes once several Vines load at once: the playing
 one, its neighbors, opens and rewinds while something plays. Plain words;
 the numbers are estimates until measured. It generalizes the loader
 ("Loader", above) rather than replacing it: "least runway first" survives
-as earliest deadline first.
+as the must key, the earliest "runs out at" first.
+
+Settled in review, 2026-10-19 night (NOTES has the talk): **keys, not
+deadlines** (nothing in the system works to finish anything by a given
+time, so nothing is called a deadline); **reserved slots**; **whoever
+blocks builds the wait** (no layer offers it); **FatFs's reads are
+transfers like any other**; and the first build, in steps ("Step 1, and
+what follows", at the end).
 
 **The cast, in layers.**
 
 ```
   streams      decide what they need next and how urgently
-     │         (a playing stream below its mark: must, by when it runs dry)
+     │         (a playing stream below its mark: must, keyed by when it runs out)
      ▼
   reads        one need each: "unit 41 of this file into this slot".
      │         Each step asks "do I already know X?" and turns the first
@@ -1020,7 +1027,9 @@ as earliest deadline first.
   part of it live on the card? is the data already here? A step whose
   answer is cached is skipped; the first one that isn't becomes **one
   transfer**, of the sector that answers it. A read has at most one
-  transfer outstanding, and its state lives entirely inside it.
+  transfer outstanding, and its state lives entirely inside it. A read
+  carries a key, set by its stream, and its transfer carries the same key.
+  A read promises nothing: it does its steps in order.
 - **The I/O layer** runs transfers. It decides whose goes next, starts it,
   notices when it's done and says so. It never sees a read's state, a
   file, or a stream.
@@ -1058,25 +1067,41 @@ FatFs's ordinary path.
 read-only FAT walker, and the two must agree on where every file is, over
 many generated card images: fragmented files, long names, odd cluster
 sizes, exFAT. The walker is a few hundred lines; the format is simple. At
-runtime, the first step keeps FatFs's lookups as blocking reads (must,
-now; below); our walker replaces them once it agrees with the oracle.
+runtime, FatFs's sector reads go through the I/O layer as transfers, must
+with key 0, its disk-read function building the wait itself ("Blocking",
+below); our walker replaces them once it agrees with the oracle.
 Nelson's expectation is that FatFs isn't used at runtime in the end.
 
 **A transfer and the order.** A request to the I/O layer is: these sectors,
 into this memory, with a **class** and a **key**:
 
-- **must**, keyed by a **deadline**: an absolute time;
+- **must**, keyed by a number, lower first. For a stream it's the moment
+  its reader runs out ("runs out at": now plus the runway), on libdragon's
+  64-bit `get_ticks()`, which never wraps (the CPU's 32-bit counter wraps
+  about every 91 s, and a wrapped time would sort wrong). **0 is the most
+  urgent key there is:** whoever blocks uses it.
 - **should**, keyed by a **rank**: a number, lower first.
 
 The order is lexicographic, on (class, key): every must before every
-should; among musts, the earlier deadline first; among shoulds, the lower
+should; among musts, the lower number first; among shoulds, the lower
 rank first; on a tie, whichever was submitted first, taken from the
-pending list's order, not from a counter (nothing that grows forever). Time
-and rank stay two keys, never folded into one number ("a should is a must
-with a far deadline" would read like a bug later).
+pending list's order, not from a counter (nothing that grows forever). The
+two classes stay two classes, never folded into one number ("a should is
+a must with a far key" would read like a bug later). Keys are 64-bit; the
+CPU compares them in one instruction (libdragon builds with `-mabi=o64`).
+
+**Keys, not deadlines.** The I/O layer only sorts by a key; it never
+compares one with the clock. Nothing above it works to finish by a time
+either: a read does its steps in order, and a stream just knows when its
+reader will run out. So nothing is called a deadline. A deadline would earn
+the name if something planned against the clock, which is what running a
+should between musts would take ("slack stealing", not chosen, below):
+then a long operation would have to be split into steps, each due at its
+own time. Not doing that is what lets a key be just a key.
 
 A request comes with a **handle**. While the request is pending, the handle
-moves its key. Any time, it can cancel it.
+moves its key. Any time, it can cancel it. Once a transfer is admitted to
+the card its key no longer decides anything.
 
 **Cancelled means never told.** The contract is one sentence: **when cancel
 returns, your memory is yours, and you'll never hear about that transfer
@@ -1118,19 +1143,22 @@ If the wait ever matters, the contract can grow: a completion that says
 "cancelled" can be added later without touching the requesters that don't
 want it.
 
-**Deadlines don't go stale.** An urgency would: a stream's runway shrinks
-every frame whether or not anything happens. A deadline is a moment ("by
-12:47:03.250"); it stays true as time passes and changes only at events the
-requester already handles: a unit lands, the stream seeks, its role
-changes. Earliest deadline first is the loader's "least runway first"
-restated in absolute time (deadline = now + runway): the same choice, kept
-fresh without anyone updating it.
+**Keys don't go stale.** An amount of runway would: it shrinks every frame
+whether or not anything happens. "Runs out at" is a moment ("12:47:03.250");
+it stays true as time passes, and changes only at moments the stream
+already handles: its reader moves (a read), its run grows (a unit lands),
+its reader jumps (a seek), or its role changes. At each, the stream gives
+its read the new key, and the read gives it to its waiting transfer. The
+lowest "runs out at" first is the loader's "least runway first" restated
+on the clock. It's a little better than today's: today's loader compares
+runways as of each stream's last read and ignores the time since, which
+"runs out at" counts.
 
 **Roles become classes.** The three tiers under "Still open", item 7, and
 the flipping story's priorities map onto the two classes:
 
-- a **playing stream below its low-water mark**: must, its deadline when it
-  runs dry;
+- a **playing stream below its low-water mark**: must, keyed by when it
+  runs out;
 - **neighbors' pre-roll**: should, ranked, the neighbor in the direction of
   travel first, then the other;
 - a **playing stream above its mark, topping up**: should, ranked after the
@@ -1150,7 +1178,7 @@ tank of runway that playback drains at a steady rate:
   full window  ─────────────  as full as its slot memory allows
                ░░░░░░░░░░░░░  above the line: should (top up when the card is free)
   low-water    ─────────────
-               ▓▓▓▓▓▓▓▓▓▓▓▓▓  below the line: must, by when it runs dry
+               ▓▓▓▓▓▓▓▓▓▓▓▓▓  below the line: must, keyed by when it runs out
   empty        ─────────────  starved: a frame or a sound comes late
 ```
 
@@ -1165,17 +1193,16 @@ one unit of video. Real cards occasionally stall far longer than average,
 so the margin is the real term: **open** until a histogram of worst cases
 from the console (after Montreal).
 
-**Chains.** A chain's deadline is a promise about the chain, not about any
-one step: no single step must be done by T, only the last. So every step
-carries its chain's T as an **ordering key, not a promise**. That's enough
-to order chains: each time a chain submits its next step it re-enters with
-the same T, so earliest deadline first always serves the most urgent
-chain's next step first. The **read owns the promise**: it checks at the
-end whether it finished by T and counts a miss if not. Any scheme for
-splitting T into step deadlines (four equal steps, the first due a quarter
-of the way from now to T, say) belongs to the read, never to the I/O layer.
-This is also why the low-water mark is sized by the worst-case chain, not
-the worst-case transfer.
+**Reads of several steps.** A read that needs a mapping step and then the
+data gives every step the read's own key. Each time it submits its next
+step, that step enters with the same key, so the most urgent read's next
+step is always served first. No step has a time of its own and nothing
+splits one: what keeps playback fed is where the low-water mark sits,
+sized for the worst-case read, not the worst-case transfer. That worst
+case is small and fixed: a cluster is at least one unit, so a unit's read
+crosses at most one cluster boundary, and finding the next cluster is at
+most one table sector. A unit is at most two transfers: one for the map,
+one for the data.
 
 **The entrance and the pipeline.** A transfer needs resources in turn. Only
 the **entrance** is ordered by the class and key: getting a slot in the
@@ -1219,19 +1246,28 @@ cancelling ends it silently (above). Who tells
 whom is short and fixed: transfer → read → stream, and it stops there (a
 stream still never wakes its consumer: the decoder's next cheap poll finds
 the data, as under "Still open", item 7). A completion can submit the
-chain's next transfer at once, which keeps the card busy.
+read's next transfer at once, which keeps the card busy.
 
-**A blocking read** is a must whose deadline is now. Its caller waits on the
-handle, calling the I/O layer until the transfer is done. At worst it waits
-for what's already in flight, which the per-operation cap keeps short
-("Blocking requests jump the queue", under "Loader", is this).
+**Blocking: whoever needs it builds it.** Neither the I/O layer nor a read
+has a call that waits. Whoever can't go on without the data builds the
+wait at the edge, from two pieces: make its transfer a must with key 0,
+then keep making the I/O layer's one call until its own condition holds.
+For `hi_stream_read` that's "my bytes are in the run" (its loop today);
+for FatFs's disk read, "my sector is in my buffer", a flag on its own stack
+that its transfer's completion sets. The one promise this needs from the
+I/O layer: a must with key 0 is admitted next, after what's on the card and
+any must 0 that came before it. At worst it waits for what's already in
+flight, which the per-operation cap keeps short ("Blocking requests jump the
+queue", under "Loader", is this). The only wait inside the I/O layer itself
+is cancel's, for a DMA under way (above): part of cancel's promise, not a
+way to block.
 
-While it waits, the I/O layer goes on delivering the completions of other
+While a blocker waits, the I/O layer goes on delivering the completions of other
 transfers, since each call delivers what finished: like interrupts serviced
 during a wait. That's what keeps the other streams flowing during a slow
 open. Two rules make it safe:
 
-- *A blocking read is never issued from inside a completion.* Waiting means
+- *Nobody blocks from inside a completion.* Waiting means
   calling the I/O layer, and inside a completion the I/O layer is already on
   the stack, partway through delivering: its lists half-walked, the current
   completion unfinished. Allowing it would make the I/O layer reentrant
@@ -1262,7 +1298,8 @@ visible rather than silent.
 **Two asserts, so the rules fail loudly, not quietly:**
 
 - *Reentrancy.* The I/O layer keeps a "delivering" flag, and asserts if its
-  main call or a blocking wait is entered while it's set.
+  main call is entered while it's set (a blocker's wait is that call, so
+  it's caught too).
 - *Cancel during delivery.* Cancel asserts that, when it's called during
   delivery, the DMA engine is idle.
 
@@ -1279,6 +1316,45 @@ transfer kinds, slack stealing, a CPU scheduler, our own FAT walker. The
 interface is shaped so each can come later without changing anyone above
 the I/O layer; building them now would be designing for problems we don't
 have.
+
+**Reserved slots.** A slot of a stream's cache is in one of three states:
+
+- **valid:** in the run, readable;
+- **reserved:** promised to a transfer. Not readable, and no longer the old
+  data either;
+- **free.**
+
+A transfer reserves its slots when it's admitted. If that pushes old units
+out of the run's front, they're gone then, and the stream never offers
+them to a reader again; a reader that wants them is outside the run, which
+is a seek, and a seek cancels. So a transfer copies unless it's cancelled:
+there's no question to ask between the card read and the copy, no shorter
+copy, and no "dropped" case. (Today's loader makes room when the copy
+starts instead; since a reader only moves back in a seek, even wav64's
+VADPCM re-reads starting at or after the last read's start, the two choose
+the same.)
+
+**Step 1, and what follows.** Built in commits, each verified on its own,
+behavior first ("Refactors don't change behavior", rule list):
+
+1. **Structure only.** `src/io/`: the transfer and its two parts, the
+   entrance, the one call, completions, cancel (today's loader's
+   "Transfers" and "The loader"). `src/stream/`: reads, one step each (the
+   data; the map is still made at open), each stream with at most one. The
+   must and should keys are today's runway in ms, given to the read at the
+   three moments ("Keys don't go stale"), which is exactly what today's
+   loader computes fresh, ties included: the same choices. A blocking read
+   is a must with key 0 and today's loop. Cancel keeps today's abandon (a
+   copy under way finishes into reserved slots no run includes and is
+   forgotten; safe while there's one transfer at a time).
+2. **Cancel waits** for a DMA under way, as its contract says ("Cancelled
+   means never told"). As soon as step 1 verifies (Nelson).
+3. **Keys become "runs out at"** on `get_ticks()`: nearly one line, a
+   policy change, measured on its own.
+4. **FatFs's reads become transfers** (must, key 0): opens stop waiting for
+   the card to be idle first, since FatFs's transfers simply go next.
+
+`src/sd/` stays the SD device alone.
 
 **Open:**
 

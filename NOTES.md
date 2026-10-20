@@ -231,6 +231,39 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-19 (late night): the I/O story, reviewed before step 1
+
+Talked through with Nelson before building the I/O layer; DESIGN's I/O
+story now says it. Who moved what:
+
+- **Folders** (merged, 2fa994c): `src/stream/` for streams, with
+  `stream_reader` renamed `readers` (Nelson: the old name is awkward);
+  `src/sd/` the device alone; `src/io/` arrives with step 1.
+- **Streams, reads, transfers** (Nelson, correcting Claude's draft, which
+  had reads waiting at the entrance): a read runs one or more transfers;
+  the transfer waits at the entrance, with the read's key.
+- **Keys are updated** at the moments the stream already handles (Nelson;
+  the story had it: "the handle moves its key"). Claude saw that this makes
+  step 1 exactly today's choice: runway in ms, given at those moments, is
+  what today's loader computes fresh.
+- **Reserved slots** (Nelson): valid, reserved, free. Replaces Claude's
+  "copy or discard?" question between the card read and the copy.
+- **Blocking is built at the edge** (Nelson): no layer offers a wait; the
+  blocker makes its transfer must 0 and calls the I/O layer until its own
+  condition holds. FatFs's disk read can do the same, so FatFs's reads
+  become transfers (Nelson), which ends opens waiting for an idle card.
+- **Keys, not deadlines** (Nelson, twice: first "transfers have keys", then
+  "reads don't have deadlines either"): nothing works to finish by a time,
+  so nothing is called a deadline. A deadline would earn its name with
+  slack stealing. **0 is the most urgent key** (Nelson). Claude: "runs out
+  at" needs a clock that never wraps (`get_ticks()`, 64-bit; the 32-bit
+  counter wraps every ~91 s).
+- **Cancel:** step 1 keeps today's abandon so verify proves the structure;
+  the waiting cancel comes in the very next commit (Nelson: as soon as
+  possible).
+- **Reads of several steps:** at most two transfers per unit (one table
+  sector, one data), since a cluster is at least a unit.
+
 ## 2026-10-19 (night): rewinding through the readers; wav64_rewind
 
 Branch `restart-readers` (on `restart`, fd975df; fork `wav64-rewind`, on
