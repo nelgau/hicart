@@ -26,7 +26,7 @@
 // - Audio: one unit (4 KB, 250 ms at 16 KB/s) cached past where its reader
 //   is. Until the audio starts, its reader is at its beginning (it has read
 //   the header); the open brought in the unit it's in, so this asks for the
-//   next. Why: the loader serves the stream with the least runway, and right
+//   next. Why: the I/O layer serves the stream with the least runway, and right
 //   after the start that's the video while the decoder fills its queue (up to
 //   2 more frames, ~40 ms); without pre-roll the audio once waited ~200 ms
 //   for its second unit and blocked on the card. A unit is the smallest
@@ -36,7 +36,7 @@
 #define VINE_READY_FRAMES       2
 #define VINE_READY_AUDIO_BYTES  HI_STREAM_UNIT
 
-// The streams. The loader ranks them by runway, in ms at these rates.
+// The streams. Their reads are ranked by runway, in ms at these rates.
 // Audio: every clip's is ~16 KB/s (VADPCM); 10 slots (40 KB) is ~2.5 s.
 // Video: our clips are 66-95 KB/s; 24 slots (96 KB) is ~1 s at the most,
 // plus what the decoder's own buffer holds (32 KB).
@@ -165,13 +165,13 @@ void vine_rewind(vine_t *v) {
 
     // The decoder starts over: it drops the frames it decoded ahead, keeps
     // the header and its buffers, and reads its stream again from the start
-    // (its reader goes back to 0, and the stream with it, so the loader
+    // (its reader goes back to 0, and the stream with it, so its read
     // brings the beginning in next; nothing is read now).
     video_rewind(v->video);
     frame_hash_rewound();
 
     // The audio's reader goes back to its first sample, and the stream with
-    // it, so the loader brings that in next too. The mixer reads from there
+    // it, so its read brings that in next too. The mixer reads from there
     // when the audio is played again.
     wav64_rewind(v->audio);
 }

@@ -68,11 +68,6 @@ int main(void)
     frame_log_print_summary();
     av_log_print_summary();
     frame_budget_print_summary();
-    hi_loader_stats_t ls = hi_loader_stats();
-    printf("loader: %lu polls worked, %lu us each, %.2f ms total | %lu polls idle, %lu us each, %.2f ms total | %lu dropped, %lu abandoned\n",
-        ls.loaded, ls.loaded ? (unsigned long)TICKS_TO_US(ls.loaded_ticks / ls.loaded) : 0UL, TICKS_TO_US(ls.loaded_ticks) / 1000.0,
-        ls.idle, ls.idle ? (unsigned long)TICKS_TO_US(ls.idle_ticks / ls.idle) : 0UL, TICKS_TO_US(ls.idle_ticks) / 1000.0,
-        ls.dropped, ls.abandoned);
     mem_probe_print();
     sd_report();
 

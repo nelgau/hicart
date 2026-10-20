@@ -106,8 +106,6 @@ def stream_facts(log):
 def two_decoders_facts(log):
     facts = [finished(log)]
     for l in lines_starting(log, ("TD", "TWO DECODERS")):
-        if l.startswith("TD loader:"):
-            continue                    # polls and reads: timing
         m = re.match(r"TD time (.*): \d+ pictures in \d+ ms, ([\d.]+) ms per picture", l)
         if m:
             facts.append("decode ms per picture, %s: %s" % (m.group(1), m.group(2)))

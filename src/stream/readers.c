@@ -22,7 +22,7 @@ static sr_t *sr_new(hi_stream_t *s) {
 
 // The reader moves to offset, and its stream with it: a stream's run follows
 // its reader the moment it moves (hi_stream.c, move_reader), so a rewind or a
-// seek starts the loader on the bytes there now, not at the next read. A seek
+// seek starts the stream's read on the bytes there now, not at the next read. A seek
 // lands inside the file: hi_stream_seek asserts it.
 static void sr_move(sr_t *r, uint32_t offset) {
     r->pos = offset;

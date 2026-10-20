@@ -4,6 +4,7 @@
 
 #include "core/boot.h"
 #include "stream/hi_stream.h"
+#include "io/io.h"
 #include "sd/sd_card.h"
 
 // The stream test (build/hicart-stream-test.z64, make ares-test-stream):
@@ -14,7 +15,7 @@
 
 // Each test starts from the same seed (seed_rand), so what one test draws
 // doesn't depend on another: the try_read test's reads, for one, depend on
-// timing (how much the loader has cached when each read comes).
+// timing (how much the stream's reads have cached when each read comes).
 // Cache size for every test: 16 slots, 64 KB (the reader-goes-back and seek
 // tests, 4-6, depend on it). The seek tests jump to SEEK_TEST_UNIT, outside
 // a run of 16 from the start (and its end).
@@ -114,7 +115,7 @@ static int test_file(const char *name) {
         hi_stream_close(s);
     }
 
-    // 3. Non-blocking reads fed by the loader, three times round the file,
+    // 3. Non-blocking reads fed by the stream's reads, three times round the file,
     //    rewinding at the end like a looping decoder. After the first pass,
     //    the start should already be cached when the reader comes round. A
     //    read that misses is retried with the same size.
@@ -137,8 +138,8 @@ static int test_file(const char *name) {
                 }
                 first = false;
                 if (n == 0) {
-                    if (!hi_loader_poll() && !hi_loader_busy()) {
-                        printf("STREAM FAIL %s: miss at %lu but the loader had nothing to do\n", name, off);
+                    if (!io_poll() && !io_busy()) {
+                        printf("STREAM FAIL %s: miss at %lu but the I/O layer had nothing to do\n", name, off);
                         fails++;
                     }
                     continue;
@@ -147,7 +148,7 @@ static int test_file(const char *name) {
                 off += n;
                 len = 0;
                 // Some prefetch in between, as the player would.
-                hi_loader_poll();
+                io_poll();
             }
         }
         printf("STREAM %s: start cached at %d of %d rewinds\n", name, wrap_hits, wraps);
@@ -155,27 +156,33 @@ static int test_file(const char *name) {
         hi_stream_close(s);
     }
 
-    // 4. The reader goes back while a transfer is under way. Fill the cache
-    //    from the start; move the reader on a few units, so the loader starts
-    //    a transfer that will make room by dropping the first unit; then,
-    //    while the card reads, move the reader back to the start. When the
-    //    units arrive there's no room without dropping what the reader now
-    //    needs, so they must be dropped instead, and the cache keep the start.
+    // 4. The reader goes back past what a read's reservation dropped
+    //    (DESIGN.md, "Reserved slots"). Fill the cache from the start; move
+    //    the reader on a few units, so the stream submits a read for the
+    //    run's end, reserving its slot by dropping the first unit; let the
+    //    card start reading it; then move the reader back to the start. The
+    //    start is no longer in the run, so that's a seek: the read is
+    //    cancelled (its units never land: the stream's transfers don't count
+    //    it), the run starts over at the start, and it fills again from there.
     if (size > (BACK_TEST_SLOTS + 1) * HI_STREAM_UNIT) {
         hi_stream_t *s = hi_stream_open(name, &parms);
         hi_stream_try_read(s, 0, buf, 1);
-        while (hi_loader_poll() || hi_loader_busy()) {}
+        while (io_poll() || io_busy()) {}
+        uint32_t transfers = hi_stream_stats(s).transfers;
         hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
-        uint32_t dropped = hi_loader_stats().dropped;
-        bool started = hi_loader_poll() && hi_loader_busy();
-        hi_stream_try_read(s, 0, buf, 1);
-        hi_loader_finish();
-        uint32_t now = hi_loader_stats().dropped;
+        bool started = io_poll() && io_busy();                 // the card read starts
+        int at_start = hi_stream_try_read(s, 0, buf, 1);        // the seek: the run starts over
+        while (io_busy()) {
+            io_move_admitted();                                 // the cancelled read ends
+        }
+        uint32_t after_cancel = hi_stream_stats(s).transfers;
+        while (io_poll() || io_busy()) {}
         int len = BACK_TEST_SLOTS * HI_STREAM_UNIT;
         int n = hi_stream_try_read(s, 0, buf, len);
-        if (!started || now != dropped + 1 || n != len) {
-            printf("STREAM FAIL %s back: started=%d dropped %lu -> %lu, %d of %d cached at 0\n",
-                name, started, dropped, now, n, len);
+        if (!started || at_start != 0 || after_cancel != transfers || n != len) {
+            printf("STREAM FAIL %s back: started=%d, %d at the start when it went back, "
+                "transfers %lu -> %lu, %d of %d cached at 0 after\n",
+                name, started, at_start, transfers, after_cancel, n, len);
             fails++;
         } else {
             fails += check(name, buf, ref, 0, n);
@@ -186,44 +193,42 @@ static int test_file(const char *name) {
 
     // 5, 6. The reader seeks outside the run while a transfer is under way:
     //    5 while the card reads, 6 while the copy runs. Fill the cache from
-    //    the start; move the reader on, so the loader starts a transfer for
-    //    the run's end; then (6: after one more step, which starts the copy)
-    //    seek to SEEK_TEST_UNIT. The run must start over there at once, the
-    //    transfer be abandoned (counted once, its units thrown away: the
-    //    stream's transfers don't count it), and the new run fill correctly
-    //    afterwards, including slot 0, which in 6 is where the stray copy
-    //    lands while the new run is still empty.
+    //    the start; move the reader on, so the stream submits a read for the
+    //    run's end; then (6: after one more step, which starts the copy) seek
+    //    to SEEK_TEST_UNIT. The run must start over there at once, the read
+    //    be cancelled (its units thrown away: the stream's transfers don't
+    //    count it), and the new run fill correctly afterwards, including slot
+    //    0, which in 6 is where the stray copy lands while the new run is
+    //    still empty.
     if (size > (SEEK_TEST_UNIT + 1) * HI_STREAM_UNIT) {
         for (int copying = 0; copying <= 1 && !fails; copying++) {
             const char *what = copying ? "seek while copying" : "seek while reading";
             hi_stream_t *s = hi_stream_open(name, &parms);
             hi_stream_try_read(s, 0, buf, 1);
-            while (hi_loader_poll() || hi_loader_busy()) {}
+            while (io_poll() || io_busy()) {}
             hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
-            hi_loader_stats_t before = hi_loader_stats();
             uint32_t transfers = hi_stream_stats(s).transfers;
-            bool ok = hi_loader_poll() && hi_loader_busy();     // the card read starts
+            bool ok = io_poll() && io_busy();                   // the card read starts
             if (copying) {
-                while (ok && !hi_loader_poll()) {}              // the card read ends, the copy starts
-                ok = ok && hi_loader_busy();
+                while (ok && !io_poll()) {}                     // the card read ends, the copy starts
+                ok = ok && io_busy();
             }
             uint32_t seek = SEEK_TEST_UNIT * HI_STREAM_UNIT;
             int at_seek = hi_stream_try_read(s, seek, buf, 1);  // the seek: the run starts over
-            hi_loader_finish();
-            hi_loader_stats_t after = hi_loader_stats();
+            while (io_busy()) {
+                io_move_admitted();                             // the cancelled read ends
+            }
             int still = hi_stream_try_read(s, seek, buf, 1);
-            ok = ok && at_seek == 0 && still == 0
-                && after.abandoned == before.abandoned + 1 && after.dropped == before.dropped
-                && hi_stream_stats(s).transfers == transfers;
-            while (ok && (hi_loader_poll() || hi_loader_busy())) {}
+            uint32_t after = hi_stream_stats(s).transfers;
+            ok = ok && at_seek == 0 && still == 0 && after == transfers;
+            while (ok && (io_poll() || io_busy())) {}
             int len = BACK_TEST_SLOTS * HI_STREAM_UNIT;
             if (len > (int)(size - seek)) len = size - seek;    // the new run, to the end of the file
             int n = ok ? hi_stream_try_read(s, seek, buf, len) : 0;
             if (!ok || n != len) {
-                printf("STREAM FAIL %s %s: abandoned %lu -> %lu, dropped %lu -> %lu, "
-                    "transfers %lu -> %lu, %d/%d at the seek, %d of %d cached after\n",
-                    name, what, before.abandoned, after.abandoned, before.dropped, after.dropped,
-                    transfers, hi_stream_stats(s).transfers, at_seek, still, n, len);
+                printf("STREAM FAIL %s %s: transfers %lu -> %lu, %d/%d at the seek, "
+                    "%d of %d cached after\n",
+                    name, what, transfers, after, at_seek, still, n, len);
                 fails++;
             } else {
                 fails += check(name, buf, ref, seek, n);

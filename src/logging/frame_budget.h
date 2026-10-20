@@ -22,7 +22,7 @@ typedef enum {
     FB_IDLE,    // free time: nothing to decode or load, until the next draw
     FB_BLIT,    // renderer_draw: queueing the frame's blit
     FB_AUDIO,   // speaker_mix: mixing the audio
-    FB_LOAD,    // hi_loader_poll: bringing stream data in from the card
+    FB_LOAD,    // io_poll: bringing stream data in from the card
     FB_PHASES
 } fb_phase_t;
 

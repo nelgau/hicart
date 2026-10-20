@@ -5,6 +5,7 @@
 #include "core/renderer.h"
 #include "core/speaker.h"
 #include "stream/hi_stream.h"
+#include "io/io.h"
 
 #include "logging/frame_budget.h"
 #include "logging/frame_log.h"
@@ -41,7 +42,7 @@ static void decode_ahead_and_load(vine_t *v)
     bool decoded = vine_work(v);
     frame_budget_step(FB_AHEAD, decoded);
 
-    bool loaded = hi_loader_poll();
+    bool loaded = io_poll();
     frame_budget_step(FB_LOAD, loaded);
 
     if (!decoded && !loaded) {

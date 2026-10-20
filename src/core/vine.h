@@ -12,7 +12,7 @@
 // the story"). It's one clip: its video decoder, its audio, the two streams
 // they read from the card, and the frames it holds. It never draws, never
 // touches the mixer and never reads the card itself: the renderer, the
-// speaker and the loader do (src/core/renderer.c, src/core/speaker.c,
+// speaker and the streams' reads do (src/core/renderer.c, src/core/speaker.c,
 // src/stream/hi_stream.c), and the loop (src/core/player.c) connects them.
 //
 // Its clock is its own audio, as heard. The audio loops by itself; the loop

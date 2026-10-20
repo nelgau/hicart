@@ -7,6 +7,7 @@
 #include "core/boot.h"
 #include "stream/hi_stream.h"
 #include "stream/readers.h"
+#include "io/io.h"
 #include "sd/sd_card.h"
 #include "logging/mem_probe.h"
 
@@ -95,7 +96,7 @@ static void dec_close(dec_t *d) {
     d->slots = NULL;
 }
 
-// The next picture, waiting for the loader to bring the data if needed;
+// The next picture, waiting for the stream's reads to bring the data if needed;
 // hashed (and checked), then released.
 static void take(dec_t *d, bool hash) {
     video_frame_t f;
@@ -105,7 +106,7 @@ static void take(dec_t *d, bool hash) {
             break;
         }
         assertf(st == VIDEO_NEED_DATA, "TD: %s ended", d->clip);
-        hi_loader_poll();
+        io_poll();
     }
     if (hash) {
         rspq_wait();        // the RSP writes the pictures
@@ -145,7 +146,7 @@ static uint32_t run(dec_t **ds, int nd, int n, bool hash) {
             for (int k = 0; k < nd; k++) {
                 video_poll(ds[k]->video);
             }
-            hi_loader_poll();
+            io_poll();
         }
         for (int k = 0; k < nd; k++) {
             take(ds[k], hash);
@@ -209,14 +210,14 @@ static uint32_t y_hash(const video_frame_t *f) {
     return h;
 }
 
-// The next picture, waiting for the loader if needed. The test holds the
+// The next picture, waiting for the stream's reads if needed. The test holds the
 // last picture taken until it takes the next one (then it lets go of it):
 // one held picture at a time, besides the ones a test references itself.
 static video_frame_t next_picture(dec_t *d) {
     video_frame_t f;
     video_status_t st;
     while ((st = video_take_frame(d->video, &f)) == VIDEO_NEED_DATA) {
-        hi_loader_poll();
+        io_poll();
     }
     assertf(st == VIDEO_FRAME, "TD: %s ended", d->clip);
     if (d->has_last) video_frame_unref(&d->last);
@@ -233,7 +234,7 @@ static void decode_ahead_all(dec_t *d) {
             idle = 0;
         } else {
             idle++;
-            hi_loader_poll();
+            io_poll();
         }
     }
 }
@@ -372,9 +373,6 @@ int main(void) {
     refs_hold();
     refs_rewind();
 
-    hi_loader_stats_t ls = hi_loader_stats();
-    printf("TD loader: %lu polls worked, %lu idle, %lu dropped, %lu abandoned\n",
-        ls.loaded, ls.idle, ls.dropped, ls.abandoned);
     mem_probe_print();
     printf("TWO DECODERS %s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);
 
