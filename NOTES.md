@@ -250,9 +250,12 @@ per sweep (0 to 8064 by 128); both sweeps took 29 minutes.
 - The same two slow bss placements as last night, by the same amounts:
   the third mechanism (not the data cache, not the keys; NOTES on
   `layout-rewind`), untouched by this.
-- The text sweep moves the code, the rodata (the decoder's tables), the
-  data and the bss, but not the block, the small data or the stack: the
+- The text sweep moves the code, the rodata (the decoder's tables) and
+  the data; the block, the small data, bss, the heap and the stack keep
+  their slots (the padded ELFs: `.sdata` and `.bss` at the same addresses
+  at paddings 0, 128 and 4096, the small data's fixed start doing it). The
   pre-roll stays within 0.5 ms over all 64, and every frame is on time.
+  (Corrected the morning after: the first version said bss moves too.)
 - **The tables.** `qtable0`'s slots per text padding (8 slots per 128
   bytes; the other tables move with it). With `qtable0` on the stack's hot
   slots (12 placements): play D-misses median 0.97 M, writebacks 366 k. On
@@ -323,6 +326,163 @@ bytes, the ones read per coefficient) do. Not built; to decide fresh.
 layout): the hash is the same; two-decoders was the time limit; the 2014
 miss is that clip's known layout miss; rewind PAL's 2 skips are the one
 judgment call (seen with this linker line before, not shown to be layout).
+
+## 2026-10-20 (~2:30): the small data placed; what's left isn't the cache
+
+Fork `decode-placement` 223538945: n64.ld starts the small data (sdata,
+then sbss: every small global, libdragon's RSP queue cursor among them)
+2048 bytes into the 8 KB period, slots 128 and up. hi-player
+`layout-rewind`: HI_PAD_BSS (with the small data fixed, HI_PAD_DATA moves
+nothing after it), HI_PAD_TRACE_PREROLL (the trace covers the first
+pre-roll alone).
+
+64 .bss paddings (0 to 8064 by 128), rewind NTSC:
+
+| | pre-roll | slow (>= 108.5 ms) | play D-misses (median, max) | writebacks (median) |
+|---|---|---|---|---|
+| before (data sweep) | 106.1 to 114.5 ms | 5 | 1.61 M, 4.63 M | 669 k |
+| decoder placement | 106.1 to 109.7 | 3 | 1.34 M, 5.95 M | 405 k |
+| + small data placed | 106.1 to 109.7 | 2 (2304, 4992) | 1.05 M, 3.24 M | 333 k |
+| same, keys back to runway (branch `keys-runway-exp`) | 106.0 to 109.6 | 2 (2304, 4992) | 0.99 M, 3.25 M | 303 k |
+
+- The two slow left are not the data cache: traced over the pre-roll
+  alone, bss 2304 (109.7 ms) misses 28 k, its fast neighbor bss 2432
+  (106.4) 43 k; instruction misses the same; the slow one's pre-roll is
+  306 k cycles longer. And not the keys: the runway sweep has the same two.
+  A third mechanism, placement-dependent; unknown.
+- In the fast neighbor, libdragon's RSP queue contexts (`rspq_ctx`,
+  `lowpri`, `highpri`: .bss objects, not small data) fight each other:
+  675 k evictions over the play, nearly all clean.
+- The plain build: rewind NTSC 106.5 ms PASS; rewind PAL FAIL on skips
+  (2 against a baseline of 0; main has 1).
+- Nelson, reading the fork: the bit reader's heap/stack swap makes the code
+  harder to understand and debug. Agreed; the clear version is a fixed
+  home for it in the decoder's aligned block (no swap), and maybe it's not
+  needed at all with the small data placed.
+
+**Nelson (2:13): we're in a tar pit of profiling.** Each change means
+another long run; step 3 has been blocked on it. Claude agreed it led
+there, and proposed: playback is fine in every layout seen (all frames on
+time, A/V within a few ms), so the pre-roll's 3 to 8 ms shouldn't gate
+anything; step 3's one red mark is the rewind A/V median, which picks a
+side of a spread that always covers one vblank (0 to 17 ms), so verify
+could measure "steady A/V within one vblank" (the done criterion) instead,
+Nelson's call; the placement work becomes its own track, judged fresh,
+with small sweeps.
+
+## 2026-10-20 (later, ~1:30): a prototype fix, measured over all 8 KB
+
+Nelson: build the fix tonight so tomorrow isn't blocked; he reviews it
+after. Fork branch `decode-placement` (23c083bec), hi-player
+`layout-rewind` (1b4c5c4). Nelson, on how: the cache is direct-mapped, so
+the problem isn't too much data, it's placement by luck; the fix places
+things on purpose.
+
+**The instructions missing most** (the slow aligned build D, by pc):
+`plm_buffer_has` loading `length` and `bit_index` (400 k, 308 k); the AC
+loop's table loads (`qtable0`, 279 k); a ping-pong in the polling loop,
+`plm_video_poll` and `plm_video_out_full` reading two `plm_video_t`
+fields while `vine_work` and `vine_advance` save and restore registers on
+the stack (196 k each, the same count); prologues and epilogues in
+decode_block and showbits. The stack's hot lines: 0x3ff8e0 to 0x3ffd80
+(slots 398 to 472 of 512), four of them taking 74% of its evictions.
+
+**The prototype**, two changes in pl_mpeg.h:
+
+- `plm_video_t` allocated aligned to 8 KB: always slots 0 to 52, while the
+  stack's hot frames, under the top of RAM, take the last slots.
+- The bit reader copied onto the stack while a slice decodes (in
+  `plm_video_poll`), and back: within a few hundred bytes of the frames
+  that read it, so it can't share a slot with them.
+
+**Measured** (the rewind ROM, NTSC; 64 data paddings, 0 to 8064 by 128,
+code held at HI_PAD_TEXT=16000, i.e. as the plain build):
+
+| | pre-roll | slow (>= 108.5 ms) | play D-misses (median, max) | writebacks (median) |
+|---|---|---|---|---|
+| before | 106.1 to 114.5 ms | 5 of 64 | 1.61 M, 4.63 M | 669 k |
+| prototype | 106.1 to 109.7 ms | 3 of 64 | 1.34 M, 5.95 M | 405 k |
+
+- The decoded pictures are the same: 942 frames, 2fe70bd0.
+- The plain step-3 rewind build: 107.7 ms, both rewind runs pass.
+- Even at the placements that miss most, playback is fine (A/V median
+  +4.5 to +4.9 ms, every frame on time): it's the pre-roll that's
+  sensitive.
+
+**Not a fix yet, by Nelson's rule** (the spread must collapse). Traced,
+the slowest left (data 8064: 109.7 ms) has the stack fighting libdragon's
+own hot variables, which move with our data: the RSP queue's
+`rspq_cur_pointer` and `rspq_cur_sentinel` (written per command), `ovl_id`
+and the defcalls, `rspq_syncpoints_genid` and friends, rdpq's trace
+state, `__vi_cfg`, the profiler's counters, the kernel's accounting; and
+the static tables still against the stack (qtable0, qtables1, 2). A fast
+neighbor (data 4096) misses 0.93 M in the whole play, where builds before
+the prototype missed 3.4 M and more: the decoder's structs are gone from
+the top pairs.
+
+**Open, for Nelson:** placing libdragon's hot variables too. The general
+tool is a linker section (say `.hotdata`) placed on chosen slots, holding
+the RSP queue's cursor and the other per-command and per-frame variables;
+the decoder's tables could go into its aligned block (copied at open).
+Then the hot set is: the decoder's block (slots 0 up), the hot section
+(after it), and the stack (the last slots).
+
+## 2026-10-20 (after midnight): the rewind pre-roll's 6 ms, found
+
+Branch `layout-rewind` (tools: 76d1a67). Nelson, before his shower: "We
+should start tracking it down now", and: how do we know a fix is a fix
+and not the problem going latent? Agreed: judge by the spread over many
+layouts, never one build (as the bit reader's fix was proven).
+
+**Sweeps don't reach it.** The rewind ROM, padded, over 16 data paddings
+(0 to 240) and 16 code paddings (0 to 480): every pre-roll 106.2 to 106.8
+ms. The padding file itself moves our code by 384 bytes and our data by
+528 (nm, against the plain build), and the sweeps never came back round to
+where the plain build sits. Homebrew mode changes nothing (plain: 112.5 in
+both; padded: 106.8 in both).
+
+**Aligning like the plain build reproduces it.** The caches repeat every
+16 KB (instructions) and 8 KB (data):
+
+| build | text pad | data pad | code | data | pre-roll |
+|---|---|---|---|---|---|
+| A | 16000 | 0 | as plain | 144 B off | 106.9 ms |
+| B | 16000 | 8048 | as plain | as plain | 114.5 |
+| C | 7808 | 8048 | 8 KB off (I-cache) | as plain | 114.4 |
+
+In B's pre-roll window: +10.4 k data-cache misses, +9.6 k writebacks,
++713 k cycles (7.6 ms), instruction-cache misses unchanged. The data
+cache. A heap-recording build (HI_PAD_TRACE) with only its data aligned
+like plain is fast (107.5); with both code and data aligned (text 6944,
+data 7936) it's slow (110.1). So three things are involved: one that
+never moves (the stack), one that moves with our data (the heap), one
+that moves with the code (static tables).
+
+**Named** (that last build, scripts/dcache-conflicts.py, over the play):
+
+- stack <-> `plm_video_t` (848 B, plm_video_create_with_buffer): 608 k
+  and 580 k evictions, most writing the stack's dirty line back;
+- stack <-> `plm_buffer_t` (52 B, plm_buffer_create_with_capacity: the
+  bit reader's bit_index, length, bytes): 442 k and 424 k;
+- stack <-> the 108-byte block before it (mpeg1_open_reader) and the
+  buffer: 350 k each way;
+- `plm_video_t` <-> `qtable0.12` (static): 247 k and 218 k;
+  `plm_buffer_t` <-> `tbl.11` (static): 45 k each way.
+- Misses by function: plm_video_decode_block 1.11 M, plm_buffer_has 792 k,
+  plm_video_decode_macroblock 277 k, plm_buffer_showbits 232 k.
+
+So the decoder's hot state lives in three places the layout places
+independently: its stack frame (top of RAM, fixed), its structs (heap,
+moved by our data), its tables (moved by the code). In 8 KB of
+direct-mapped cache, whether they share lines is luck. Step 3 didn't
+cause it: it moved the code, and with it the heap, onto a bad alignment.
+
+**Open, for the day:** the fix that removes the mechanism, not this
+alignment. Ideas: the decoder's per-call state in locals (as the bit
+reader's fix did for bit_index: plm_buffer_has is the second-worst);
+the hot structs and tables kept together in one block under 8 KB, placed
+away from the stack's hot lines. Proof: the aligned builds (B, C, D and
+a sweep around them) all fast, and decode_block's misses down in all.
 
 ## 2026-10-20 (just after midnight): step 3, keys are "runs out at", held
 
