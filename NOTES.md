@@ -301,6 +301,15 @@ Agreed with Nelson: hold the merge, don't chase it tonight. First place
 to look: the player's switch, the one change that runs every frame of a
 normal play.
 
+**Then, commit by commit (Nelson: "let's run the check").** Same 2014
+run, plain layout: the rewind change alone (ab1ef24) PASS, the switch
+alone (a7c3959 on fd975df) PASS, the branch's tip (aec20fa) PASS. The
+exact commit verify failed on (6bdd6a6, the same ROM as verify's) FAIL,
+one frame shown late, so the method reproduces it. Holds are `3:5 4+:4`
+in all four. So the late frame needs both changes at 6bdd6a6's placement,
+and the seek fix (a few bytes of code) makes it go: it moves with code
+placement, not with what the code does. Layout.
+
 Branch `restart` (from main 98444aa; fork `rewind`, 9a53354da). Nelson
 approved finishing stop and rewind as he headed out for a walk.
 
