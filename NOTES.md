@@ -257,7 +257,8 @@ end with `io_poll`, which does one thing per call).
   their order differs.
 - **The rename** (68db04b): `card_disk_mount`, `card_disk_volume`,
   `CARD_DISK_PREFIX` (`card:/`), Nelson's pick; `sdhi` was a placeholder
-  from the first version.
+  from the first version. Verify full on it: PASS (1 layout) in 375 s,
+  stream-test PASS, rewind-pal LAYOUT (2 skips; both paddings pass).
 
 ## 2026-10-20 (morning): verify labels what moves with layout (branch `verify-layout`)
 
