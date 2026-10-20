@@ -2061,8 +2061,8 @@ each wrap moves the phase. That's the f93 skips, the f169 long holds, and
 **The rule, from the files** (Nelson asked how to decide; measured): a
 Vine's loop is its frames, so the audio's loop is exactly the video's
 length, frames / fps. The sources' edit lists say each audio starts at 0
-(no priming to skip: ffmpeg's decode starts on the stream's first sample)
-and how long it plays; ffmpeg cuts only whole AAC frames off the end, so
+and how long it plays (though not that every source's first 45 ms are the
+encoder's: NOTES 10-20, the leading silence; its own look); ffmpeg cuts only whole AAC frames off the end, so
 our files run 3 to 22 ms past that. So: what runs past the video's end is
 cut; what's missing before it (the authored audio ends up to about 28 ms
 before the picture) is silence.

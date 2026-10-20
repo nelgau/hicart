@@ -231,6 +231,31 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (night, latest): the leading silence, and the silence at the seam
+
+Nelson: does the seam's padding make an audible gap? Measured each source
+at its own rate (44,100 Hz, ffmpeg's decode, mono mix):
+
+- **Every source starts with exactly 1,984 zero samples (45.0 ms)**, and
+  the sound comes up at about sample 2,112 (47.9 ms): AAC's usual encoder
+  delay, 2,112 samples, with the window's 128 samples of lead-in before
+  it. The same count on all 11 Vines, 2013 to 2017, so it's the encoder's,
+  not the recordings'. The edit lists start at media time 0 and say
+  nothing of it. So the "no priming problem" above is wrong: on every
+  clip the sound is likely about 48 ms late against the picture, a
+  constant on top of everything the sync does. Its own look (what the
+  reference is: the file as it plays, or the sound as recorded).
+- **So every loop already had a gap**: the sound stops (mid-sound on most:
+  none ends in zeros) and 45 ms of zeros follow before it comes back. The
+  seam's padding adds to that: 9 of 11 clips padded, 2.8 to 23.8 ms (2013:
+  52 ms); 2014 and 2015-01-10 cut, 22.2 and 8.4 ms.
+- **How loud each is where it stops** (the last 20 ms, against the whole
+  clip, dBFS RMS): most stop near their usual level; 2015-11-17 (-6.1),
+  2015-11-23 (-6.6), 2017-01-16.533p (-13.1, its last sample at 0.885 of
+  full scale) stop loud. Listening is the test: five passes of
+  2017-01-16.533p and the hard clip, before and after, rendered as WAVs
+  for Nelson (32 kHz mono, before VADPCM).
+
 ## 2026-10-20 (night, later): the seam, built (branch `seam`)
 
 DESIGN, "The seam". Nelson: fine to change the tool and the fork.
@@ -303,7 +328,9 @@ edit lists read box by box):
 **No priming problem.** Every clip's audio edit list starts at media time
 0 (nothing to skip), and ffmpeg's decode starts exactly at the stream's
 first sample (it matches an edit-list-ignoring decode at offset 0, exact
-to the sample). So no clip's sound is late; sample 0 is frame 0's.
+to the sample). So no clip's sound is late; sample 0 is frame 0's. (Wrong: see
+"the leading silence", later the same night. The edit lists don't skip
+anything, but they don't say the encoder's delay either.)
 
 **The extra is all at the end.** The edit lists say how long each audio
 plays (2014: 249,900 samples, 5.666667 s, exactly its 170 frames; the hard
