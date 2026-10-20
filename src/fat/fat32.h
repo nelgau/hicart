@@ -5,9 +5,9 @@
 #include <stdint.h>
 
 // The walker: FAT32, read-only. It finds a file on the card by its path and
-// says where it is: its size, and its pieces as runs of contiguous sectors
-// (DESIGN.md, "The walker: the story"). Nothing else: no file data, no
-// writing.
+// says where it is: its size, and its pieces as extents, runs of contiguous
+// sectors (DESIGN.md, "The walker: the story"). Nothing else: no file
+// data, no writing.
 //
 // It never reads; it asks. A find is a walk over sectors: started with a
 // path, each step either asks for one sector (by number) or is done.
@@ -30,7 +30,7 @@
 // '/'.
 
 #define FAT32_SECTOR_SIZE   512
-#define FAT32_MAX_RUNS      32          // pieces a file may be in
+#define FAT32_MAX_EXTENTS      32          // pieces a file may be in
 
 // Where the volume's parts are. The first find mounts it (reads its first
 // sector, and its boot sector if that was an MBR); the finds after it use it.
@@ -47,15 +47,15 @@ typedef struct {
 typedef struct {
     uint32_t offset;                // file offset of its first byte
     uint32_t sector;                // card sector holding that byte
-    uint32_t count;                 // sectors in the run
-} fat32_run_t;
+    uint32_t count;                 // sectors in the extent
+} fat32_extent_t;
 
-// What a find found: the file's size, and its clusters as runs (only those
+// What a find found: the file's size, and its clusters as extents (only those
 // its size needs; an empty file has none).
 typedef struct {
     uint32_t size;
-    int num_runs;
-    fat32_run_t run[FAT32_MAX_RUNS];
+    int num_extents;
+    fat32_extent_t extent[FAT32_MAX_EXTENTS];
 } fat32_file_t;
 
 typedef enum {

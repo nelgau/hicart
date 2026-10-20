@@ -202,28 +202,28 @@ static bool short_name_matches(const fat32_find_t *f, const uint8_t *e) {
 }
 
 // --------------------------------------------------------------------------
-// The file's runs
+// The file's extents
 
-// The file's next cluster, at its place in the file, as a run (or part of
-// the run before it, if it follows it on the card).
+// The file's next cluster, at its place in the file, as an extent (or part
+// of the extent before it, if it follows it on the card).
 static void add_cluster(fat32_find_t *f, uint32_t cluster) {
     const fat32_volume_t *vol = f->vol;
     fat32_file_t *file = &f->file;
     uint32_t sector = cluster_sector(vol, cluster);
     uint32_t cluster_bytes = vol->sectors_per_cluster * FAT32_SECTOR_SIZE;
-    if (file->num_runs > 0) {
-        fat32_run_t *last = &file->run[file->num_runs - 1];
+    if (file->num_extents > 0) {
+        fat32_extent_t *last = &file->extent[file->num_extents - 1];
         if (last->sector + last->count == sector) {
             last->count += vol->sectors_per_cluster;
             return;
         }
     }
-    assertf(file->num_runs < FAT32_MAX_RUNS, "fat32: a file in more than %d pieces", FAT32_MAX_RUNS);
+    assertf(file->num_extents < FAT32_MAX_EXTENTS, "fat32: a file in more than %d pieces", FAT32_MAX_EXTENTS);
     uint32_t mapped = 0;
-    for (int i = 0; i < file->num_runs; i++) {
-        mapped += file->run[i].count;
+    for (int i = 0; i < file->num_extents; i++) {
+        mapped += file->extent[i].count;
     }
-    file->run[file->num_runs++] = (fat32_run_t){
+    file->extent[file->num_extents++] = (fat32_extent_t){
         .offset = mapped / vol->sectors_per_cluster * cluster_bytes,
         .sector = sector,
         .count = vol->sectors_per_cluster,

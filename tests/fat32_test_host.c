@@ -1,7 +1,8 @@
 // The walker's host test (src/fat/fat32.c), on the images given
 // (scripts/make-fat32-test-images.py). On each card image, FatFs, the
 // oracle, lists every file and maps each the way the stream's open did (one
-// f_lseek per cluster); the walker must agree on the size and on every run.
+// f_lseek per cluster); the walker must agree on the size and on every
+// extent.
 // Paths that aren't files (missing, deleted, a folder, a file used as a
 // folder) must be missing for both; the same paths in other cases, and with a leading
 // slash, must find the same files. A file in more pieces than the walker
@@ -122,8 +123,8 @@ static bool walk_complains(fat32_volume_t *vol, const char *path) {
 
 // FatFs's answer, as the stream's open got it: seeking into each cluster
 // makes FatFs follow the chain to it; contiguous clusters are one piece.
-// Returns the file's pieces (out holds the first FAT32_MAX_RUNS of them as
-// runs), or -1 when FatFs can't open it.
+// Returns the file's pieces (out holds the first FAT32_MAX_EXTENTS of them as
+// extents), or -1 when FatFs can't open it.
 static int oracle(FATFS *fs, const char *path, fat32_file_t *out) {
     char full[600];
     snprintf(full, sizeof(full), "0:/%s", path);
@@ -143,13 +144,13 @@ static int oracle(FATFS *fs, const char *path, fat32_file_t *out) {
         }
         uint32_t sector = fs->database + (fil.clust - 2) * fs->csize;
         if (pieces == 0 || sector != piece_end) {
-            if (pieces < FAT32_MAX_RUNS) {
-                out->run[out->num_runs++] = (fat32_run_t){ off, sector, 0 };
+            if (pieces < FAT32_MAX_EXTENTS) {
+                out->extent[out->num_extents++] = (fat32_extent_t){ off, sector, 0 };
             }
             pieces++;
         }
-        if (pieces <= FAT32_MAX_RUNS) {
-            out->run[pieces - 1].count += fs->csize;
+        if (pieces <= FAT32_MAX_EXTENTS) {
+            out->extent[pieces - 1].count += fs->csize;
         }
         piece_end = sector + fs->csize;
     }
@@ -161,8 +162,8 @@ static int oracle(FATFS *fs, const char *path, fat32_file_t *out) {
 // The checks
 
 // For the line per image, and for what all the images must cover.
-static int files_checked, runs_checked, image_most_pieces, files_refused;
-static int most_runs_found, too_many_refused;
+static int files_checked, extents_checked, image_most_pieces, files_refused;
+static int most_extents_found, too_many_refused;
 
 static void check_file(fat32_volume_t *vol, FATFS *fs, const char *path) {
     fat32_file_t want, got;
@@ -174,7 +175,7 @@ static void check_file(fat32_volume_t *vol, FATFS *fs, const char *path) {
     if (pieces > image_most_pieces) {
         image_most_pieces = pieces;
     }
-    if (pieces > FAT32_MAX_RUNS) {
+    if (pieces > FAT32_MAX_EXTENTS) {
         if (!walk_complains(vol, path)) {
             fail("%s: in %d pieces, and the walker took it", path, pieces);
         } else if (!strstr(complaint, "pieces")) {
@@ -190,22 +191,22 @@ static void check_file(fat32_volume_t *vol, FATFS *fs, const char *path) {
         return;
     }
     files_checked++;
-    if (got.size != want.size || got.num_runs != want.num_runs) {
-        fail("%s: size %u in %d runs, FatFs %u in %d", path, got.size, got.num_runs,
-            want.size, want.num_runs);
+    if (got.size != want.size || got.num_extents != want.num_extents) {
+        fail("%s: size %u in %d extents, FatFs %u in %d", path, got.size, got.num_extents,
+            want.size, want.num_extents);
         return;
     }
-    for (int i = 0; i < want.num_runs; i++) {
-        fat32_run_t g = got.run[i], w = want.run[i];
+    for (int i = 0; i < want.num_extents; i++) {
+        fat32_extent_t g = got.extent[i], w = want.extent[i];
         if (g.offset != w.offset || g.sector != w.sector || g.count != w.count) {
-            fail("%s: run %d at %u: sector %u, %u sectors; FatFs at %u: %u, %u", path, i,
+            fail("%s: extent %d at %u: sector %u, %u sectors; FatFs at %u: %u, %u", path, i,
                 g.offset, g.sector, g.count, w.offset, w.sector, w.count);
             return;
         }
-        runs_checked++;
+        extents_checked++;
     }
-    if (got.num_runs > most_runs_found) {
-        most_runs_found = got.num_runs;
+    if (got.num_extents > most_extents_found) {
+        most_extents_found = got.num_extents;
     }
 }
 
@@ -280,7 +281,7 @@ static void check_card(const char *name) {
     fat32_volume_t vol = {0};
     static path_t folders[MAX_LISTED], files[MAX_LISTED];
     int num_folders = 0, num_files = 0;
-    files_checked = runs_checked = image_most_pieces = files_refused = 0;
+    files_checked = extents_checked = image_most_pieces = files_refused = 0;
     sector_reads = 0;
     check_folder(&vol, &fs, "", folders, &num_folders, files, &num_files);
 
@@ -315,8 +316,8 @@ static void check_card(const char *name) {
         check_file(&vol, &fs, lower);
     }
 
-    printf("%s: %d files, %d folders; %d finds agree (%d runs); up to %d pieces a file",
-        name, num_files, num_folders, files_checked, runs_checked, image_most_pieces);
+    printf("%s: %d files, %d folders; %d finds agree (%d extents); up to %d pieces a file",
+        name, num_files, num_folders, files_checked, extents_checked, image_most_pieces);
     if (files_refused) {
         printf(", %d finds refused for too many", files_refused);
     }
@@ -382,11 +383,11 @@ int main(int argc, char **argv) {
 
     // What the images must cover, so that a change to them can't quietly
     // stop the test testing it.
-    if (most_runs_found < FAT32_MAX_RUNS) {
-        fail("no image has a file in %d pieces (the most found: %d)", FAT32_MAX_RUNS, most_runs_found);
+    if (most_extents_found < FAT32_MAX_EXTENTS) {
+        fail("no image has a file in %d pieces (the most found: %d)", FAT32_MAX_EXTENTS, most_extents_found);
     }
     if (too_many_refused == 0) {
-        fail("no image has a file in more than %d pieces", FAT32_MAX_RUNS);
+        fail("no image has a file in more than %d pieces", FAT32_MAX_EXTENTS);
     }
     for (int i = 0; i < NUM_REFUSALS; i++) {
         if (!refusals[i].seen) {
