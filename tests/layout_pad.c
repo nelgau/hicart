@@ -33,9 +33,10 @@
 // "emux:" line. With an ares that has scripts/ares-dcache-trace.patch, the
 // same profiler slot bounds its trace of which cache lines evict which.
 // Two more windows, each its own line: "emux open:", around vine_open (the
-// streams' opens, through FatFs; the codecs open later, warm), and "emux pre-roll:", from the play's
-// start to the first time vine_ready says yes (what "pre-roll: ready ... ms
-// after open" measures). Both wrap vine.c's functions, called from player.c.
+// streams' opens, through FatFs; the codecs open later, once warm), and
+// "emux pre-roll:", from the play's start to the first "ready" mark
+// (frame_log_ready, what "pre-roll: ready ... ms after open" measures).
+// Both wrap functions called from player.c.
 
 #include <libdragon.h>
 #include <emux.h>
@@ -212,14 +213,13 @@ void __wrap_vine_open(vine_t *v, vine_deck_t *deck, const char *clip)
     emux_prof_stop(OPEN_SLOT);
 }
 
-bool __real_vine_ready(vine_t *v);
+void __real_frame_log_ready(void);
 
-bool __wrap_vine_ready(vine_t *v)
+void __wrap_frame_log_ready(void)
 {
-    bool ready = __real_vine_ready(v);
-    if (ready && prerolling) {
+    __real_frame_log_ready();
+    if (prerolling) {
         emux_prof_stop(PREROLL_SLOT);
         prerolling = false;
     }
-    return ready;
 }

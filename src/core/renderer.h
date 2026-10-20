@@ -19,6 +19,9 @@ void renderer_open(const video_info_t *info);
 // Wait until the RDP is idle, take every lent frame back, and tear down.
 void renderer_close(void);
 
+// Is it open (renderer_open, and not closed since)?
+bool renderer_is_open(void);
+
 // A free framebuffer, or NULL if none is free yet. Never waits.
 surface_t *renderer_framebuffer(void);
 

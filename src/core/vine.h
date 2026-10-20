@@ -48,6 +48,7 @@ typedef enum {
 // Use the functions below, not the fields.
 typedef struct {
     vine_state_t state;
+    bool active;            // wanted playing (vine_set_active)
     hi_stream_t *video_stream;  // the clip's .m1v on the card
     hi_stream_t *audio_stream;  // the clip's .wav64 on the card
     video_t *video;         // the decoder, reading the video stream (once open)
@@ -74,38 +75,37 @@ void vine_close(vine_t *v);
 // it's open (asserts).
 video_info_t vine_info(vine_t *v);
 
-// One step of what the Vine needs, for the loop's spare time. Warming: if
-// both streams are warm, its codecs open (their header reads find the bytes
-// cached, so they don't wait). Open or playing: one step of decoding ahead.
+// Where it is in its life: warming, open or playing.
+vine_state_t vine_state(vine_t *v);
+
+// Whether it's wanted playing (DESIGN, "A Vine's life": whoever decides says
+// only which Vine is active). It moves toward that by itself, in vine_work.
+void vine_set_active(vine_t *v, bool active);
+
+// One step of what the Vine needs, for the loop's spare time; it manages
+// itself here (DESIGN, "A Vine's life"):
+//   warming   if both streams are warm, its codecs open (their header reads
+//             find the bytes cached, so they don't wait): open
+//   open      if it's active and ready (enough frames decoded and waiting,
+//             and enough of the audio cached, that starting its clock now
+//             makes neither frame 0's successors race the clock nor the
+//             audio wait on the card), its clock starts, from its first
+//             sample: playing; otherwise a step of decoding ahead
+//   playing   if it's no longer active, it stops and goes back to its
+//             start: open; otherwise a step of decoding ahead
 // Returns false if there was nothing to do (not warm yet, or the queue of
 // decoded frames is full). Never waits.
 bool vine_work(vine_t *v);
 
-// Is it ready to start? Open, with enough frames decoded and waiting, and
-// enough of the audio cached, that starting its clock now doesn't make
-// frame 0's successors race the clock, or the audio wait on the card
-// (pre-roll).
-bool vine_ready(vine_t *v);
+// Start over, for a playing Vine, at once: it stops, and goes back to its
+// start (vine.c, "Starting over"): open. It starts again by itself once it's
+// ready, being still active. Its current frame is let go; one the renderer
+// still draws stays valid (the renderer holds its own reference).
+void vine_restart(vine_t *v);
 
 // The clip's audio, for the loop to play on the speaker. It loops by itself.
 // Once it's open (asserts).
 wav64_t *vine_audio(vine_t *v);
-
-// Its audio just started, from its beginning: its clock starts there.
-void vine_start(vine_t *v);
-
-// Its audio just stopped (speaker_stop): its clock halts, and no newer
-// frame comes due until it's started again. The current frame stays as it
-// is, still valid to draw; the Vine holds it until it's rewound.
-void vine_stop(vine_t *v);
-
-// Back to the start, for a stopped Vine. The frames it holds go back; its
-// decoder starts over (it keeps the header it read and its buffers, and a
-// frame still on loan to the RDP stays valid); both streams' readers go back
-// to the clip's start, so that's what the loader brings next. Never waits on
-// the card. Afterwards it's as if just opened: vine_ready says when it's
-// ready again (pre-roll), and vine_start plays it from frame 0.
-void vine_rewind(vine_t *v);
 
 // Is a newer frame due? mixed is where the mixer has written its audio up
 // to (speaker_mixed: seconds within the loop), audio_latency how long until
@@ -117,7 +117,8 @@ void vine_rewind(vine_t *v);
 // without being shown. Never waits: it only takes frames already decoded.
 // Returns true if the current frame changed (draw it), false if it stays
 // (nothing newer is due yet, or the decoder hasn't got that far: then
-// decoding is what's needed).
+// decoding is what's needed). A Vine that isn't playing has no newer frame
+// due: false (and mixed is ignored).
 bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency);
 
 // The current frame: on screen, or to draw once vine_advance has said so.

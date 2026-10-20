@@ -208,7 +208,7 @@ ifneq ($(LAYOUT_PAD),)
 $(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TEXT=$(or $(HI_PAD_TEXT),0) -DHI_PAD_TEXT_END=$(or $(HI_PAD_TEXT_END),0) -DHI_PAD_DATA=$(or $(HI_PAD_DATA),0) -DHI_PAD_BSS=$(or $(HI_PAD_BSS),0)
 PADDED_ELFS = $(ELF_DIR)/hicart-playback.elf $(ELF_DIR)/hicart-rewind.elf
 $(PADDED_ELFS): LDFLAGS += --undefined=hi_pad_text --undefined=hi_pad_data --undefined=hi_pad_bss \
-	--wrap=player_play --wrap=vine_open --wrap=vine_ready
+	--wrap=player_play --wrap=vine_open --wrap=frame_log_ready
 ifneq ($(HI_PAD_TRACE_PREROLL),)
 $(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TRACE_PREROLL=1
 endif

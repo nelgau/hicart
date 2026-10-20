@@ -32,7 +32,7 @@ void frame_hash_draw_queued(uint32_t draw_no);
 // those, in the order they were taken.
 void frame_hash_draws_finished(uint32_t draw_no);
 
-// The Vine rewound (vine_rewind): the frames it takes from now on are a new
+// The Vine rewound (vine_restart): the frames it takes from now on are a new
 // run of the clip, hashed on their own. Each run prints its own line when
 // it's done, "frames: N hash=H", so two runs from the start can be compared.
 void frame_hash_rewound(void);

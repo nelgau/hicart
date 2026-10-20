@@ -11,6 +11,7 @@
 // See renderer.h.
 
 static yuv_blitter_t blitter;
+static bool is_open;            // renderer_open, and not closed since
 
 // --------------------------------------------------------------------------
 // Frames lent to the RDP
@@ -98,6 +99,7 @@ void renderer_open(const video_info_t *info) {
             .enable_dithering = vi_16bpp, // YUV blitter will dither in 16bpp mode
         }
     );
+    is_open = true;
 }
 
 void renderer_close(void) {
@@ -111,6 +113,11 @@ void renderer_close(void) {
 
     yuv_blitter_free(&blitter);
     yuv_close();
+    is_open = false;
+}
+
+bool renderer_is_open(void) {
+    return is_open;
 }
 
 surface_t *renderer_framebuffer(void) {

@@ -154,48 +154,42 @@ wav64_t *vine_audio(vine_t *v) {
 }
 
 // --------------------------------------------------------------------------
-// Frames and time
+// Its life
 
-bool vine_work(vine_t *v) {
-    switch (v->state) {
-    case VINE_WARMING:
-        if (!stream_warm(v->video_stream, VINE_VIDEO_WARM_BYTES) ||
-            !stream_warm(v->audio_stream, VINE_AUDIO_WARM_BYTES)) {
-            return false;           // their reads are still bringing the start
-        }
-        open_codecs(v);
-        v->state = VINE_OPEN;
-        return true;
-    case VINE_OPEN:
-    case VINE_PLAYING:
-        return video_poll(v->video);
-    }
-    return false;
+vine_state_t vine_state(vine_t *v) {
+    return v->state;
 }
 
-bool vine_ready(vine_t *v) {
-    return v->state == VINE_OPEN &&
-        video_frames_waiting(v->video) >= VINE_READY_FRAMES &&
+void vine_set_active(vine_t *v, bool active) {
+    v->active = active;
+}
+
+// Ready to start: enough frames decoded and waiting, and enough of the
+// audio cached (pre-roll, above).
+static bool ready(vine_t *v) {
+    return video_frames_waiting(v->video) >= VINE_READY_FRAMES &&
         hi_stream_cached_ahead(v->audio_stream) >= VINE_READY_AUDIO_BYTES;
 }
 
-void vine_start(vine_t *v) {
-    assertf(v->state == VINE_OPEN, "vine: started while %s",
-        v->state == VINE_WARMING ? "warming" : "playing");
+// Its clock starts, from its audio's first sample: the loop puts that audio
+// on the speaker in the same turn (DESIGN, "A Vine's life": the loop
+// connects).
+static void start(vine_t *v) {
     double fps = video_get_info(v->video).framerate;
     double loop = v->audio->wave.loop_len / (double)v->audio->wave.frequency;
     vine_sync_init(&v->sync, fps, loop);
     v->state = VINE_PLAYING;
 }
 
-void vine_stop(vine_t *v) {
-    assertf(v->state == VINE_PLAYING, "vine: stopped while not playing");
+// Starting over. Two parts, in this order: its clock halts (no newer frame
+// comes due), then it goes back to its start. The frames it holds go back;
+// its decoder starts over (it keeps the header it read and its buffers, and
+// a frame still on loan to the RDP stays valid); both streams' readers go
+// back to the clip's start, so that's what the I/O brings next. Never waits
+// on the card. Afterwards it's as if just opened: open, ready again after
+// its pre-roll.
+static void stop_and_rewind(vine_t *v) {
     v->state = VINE_OPEN;
-}
-
-void vine_rewind(vine_t *v) {
-    assertf(v->state == VINE_OPEN, "vine: rewound while %s (vine_stop first)",
-        v->state == VINE_WARMING ? "warming" : "playing");
 
     // The frames it holds go back. One the renderer still draws stays
     // valid: the renderer holds its own reference until the RDP is done.
@@ -219,8 +213,45 @@ void vine_rewind(vine_t *v) {
     wav64_rewind(v->audio);
 }
 
+bool vine_work(vine_t *v) {
+    switch (v->state) {
+    case VINE_WARMING:
+        if (!stream_warm(v->video_stream, VINE_VIDEO_WARM_BYTES) ||
+            !stream_warm(v->audio_stream, VINE_AUDIO_WARM_BYTES)) {
+            return false;           // their reads are still bringing the start
+        }
+        open_codecs(v);
+        v->state = VINE_OPEN;
+        return true;
+    case VINE_OPEN:
+        if (v->active && ready(v)) {
+            start(v);
+            return true;
+        }
+        return video_poll(v->video);
+    case VINE_PLAYING:
+        if (!v->active) {
+            stop_and_rewind(v);
+            return true;
+        }
+        return video_poll(v->video);
+    }
+    return false;
+}
+
+void vine_restart(vine_t *v) {
+    assertf(v->state == VINE_PLAYING, "vine: restarted while %s",
+        v->state == VINE_WARMING ? "warming" : "open");
+    stop_and_rewind(v);
+}
+
+// --------------------------------------------------------------------------
+// Frames and time
+
 bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency) {
-    assertf(v->state == VINE_PLAYING, "vine: advanced while not playing");
+    if (v->state != VINE_PLAYING) {
+        return false;               // not playing: no newer frame is due
+    }
     vine_sync_audio_reached(&v->sync, mixed);
     bool advanced = false;
     bool pass_began = false;    // by any frame reached on the way, shown or let go

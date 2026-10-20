@@ -32,7 +32,13 @@ void speaker_stop(void) {
     playing = NULL;
 }
 
+wav64_t *speaker_playing(void) {
+    return playing;
+}
+
 double speaker_mixed(void) {
-    assertf(playing, "speaker: nothing playing");
+    if (!playing) {
+        return 0;
+    }
     return mixer_ch_get_pos(SPEAKER_MIXER_CH) / playing->wave.frequency;
 }

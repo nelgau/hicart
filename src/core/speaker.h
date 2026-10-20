@@ -29,10 +29,14 @@ void speaker_play(wav64_t *audio);
 // Stop the audio.
 void speaker_stop(void);
 
+// The audio playing, or NULL if none is.
+wav64_t *speaker_playing(void);
+
 // Where the mixer has written the playing audio up to: seconds within its
 // loop (the channel's position over the audio's sample rate). It only moves
-// in speaker_mix, and goes back when the mixer wraps the loop. Only while
-// audio is playing.
+// in speaker_mix, and goes back when the mixer wraps the loop. 0 when
+// nothing is playing (the loop reads it every turn; a Vine that isn't
+// playing ignores it).
 double speaker_mixed(void);
 
 #endif
