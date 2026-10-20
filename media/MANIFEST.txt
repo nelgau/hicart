@@ -2,7 +2,7 @@
 # To reproduce: make media (outputs should match these hashes).
 
 ffmpeg:     ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
-libdragon:  00b78adb61524b678bee69071d73334ca3656e90
+libdragon:  ce53a1631af6d1a67ff99bbed5c6b1275c7faf1b
 platform:   x86_64, Ubuntu 24.04
 flags:      --codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts -threads 16 --audio-match-video
 mtools:     mcopy (GNU mtools) 4.0.43
