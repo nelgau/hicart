@@ -1469,6 +1469,20 @@ behavior first ("Refactors don't change behavior", rule list):
    thing per call, as today's loader: moves the admitted transfer along one
    part, or admits the next. Going round until nothing changes starts the
    next transfer a turn sooner: a timing change, measured on its own.
+   **Tried 2026-10-20 (branch `io-rounds`, e2ed6da), not merged:** verify
+   FAIL. The pre-roll got 11 ms later on every hard-clip run (106.6 to
+   117.8 ms), 2014 NTSC two more frames held 3 (7 against 5), and the
+   stream test's card read 972 more times for the same bytes copied. The
+   idle turn was doing work: a read that waits can still be re-keyed,
+   replaced or cancelled for free, and the stream leans on that (one-unit
+   prefetches, chosen 10-16 while the loader was synchronous, which a
+   blocking read replaces while they wait); and blocking opens stayed in
+   one piece (with rounds, the video stream's prefetches run back to back
+   through the audio stream's FatFs reads). So step 5 waits for the pieces
+   that make it coherent: the Vine's life ("A Vine's life"), the walker,
+   async opens; then it comes with the prefetch size, judged together on
+   the player (Nelson: what matters is the system, not the stream test's
+   counts).
 
 `src/sd/` stays the SD device alone.
 
@@ -1484,6 +1498,59 @@ behavior first ("Refactors don't change behavior", rule list):
    reports it as needing data). Two reasons share one name; it gets a
    status of its own with the decks owning their memory ("Decks own the
    memory").
+
+## A Vine's life (2026-10-20, for review)
+
+**Why now** (Nelson). A Vine goes from cold to playing in steps: its
+streams open, they bring the start of each file, its codecs open on what's
+there, it decodes its first frames (pre-roll), and then it can play. Today
+most of that is one call, `vine_open`, which blocks about 16.6 ms on the
+fake card (the streams' opens through FatFs 10.5 ms, the codecs' header
+reads 6.1), and the rest is the player's pre-roll loop. A Vine opening while
+another plays (the crash cut) can't block like that. Naming the steps as
+the Vine's states lets the slow ones leave the open one at a time, without
+the shape changing again.
+
+**The states, only the ones that exist today:**
+
+- **warming:** `vine_open` has opened the two streams (still blocking,
+  through FatFs, until the walker) and returned. Each stream's ordinary
+  prefetch brings the start of its file. Nothing else happens.
+- **open:** the codecs are open, and the Vine decodes. It gets here from
+  warming once both streams have their warm minimum cached: then
+  `video_open_reader` and `wav64_load_reader` run, and their header reads
+  find the bytes there, so they don't wait. `vine_ready` says when it has
+  pre-rolled; `vine_start` plays it.
+- **playing:** today's `playing`, until `vine_stop`; `vine_rewind` takes
+  it back to open, at its start, as today.
+
+**One step per turn:** `vine_work`, the player's spare-time step, does what
+the state needs. Warming: if both streams are warm, open the codecs.
+Open or playing: decode a step ahead (today's `video_poll`). Bounded, and
+it never waits, the codecs' opens included once the streams are warm.
+
+**How warm: a knob per stream, tuned** (Nelson: "we tune it until it
+works"; making the codecs' opens asynchronous is a much larger change,
+still possible later). `VINE_VIDEO_WARM_BYTES` and `VINE_AUDIO_WARM_BYTES`:
+how much must be cached from the start before the codec opens. The gauge is
+already in every run's log: each stream's `blocking=` count, 1 today for
+both (the header read inside the open), 0 once the knob is right. Too small,
+and the open still works, with a blocking read. Start: 4096 each (one unit,
+each stream's first read).
+
+**The info comes with open.** `vine_info` (size, frame rate) exists once
+the Vine is open, not right after `vine_open`. The player opens the
+renderer and the A/V log after pre-roll, when they're first needed,
+instead of right after `vine_open`.
+
+**What changes, measured:** the codecs open a few turns later, after the
+streams' first reads land, instead of blocking for them; the renderer opens
+after pre-roll. The pre-roll ("ready ... ms after open") and frame 0 may
+move either way: the verify says. Expected in the logs: `blocking=0` for
+both streams.
+
+**Not now:** the streams' opens stay blocking (the walker makes them
+transfers); a neighbor Vine, decks and the crash cut come after.
 
 ## Decks own the memory (2026-10-18 night, for review)
 
