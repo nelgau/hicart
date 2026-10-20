@@ -12,28 +12,16 @@
 #include "io/io.h"
 #include "sd/sd_card.h"
 
-static bool card_disk_initialized;
+// The card comes up once, at boot (card_disk_mount).
+static bool card_disk_up;
 
-// The card comes up on the first read, FatFs's or the walker's: FatFs asks
-// through disk_initialize when it mounts, the walker in card_disk_find.
-static int card_disk_initialize(void)
-{
-    if (card_disk_initialized) {
-        return 0;
-    }
-    if (sd_init()) {
-        return STA_NOINIT;
-    }
-    card_disk_initialized = true;
-    return 0;
-}
-
-// FatFs asks before every file operation. Asking the card is a blocking
-// command, and it can't run while a read is in flight, so the answer is
-// what's known: ready, once initialized. A card gone missing shows up as a
-// failed read (it's sealed in the cart: Nelson, 2026-10-20).
+// FatFs asks before every file operation, and to initialize the disk when it
+// mounts. Asking the card is a blocking command, and it can't run while a
+// read is in flight, so the answer to both is what's known: ready, since
+// boot. A card gone missing shows up as a failed read (it's sealed in the
+// cart: Nelson, 2026-10-20).
 static int card_disk_status(void) {
-    return card_disk_initialized ? 0 : STA_NOINIT;
+    return card_disk_up ? 0 : STA_NOINIT;
 }
 
 // One transfer, waited for: its callback sets the waiter's flag.
@@ -108,7 +96,7 @@ static int card_disk_ioctl(uint8_t cmd, void* buff)
 
 static fat_disk_t card_disk_fatfs =
 {
-    .disk_initialize = card_disk_initialize,
+    .disk_initialize = card_disk_status,
     .disk_status = card_disk_status,
     .disk_read = card_disk_read,
     .disk_write = card_disk_write,
@@ -119,9 +107,7 @@ static fat_disk_t card_disk_fatfs =
 static fat32_volume_t card_disk_fat32;
 
 bool card_disk_find(const char *path, fat32_file_t *file) {
-    bool card_up = card_disk_initialize() == 0;
-    assertf(card_up, "card_disk: the card didn't come up");
-
+    assertf(card_disk_up, "card_disk: a find before the card is up (card_disk_mount)");
     fat32_find_t find;
     fat32_status_t st = fat32_find_start(&find, &card_disk_fat32, path);
     while (st == FAT32_WANTS_SECTOR) {
@@ -136,6 +122,11 @@ bool card_disk_find(const char *path, fat32_file_t *file) {
 }
 
 bool card_disk_mount(void) {
+    bool card_failed = sd_init();
+    if (card_failed) {
+        return false;
+    }
+    card_disk_up = true;
     int volume = fat_mount(CARD_DISK_PREFIX, &card_disk_fatfs, FAT_MOUNT_DEFERRED);
     return volume >= 0;
 }

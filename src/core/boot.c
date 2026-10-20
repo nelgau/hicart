@@ -29,7 +29,9 @@ void boot(void) {
     mem_probe("boot");
 
     dfs_init(DFS_DEFAULT_LOCATION);
-    card_disk_mount();
+    // The card is sealed in the cart: without it there's nothing to play.
+    bool card_up = card_disk_mount();
+    assertf(card_up, "boot: the SD card didn't come up");
 
     rdpq_init();
     yuv_init();
