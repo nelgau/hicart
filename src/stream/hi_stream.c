@@ -3,7 +3,7 @@
 #include <libdragon.h>
 #include <fatfs/ff.h>
 
-#include "sd/hi_stream.h"
+#include "stream/hi_stream.h"
 #include "sd/sd_card.h"
 #include "sd/sdhi.h"
 

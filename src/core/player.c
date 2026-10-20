@@ -4,7 +4,7 @@
 #include "core/vine.h"
 #include "core/renderer.h"
 #include "core/speaker.h"
-#include "sd/hi_stream.h"
+#include "stream/hi_stream.h"
 
 #include "logging/frame_budget.h"
 #include "logging/frame_log.h"

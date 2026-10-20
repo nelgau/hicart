@@ -5,8 +5,8 @@
 #include "core/vine.h"
 #include "logging/frame_log.h"
 #include "logging/frame_hash.h"
-#include "sd/hi_stream.h"
-#include "sd/stream_reader.h"
+#include "stream/hi_stream.h"
+#include "stream/readers.h"
 
 // See vine.h.
 

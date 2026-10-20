@@ -1,10 +1,10 @@
-#ifndef __STREAM_READER_H
-#define __STREAM_READER_H
+#ifndef __READERS_H
+#define __READERS_H
 
 #include <video.h>
 #include <wav64.h>
 
-#include "sd/hi_stream.h"
+#include "stream/hi_stream.h"
 
 // libdragon's reader interfaces over streams (hi_stream.h). A reader reads
 // one open stream and keeps its own read position; when that moves (a

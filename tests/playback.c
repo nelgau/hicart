@@ -4,7 +4,7 @@
 #include "core/boot.h"
 #include "core/media.h"
 #include "core/player.h"
-#include "sd/hi_stream.h"
+#include "stream/hi_stream.h"
 #include "sd/sd_card.h"
 #include "logging/frame_log.h"
 #include "logging/av_log.h"

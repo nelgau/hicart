@@ -10,7 +10,8 @@ include $(N64_INST)/include/n64.mk
 
 # The code, by what it's for (each module's .h beside its .c):
 #   src/core/     what plays the Vines (src/core/main.c is the product's main)
-#   src/sd/       getting bytes off the card
+#   src/stream/   streams of a file's bytes, and readers over them
+#   src/sd/       the SD device: the card's commands, its buffer, its DMA
 #   src/logging/  data leaving the implementation, to be collected elsewhere
 #   tests/        the test ROMs, each with its own main, and the sync test's
 #                 host runner (make sync-test-host, in Makefile)
@@ -25,7 +26,8 @@ LOGGING = $(wildcard src/logging/*.c)
 CART_CARD = src/sd/cmd.c src/sd/sd_cart.c
 FAKE_CARD = src/sd/sd_fake.c
 SD      = $(filter-out $(CART_CARD) $(FAKE_CARD),$(wildcard src/sd/*.c))
-PARTS   = $(CORE) $(SD) $(LOGGING)
+STREAM  = $(wildcard src/stream/*.c)
+PARTS   = $(CORE) src/stream/hi_stream.c $(SD) src/stream/readers.c $(LOGGING)
 
 # Layout padding, linked first into the playback test only in a padded build
 # (HI_PAD_*, under "Build options").
@@ -34,7 +36,7 @@ LAYOUT_PAD = $(if $(strip $(HI_PAD_TEXT)$(HI_PAD_TEXT_END)$(HI_PAD_DATA)),tests/
 # The objects for a list of sources.
 objs = $(patsubst %.c,$(BUILD_DIR)/%.o,$(1))
 
-# Includes name the module's folder: "core/vine.h", "sd/hi_stream.h",
+# Includes name the module's folder: "core/vine.h", "stream/hi_stream.h",
 # "logging/av_log.h" (from src/), "tests/sync_test.h" (from the root).
 N64_C_AND_CXX_FLAGS += -Isrc -I.
 

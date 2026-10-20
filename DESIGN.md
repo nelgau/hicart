@@ -1428,7 +1428,7 @@ blocking too.
    watermark"). How the run is kept changed since (Nelson, 2026-10-17;
    NOTES "the cache, by where its run starts"): not `[lo, hi)` in sequence
    numbers that only grow, but where it starts, `first_unit`, `first_slot`
-   and `length`, each in a known range; `src/sd/hi_stream.c` "The cache" is
+   and `length`, each in a known range; `src/stream/hi_stream.c` "The cache" is
    the description. What follows is how we got there. (Reviewing `streams` with
    Nelson, 2026-10-16.) The interface is right (Nelson): open, close, size,
    `try_read`, `read`, `hi_loader_poll`, stats. How the cache is kept

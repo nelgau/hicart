@@ -5,7 +5,7 @@
 #include <video.h>
 #include <wav64.h>
 
-#include "sd/hi_stream.h"
+#include "stream/hi_stream.h"
 #include "core/vine_sync.h"
 
 // A Vine produces video and audio, and consumes time (DESIGN, "The Vine:
@@ -13,7 +13,7 @@
 // they read from the card, and the frames it holds. It never draws, never
 // touches the mixer and never reads the card itself: the renderer, the
 // speaker and the loader do (src/core/renderer.c, src/core/speaker.c,
-// src/sd/hi_stream.c), and the loop (src/core/player.c) connects them.
+// src/stream/hi_stream.c), and the loop (src/core/player.c) connects them.
 //
 // Its clock is its own audio, as heard. The audio loops by itself; the loop
 // hands the Vine, at every turn, how far the mixer has written it, how long

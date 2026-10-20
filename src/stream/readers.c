@@ -3,9 +3,9 @@
 #include <string.h>
 #include <libdragon.h>
 
-#include "sd/stream_reader.h"
+#include "stream/readers.h"
 
-// See stream_reader.h.
+// See readers.h.
 
 typedef struct {
     hi_stream_t *s;

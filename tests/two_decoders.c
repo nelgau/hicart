@@ -5,8 +5,8 @@
 #include <video.h>
 
 #include "core/boot.h"
-#include "sd/hi_stream.h"
-#include "sd/stream_reader.h"
+#include "stream/hi_stream.h"
+#include "stream/readers.h"
 #include "sd/sd_card.h"
 #include "logging/mem_probe.h"
 

@@ -3,7 +3,7 @@
 #include <libdragon.h>
 
 #include "core/boot.h"
-#include "sd/hi_stream.h"
+#include "stream/hi_stream.h"
 #include "sd/sd_card.h"
 
 // The stream test (build/hicart-stream-test.z64, make ares-test-stream):
