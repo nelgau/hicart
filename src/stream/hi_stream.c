@@ -23,7 +23,8 @@
 
 struct hi_stream_s {
     bool open;
-    char name[48];              // the file, for logs
+    char name[128];             // the file's path, without card:/: its find
+                                // reads it, and so do the logs
     uint32_t size;              // file size in bytes
     uint32_t file_units;        // units in the file
     card_file_t file;           // where it is on the card (card_file.h)
@@ -61,19 +62,6 @@ static hi_stream_t streams[HI_STREAM_MAX];
 
 // --------------------------------------------------------------------------
 // Where the file is on the card
-
-// The find is done (hi_stream_open): the file's size, and where it is.
-// After this, where a unit is on the card is card_file's arithmetic.
-static void find_done(void *ctx, card_find_t *f, bool found) {
-    hi_stream_t *s = ctx;
-    assertf(found, "stream: no %s on the card", f->path);
-    uint32_t cluster_bytes = s->file.cluster_sectors * CARD_SECTOR_SIZE;
-    assertf(cluster_bytes % HI_STREAM_UNIT == 0,
-        "stream: %lu-byte clusters aren't a multiple of %d", cluster_bytes, HI_STREAM_UNIT);
-    s->size = s->file.size;
-    s->file_units = (s->size + HI_STREAM_UNIT - 1) / HI_STREAM_UNIT;
-    s->stats.extents = s->file.num_extents;
-}
 
 // How many units from u to the end of the piece of the file on the card
 // that holds it. Pieces are whole clusters, and a cluster is a whole number
@@ -389,6 +377,39 @@ static void read_done(void *ctx, card_read_t *r) {
 // --------------------------------------------------------------------------
 // Opening and closing
 
+// The find is done (hi_stream_open): the file's size, and where it is.
+// After this, where a unit is on the card is card_file's arithmetic, and
+// the stream's first read brings the start of the file.
+static void find_done(void *ctx, card_find_t *f, bool found) {
+    hi_stream_t *s = ctx;
+    assertf(found, "stream: no %s on the card", f->path);
+    uint32_t cluster_bytes = s->file.cluster_sectors * CARD_SECTOR_SIZE;
+    assertf(cluster_bytes % HI_STREAM_UNIT == 0,
+        "stream: %lu-byte clusters aren't a multiple of %d", cluster_bytes, HI_STREAM_UNIT);
+    s->size = s->file.size;
+    s->file_units = (s->size + HI_STREAM_UNIT - 1) / HI_STREAM_UNIT;
+    s->stats.extents = s->file.num_extents;
+    update_read(s);
+}
+
+static bool file_found(hi_stream_t *s) {
+    return card_find_state(&s->find) == CARD_DONE;
+}
+
+// What only the find knows (the file's size, where it is) waits for it, the
+// way a read waits for its bytes (DESIGN.md, "Async opens"): the find goes
+// next (key 0), and the I/O layer runs until it's done. Counted as blocking.
+static void wait_for_find(hi_stream_t *s) {
+    if (file_found(s)) {
+        return;
+    }
+    s->stats.blocking++;
+    card_find_set_key(&s->find, KEY_BLOCKING);
+    while (!file_found(s)) {
+        io_poll();
+    }
+}
+
 hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     assertf(parms && parms->slots && parms->num_slots > 0,
         "stream: %s opened without cache memory", name);
@@ -412,20 +433,19 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     if (strncmp(name, CARD_DISK_PREFIX, strlen(CARD_DISK_PREFIX)) == 0) {
         name += strlen(CARD_DISK_PREFIX);
     }
-    snprintf(s->name, sizeof(s->name), "%s", name);
+    int n = snprintf(s->name, sizeof(s->name), "%s", name);
+    assertf(n > 0 && n < (int)sizeof(s->name), "stream: a path too long: %s", name);
 
-    // Where the file is: found now, waiting for it (the find at key 0, and
-    // the I/O layer until it's done). Its sectors land in the first slot,
-    // free while the run is empty.
+    // Where the file is: found from here, without waiting. The find is the
+    // stream's first operation, keyed like any read of it: nothing is cached
+    // yet, so it runs out now. Its sectors land in the first slot, free
+    // while the run is empty; once it's done, the first read follows
+    // (find_done).
     s->find = (card_find_t){
-        .path = name, .file = &s->file, .sector = slot_data(s, 0),
+        .path = s->name, .file = &s->file, .sector = slot_data(s, 0),
         .done = find_done, .ctx = s,
     };
-    card_find_submit(&s->find, KEY_BLOCKING);
-    while (card_find_state(&s->find) != CARD_DONE) {
-        io_poll();
-    }
-    update_read(s);
+    card_find_submit(&s->find, key_should(runs_out_at(s)));
     return s;
 }
 
@@ -438,7 +458,12 @@ void hi_stream_close(hi_stream_t *s) {
     s->open = false;
 }
 
+bool hi_stream_found(hi_stream_t *s) {
+    return file_found(s);
+}
+
 uint32_t hi_stream_size(hi_stream_t *s) {
+    wait_for_find(s);
     return s->size;
 }
 
@@ -447,6 +472,9 @@ const char *hi_stream_name(hi_stream_t *s) {
 }
 
 uint32_t hi_stream_cached_ahead(hi_stream_t *s) {
+    if (!file_found(s)) {
+        return 0;
+    }
     return cached_ahead(s);
 }
 
@@ -493,12 +521,17 @@ static int copy_cached(hi_stream_t *s, uint32_t offset, uint8_t *dst, int len) {
 }
 
 void hi_stream_seek(hi_stream_t *s, uint32_t offset) {
+    wait_for_find(s);
     assertf(offset < s->size, "stream: seek to %lu, past the end of %s (%lu bytes)",
         offset, s->name, s->size);
     move_reader(s, offset);
 }
 
 int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
+    if (!file_found(s)) {
+        s->stats.try_misses++;
+        return 0;
+    }
     if (offset >= s->size || len <= 0) {
         return 0;
     }
@@ -515,6 +548,7 @@ int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
 int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
     uint8_t *d = dst;
     int done = 0;
+    wait_for_find(s);
     if (offset >= s->size) {
         return 0;
     }

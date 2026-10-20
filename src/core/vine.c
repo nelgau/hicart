@@ -102,8 +102,12 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
 
 // Is s warm: is enough of its file cached, from its start? (Its reader is
 // still there: nothing has read it yet.) A file shorter than that is warm
-// once it's all in.
+// once it's all in. Not before its file is found: asking its size would
+// wait for the find.
 static bool stream_warm(hi_stream_t *s, uint32_t warm_bytes) {
+    if (!hi_stream_found(s)) {
+        return false;
+    }
     uint32_t size = hi_stream_size(s);
     return hi_stream_cached_ahead(s) >= (warm_bytes < size ? warm_bytes : size);
 }

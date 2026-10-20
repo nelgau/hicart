@@ -56,10 +56,21 @@ typedef struct {
 } hi_stream_parms_t;
 
 // Open a file on the SD card (a name on the card:/ volume; a leading
-// "card:/" is accepted), cached in parms->slots. Asserts if it can't be
-// opened, no stream is free, or the slots are missing or misaligned.
+// "card:/" is accepted), cached in parms->slots. Returns at once: the stream
+// is finding its file (hi_stream_found), then brings its start by itself.
+// Asserts if no stream is free, the slots are missing or misaligned, or,
+// once the find is done, the file isn't on the card.
+//
+// What only the find knows waits for it, the way a read waits for its
+// bytes (counted in blocking): hi_stream_size, hi_stream_seek and
+// hi_stream_read may wait. hi_stream_found, hi_stream_try_read,
+// hi_stream_cached_ahead, hi_stream_name and hi_stream_stats never do.
 hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms);
 void hi_stream_close(hi_stream_t *s);
+
+// Is it known where the file is (its size, its pieces on the card)? Until
+// then, nothing is cached.
+bool hi_stream_found(hi_stream_t *s);
 
 uint32_t hi_stream_size(hi_stream_t *s);
 
@@ -78,7 +89,8 @@ void hi_stream_seek(hi_stream_t *s, uint32_t offset);
 
 // Copy up to len bytes at offset from the cache. Returns the number of bytes
 // copied: everything cached contiguously from offset, 0 if the unit at
-// offset isn't cached yet (or offset is at the end). Never blocks.
+// offset isn't cached yet, the file isn't found yet, or offset is at the
+// end. Never blocks.
 int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 
 // Copy len bytes at offset (fewer at the end of the file), loading what's
@@ -89,7 +101,8 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len);
 typedef struct {
     uint32_t transfers;         // SD reads
     uint32_t sectors;           // sectors read
-    uint32_t blocking;          // reads made urgent for hi_stream_read misses
+    uint32_t blocking;          // waits: reads made urgent for hi_stream_read
+                                // misses, and finds waited for
     uint32_t try_misses;        // hi_stream_try_read calls that returned 0
     uint32_t extents;           // contiguous runs of the file on the card
     uint32_t trace;             // FNV-1a over this stream's transfers, in order
