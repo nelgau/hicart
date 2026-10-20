@@ -1,12 +1,15 @@
 #ifndef __MEDIA_H
 #define __MEDIA_H
 
+#include "io/card_disk.h"
+
 // Where the Vines live, and which one plays.
 //
 // The media is on the SD card, for every build: the cart reaches it through
 // its MCU (src/sd/sd_cart.c), the emulator builds through a simulated card
-// (src/sd/sd_fake.c). rom:/ is for the player's own assets.
-#define HI_MEDIA_PREFIX "sdhi:/"
+// (src/sd/sd_fake.c), both mounted as card:/ (src/io/card_disk.h). rom:/ is
+// for the player's own assets.
+#define HI_MEDIA_PREFIX CARD_DISK_PREFIX
 
 // The clip to play, by name in sdcard/ (without the extension). A build can
 // pick another: make -f Makefile.libdragon playback HI_CLIP=<name>. The

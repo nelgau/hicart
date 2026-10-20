@@ -50,7 +50,7 @@ CFLAGS += -MP
 # filesystem/ is the ROM's own assets (title screens and the like), packed
 # into every ROM. The Vines are not in it: they live on the SD card (sdcard/,
 # encoded by `make media`, see scripts/encode-media.sh), and every build reads
-# them from sdhi:/.
+# them from card:/.
 DFS_FILES = $(wildcard $(FILESYSTEM_DIR)/*)
 $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 

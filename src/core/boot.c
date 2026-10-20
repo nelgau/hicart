@@ -29,7 +29,7 @@ void boot(void) {
     mem_probe("boot");
 
     dfs_init(DFS_DEFAULT_LOCATION);
-    sdhi_init();
+    card_disk_mount();
 
     rdpq_init();
     yuv_init();

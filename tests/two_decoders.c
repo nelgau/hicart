@@ -7,6 +7,7 @@
 #include "core/boot.h"
 #include "stream/hi_stream.h"
 #include "stream/readers.h"
+#include "io/card_disk.h"
 #include "io/io.h"
 #include "sd/sd_card.h"
 #include "logging/mem_probe.h"
@@ -74,7 +75,7 @@ static void dec_open(dec_t *d, const char *clip, uint32_t *hashes, bool record) 
     *d = (dec_t){ .clip = clip, .hashes = hashes, .record = record,
                   .total = 2166136261u, .first_bad = -1 };
     char path[96];
-    snprintf(path, sizeof(path), "sdhi:/%s.m1v", clip);
+    snprintf(path, sizeof(path), CARD_DISK_PREFIX "%s.m1v", clip);
     d->slots = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(TD_VIDEO_SLOTS));
     assertf(d->slots, "two decoders: out of memory for the slots");
     d->stream = hi_stream_open(path,

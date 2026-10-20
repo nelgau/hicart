@@ -4,6 +4,7 @@
 
 #include "core/boot.h"
 #include "stream/hi_stream.h"
+#include "io/card_disk.h"
 #include "io/io.h"
 #include "sd/sd_card.h"
 
@@ -33,7 +34,7 @@ static uint32_t next_rand(void) {
 
 static uint8_t *read_reference(const char *name, uint32_t *size) {
     char path[128];
-    snprintf(path, sizeof(path), "sdhi:/%s", name);
+    snprintf(path, sizeof(path), CARD_DISK_PREFIX "%s", name);
     FILE *f = fopen(path, "rb");
     assertf(f, "stream test: can't open %s", path);
     setvbuf(f, NULL, _IONBF, 0);

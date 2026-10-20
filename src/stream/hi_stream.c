@@ -86,7 +86,7 @@ static void add_extent(hi_stream_t *s, uint32_t offset, uint32_t start, uint32_t
 // the data path.
 static void map_file(hi_stream_t *s, const char *name) {
     char path[128];
-    int n = snprintf(path, sizeof(path), "%d:/%s", sdhi_volume(), name);
+    int n = snprintf(path, sizeof(path), "%d:/%s", card_disk_volume(), name);
     assertf(n > 0 && n < (int)sizeof(path), "stream: name too long: %s", name);
 
     FIL fil;
@@ -477,8 +477,8 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     s->byte_rate = parms->byte_rate > 0 ? parms->byte_rate : DEFAULT_BYTE_RATE;
     s->stats.trace = 2166136261u;
 
-    if (strncmp(name, "sdhi:/", 6) == 0) {
-        name += 6;
+    if (strncmp(name, CARD_DISK_PREFIX, strlen(CARD_DISK_PREFIX)) == 0) {
+        name += strlen(CARD_DISK_PREFIX);
     }
     snprintf(s->name, sizeof(s->name), "%s", name);
     map_file(s, name);

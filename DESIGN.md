@@ -1582,7 +1582,7 @@ blocking too.
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
-  player's own assets; every build reads media from `sdhi:/`. So streams
+  player's own assets; every build reads media from `card:/`. So streams
   need no ROM backend.
 
 ## Decided (2026-10-15 review)
