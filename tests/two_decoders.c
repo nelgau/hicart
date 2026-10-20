@@ -373,6 +373,9 @@ int main(void) {
     refs_hold();
     refs_rewind();
 
+    io_stats_t io = io_stats();
+    printf("io: %lu cancels waited for a copy, %lu us in all\n",
+        io.cancel_waits, (unsigned long)TICKS_TO_US(io.cancel_wait_ticks));
     mem_probe_print();
     printf("TWO DECODERS %s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);
 

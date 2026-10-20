@@ -84,14 +84,15 @@ void io_submit(io_transfer_t *t, io_key_t key);
 // decides anything, and this does nothing.
 void io_set_key(io_transfer_t *t, io_key_t key);
 
-// When this returns, you'll never hear about t again, and t is cancelled:
-//   waiting:          it's gone;
-//   on the card:      the card finishes, its data is discarded, no copy;
-//   copying:          the copy finishes into t's memory after this returns
-//                     (step 1, today's loader's behavior: safe only while
-//                     there's one transfer at a time and the owner doesn't
-//                     reuse the memory until it's done; the next step makes
-//                     this wait for the copy, as DESIGN.md's contract says).
+// When this returns, your memory is yours, you'll never hear about t again,
+// and t is cancelled (DESIGN.md, "Cancelled means never told"):
+//   waiting:          it's gone, at once;
+//   on the card:      at once; the card finishes, its data is discarded, and
+//                     no copy is made;
+//   copying:          a PI DMA can't be stopped, so this waits for that one
+//                     copy to end (counted: io_stats). It's the only wait
+//                     here, and a callback never meets it: callbacks run with
+//                     no copy under way.
 // A transfer that's new, done or already cancelled is left alone.
 void io_cancel(io_transfer_t *t);
 
@@ -105,12 +106,21 @@ bool io_poll(void);
 bool io_busy(void);
 
 // Moves the admitted transfer along one part, if it can without waiting,
-// and admits nothing. Returns true if it did anything. Step 1 only, for the
-// two waits today's loader made without starting anything new: a stream's
-// open, while FatFs reads the card directly (until its reads become
-// transfers), and a stream's close, for its own transfer (until cancel waits
-// for a copy). Both build their wait from this: while (...) io_move_admitted().
-// Asserts that it isn't called from inside a callback.
+// and admits nothing. Returns true if it did anything. Temporary, for the
+// one wait today's loader made without starting anything new: a stream's
+// open, while FatFs reads the card directly, builds it from this (while
+// (io_busy()) io_move_admitted()), until FatFs's reads become transfers
+// (DESIGN.md, "Step 1, and what follows", item 4). Asserts that it isn't
+// called from inside a callback.
 bool io_move_admitted(void);
+
+// What cancel cost: how many cancels waited for a copy under way, and for
+// how long in all.
+typedef struct {
+    uint32_t cancel_waits;
+    uint64_t cancel_wait_ticks;         // TICKS_READ ticks
+} io_stats_t;
+
+io_stats_t io_stats(void);
 
 #endif

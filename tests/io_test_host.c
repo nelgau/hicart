@@ -88,6 +88,17 @@ void sd_read_dma_start(sd_read_t *r, void *dst, uint32_t first, uint32_t n) {
     card.copies++;
 }
 
+static void finish_copy(void);
+
+// Waiting for a copy: it finishes now.
+void sd_read_dma_wait(sd_read_t *r) {
+    (void)r;
+    if (card.copying) {
+        finish_copy();
+        card.copying = false;
+    }
+}
+
 bool sd_read_dma_ready(sd_read_t *r) {
     (void)r;
     if (card.copying && card.copy_finished) {
@@ -287,19 +298,25 @@ static void test_cancel_on_the_card(void) {
 }
 
 static void test_cancel_copying(void) {
-    start("cancel while copying: the copy lands (step 1), nobody told");
-    io_transfer_t a = make(1, 0);
+    start("cancel while copying: waits for the copy, nobody told, the memory quiet after");
+    io_transfer_t a = make(1, 0), b = make(2, 1);
     memset(memory[0], 0, sizeof(memory[0]));
+    io_stats_t before = io_stats();
     io_submit(&a, 1);
+    io_submit(&b, 2);
     io_poll();
     finish_read();
     io_poll();
+    check(card.copying, "a's copy is under way");
     io_cancel(&a);
-    check(a.io.state == IO_CANCELLED, "cancelled at once");
-    finish_copy();
-    check(io_poll(), "the copy done");
-    check(num_heard == 0, "nobody told");
-    check(memory[0][0] == 1, "the copy landed in its memory (step 1)");
+    check(a.io.state == IO_CANCELLED, "cancelled");
+    check(!card.copying && memory[0][0] == 1, "the copy ended inside the cancel");
+    check(!io_busy(), "the slot is free when the cancel returns");
+    check(io_stats().cancel_waits == before.cancel_waits + 1, "the wait is counted");
+    memset(memory[0], 0, sizeof(memory[0]));
+    run_one();
+    check(num_heard == 1 && heard[0] == &b, "a never told; b goes next");
+    check(memory[0][0] == 0, "nothing writes a's memory after its cancel");
     finish();
 }
 

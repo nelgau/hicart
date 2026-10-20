@@ -5,6 +5,7 @@
 #include "core/media.h"
 #include "core/player.h"
 #include "stream/hi_stream.h"
+#include "io/io.h"
 #include "sd/sd_card.h"
 #include "logging/frame_log.h"
 #include "logging/av_log.h"
@@ -68,6 +69,9 @@ int main(void)
     frame_log_print_summary();
     av_log_print_summary();
     frame_budget_print_summary();
+    io_stats_t io = io_stats();
+    printf("io: %lu cancels waited for a copy, %lu us in all\n",
+        io.cancel_waits, (unsigned long)TICKS_TO_US(io.cancel_wait_ticks));
     mem_probe_print();
     sd_report();
 

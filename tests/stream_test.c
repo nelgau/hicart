@@ -198,8 +198,8 @@ static int test_file(const char *name) {
     //    to SEEK_TEST_UNIT. The run must start over there at once, the read
     //    be cancelled (its units thrown away: the stream's transfers don't
     //    count it), and the new run fill correctly afterwards, including slot
-    //    0, which in 6 is where the stray copy lands while the new run is
-    //    still empty.
+    //    0, where in 6 the cancelled copy was landing: the cancel waits for
+    //    it, so nothing lands there after.
     if (size > (SEEK_TEST_UNIT + 1) * HI_STREAM_UNIT) {
         for (int copying = 0; copying <= 1 && !fails; copying++) {
             const char *what = copying ? "seek while copying" : "seek while reading";

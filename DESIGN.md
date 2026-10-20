@@ -1368,7 +1368,7 @@ the owner immediately.
 **Step 1, and what follows.** Built in commits, each verified on its own,
 behavior first ("Refactors don't change behavior", rule list):
 
-1. **Structure only.** `src/io/`: the transfer and its two parts, the
+1. **Structure only** (built 2026-10-19 late night, a67510a). `src/io/`: the transfer and its two parts, the
    entrance, the one call, completions, cancel (today's loader's
    "Transfers" and "The loader"). `src/stream/`: reads, one step each (the
    data; the map is still made at open), each stream with at most one. The
@@ -1379,7 +1379,9 @@ behavior first ("Refactors don't change behavior", rule list):
    copy under way finishes into reserved slots no run includes and is
    forgotten; safe while there's one transfer at a time).
 2. **Cancel waits** for a DMA under way, as its contract says ("Cancelled
-   means never told"). As soon as step 1 verifies (Nelson).
+   means never told"). As soon as step 1 verifies (Nelson). Built right
+   after (branch `cancel-waits`): close becomes a cancel, and the waits are
+   counted (`io_stats`, printed by the playback and two-decoders tests).
 3. **Keys become "runs out at"** on `get_ticks()`: nearly one line, a
    policy change, measured on its own.
 4. **FatFs's reads become transfers** (must, key 0): opens stop waiting for

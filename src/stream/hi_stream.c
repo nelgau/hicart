@@ -336,11 +336,9 @@ static io_key_t key_should(uint32_t rank) {
 // No reader is offered them (copy_cached stops at the run's end), and nothing
 // else changes the run's end meanwhile, so the units still belong there when
 // they land. A seek cancels the read (move_reader): the I/O layer drops it if
-// it's waiting, discards its data if it's on the card, or lets a copy already
-// under way finish into slots no run includes (step 1). That's safe because
-// there's one transfer at a time: the new run can't grow until that copy is
-// over, so the copy never lands on data the new run holds, and the next copy
-// into those slots comes after it.
+// it's waiting, discards its data if it's on the card, or waits for a copy
+// already under way; when the cancel returns, nothing more lands in the
+// slots, and the new run starts over in them.
 
 static void read_done(void *ctx, io_transfer_t *t);
 
@@ -432,7 +430,7 @@ static void hurry_read(hi_stream_t *s, uint32_t want) {
 // the next read is asked for.
 static void read_done(void *ctx, io_transfer_t *t) {
     hi_stream_t *s = ctx;
-    // Closing a stream finishes its transfer first, then cancels what follows.
+    // Closing a stream cancels its read, so it's never told after.
     assertf(s->open, "stream: a read done for a closed stream");
     assertf(end_unit(s) == s->read.first_unit, "stream: the run moved under a read");
     s->run.length += s->read.num_units;
@@ -481,14 +479,10 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     return s;
 }
 
-// The slots are the opener's again once this returns, so the stream's read
-// on the card finishes first, as today (until cancel waits for a copy:
-// DESIGN.md, "Step 1, and what follows"); what it asks for next is
-// cancelled.
+// The slots are the opener's again once this returns: cancelling the
+// stream's read makes it so (io_cancel waits for a copy under way into them,
+// and discards data still on the card).
 void hi_stream_close(hi_stream_t *s) {
-    while (s->read.transfer.io.state == IO_ADMITTED) {
-        io_move_admitted();
-    }
     io_cancel(&s->read.transfer);
     s->open = false;
 }

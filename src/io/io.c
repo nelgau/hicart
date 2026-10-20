@@ -78,6 +78,7 @@ static struct {
 } slot;
 
 static bool delivering;         // a callback is running (io_poll asserts)
+static io_stats_t stats;
 
 // t goes onto the card.
 static void admit(io_transfer_t *t) {
@@ -104,16 +105,15 @@ static void start_copy(void) {
     slot.stage = SLOT_COPYING;
 }
 
-// The copy is done: the slot is free, and the owner hears so, unless it
-// cancelled while the copy was under way. The slot is freed first, so the
-// callback runs with the DMA engine idle and can submit or cancel freely.
+// The copy is done: the slot is free, and the owner hears so. (A transfer
+// cancelled while copying never gets here: its cancel waited for the copy
+// and freed the slot.) The slot is freed first, so the callback runs with
+// the DMA engine idle and can submit or cancel freely.
 static void end_copy(void) {
     io_transfer_t *t = slot.owner;
+    assertf(t, "io: a copy done with nobody to tell");
     slot.owner = NULL;
     slot.stage = SLOT_FREE;
-    if (!t) {
-        return;
-    }
     t->io.state = IO_DONE;
     delivering = true;
     t->done(t->ctx, t);
@@ -123,6 +123,18 @@ static void end_copy(void) {
 // --------------------------------------------------------------------------
 // Cancel, and the one call
 
+// A cancelled transfer's copy is under way: a PI DMA can't be stopped, so
+// wait for it to end, and then the slot is free and its memory the owner's.
+// Never inside a callback: callbacks run with the slot free (end_copy).
+static void wait_for_cancelled_copy(void) {
+    assertf(!delivering, "io: a cancel inside a callback found a copy under way");
+    uint32_t t0 = TICKS_READ();
+    sd_read_dma_wait(&slot.read);
+    stats.cancel_waits++;
+    stats.cancel_wait_ticks += TICKS_READ() - t0;
+    slot.stage = SLOT_FREE;
+}
+
 void io_cancel(io_transfer_t *t) {
     switch (t->io.state) {
     case IO_WAITING:
@@ -130,11 +142,20 @@ void io_cancel(io_transfer_t *t) {
         t->io.state = IO_CANCELLED;
         break;
     case IO_ADMITTED:
-        // On the card, start_copy discards its data; copying, the copy
-        // finishes into its memory and end_copy tells nobody (step 1).
         assertf(slot.owner == t, "io: an admitted transfer isn't the slot's");
-        slot.owner = NULL;
         t->io.state = IO_CANCELLED;
+        slot.owner = NULL;
+        switch (slot.stage) {
+        case SLOT_READING_CARD:
+            // start_copy discards its data when the card is done.
+            break;
+        case SLOT_COPYING:
+            wait_for_cancelled_copy();
+            break;
+        case SLOT_FREE:
+            assertf(0, "io: an admitted transfer with the slot free");
+            break;
+        }
         break;
     case IO_NEW:
     case IO_DONE:
@@ -187,4 +208,8 @@ bool io_move_admitted(void) {
 
 bool io_busy(void) {
     return slot.stage != SLOT_FREE;
+}
+
+io_stats_t io_stats(void) {
+    return stats;
 }
