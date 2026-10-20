@@ -258,6 +258,26 @@ Not merged; not chased tonight.
   open, so a key costs a multiply and get_ticks(); if the rewind pre-roll
   comes back to ~106.7 ms, it was (1).
 
+**Then (Nelson in the shower, Claude by hand; none of it committed):** it's
+(2), layout. The rewind runs only, built from the working tree:
+
+| build | pre-roll ready | NTSC median | verify |
+|---|---|---|---|
+| step 3 (63aaa7f) | 112.5 ms | +12.8 | FAIL |
+| ticks per byte worked out at open (a multiply) | 111.2 | +12.6 | FAIL |
+| no clock read at all (key = runway in ticks) | 107.7 | +4.5 | PASS |
+| the multiply, plus three counters (no behavior change) | 106.6 | +4.5 | PASS |
+
+The last build reads the clock as often as step 3 and passes. Its
+counters: over the whole NTSC run, 1679 reader moves reached update_read
+(784 of them to the same offset), 90 re-keyed a waiting read, plus about
+320 reads submitted: some 400 clock reads in ~4 s, far too few to cost
+6 ms. So the rewind ROM's first pre-roll moves by ~6 ms with code
+placement alone, and the steady A/V median, spread across one vblank, flips
+side with it. Open: where in the pre-roll those 6 ms go (the opens? the
+first decodes?): a lead like the D-cache hunt's, for a day with the
+tools out.
+
 ## 2026-10-19 (late night): step 2, cancel waits for a copy
 
 Branch `cancel-waits` (d1a331d). `io_cancel` on a copy under way waits for
