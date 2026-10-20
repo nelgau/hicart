@@ -1482,7 +1482,9 @@ behavior first ("Refactors don't change behavior", rule list):
    that make it coherent: the Vine's life ("A Vine's life"), the walker,
    async opens; then it comes with the prefetch size, judged together on
    the player (Nelson: what matters is the system, not the stream test's
-   counts).
+   counts). **Built with async opens** (branch `async-opens`, 2bb67dd): no
+   regression on the player, the prefetch size left as it is ("Async
+   opens: the story").
 
 `src/sd/` stays the SD device alone.
 
@@ -1722,7 +1724,7 @@ from the build (nothing reads through it at runtime now; the stream
 test's reference reads and the mount are what's left); exFAT, FAT16,
 writing.
 
-## Async opens: the story (2026-10-20, for review)
+## Async opens: the story (2026-10-20; built)
 
 **Why.** Since the walker, the only blocking left in a Vine's open is in its
 streams' finds. `vine_open` calls `hi_stream_open` twice, and each runs
@@ -1866,6 +1868,14 @@ now come between the loop's turns.
 **Expected new baselines:** the stream test's and two decoders'
 `blocking=` counts (above), and the timing facts at a new start phase,
 with Nelson's OK, as always.
+
+**Built** (branch `async-opens`, NOTES 10-20 evening, later): steps 1 to
+4; step 5 not needed, the player's numbers didn't ask for it. `vine_open`
+9.7 ms to 0.39 ms; the longest turn from the open to playing 9.7 ms (the
+open's own) to 5.4 ms, a decode step that was there before. Ready the same.
+The hard clip NTSC starts at a new phase (its audio heard about 10 ms
+sooner). Step 5 brought no regression on the player this time; the stream
+test reads the card more (its seeks discard prefetches on the card).
 
 **Not now:** a read across pieces of the file; a Vine's second find
 reading the folder again ("The walker", open); reading folders in bigger

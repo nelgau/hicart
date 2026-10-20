@@ -231,6 +231,58 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (evening, later): async opens, built (branch `async-opens`)
+
+DESIGN, "Async opens: the story", rewritten with Nelson before building:
+something sits between streams and transfers, shaped like file I/O (the I/O
+story's "reads", named before we knew their shape), so the stream needn't
+know the walker. In commits, each checked on its own:
+
+1. **6425b5c, the walker's volume mounts at boot** (`fat32_mount_start`).
+   Ready about 1 ms earlier: the boot sector's read moved to boot.
+2. **280e9ea, `card_file.c`, changing nothing.** A find and a read, each
+   living like a transfer; the stream reads through them, its open still
+   waiting for its find. The stream test's 29 facts the same as step 1's,
+   the card's trace included. `make card-file-test-host` in tier 0, five
+   mutations of `card_file.c` each caught.
+3. **7729456, the open stops waiting for its find.** `hi_stream_found`;
+   size, read and seek wait for the find (counted in `blocking=`); the Vine
+   asks `hi_stream_found` first.
+4. **2bb67dd, step 5** (e2ed6da, brought over), and **edc2b77**, its test's
+   fake card taking time between stages.
+5. Not done: **the prefetch size.** The player's numbers don't ask for it.
+
+**The open, measured** (a temporary probe, the hard clip, main bfb495b
+against step 3; NTSC and PAL alike):
+
+| | main | branch |
+|---|---|---|
+| `vine_open` | 9.7 ms | 0.39 ms |
+| longest turn, open to playing | 9.7 ms (the open's own) | 5.4 ms (a decode step, open state) |
+
+Main's next-longest turn is 5.3 ms, the same decode step: the open's block
+is gone, and what's left is the decoder's. Ready the same (101.4 ms).
+(Not looked into: what 0.39 ms of `vine_open` is.)
+
+**A correction to 7729456's message.** It says frame 0 is a vblank later
+because the first sample lands in the next audio buffer. Both wrong: frame
+0 is *drawn* a vblank later (257.9 ms against 241.2) but *appears* at the
+same vblank as on main; what moved is the audio, heard about 10 ms sooner
+(the start's audio latency 143.7 ms against 153.6). So the hard clip NTSC
+starts at a new phase: at the start frame 0 appears 16.3 ms after its
+audio (main 6.4); steadily, the A/V median is +4.8 ms (baseline +9.9), no
+skips (baseline 2), 3 frames held 1 vblank. PAL and 2014 NTSC pass.
+
+**Step 5, again, with the finds async.** The quick check's verdicts the
+same as step 3's; ready about 1 ms earlier (100.5 ms), 2014's frame 0 0.8
+ms earlier. This morning it cost 11 ms of pre-roll; that was the blocking
+opens. The stream test reads the card more, as this morning (3,231 reads
+against 2,253, the same bytes): its random pass seeks all the time, and a
+prefetch already on the card is discarded. Its sequential reads stopped
+blocking (1 each, the find, against 208, 39, 61).
+
+**Verify full:** running.
+
 ## 2026-10-20 (evening): the walker, built (branch `walker`)
 
 DESIGN, "The walker: the story". FAT32 only, complaining about anything
