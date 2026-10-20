@@ -8,7 +8,7 @@
 #include <rdpq.h>
 
 #include "core/boot.h"
-#include "sd/sdhi.h"
+#include "io/card_disk.h"
 #include "logging/mem_probe.h"
 
 // See boot.h.

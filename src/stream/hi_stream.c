@@ -6,7 +6,7 @@
 #include "stream/hi_stream.h"
 #include "io/io.h"
 #include "sd/sd_card.h"
-#include "sd/sdhi.h"
+#include "io/card_disk.h"
 
 // See hi_stream.h for the model. Sizes (DESIGN.md "Stream"):
 #define UNIT_SECTORS            (HI_STREAM_UNIT / 512)
