@@ -304,7 +304,7 @@ last verify, the machine's load): FAIL (3).
 | rewind NTSC | PASS, A/V median +5.0 ms (baseline +4.5; main +12.8, FAIL); pre-roll ready 106.5 ms (main 112.5) |
 | rewind PAL | FAIL, skips 2 (baseline 0). Also seen with the same n64.ld line on `layout-rewind` (main has 1). Not shown to move with layout |
 | playback 2014 NTSC | FAIL, one frame shown 2 vblanks late (2:1, baseline 2:0): the clip's known layout miss (10-19, came and went with data paddings alone) |
-| two-decoders | FAIL, timed out at 600 s before its last timing case. Every check it reached passed; decode ms per picture 17.99 / 15.74 / 18.60 against the baseline's 17.99 / 15.78 / 18.66 (emulated time). It took 523 s last verify. Rerun alone (the same ROM, a 1200 s limit, ~9.5 min): PASS, every check, and the last case 17.32 ms against 17.35 |
+| two-decoders | FAIL, timed out at 600 s before its last timing case. Every check it reached passed; decode ms per picture 17.99 / 15.74 / 18.60 against the baseline's 17.99 / 15.78 / 18.66 (emulated time). It took 523 s last verify. Rerun alone (the same ROM, a 1200 s limit, 382 s): PASS, every check, and the last case 17.32 ms against 17.35 |
 | everything else | PASS |
 
 **The tables, where they are in this build** (`hicart-rewind.elf`, slots

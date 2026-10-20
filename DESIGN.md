@@ -100,6 +100,33 @@ moves near-ties by a vblank and A/V by a millisecond or two
 only with `make verify-baseline TIER=smoke|full`, after a change of
 behavior Nelson approved.
 
+**A failure that moves with layout is labelled, not counted** (2026-10-20,
+for review). Where code and data sit in memory moves timing on this
+console (direct-mapped caches: NOTES 10-19 and 10-20), sometimes past a
+tolerance, and a change anywhere can move it. A check that's red for that
+stops meaning anything. So:
+
+- A run that fails only on **timing** facts (holds, frames shown late,
+  skips, A/V, decode time), with a ROM that takes a layout padding (the
+  playback and rewind tests), is built twice more with fixed paddings and
+  run again: `HI_PAD_TEXT=4096` (moves the code, the decoder's tables and
+  the data) and `HI_PAD_BSS=4096` (moves bss and the heap), each half the
+  data cache's 8 KB period away from the plain build.
+- If either padded run passes, the failure moves with layout alone: the
+  run is **LAYOUT**, printed with what failed and what each padded run
+  did, and not counted as a failure. If both fail too, it's **FAIL**.
+- An **exact** fact (whether the run finished, the frame hash, the passes,
+  the tests' own lines) is never labelled: layout can't change it.
+- It costs nothing when every run passes, and about one more run's time
+  for each labelled one, printed on its line.
+- The blind spot: a real regression small enough to also move with layout
+  shows as LAYOUT, not FAIL. It's still printed. As the layout's causes get
+  fixed, the labels stop showing on their own.
+
+**The time limits are real time, the host's:** they catch a hung run,
+nothing else. Two decoders took 382 s alone and 523 to 600 s beside
+another ares on this machine (2026-10-20), so it gets 900.
+
 ## Facts today (measured or read from code)
 
 - **4 MB of RAM.** Assume no Expansion Pak.
