@@ -1746,9 +1746,10 @@ fitting inside the stream. Making the find async inside the stream would
 have the stream drive the walker. That ties it to FAT32, which the walker's
 story says no stream should know (Nelson: keep streams about streams).
 
-**Its shape is file I/O, asynchronous, with keys.** `card_disk` (Nelson:
-the module is evolving; a fine home) becomes the card's sectors for FatFs,
-as today, and the card's files for the streams. It offers two operations:
+**Its shape is file I/O, asynchronous, with keys.** The card's files for
+the streams, beside its sectors for FatFs (Nelson: `card_disk` is evolving,
+a fine home; in a file of its own, `card_file.c`, for its host test:
+"Settled", below). It offers two operations:
 
 - **find:** a path in; one callback later, the file: its size and extents.
 - **read:** a file, an offset, a length and memory in; one callback when
@@ -1870,17 +1871,25 @@ with Nelson's OK, as always.
 reading the folder again ("The walker", open); reading folders in bigger
 pieces; neighbors, decks, the crash cut; musts below a low-water mark.
 
-**To talk through (Nelson):**
+**Settled (Nelson, 16:43; Claude's calls where he had no strong view):**
 
-1. Names: `card_disk`'s two operations (a find, a read), and what the
-   stream holds for its file.
-2. Should size, read and seek on a finding stream wait for the find, as
-   above, or assert?
-3. A host test for the layer, like the I/O layer's (`io.c` with a fake
-   card, over the walker's images)? It would want the layer in a file of
-   its own, apart from FatFs's disk.
-4. Step 5 (and the prefetch size, if needed) on this branch, judged with
-   the finds, as planned this morning, or a branch of its own after?
+1. **Names, and a file of its own.** The layer is `src/io/card_file.c`:
+   `card_file_t`, a found file (its size and extents); `card_find_t` and
+   `card_read_t`, the two operations. `card_disk.c` stays FatFs's disk and
+   the card's bring-up at boot (the card, and both volumes: FatFs's and the
+   walker's).
+2. **Size, read and seek on a finding stream wait** (above): a read already
+   waits for its bytes, and it's the same thing. `hi_stream.h` says which
+   calls may wait (size, read, seek) and which never do (found, try_read,
+   cached_ahead).
+3. **A host test for the layer**, like the I/O layer's: `card_file.c` with
+   `io.c`, the walker, and a fake card serving the walker's images. Each
+   operation's life: a find going asynchronous, cancelled mid-find,
+   re-keyed mid-find, a key-0 find going ahead of another; reads against
+   FatFs's bytes.
+4. **Step 5 on this branch,** its own commit on top of the finds, checked
+   on its own: if it still regresses, main can take the finds without it
+   (a fast-forward to the commit before).
 
 ## Decks own the memory (2026-10-18 night, for review)
 
