@@ -20,15 +20,19 @@
 //
 // It opens the Vine and makes it active; the Vine does the rest by itself
 // (DESIGN, "A Vine's life"): it warms its streams, opens its codecs,
-// pre-rolls, and starts. The loop only connects: after the Vine's step, the
-// speaker follows its state (update_speaker). Turn after
-// turn, while the Vine plays, the loop asks it whether a newer frame is due
-// by the time a frame drawn now would appear. If one is, it asks its caller
-// what to do next (on_frame, player.h) and draws it, unless told to stop or
-// to start over (then the Vine starts over, by itself again). Otherwise the
-// turn is spare time: the Vine's step and loading from the card. The turn is
-// the same whatever the Vine's state: one that isn't playing never has a
-// newer frame due, so its turns are all spare time.
+// pre-rolls, and starts. The loop only connects. Each turn has three parts
+// (DESIGN, "Choosing the start, then the loop's shape"; Nelson):
+//
+//   the world      is a newer frame due, by the time a frame drawn now would
+//                  appear? If one is, the caller says what's next (on_frame,
+//                  player.h): keep playing, start over, or stop
+//   the outputs    the frame drawn, if a newer one is due; the speaker
+//                  following the Vine (update_speaker), and the audio mixed
+//   work for later spare time, once a turn: loading from the card, and the
+//                  Vine's step
+//
+// The turn is the same whatever the Vine's state: one that isn't playing
+// never has a newer frame due, so nothing is drawn.
 //
 // The logging stays out of the steps' way. Each step is followed by one
 // line for the frame budget (where the loop's time goes, frame_budget.h);
@@ -37,12 +41,13 @@
 
 // The speaker plays the Vine's audio while the Vine plays, and stops when it
 // doesn't (DESIGN, "A Vine's life": the loop connects; it doesn't decide).
-// Checked right after whatever can change that: the Vine's step, and a
-// restart. The audio starts from its first sample, on the sample the Vine's
-// sync chose: heard just before the vblank frame 0 appears at (DESIGN,
-// "Choosing the start"), with the latencies read here, together. In the
-// turn the Vine's clock started, the logs mark the moment: the frame log's
-// "ready", the clip's numbers for the A/V log, and the memory.
+// One of the outputs: checked every turn, after whatever could change it
+// (the Vine's step in the turn before, a restart in this one). The audio
+// starts from its first sample, on the sample the Vine's sync chose: heard
+// just before the vblank frame 0 appears at (DESIGN, "Choosing the start"),
+// with the latencies read here, together; so where in the turn this runs
+// doesn't move the start. The logs mark the moment the audio starts: the
+// frame log's "ready", the clip's numbers for the A/V log, and the memory.
 static void update_speaker(vine_t *v)
 {
     bool playing = vine_state(v) == VINE_PLAYING;
@@ -72,7 +77,6 @@ static void spare_time(vine_t *v)
     frame_budget_step(FB_LOAD, loaded);
 
     bool worked = vine_work(v);
-    update_speaker(v);
     frame_budget_step(FB_AHEAD, worked);
 
     if (!worked && !loaded) {
@@ -104,13 +108,9 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 
     player_next_t next = PLAYER_KEEP_PLAYING;
     while (next != PLAYER_STOP) {
-        // Keep the audio buffers full (of silence, until the Vine plays).
-        bool did_mix = speaker_mix();
-        frame_budget_step(FB_AUDIO, did_mix);
-
-        // Is a newer frame due? The Vine is told three things read at the
-        // same moment: how far the mixer has written the audio, how long
-        // until a sample mixed now is heard, and how long until a frame
+        // The world. Is a newer frame due? The Vine is told three things read
+        // at the same moment: how far the mixer has written the audio, how
+        // long until a sample mixed now is heard, and how long until a frame
         // obtained now appears. They're read before a framebuffer is
         // obtained, as libdragon requires of the display's latency. There's
         // no allowance for drawing: a frame drawn in the last ms or two
@@ -121,55 +121,61 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
         bool due = vine_advance(playing, mixed, audio_latency, video_latency);
         frame_budget_step(FB_NEXT, due);
 
-        if (!due) {
-            spare_time(playing);
-            continue;
+        // If one is, the caller says what's next, told which frame it is and
+        // whether it begins a pass. Its answer changes the world before the
+        // outputs show it: starting over sends the Vine back to its start (it
+        // starts again by itself once it's pre-rolled), and the frame isn't
+        // drawn, the one on screen staying up meanwhile; stopping draws
+        // nothing, and the loop ends after this turn.
+        if (due) {
+            const video_frame_t *frame = vine_current_frame(playing);
+            player_event_t event = { .frame_index = frame->index, .kinds = 0 };
+            if (vine_current_begins_pass(playing)) {
+                event.kinds |= PLAYER_PASS_BEGAN;
+            }
+            next = on_frame(ctx, event);
+            switch (next) {
+            case PLAYER_KEEP_PLAYING:
+                break;
+            case PLAYER_RESTART:
+                vine_restart(playing);
+                frame_log_restart();
+                av_log_restart();
+                due = false;
+                break;
+            case PLAYER_STOP:
+                due = false;
+                break;
+            }
         }
 
-        // A newer frame is due. Before drawing it, ask the caller what to do
-        // next, telling it which frame this is and whether it begins a pass.
-        const video_frame_t *frame = vine_current_frame(playing);
-        player_event_t event = { .frame_index = frame->index, .kinds = 0 };
-        if (vine_current_begins_pass(playing)) {
-            event.kinds |= PLAYER_PASS_BEGAN;
-        }
-        next = on_frame(ctx, event);
-
-        switch (next) {
-        case PLAYER_KEEP_PLAYING: {
-            // Draw it, in a free framebuffer. Usually one is free at once
-            // (the frame before went up at least a vblank ago); until one
-            // is, spare time, keeping the audio mixed.
+        // The outputs, from the world. The frame first, right after the
+        // facts it was judged by: in a free framebuffer, usually free at once
+        // (the frame before went up at least a vblank ago); until one is,
+        // spare time.
+        bool spared = false;
+        if (due) {
             surface_t *fb = renderer_framebuffer();
             while (fb == NULL) {
                 spare_time(playing);
-                did_mix = speaker_mix();
-                frame_budget_step(FB_AUDIO, did_mix);
+                spared = true;
                 fb = renderer_framebuffer();
             }
+            const video_frame_t *frame = vine_current_frame(playing);
             renderer_draw(fb, frame);
-
             frame_budget_drawn();
             frame_log_show(frame->index);
-            break;
         }
+        // Then the audio: the speaker follows the Vine, and the buffers are
+        // kept full (of silence, until the Vine plays).
+        update_speaker(playing);
+        bool did_mix = speaker_mix();
+        frame_budget_step(FB_AUDIO, did_mix);
 
-        case PLAYER_RESTART:
-            // Start over from the first frame: the Vine stops and goes back
-            // to its start, and the speaker follows; the Vine starts again by
-            // itself once it's pre-rolled. The frame on screen stays up
-            // meanwhile.
-            vine_restart(playing);
-            update_speaker(playing);
-
-            frame_log_restart();
-            av_log_restart();
-            break;
-
-        case PLAYER_STOP:
-            // The frame isn't drawn: the loop ends (its condition), and the
-            // clip closes.
-            break;
+        // Work for later, once a turn: here, unless the wait for a
+        // framebuffer already did it.
+        if (!spared) {
+            spare_time(playing);
         }
     }
 
