@@ -231,6 +231,60 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (evening): the walker, built (branch `walker`)
+
+DESIGN, "The walker: the story". FAT32 only, complaining about anything
+else (Nelson). In commits:
+
+1. **466a1bc, the walker and its host test.** `src/fat/fat32.c`: a find
+   asks for one sector at a time and is stepped with it. `make
+   fat32-test-host`, in tier 0 (about 1.5 s): FatFs built for the host is
+   the oracle; on 7 generated card images every file is mapped by both
+   and must agree on every extent; missing, deleted and stale-long-name
+   paths must be missing; other cases must find the same files; 6 refused
+   cards must each say why (blank, exFAT, FAT16 alone and in an MBR, GPT,
+   4096-byte sectors). The test fails if the images stop covering a file
+   in 32 pieces, one in more (refused), or a refused card.
+2. **df145db, extents.** The walker's runs are the stream's extents: the
+   stream's "run" is its cache.
+3. **cabfaeb, the switch.** `map_file` asks the walker through
+   `card_disk_find`, blocking: a transfer with key 0 and its wait per
+   sector, as FatFs's reads. The card comes up on whichever read is first.
+
+**Does the test bite?** The walker broken 13 ways on purpose; the test
+caught 12. The survivor drops the check for deleted entries, whose names
+the long-name checksum already refuses. The first images didn't fragment
+at all ("up to 1 piece a file"): mtools allocates after its last file
+(FSInfo's free hint), as `make-stream-test-image.sh` already knew. With the
+hint pointed back at the start, files land in 6, 11, 32 and 33 pieces.
+
+**The open, measured** (a temporary probe, FatFs then the walker, the
+smoke ROMs and the stream test):
+
+| file | FatFs | walker |
+|---|---|---|
+| hard clip `.m1v` (first find: mounts) | 6.0 ms, 9 reads | 5.3 ms, 8 reads |
+| hard clip `.wav64` | 5.0 ms, 8 reads | 4.8 ms, 8 reads |
+| `frag.bin` (4 pieces, stream test) | 5.5 ms, 9 reads | 5.3 ms, 9 reads |
+
+A read costs about 0.6 ms on the fake card, so the time is the reads, and
+the walker reads what FatFs did: the boot sector (FatFs also FSInfo), the
+root folder's sectors up to the name, one FAT sector. The hard clip is the
+9th of 11 clips (11 entries each: long names), so its video is 6 folder
+sectors in, its audio 7; the audio's find walks the folder from its start
+again, as FatFs's did. Quick check: smoke PASS, 2014 NTSC PASS, ready 0.1
+to 0.9 ms earlier, frame 0 the same.
+
+So blocking, the walker is about as fast as FatFs. What it buys is the
+shape: the open can be driven by transfers that come back. And nothing in
+the product reads through FatFs now (it's only mounted); the stream test's
+reference bytes still do, so every byte through the walker's extents is
+checked against FatFs's (STREAM TEST PASSED).
+
+**Open:** a Vine's second find re-reads the folder (one walk for both of a
+Vine's files, or async finds); whether the card should come up at boot
+(`card_disk_mount`) rather than on the first read.
+
 ## 2026-10-20 (afternoon): a Vine's life, built (branch `vine-states`)
 
 DESIGN, "A Vine's life". In commits, each checked on its own:

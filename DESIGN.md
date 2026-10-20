@@ -1607,11 +1607,11 @@ decoding, the first thing to measure.
 **Not now:** the streams' opens stay blocking (the walker makes them
 transfers); a neighbor Vine, decks and the crash cut come after.
 
-## The walker: the story (2026-10-20, for review)
+## The walker: the story (2026-10-20; built)
 
-**Why.** A stream's open is FatFs's: `map_file` (`hi_stream.c`) opens the
-file and follows its cluster chain with one `f_lseek` per cluster, all of
-it blocking. The two streams' opens are about 10.5 ms of a Vine's open
+**Why.** A stream's open was FatFs's: `map_file` (`hi_stream.c`) opened the
+file and followed its cluster chain with one `f_lseek` per cluster, all of
+it blocking. The two streams' opens were about 10.5 ms of a Vine's open
 (NOTES 10-18), most of it a fixed cost per open, not the chain. FatFs is
 synchronous by nature, so as long as it's in the open, the open blocks.
 Nelson's expectation, from the I/O story: FatFs isn't used at runtime in
@@ -1619,9 +1619,9 @@ the end. The walker is our own small, read-only FAT32 code that does what
 `map_file` needs, and nothing else.
 
 **What it does:** finds a file by its path on the card and says where it
-is: its size, and its pieces on the card as runs of contiguous sectors
-(today's extents). It reads nothing else: no file data, no writes, no
-free-space map.
+is: its size, and its pieces on the card as extents (runs of contiguous
+sectors, the stream's word). It reads nothing else: no file data, no
+writes, no free-space map.
 
 **FAT32 only** (Nelson). We format the card ourselves; anything else is an
 assert, with what it found. Sectors of 512 bytes; any cluster size FAT32
@@ -1653,16 +1653,26 @@ happens once.
 
 **FatFs is the oracle.** On the host, FatFs (libdragon's, built for the
 host with a disk that reads the image file) and the walker map every file
-of every generated image, and must agree on every run, and on every file
-that isn't there. The images are made with `mkfs.fat` and `mtools`, as ours
-are, varied where the walker could go wrong: cluster sizes (4 to 64 KB);
-fragmented files (copy, delete, copy bigger, so chains jump); names long
+of every generated image, and must agree on every extent, and on every
+file that isn't there. The images are made with `mkfs.fat` and `mtools`,
+as ours are, varied where the walker could go wrong: cluster sizes (512
+bytes to 64 KB; at 512 bytes a chain crosses FAT sectors); fragmented
+files (copy, delete, point FSInfo's free hint back at the start, copy
+bigger, so chains jump), up to exactly 32 pieces and one more; names long
 and short, upper and lower case, many files (a folder longer than a
-cluster), folders inside folders; superfloppy and MBR. The host test is in
-tier 0 (`make verify`), next to the I/O layer's.
+cluster), folders inside folders, long names gone stale (orphaned by a
+rename that didn't know them, or with a part from another); superfloppy
+and MBR. And the cards it must refuse, each with what it must say: blank,
+exFAT, FAT16 alone and in an MBR, GPT, 4096-byte sectors. The test fails
+if the images stop covering 32 pieces, more, or a refused card. The host
+test is in tier 0 (`make verify`, `make fat32-test-host`), next to the
+I/O layer's.
 
 **On the console, the switch.** `map_file` asks the walker instead of
-FatFs, blocking as today. Measured: the opens' time and the fake card's
+FatFs, blocking as today, through `card_disk_find` (`card_disk.c` owns the
+walker's volume, mounted by the first find, and brings the card up on
+whichever read comes first, FatFs's or the walker's). The stream keeps the
+walker's extents (`fat32_extent_t`). Measured: the opens' time and the fake card's
 reads per open, against FatFs's. The stream test keeps reading its
 reference bytes through FatFs (`fopen`), so at runtime too every byte a
 stream brings through the walker's runs is checked against FatFs's.
@@ -1672,8 +1682,20 @@ neither the I/O layer nor the streams should). Name to settle (Nelson):
 `fat32.c`, with `fat32_find_t` the walk, `fat32_find_start(path)`,
 `fat32_find_step(sector)`, and what it found.
 
+**Measured** (NOTES 10-20, evening): the time is the reads (about 0.6 ms
+each on the fake card), and the walker reads what FatFs did, less FSInfo
+at the mount: the hard clip's video 8 reads against 9, its audio 8 and 8.
+So blocking, it's about as fast. What it buys is the shape: the open can
+be driven by transfers that come back.
+
+**Open.** A Vine's second find walks the root folder from its start again
+(7 of its 8 reads; FatFs did the same): one walk for both of a Vine's
+files, or a find that's async, makes that cost go away or stop mattering.
+
 **Not now:** async opens (the walker is ready for them); dropping FatFs
-from the build (the tests still use it); exFAT, FAT16, writing.
+from the build (nothing reads through it at runtime now; the stream
+test's reference reads and the mount are what's left); exFAT, FAT16,
+writing.
 
 ## Decks own the memory (2026-10-18 night, for review)
 
