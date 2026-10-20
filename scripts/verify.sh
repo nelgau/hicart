@@ -384,30 +384,37 @@ layout_runs() {     # runs...
 }
 
 # Each run's line. A TIMING run is LAYOUT if it passed at another layout,
-# FAIL if it failed at every one (or couldn't be tried).
+# FAIL if it failed at every one (or couldn't be tried); a line for each
+# layout it was tried at follows its own, in the same shape: the verdict
+# (FAIL for TIMING: the word stays internal), the seconds, and why.
 report_runs() {     # runs...
-    local r name kind build region timeout verdict note l lname padding v tried passed
+    local r name kind build region timeout verdict note l lname padding v why passed
     for r in "$@"; do
         read -r name kind build region timeout <<< "$r"
         read -r verdict note <<< "$(head -1 "$OUT/$name.result")"
         [ -f "$OUT/$name.seconds" ] && note="$(cat "$OUT/$name.seconds") s${note:+; $note}"
-        tried=() passed=0
         if [ "$verdict" = TIMING ]; then
+            passed=0
             for l in "${LAYOUT_PADDINGS[@]}"; do
                 read -r lname padding <<< "$l"
                 [ -f "$OUT/$name-$lname.result" ] || continue
                 read -r v _ < "$OUT/$name-$lname.result"
                 [ "$v" = PASS ] && passed=1
-                tried+=("$padding: $v, $(cat "$OUT/$name-$lname.seconds" 2> /dev/null || echo "?") s")
             done
             if [ "$passed" = 1 ]; then verdict=LAYOUT; else verdict=FAIL; fi
         fi
         report "$name" "$verdict" "$note"
         tail -n +2 "$OUT/$name.result"
-        if [ ${#tried[@]} -gt 0 ]; then
-            printf -v note "%s; " "${tried[@]}"
-            echo "    at other layouts: ${note%; }"
-        fi
+        for l in "${LAYOUT_PADDINGS[@]}"; do
+            read -r lname padding <<< "$l"
+            [ -f "$OUT/$name-$lname.result" ] || continue
+            read -r v why < "$OUT/$name-$lname.result"
+            [ "$v" = TIMING ] && v=FAIL
+            # A failure's reasons are its lines after the first.
+            [ "$v" = FAIL ] && why="${why:+$why; }$(tail -n +2 "$OUT/$name-$lname.result" | sed 's/^ *//' | paste -sd ';' - | sed 's/;/; /g')"
+            why="$(cat "$OUT/$name-$lname.seconds" 2> /dev/null || echo "?") s${why:+; $why}"
+            printf "    %-26s %s\n" "with $padding" "$v  $why"
+        done
     done
 }
 
