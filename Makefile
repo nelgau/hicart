@@ -110,6 +110,26 @@ io-test-host:
 		src/io/io.c tests/io_test_host.c
 	build/host/io-test
 
+# FAT32 test: the walker (src/fat/fat32.c) on this machine, against FatFs as
+# the oracle (tests/fat32_test_host.c), on FAT32 images made to vary where a
+# walker could go wrong (scripts/make-fat32-test-images.py: mkfs.fat and
+# mtools, as the card's own images are made). FatFs is libdragon's copy,
+# built with warnings off: it's not our code. Prints FAT32 TEST
+# PASSED/FAILED.
+FATFS_DIR = libdragon/src/fatfs
+
+.PHONY: fat32-test-host
+fat32-test-host:
+	mkdir -p build/host
+	rm -rf build/fat32-images
+	scripts/make-fat32-test-images.py build/fat32-images
+	$(HOST_CC) -std=gnu11 -O2 -w -I$(FATFS_DIR) -c -o build/host/ff.o $(FATFS_DIR)/ff.c
+	$(HOST_CC) -std=gnu11 -O2 -w -I$(FATFS_DIR) -c -o build/host/ffunicode.o $(FATFS_DIR)/ffunicode.c
+	$(HOST_CC) -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/host -Isrc -I$(FATFS_DIR) \
+		-o build/host/fat32-test src/fat/fat32.c tests/fat32_test_host.c \
+		build/host/ff.o build/host/ffunicode.o
+	build/host/fat32-test build/fat32-images/*.img
+
 .PHONY: build-sync-test
 build-sync-test:
 	$(LIBDRAGON_MAKE) sync-test

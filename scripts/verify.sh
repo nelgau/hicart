@@ -159,6 +159,11 @@ host_tests() {
     else
         report "host I/O test" FAIL "see $OUT/host-io.txt"
     fi
+    if make --no-print-directory -s fat32-test-host HOST_CC="$HOST_CC" > "$OUT/host-fat32.txt" 2>&1; then
+        report "host FAT32 test" PASS
+    else
+        report "host FAT32 test" FAIL "see $OUT/host-fat32.txt"
+    fi
 }
 
 # The tree to build for one side of the bytes comparison: BASE, checked out,
