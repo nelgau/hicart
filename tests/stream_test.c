@@ -173,11 +173,9 @@ static int test_file(const char *name) {
         hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
         bool started = io_poll() && io_busy();                 // the card read starts
         int at_start = hi_stream_try_read(s, 0, buf, 1);        // the seek: the run starts over
-        // io_poll does one thing per call, so this ends when the card is
-        // idle, before the new run's read is admitted.
-        while (io_busy()) {
-            io_poll();                                          // the cancelled read ends
-        }
+        // The first call that does anything: the cancelled read ends, its
+        // data discarded. Nothing of the new run's has landed yet.
+        while (!io_poll()) {}
         uint32_t after_cancel = hi_stream_stats(s).transfers;
         while (io_poll() || io_busy()) {}
         int len = BACK_TEST_SLOTS * HI_STREAM_UNIT;
@@ -218,9 +216,11 @@ static int test_file(const char *name) {
             }
             uint32_t seek = SEEK_TEST_UNIT * HI_STREAM_UNIT;
             int at_seek = hi_stream_try_read(s, seek, buf, 1);  // the seek: the run starts over
-            while (io_busy()) {
-                io_poll();                                      // the cancelled read ends
-            }
+            // The first call that does anything: while reading, the cancelled
+            // read ends; while copying, the cancel already waited for the
+            // copy, and this admits the new run's read. Either way nothing of
+            // the new run's has landed yet.
+            while (!io_poll()) {}
             int still = hi_stream_try_read(s, seek, buf, 1);
             uint32_t after = hi_stream_stats(s).transfers;
             ok = ok && at_seek == 0 && still == 0 && after == transfers;
