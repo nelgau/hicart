@@ -99,6 +99,17 @@ sync-test-host:
 		src/core/vine_sync.c tests/sync_test.c tests/sync_test_host.c -lm
 	build/host/sync-test
 
+# I/O test: the I/O layer (src/io/io.c) on this machine, against a fake card
+# whose reads and copies finish when the test says so (tests/io_test_host.c).
+# tests/host/ stands in for the one piece of libdragon it uses (assertf).
+# Prints IO TEST PASSED/FAILED.
+.PHONY: io-test-host
+io-test-host:
+	mkdir -p build/host
+	$(HOST_CC) -std=gnu11 -O2 -Wall -Werror -Itests/host -Isrc -I. -o build/host/io-test \
+		src/io/io.c tests/io_test_host.c
+	build/host/io-test
+
 .PHONY: build-sync-test
 build-sync-test:
 	$(LIBDRAGON_MAKE) sync-test

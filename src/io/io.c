@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <libdragon.h>
 
 #include "io/io.h"
@@ -15,30 +16,30 @@
 static io_transfer_t *waiting;
 
 void io_submit(io_transfer_t *t, io_key_t key) {
-    assertf(t->state == IO_NEW, "io: a transfer is submitted once (state %d)", t->state);
+    assertf(t->io.state == IO_NEW, "io: a transfer is submitted once (state %d)", t->io.state);
     assertf(t->num_sectors >= 1 && t->num_sectors <= SD_BUFFER_SECTORS,
         "io: %lu sectors (1 to %d)", t->num_sectors, SD_BUFFER_SECTORS);
-    t->state = IO_WAITING;
-    t->key = key;
-    t->next = NULL;
+    t->io.state = IO_WAITING;
+    t->io.key = key;
+    t->io.next = NULL;
     io_transfer_t **end = &waiting;
     while (*end) {
-        end = &(*end)->next;
+        end = &(*end)->io.next;
     }
     *end = t;
 }
 
 void io_set_key(io_transfer_t *t, io_key_t key) {
-    if (t->state == IO_WAITING) {
-        t->key = key;
+    if (t->io.state == IO_WAITING) {
+        t->io.key = key;
     }
 }
 
 // The lowest key waiting; on a tie, the first submitted. NULL if none.
 static io_transfer_t *lowest_waiting(void) {
     io_transfer_t *best = waiting;
-    for (io_transfer_t *t = waiting; t; t = t->next) {
-        if (t->key < best->key) {
+    for (io_transfer_t *t = waiting; t; t = t->io.next) {
+        if (t->io.key < best->io.key) {
             best = t;
         }
     }
@@ -49,10 +50,10 @@ static void remove_waiting(io_transfer_t *t) {
     io_transfer_t **p = &waiting;
     while (*p != t) {
         assertf(*p, "io: a waiting transfer isn't in the list");
-        p = &(*p)->next;
+        p = &(*p)->io.next;
     }
-    *p = t->next;
-    t->next = NULL;
+    *p = t->io.next;
+    t->io.next = NULL;
 }
 
 // --------------------------------------------------------------------------
@@ -81,7 +82,7 @@ static bool delivering;         // a callback is running (io_poll asserts)
 // t goes onto the card.
 static void admit(io_transfer_t *t) {
     remove_waiting(t);
-    t->state = IO_ADMITTED;
+    t->io.state = IO_ADMITTED;
     slot.owner = t;
     slot.dst = t->dst;
     slot.num_sectors = t->num_sectors;
@@ -113,7 +114,7 @@ static void end_copy(void) {
     if (!t) {
         return;
     }
-    t->state = IO_DONE;
+    t->io.state = IO_DONE;
     delivering = true;
     t->done(t->ctx, t);
     delivering = false;
@@ -123,17 +124,17 @@ static void end_copy(void) {
 // Cancel, and the one call
 
 void io_cancel(io_transfer_t *t) {
-    switch (t->state) {
+    switch (t->io.state) {
     case IO_WAITING:
         remove_waiting(t);
-        t->state = IO_CANCELLED;
+        t->io.state = IO_CANCELLED;
         break;
     case IO_ADMITTED:
         // On the card, start_copy discards its data; copying, the copy
         // finishes into its memory and end_copy tells nobody (step 1).
         assertf(slot.owner == t, "io: an admitted transfer isn't the slot's");
         slot.owner = NULL;
-        t->state = IO_CANCELLED;
+        t->io.state = IO_CANCELLED;
         break;
     case IO_NEW:
     case IO_DONE:

@@ -45,24 +45,35 @@ typedef struct io_transfer_s io_transfer_t;
 // or RDP.
 typedef void (*io_done_t)(void *ctx, io_transfer_t *t);
 
+// Make a transfer with a compound literal, naming only the owner's fields:
+//
+//   r->transfer = (io_transfer_t){ .first_sector = s, .num_sectors = n,
+//       .dst = slots, .done = on_done, .ctx = r };
+//
+// That zeroes the I/O layer's part, so the transfer is new. (Setting the
+// owner's fields one by one on a used transfer leaves it done or cancelled,
+// and io_submit asserts.)
 struct io_transfer_s {
-    // The owner's, filled in to make the transfer:
+    // The owner's:
     uint32_t first_sector;
     uint32_t num_sectors;       // 1 .. SD_BUFFER_SECTORS
     void *dst;                  // where they go (aligned as sd_read_dma_start needs)
     io_done_t done;
     void *ctx;                  // given back to done
 
-    // The I/O layer's (a transfer filled in from zero is new):
-    enum {
-        IO_NEW,                 // filled in, not submitted
-        IO_WAITING,             // at the entrance
-        IO_ADMITTED,            // on the card, or being copied into dst
-        IO_DONE,                // its callback has run
-        IO_CANCELLED,           // io_cancel ended it
-    } state;
-    io_key_t key;               // set by io_submit and io_set_key
-    io_transfer_t *next;        // the waiting list, in submission order
+    // The I/O layer's, never touched by the owner (read t->io.state if you
+    // like; zero is new):
+    struct {
+        enum {
+            IO_NEW,             // filled in, not submitted
+            IO_WAITING,         // at the entrance
+            IO_ADMITTED,        // on the card, or being copied into dst
+            IO_DONE,            // its callback has run
+            IO_CANCELLED,       // io_cancel ended it
+        } state;
+        io_key_t key;           // set by io_submit and io_set_key
+        io_transfer_t *next;    // the waiting list, in submission order
+    } io;
 };
 
 // t waits, with its key, until it's the lowest and the card is free.

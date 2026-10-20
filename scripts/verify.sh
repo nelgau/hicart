@@ -146,6 +146,11 @@ host_tests() {
     else
         report "host sync test" FAIL "see $OUT/host.txt"
     fi
+    if make --no-print-directory -s io-test-host HOST_CC="$HOST_CC" > "$OUT/host-io.txt" 2>&1; then
+        report "host I/O test" PASS
+    else
+        report "host I/O test" FAIL "see $OUT/host-io.txt"
+    fi
 }
 
 # The tree to build for one side of the bytes comparison: BASE, checked out,
