@@ -281,6 +281,16 @@ the product reads through FatFs now (it's only mounted); the stream test's
 reference bytes still do, so every byte through the walker's extents is
 checked against FatFs's (STREAM TEST PASSED).
 
+**Verify full** (cabfaeb, 332 s): every run PASS but the stream test,
+whose card-wide totals moved by one read: `reads=2252 → 2253`, one more
+single-sector read and DMA, so a new card trace. Its other 26 facts, every
+stream's own transfers and trace, are the same, and STREAM TEST PASSED.
+The extra read is the walker's mount (the boot sector): the test's
+reference reads mount FatFs too, so both read it (the probe: the maps read
+78 sectors with FatFs, 79 with the walker). In the player, nothing else
+reads through FatFs, so only the walker mounts. Waiting for Nelson's OK to
+record the stream test's new baseline.
+
 **Open:** a Vine's second find re-reads the folder (one walk for both of a
 Vine's files, or async finds); whether the card should come up at boot
 (`card_disk_mount`) rather than on the first read.
