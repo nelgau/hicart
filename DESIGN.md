@@ -1011,7 +1011,7 @@ what follows", at the end).
      │         "no" into one sector transfer. They consult the caches.
      ▼
   I/O layer    knows only transfers: sectors from the card into memory,
-     │         with a class and a key. Nothing about files or streams.
+     │         with a key, lowest first. Nothing about files or streams.
      ▼
   devices      the SD controller (one command at a time, through the
                mailbox) and the PI DMA engine
@@ -1073,22 +1073,34 @@ below); our walker replaces them once it agrees with the oracle.
 Nelson's expectation is that FatFs isn't used at runtime in the end.
 
 **A transfer and the order.** A request to the I/O layer is: these sectors,
-into this memory, with a **class** and a **key**:
+into this memory, with a **key**: one unsigned 64-bit number. The I/O
+layer's whole rule is **the lowest key goes next**; on a tie, whichever was
+submitted first, taken from the pending list's order, not from a counter
+(nothing that grows forever). That's all it knows about urgency. Keys are
+compared in one instruction (libdragon builds with `-mabi=o64`, 64-bit
+registers).
 
-- **must**, keyed by a number, lower first. For a stream it's the moment
-  its reader runs out ("runs out at": now plus the runway), on libdragon's
-  64-bit `get_ticks()`, which never wraps (the CPU's 32-bit counter wraps
-  about every 91 s, and a wrapped time would sort wrong). **0 is the most
-  urgent key there is:** whoever blocks uses it.
-- **should**, keyed by a **rank**: a number, lower first.
+What a key means is the convention of whoever makes it: the layer that
+knows streams and decks. Ours has two classes, the class in the top bit:
 
-The order is lexicographic, on (class, key): every must before every
-should; among musts, the lower number first; among shoulds, the lower
-rank first; on a tie, whichever was submitted first, taken from the
-pending list's order, not from a counter (nothing that grows forever). The
-two classes stay two classes, never folded into one number ("a should is
-a must with a far key" would read like a bug later). Keys are 64-bit; the
-CPU compares them in one instruction (libdragon builds with `-mabi=o64`).
+- **must** (top bit 0): the rest is a number, lower first. For a stream
+  it's the moment its reader runs out ("runs out at": now plus the
+  runway), on libdragon's 64-bit `get_ticks()`, which never wraps (the
+  CPU's 32-bit counter wraps about every 91 s, and a wrapped time would
+  sort wrong). **Must 0 is key 0, the most urgent there is:** whoever
+  blocks uses it.
+- **should** (top bit 1): the rest is a **rank**, lower first.
+
+So every must sorts before every should, whatever their numbers. That
+isn't "a should is a must with a far key" (shoulds mixed in among musts by
+their value): the classes never mix. Keys are made only by two named
+functions (a must from its number, a should from its rank), never by
+arithmetic, so nothing carries into the class bit; the must one asserts
+that its number fits in 63 bits (2⁶³ ticks is about 6,000 years). The same
+key maker describes its keys for the logs ("must, runs out at 12.340 s",
+"should, rank 3"), since to the I/O layer and in a raw log a key is just a
+number. If another scheme is ever wanted, the key maker changes and the
+I/O layer doesn't.
 
 **Keys, not deadlines.** The I/O layer only sorts by a key; it never
 compares one with the clock. Nothing above it works to finish by a time
@@ -1097,7 +1109,17 @@ reader will run out. So nothing is called a deadline. A deadline would earn
 the name if something planned against the clock, which is what running a
 should between musts would take ("slack stealing", not chosen, below):
 then a long operation would have to be split into steps, each due at its
-own time. Not doing that is what lets a key be just a key.
+own time, and the I/O layer would have to know the classes apart. Not
+doing that is what lets a key be just a number.
+
+Considered and not chosen: **asking instead of being told.** The I/O layer
+could ask each waiting owner for its key at every admission, as today's
+loader computes runway fresh: never stale, nothing to update. But the I/O
+layer would call into everyone at every decision. With "runs out at", a
+key stays true by itself while a stream plays steadily, so being told is
+cheap: updates are rare refinements. (In step 1, where the number is still
+runway in ms, updates are needed at each of the stream's moments; that's
+only to keep step 1 identical to today.)
 
 A request comes with a **handle**. While the request is pending, the handle
 moves its key. Any time, it can cancel it. Once a transfer is admitted to
@@ -1205,7 +1227,7 @@ most one table sector. A unit is at most two transfers: one for the map,
 one for the data.
 
 **The entrance and the pipeline.** A transfer needs resources in turn. Only
-the **entrance** is ordered by the class and key: getting a slot in the
+the **entrance** is ordered by the key: getting a slot in the
 cart's SD buffer. At most N transfers are admitted at once, N being the
 number of buffer slots; after admission, each resource there's one of (the
 card, the DMA engine) serves admitted transfers in the order they were

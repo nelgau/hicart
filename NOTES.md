@@ -263,6 +263,13 @@ story now says it. Who moved what:
   possible).
 - **Reads of several steps:** at most two transfers per unit (one table
   sector, one data), since a cluster is at least a unit.
+- **One 64-bit key** (Nelson: "I'm so tempted"): the class in the top bit,
+  so numeric order is the designed order. Then Nelson's step further: the
+  I/O layer needn't know the classes at all, only "lowest first"; must and
+  should become the key maker's convention, and the key maker explains
+  keys in the logs (Nelson: the bummer of leaving deadlines). Claude named
+  the one thing that would bring classes back into the I/O layer (slack
+  stealing) and the alternative not chosen (asking for keys at admission).
 
 ## 2026-10-19 (night): rewinding through the readers; wav64_rewind
 
