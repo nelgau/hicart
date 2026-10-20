@@ -4,24 +4,28 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "sd/sd_card.h"
-
 // The I/O layer: transfers of sectors from the card into memory, one at a
 // time, the lowest key first. DESIGN.md, "I/O: the story".
 //
 // It knows sectors, memory and keys, and nothing about files, streams or
 // reads. Whoever submits a transfer owns it: the transfer's memory is the
 // owner's (usually inside its read), and the I/O layer only links it into
-// its list. The owner hears back once, when the transfer is done, through
-// its callback, and only inside io_poll.
+// its waiting list. The owner hears back once, when the transfer is done,
+// through its callback, and only inside io_poll.
 //
 // A transfer, in the order it happens:
 //
-//   io_submit      it waits, with its key
+//   (filled in)    new: the owner fills in its sectors, memory and callback
+//   io_submit      waiting, with its key
 //   (admitted)     it's the lowest key and the card is free: the card reads
-//                  its sectors into the SD buffer
-//   (copied)       the card read is done: a DMA copies them into its memory
-//   done           the copy is done: its callback runs (in io_poll)
+//                  its sectors into the SD buffer, then a DMA copies them
+//                  into its memory
+//   (done)         the copy is done: its callback runs (in io_poll)
+//
+// A transfer is submitted once. Done and cancelled are final: to transfer
+// again, fill in a new one. The same memory is fine, since by then the I/O
+// layer holds nothing of it (an admitted transfer's card read and copy are
+// the I/O layer's own, in its slot, not in the owner's transfer).
 //
 // Nothing here waits, except io_cancel for a copy under way (below).
 // Whoever can't go on without the data builds its own wait: submit with key
@@ -42,37 +46,34 @@ typedef struct io_transfer_s io_transfer_t;
 typedef void (*io_done_t)(void *ctx, io_transfer_t *t);
 
 struct io_transfer_s {
-    // The owner's, set before io_submit and not changed after:
+    // The owner's, filled in to make the transfer:
     uint32_t first_sector;
     uint32_t num_sectors;       // 1 .. SD_BUFFER_SECTORS
     void *dst;                  // where they go (aligned as sd_read_dma_start needs)
     io_done_t done;
     void *ctx;                  // given back to done
 
-    // Changed only through io_submit and io_set_key:
-    io_key_t key;
-
-    // The I/O layer's:
+    // The I/O layer's (a transfer filled in from zero is new):
     enum {
-        IO_IDLE,                // not submitted, done, or cancelled
+        IO_NEW,                 // filled in, not submitted
         IO_WAITING,             // at the entrance
-        IO_READING_CARD,        // admitted: the card is reading its sectors
-        IO_COPYING,             // the DMA is copying them into dst
+        IO_ADMITTED,            // on the card, or being copied into dst
+        IO_DONE,                // its callback has run
+        IO_CANCELLED,           // io_cancel ended it
     } state;
-    bool cancelled;             // cancelled on the card or while copying
+    io_key_t key;               // set by io_submit and io_set_key
     io_transfer_t *next;        // the waiting list, in submission order
-    sd_read_t read;
 };
 
 // t waits, with its key, until it's the lowest and the card is free.
-// Asserts that t isn't already submitted.
+// Asserts that t is new.
 void io_submit(io_transfer_t *t, io_key_t key);
 
-// A waiting transfer's new key. Once it's on the card, its key no longer
+// A waiting transfer's new key. Once it's admitted, its key no longer
 // decides anything, and this does nothing.
 void io_set_key(io_transfer_t *t, io_key_t key);
 
-// When this returns, you'll never hear about t again:
+// When this returns, you'll never hear about t again, and t is cancelled:
 //   waiting:          it's gone;
 //   on the card:      the card finishes, its data is discarded, no copy;
 //   copying:          the copy finishes into t's memory after this returns
@@ -80,18 +81,18 @@ void io_set_key(io_transfer_t *t, io_key_t key);
 //                     there's one transfer at a time and the owner doesn't
 //                     reuse the memory until it's done; the next step makes
 //                     this wait for the copy, as DESIGN.md's contract says).
-// A transfer that isn't submitted, or is done, is left alone.
+// A transfer that's new, done or already cancelled is left alone.
 void io_cancel(io_transfer_t *t);
 
-// Does what's ready, until nothing changes: delivers what finished, then
-// starts what can start. Returns true if it did anything. Called by the
-// player once a turn, and by whoever is building a wait. Asserts that it
-// isn't called from inside a callback.
+// Moves the admitted transfer along, or admits the next: what today's
+// loader did in one call (step 1). Returns true if it did anything. Called
+// by the player once a turn, and by whoever is building a wait. Asserts
+// that it isn't called from inside a callback.
 bool io_poll(void);
 
-// Is a transfer on the card or copying? For FatFs, which reads the card
+// Is a transfer on the card or being copied? For FatFs, which reads the card
 // directly until its reads become transfers (DESIGN.md, "Step 1, and what
-// follows", item 4).
+// follows").
 bool io_busy(void);
 
 #endif

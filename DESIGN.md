@@ -1346,15 +1346,24 @@ have.
   data either;
 - **free.**
 
-A transfer reserves its slots when it's admitted. If that pushes old units
-out of the run's front, they're gone then, and the stream never offers
-them to a reader again; a reader that wants them is outside the run, which
-is a seek, and a seek cancels. So a transfer copies unless it's cancelled:
+A stream reserves a transfer's slots when it submits it: the transfer
+says where its sectors go from the start, so the I/O layer needs one
+callback (done) and no other. If reserving pushes old units out of the
+run's front, they're gone then, and the stream never offers them to a
+reader again; a reader that wants them is outside the run, which is a
+seek, and a seek cancels. So a transfer copies unless it's cancelled:
 there's no question to ask between the card read and the copy, no shorter
 copy, and no "dropped" case. (Today's loader makes room when the copy
 starts instead; since a reader only moves back in a seek, even wav64's
 VADPCM re-reads starting at or after the last read's start, the two choose
 the same.)
+
+**A transfer's life** (`src/io/io.h`): new (filled in by its owner),
+waiting, admitted, then done or cancelled. It's submitted once; done and
+cancelled are final, and transferring again means filling in a new one
+(Nelson). The same memory can be reused at once: an admitted transfer's
+card read and copy live in the I/O layer's own slot, so cancel lets go of
+the owner immediately.
 
 **Step 1, and what follows.** Built in commits, each verified on its own,
 behavior first ("Refactors don't change behavior", rule list):
@@ -1375,6 +1384,10 @@ behavior first ("Refactors don't change behavior", rule list):
    policy change, measured on its own.
 4. **FatFs's reads become transfers** (must, key 0): opens stop waiting for
    the card to be idle first, since FatFs's transfers simply go next.
+5. **One call does everything that's ready.** Step 1's `io_poll` does one
+   thing per call, as today's loader: moves the admitted transfer along one
+   part, or admits the next. Going round until nothing changes starts the
+   next transfer a turn sooner: a timing change, measured on its own.
 
 `src/sd/` stays the SD device alone.
 
