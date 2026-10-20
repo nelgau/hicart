@@ -231,6 +231,48 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (night): the seam measured: where each clip's audio and video lengths differ
+
+Nelson: how to decide what, and how much, to trim or pad? Measured on
+every clip first (`ffprobe`, the encoded files' headers, and the sources'
+edit lists read box by box):
+
+| clip | video | audio - video, our files | in the source's edit lists |
+|---|---|---|---|
+| 2016-05-01 (hard) | 94 @ 30 | -21.9 ms | -25.0 ms |
+| 2014-05-11 | 170 @ 30 | +22.2 ms | 0 |
+| 2015-01-10 | 153 @ 30 | +8.4 ms | 0 |
+| 2015-11-09 | 110 @ 30 | -21.2 ms | -25.0 ms |
+| 2015-11-23 | 181 @ 30 | -19.3 ms | -28.3 ms |
+| 2016-02-03 | 169 @ 30 | -14.1 ms | -26.7 ms |
+| 2017-01-16 (53E) | 161 @ 30 | -2.9 ms | -21.7 ms |
+| 2013-06-21 | 165 @ 25 | about -52 ms | variable frame rate |
+
+(the other three 30 fps clips alike: -15 to -24 ms in our files.)
+
+**No priming problem.** Every clip's audio edit list starts at media time
+0 (nothing to skip), and ffmpeg's decode starts exactly at the stream's
+first sample (it matches an edit-list-ignoring decode at offset 0, exact
+to the sample). So no clip's sound is late; sample 0 is frame 0's.
+
+**The extra is all at the end.** The edit lists say how long each audio
+plays (2014: 249,900 samples, 5.666667 s, exactly its 170 frames; the hard
+clip: 137,077, 3.108322 s, 25 ms short of its 94 frames). ffmpeg trims
+only whole AAC frames of the end, so its output runs 139 to 980 samples
+(3 to 22 ms) past the edit's end: 2014's +22.2 ms is that, all of it.
+`audioconv64` keeps the length (48 kHz to 32 kHz, to the sample).
+
+**So the rule falls out of the files:** the audio plays as its edit list
+says, and the loop is the video's (the frames: frames / fps): cut what
+runs past the video's end, and what's missing before it is silence (the
+authored audio ends up to about 28 ms before the picture does). One place
+does it: the audio's extraction, to exactly the video's length.
+
+**2013 is different.** Its source has a variable frame rate (mostly 33.3
+ms frames, some 66.7, 100, 133 ms; 25.8 fps on average); ours is 165
+frames at 25 fps, 6.6 s against the source's 6.507 s. Nelson: there are a
+bunch of Vines like it. Its own look.
+
 ## 2026-10-20 (evening, latest): the start chosen, and the loop's shape (branch `start-phase`)
 
 DESIGN, "Choosing the start, then the loop's shape". Talked through first
