@@ -1930,8 +1930,9 @@ behind it against 6.4.
   quite 2 vblanks a frame (33.33 ms against 33.43), so the offset drifts
   about 0.1 ms a frame, and where it crosses a vblank a frame is held 1
   instead of 2. Started near 0, the hard clip's pass (94 frames, about 9
-  ms of drift) holds none; started near 16 ms, one comes within a few
-  frames (the 3 held 1 since async opens);
+  ms of drift) should hold none; started near 16 ms, one comes within a
+  few frames (likely the 3 held 1 since async opens). Estimates, from the
+  frame rate: the measurement says;
 - every pass after it, since each seam moves the phase by the difference
   between the audio's loop and the video's (22.2 ms on 2014, 21.9 on the
   hard clip): the f93 skips and the f169 long holds;
