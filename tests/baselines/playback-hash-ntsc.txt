@@ -2,11 +2,11 @@ finished: yes
 passes: 10
 skips: 3
 back: 0
-frame log held: 0:0 1:12 2:924 3:0 4+:0
-on screen held: 0:0 1:12 2:924 3:0 4+:0
+frame log held: 0:0 1:13 2:923 3:0 4+:0
+on screen held: 0:0 1:13 2:923 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
-av median ms: +8.2
-av p95 ms: +15.8
+av median ms: +8.3
+av p95 ms: +15.9
 peak used KB: 1492
 frame hash: 942 frames, 2fe70bd0

@@ -275,6 +275,10 @@ frames held 3 (7); the hard clip PAL 316 frames held 1 (319, PAL's 2,2,1)
 and rewind PAL 76 (78); the sync-test ROM's 4 new lines. Every other run
 PASS, the frame hash the same, two decoders and the stream test too.
 
+**New baselines** (Nelson, 18:54), full then smoke; then verify full
+against them: **PASS in 280 s**, every run, the frame hash the same (942
+frames, 2fe70bd0).
+
 **The seams, seen while checking:** later passes start where each seam
 puts them, and on 2013 PAL that's frame 0 up to about 31 ms after its
 audio, more than a vblank. Main does the same (its passes +8.5, +30.3,

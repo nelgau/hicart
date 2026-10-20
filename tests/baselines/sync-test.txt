@@ -21,4 +21,8 @@ SYNC 30 fps on 50 Hz, mixer 0.3 s ahead and 3 frames queued: 192 vblanks compare
 SYNC seam, audio 21.9 ms shorter, mixer 0.3 s ahead and 3 frames queued: 1120 vblanks compared, 0 differ
 SYNC seam, audio 22.2 ms longer, mixer 0.3 s ahead and 3 frames queued: 2032 vblanks compared, 0 differ
 SYNC first pass, audio 150 ms away, mixer 0.3 s ahead and 3 frames queued: 106 vblanks compared, 0 differ
+SYNC the start's arithmetic, NTSC: 7548 cases, 0 wrong
+SYNC the start's arithmetic, PAL: 7548 cases, 0 wrong
+SYNC the start's arithmetic, 60 Hz: 7548 cases, 0 wrong
+SYNC the start, chosen: frame 0 appears 1.00 ms after its first sample is heard; the first pass (94 frames, 30 fps on 59.826 Hz) holds 1 vblank 0 times (started at the worst phase: 1)
 SYNC TEST PASSED
