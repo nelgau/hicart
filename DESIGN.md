@@ -398,6 +398,47 @@ is queued, dropped in the main loop once the frame's full-sync callback
 (`rdpq_detach_cb`, under interrupt) has counted the frame as drawn. NOTES
 2026-10-17 evening has the proof.
 
+### D. Three homes in the data cache (2026-10-20 night, for review; fork `decoder-block`)
+
+The CPU's data cache is 8 KB, direct-mapped: a line's slot (of 512) is its
+address modulo 8 KB, and two hot lines on the same slot evict each other
+on every use. Which lines meet depends on where the linker and the heap
+put things, so any change anywhere can move the player's timing: step 3's
+rewind miss was this (NOTES 2026-10-20). So the three hottest things while
+decoding each get a home whose slots don't move:
+
+| What | Home | Slots |
+|---|---|---|
+| The decoder's two structs, `plm_video_t` and `plm_buffer_t` | one block from the heap, 8 KB aligned | 0 to 56 |
+| The small data: libdragon's hot globals (the RSP queue's cursor, the profiler's counters, the kernel's accounting) | starts 2048 bytes into the 8 KB period | 128 and up |
+| The stack's hot frames | where it is, under the top of RAM (4 MB, a multiple of 8 KB) | the last ones (about 398 to 475) |
+
+- **The block.** At open, mpeg1.c allocates
+  `mpeg1_decoder_t { plm_video_t video; plm_buffer_t buffer; }` with
+  `memalign(8192, ...)`, builds both structs in it, and frees it at close.
+  pl_mpeg gains init and deinit functions to build a buffer or a video
+  decoder in memory the caller provides (`plm_buffer_init_with_file`,
+  `plm_buffer_init_with_capacity`, `plm_buffer_deinit`,
+  `plm_video_init_with_buffer`, `plm_video_deinit`). Each create function
+  is now allocate, then init; each destroy is deinit, then free. A variable
+  has one home for its whole life: the decoder's buffer pointer always
+  points into the block. (The overnight prototype copied the buffer onto
+  the stack while a slice decoded, then back. Nelson: a variable that
+  appears to be on the heap mustn't point to the stack for a while.)
+- **The small data.** One line in n64.ld, before `.sdata`:
+  `. = . + ((2048 - (. & 8191)) & 8191);`. It costs under 8 KB of RAM. A
+  static assert in mpeg1.c keeps the block under 2048 bytes, so the block
+  and the small data can't meet.
+- **The stack** stays where it is.
+- **The decoder's tables** (`qtable0` and the VLC tables) stay where the
+  linker puts them. This is decided, not postponed. They can still meet the
+  block in some layouts (`plm_video_t` against `qtable0`, NOTES
+  2026-10-20).
+
+Checked like any change: the frame hash is the same (942 frames, 2fe70bd0)
+and `make verify-full` passes, or fails only on known layout effects.
+Sweeps aren't part of the check.
+
 ## Memory budget (4 MB, measured)
 
 Measured with `mem_probe` in ares at 4 MB (ares defaults to the 8 MB
