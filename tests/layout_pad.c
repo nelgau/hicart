@@ -33,7 +33,7 @@
 // "emux:" line. With an ares that has scripts/ares-dcache-trace.patch, the
 // same profiler slot bounds its trace of which cache lines evict which.
 // Two more windows, each its own line: "emux open:", around vine_open (the
-// streams' opens, FatFs, the headers), and "emux pre-roll:", from the play's
+// streams' opens, through FatFs; the codecs open later, warm), and "emux pre-roll:", from the play's
 // start to the first time vine_ready says yes (what "pre-roll: ready ... ms
 // after open" measures). Both wrap vine.c's functions, called from player.c.
 

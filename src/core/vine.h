@@ -38,14 +38,20 @@ typedef struct {
 void vine_deck_alloc(vine_deck_t *deck);
 void vine_deck_free(vine_deck_t *deck);
 
+// Where a Vine is in its life (DESIGN, "A Vine's life").
+typedef enum {
+    VINE_WARMING,           // its streams bring the start of each file; no codecs yet
+    VINE_OPEN,              // its codecs are open: it decodes, and waits to be started
+    VINE_PLAYING,           // started, and not stopped since
+} vine_state_t;
+
 // Use the functions below, not the fields.
 typedef struct {
+    vine_state_t state;
     hi_stream_t *video_stream;  // the clip's .m1v on the card
     hi_stream_t *audio_stream;  // the clip's .wav64 on the card
-    video_t *video;         // the decoder, reading the video stream
-    wav64_t *audio;         // the clip's audio, reading the audio stream; it loops
-
-    bool playing;           // started, and not stopped since
+    video_t *video;         // the decoder, reading the video stream (once open)
+    wav64_t *audio;         // the clip's audio, reading the audio stream; it loops (once open)
 
     // The frames it holds, each with a reference.
     bool has_current, has_next;
@@ -57,25 +63,32 @@ typedef struct {
     vine_sync_t sync;       // where the audio and the video have reached
 } vine_t;
 
-// Open clip (an .m1v, with its .wav64 next to it) in deck: not playing, at
-// the start. Nothing is decoded yet.
+// Open clip (an .m1v, with its .wav64 next to it) in deck: its two streams,
+// which start bringing the start of each file. It's warming: its codecs
+// open in vine_work, once the streams are warm. Nothing is decoded yet.
 void vine_open(vine_t *v, vine_deck_t *deck, const char *clip);
 // Close it; the deck can take another clip.
 void vine_close(vine_t *v);
 
-// What the clip is (size, colorspace, frame rate), for the renderer.
+// What the clip is (size, colorspace, frame rate), for the renderer. Once
+// it's open (asserts).
 video_info_t vine_info(vine_t *v);
 
-// One step of decoding ahead. Returns false if there was nothing to do (the
-// queue of decoded frames is full).
+// One step of what the Vine needs, for the loop's spare time. Warming: if
+// both streams are warm, its codecs open (their header reads find the bytes
+// cached, so they don't wait). Open or playing: one step of decoding ahead.
+// Returns false if there was nothing to do (not warm yet, or the queue of
+// decoded frames is full). Never waits.
 bool vine_work(vine_t *v);
 
-// Is it ready to start? Enough frames decoded and waiting, and enough of
-// the audio cached, that starting its clock now doesn't make frame 0's
-// successors race the clock, or the audio wait on the card (pre-roll).
+// Is it ready to start? Open, with enough frames decoded and waiting, and
+// enough of the audio cached, that starting its clock now doesn't make
+// frame 0's successors race the clock, or the audio wait on the card
+// (pre-roll).
 bool vine_ready(vine_t *v);
 
 // The clip's audio, for the loop to play on the speaker. It loops by itself.
+// Once it's open (asserts).
 wav64_t *vine_audio(vine_t *v);
 
 // Its audio just started, from its beginning: its clock starts there.

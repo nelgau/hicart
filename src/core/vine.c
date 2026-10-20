@@ -45,6 +45,15 @@
 #define VINE_VIDEO_SLOTS        24
 #define VINE_VIDEO_BYTE_RATE    (96 * 1024)
 
+// Warm: how much of each file is cached, from its start, before its codec
+// opens (DESIGN, "A Vine's life"). Tuned, not derived from the formats
+// (Nelson): enough that the codecs' header reads find everything there and
+// don't wait. The gauge is each stream's blocking= count in the log (its
+// reader's close prints it): the header read was its one blocking read; 0
+// when these are enough. Too small, and the open still works, waiting.
+#define VINE_VIDEO_WARM_BYTES   4096
+#define VINE_AUDIO_WARM_BYTES   4096
+
 // --------------------------------------------------------------------------
 // The deck
 
@@ -80,26 +89,38 @@ static void audio_filename(char *dst, size_t size, const char *clip) {
 
 void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
     *v = (vine_t){0};
-
-    // Our clips are MPEG-1 (scripts/encode-media.sh), so the codec is fixed.
-    // The decoder loops by itself (video_set_loop): it never reaches the
-    // end, it keeps decoding ahead across the loop, and each frame says
-    // where it is in the clip (video_frame_t::index).
     v->video_stream = hi_stream_open(clip,
         &(hi_stream_parms_t){ .slots = deck->video_cache, .num_slots = VINE_VIDEO_SLOTS,
                               .byte_rate = VINE_VIDEO_BYTE_RATE });
-    video_reader_t video_reader = hi_stream_video_reader(v->video_stream);
-    v->video = video_open_reader(&mpeg1_codec, &video_reader,
-        &(video_parms_t){ .buffered_pics = VINE_BUFFERED_FRAMES });
-    video_set_loop(v->video, true);
-
     char audio_fn[256];
     audio_filename(audio_fn, sizeof(audio_fn), clip);
     v->audio_stream = hi_stream_open(audio_fn,
         &(hi_stream_parms_t){ .slots = deck->audio_cache, .num_slots = VINE_AUDIO_SLOTS,
                               .byte_rate = VINE_AUDIO_BYTE_RATE });
+    v->state = VINE_WARMING;
+}
+
+// Is s warm: is enough of its file cached, from its start? (Its reader is
+// still there: nothing has read it yet.) A file shorter than that is warm
+// once it's all in.
+static bool stream_warm(hi_stream_t *s, uint32_t warm_bytes) {
+    uint32_t size = hi_stream_size(s);
+    return hi_stream_cached_ahead(s) >= (warm_bytes < size ? warm_bytes : size);
+}
+
+// The codecs open, each on its stream.
+static void open_codecs(vine_t *v) {
+    // Our clips are MPEG-1 (scripts/encode-media.sh), so the codec is fixed.
+    // The decoder loops by itself (video_set_loop): it never reaches the
+    // end, it keeps decoding ahead across the loop, and each frame says
+    // where it is in the clip (video_frame_t::index).
+    video_reader_t video_reader = hi_stream_video_reader(v->video_stream);
+    v->video = video_open_reader(&mpeg1_codec, &video_reader,
+        &(video_parms_t){ .buffered_pics = VINE_BUFFERED_FRAMES });
+    video_set_loop(v->video, true);
+
     wav64_reader_t audio_reader = hi_stream_wav64_reader(v->audio_stream);
-    v->audio = wav64_load_reader(&audio_reader, audio_fn, NULL);
+    v->audio = wav64_load_reader(&audio_reader, hi_stream_name(v->audio_stream), NULL);
     // The audio loops by itself, the whole file: it's the clock, and it
     // only stops when the Vine does (NOTES, "the clock, measured and read",
     // 3: going back to its start is reading on, for its stream).
@@ -108,23 +129,27 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
 
 void vine_close(vine_t *v) {
     // The frames it holds go back first (the decoder asserts that none is
-    // still referenced when it closes); then the audio and the decoder
-    // (their readers print the streams' stats), then the streams. The deck's
-    // memory stays with the deck.
+    // still referenced when it closes); then the audio and the decoder, if
+    // they opened (their readers print the streams' stats), then the
+    // streams. The deck's memory stays with the deck.
     if (v->has_next) video_frame_unref(&v->next);
     if (v->has_current) video_frame_unref(&v->current);
-    wav64_close(v->audio);
+    if (v->state != VINE_WARMING) {
+        wav64_close(v->audio);
+        video_close(v->video);
+    }
     hi_stream_close(v->audio_stream);
-    video_close(v->video);
     hi_stream_close(v->video_stream);
     *v = (vine_t){0};
 }
 
 video_info_t vine_info(vine_t *v) {
+    assertf(v->state != VINE_WARMING, "vine: no info while warming");
     return video_get_info(v->video);
 }
 
 wav64_t *vine_audio(vine_t *v) {
+    assertf(v->state != VINE_WARMING, "vine: no audio while warming");
     return v->audio;
 }
 
@@ -132,27 +157,45 @@ wav64_t *vine_audio(vine_t *v) {
 // Frames and time
 
 bool vine_work(vine_t *v) {
-    return video_poll(v->video);
+    switch (v->state) {
+    case VINE_WARMING:
+        if (!stream_warm(v->video_stream, VINE_VIDEO_WARM_BYTES) ||
+            !stream_warm(v->audio_stream, VINE_AUDIO_WARM_BYTES)) {
+            return false;           // their reads are still bringing the start
+        }
+        open_codecs(v);
+        v->state = VINE_OPEN;
+        return true;
+    case VINE_OPEN:
+    case VINE_PLAYING:
+        return video_poll(v->video);
+    }
+    return false;
 }
 
 bool vine_ready(vine_t *v) {
-    return video_frames_waiting(v->video) >= VINE_READY_FRAMES &&
+    return v->state == VINE_OPEN &&
+        video_frames_waiting(v->video) >= VINE_READY_FRAMES &&
         hi_stream_cached_ahead(v->audio_stream) >= VINE_READY_AUDIO_BYTES;
 }
 
 void vine_start(vine_t *v) {
+    assertf(v->state == VINE_OPEN, "vine: started while %s",
+        v->state == VINE_WARMING ? "warming" : "playing");
     double fps = video_get_info(v->video).framerate;
     double loop = v->audio->wave.loop_len / (double)v->audio->wave.frequency;
     vine_sync_init(&v->sync, fps, loop);
-    v->playing = true;
+    v->state = VINE_PLAYING;
 }
 
 void vine_stop(vine_t *v) {
-    v->playing = false;
+    assertf(v->state == VINE_PLAYING, "vine: stopped while not playing");
+    v->state = VINE_OPEN;
 }
 
 void vine_rewind(vine_t *v) {
-    assertf(!v->playing, "vine: rewound while playing (vine_stop first)");
+    assertf(v->state == VINE_OPEN, "vine: rewound while %s (vine_stop first)",
+        v->state == VINE_WARMING ? "warming" : "playing");
 
     // The frames it holds go back. One the renderer still draws stays
     // valid: the renderer holds its own reference until the RDP is done.
@@ -177,7 +220,7 @@ void vine_rewind(vine_t *v) {
 }
 
 bool vine_advance(vine_t *v, double mixed, double audio_latency, double video_latency) {
-    assertf(v->playing, "vine: advanced while not playing");
+    assertf(v->state == VINE_PLAYING, "vine: advanced while not playing");
     vine_sync_audio_reached(&v->sync, mixed);
     bool advanced = false;
     bool pass_began = false;    // by any frame reached on the way, shown or let go

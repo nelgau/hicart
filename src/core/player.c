@@ -50,21 +50,24 @@ static void decode_ahead_and_load(vine_t *v)
     }
 }
 
-// Pre-roll, then start: decode the first frames and cache the start of the
-// audio before the clock starts, so frame 0 goes up with the frames after it
-// already decoded instead of racing the clock. Nothing plays meanwhile; the
-// speaker keeps the audio buffers full of silence. Then the audio starts
-// from its first sample; it loops by itself from then on, and the Vine's
-// clock follows how far it has been mixed. At the open, and at a restart.
-static void pre_roll_and_start(vine_t *v)
+// Pre-roll: spare time until the Vine is ready to start (its streams warm,
+// its codecs open, the first frames decoded and the start of the audio
+// cached), so frame 0 goes up with the frames after it already decoded
+// instead of racing the clock. Nothing plays meanwhile; the speaker keeps
+// the audio buffers full of silence. At the open, and at a restart.
+static void pre_roll(vine_t *v)
 {
     while (!vine_ready(v)) {
         speaker_mix();
         decode_ahead_and_load(v);
     }
-
     frame_log_ready();
+}
 
+// Start: the audio from its first sample; it loops by itself from then on,
+// and the Vine's clock follows how far it has been mixed.
+static void start(vine_t *v)
+{
     speaker_play(vine_audio(v));
     vine_start(v);
 }
@@ -73,21 +76,23 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 {
     frame_log_opening();
 
-    // Open the clip as a Vine, in a deck of its own, and the renderer for
-    // frames like its.
+    // Open the clip as a Vine, in a deck of its own, and pre-roll it; then
+    // the renderer for frames like its, and start.
     vine_deck_t deck;
     vine_deck_alloc(&deck);
     vine_t vine;
     vine_t *playing = &vine;            // the Vine on screen and on the speaker
     vine_open(playing, &deck, clip);
+    pre_roll(playing);
+
+    // Open now: its info, for the renderer and the A/V log.
     video_info_t info = vine_info(playing);
     renderer_open(&info);
-
     waveform_t *wave = &vine_audio(playing)->wave;
     av_log_init(SPEAKER_MIXER_CH, info.framerate, wave->frequency, wave->loop_len);
     mem_probe("clip open");
 
-    pre_roll_and_start(playing);
+    start(playing);
 
     frame_budget_start();
 
@@ -154,7 +159,8 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
             frame_log_restart();
             av_log_restart();
 
-            pre_roll_and_start(playing);
+            pre_roll(playing);
+            start(playing);
             break;
 
         case PLAYER_STOP:
