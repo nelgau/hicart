@@ -1728,133 +1728,159 @@ writing.
 streams' finds. `vine_open` calls `hi_stream_open` twice, and each runs
 the walker to the end, a transfer and its wait per sector: about 5 ms each
 on our test card, and an estimated 60 ms each on the real card, whose root
-folder holds 267 Vines ("The walker", open). Everything after the finds already
-runs without waiting: the streams' first reads, and the codecs' opens on
-warm streams (`blocking=0`). So the finds are the last of it. A Vine that
-opens while another plays (a neighbor, the crash cut) can't stop the loop
-for them. And step 5 of the I/O story (`io_poll` going round) was parked
-until opens stopped blocking. It comes here, with the prefetch size if
-it's needed, judged on the player.
+folder holds 267 Vines ("The walker", open). Everything after the finds
+already runs without waiting: the streams' first reads, and the codecs'
+opens on warm streams (`blocking=0`). So the finds are the last of it. A
+Vine that opens while another plays (a neighbor, the crash cut) can't stop
+the loop for them. And step 5 of the I/O story (`io_poll` going round) was
+parked until opens stopped blocking. It comes here too.
 
-**A find is the first part of a stream's read.** The I/O story said so
-("Mapping is a phase of a read"); now it's built that way.
-`hi_stream_open` returns at once, with the stream *finding*. It starts the
-walker and submits the sector the walker asks for as the stream's
-transfer. That's the one transfer a stream has, so it still has at most one.
-When the transfer is done, its callback steps the walker on the sector.
-Then either the walker asks for another sector (the callback submits it:
-callbacks may submit), or the file is found: the stream takes its size and
-extents, and `update_read` brings its first units, as today. A file that
-isn't on the card is an assert naming it, as today. One step of the walker
-is a fixed amount of work (one sector: 16 folder entries or 128 FAT
-entries), so it's allowed in a callback.
+**Something sits between streams and transfers** (Nelson, talking it
+through). The I/O story drew it: "reads", between the streams and the I/O
+layer, each one need whose steps ask "do I already know where this is?",
+the first "no" becoming a transfer. "Reads" was its name before we knew its
+shape (Nelson). When step 1 was built, reads went inside the stream,
+because with the map made at open a read was always exactly one transfer.
+An async find is a read of several steps, so it's where the layer stops
+fitting inside the stream. Making the find async inside the stream would
+have the stream drive the walker. That ties it to FAT32, which the walker's
+story says no stream should know (Nelson: keep streams about streams).
 
-**Where the sector lands: the stream's own first slot.** While a stream is
-finding, its run is empty and nothing is reserved, so slot 0 is free. The
-walker's sector lands there; a slot is aligned for a copy. Once found, the
-run starts at slot 0, as it does today, and the first read overwrites the
-sector. So the buffers need no new memory. The walk's state
-(`fat32_find_t`, about 1 KB, mostly the long name being spelled) lives in
-the stream, and the extents the stream keeps are the find's
-(`fat32_find_file`), so the stream's own `ext[]` goes: about 600 bytes more
-per stream, about 3.5 KB for the 6.
+**Its shape is file I/O, asynchronous, with keys.** `card_disk` (Nelson:
+the module is evolving; a fine home) becomes the card's sectors for FatFs,
+as today, and the card's files for the streams. It offers two operations:
 
-**The key: the same as any read of the stream.** Every step of a read
-carries the read's key (the I/O story, "Reads of several steps"). A
-stream's read is a should, keyed by when the stream runs out. A finding
-stream has nothing cached, so it runs out now: each sector's key is the
-moment it's submitted. When two streams find at once, they take turns,
-because the one that has waited longest goes next. Both reach warm after the
-same total card time as they would one after the other, and the Vine needs
-both. A playing stream's top-up runs out later than now, so an open's
-sectors go first, unless that stream is nearly out: the loader's "least
-runway first". That's right with one Vine. With decks, a neighbor's pre-roll
-gets a rank of its own (the I/O story's roles), and this rule is looked at
-again there.
+- **find:** a path in; one callback later, the file: its size and extents.
+- **read:** a file, an offset, a length and memory in; one callback when
+  the bytes are there.
+
+Each lives the way a transfer does (`io.h`). The owner fills it in and
+submits it with a key; while it waits, the owner can change its key; the
+owner can cancel it at any time ("when cancel returns, your memory is
+yours, and you'll never hear about it again"); it's told once, when it's
+done, inside `io_poll`. Underneath, an operation is a little state machine
+over transfers, keeping one transfer at a time. A find steps the walker on
+each sector (the walker's volume is `card_disk`'s). A read today is one
+transfer: its sectors, worked out from the file's extents.
+
+**Its key is the operation's.** Every transfer an operation makes carries
+the operation's key, and changing the key changes that of the transfer
+waiting now and of every transfer after it (the I/O story, "Reads of
+several steps"). A stream with nothing cached runs out now, so a find's
+key is the moment it was submitted: two finds go in the order they were
+asked for (a Vine's video, then its audio), and a playing stream's top-up waits behind an open's
+sectors unless it's nearly out (the loader's "least runway first"). That's
+right with one Vine. With decks, a neighbor's pre-roll gets a rank of its
+own (the I/O story's roles), and this is looked at again there.
+
+**What the stream keeps, and gives up.** It keeps what's about streams:
+its cache (the slots, the run), its reader, when it runs out (its keys),
+which units to bring next, and one operation at a time: a find, then reads.
+It gives up the extents' arithmetic (`extent_of`, `sector_of`,
+`sectors_of`), FAT32 and the card's volume, and making transfers itself.
+It still knows where a piece of the file ends on the card, for now
+(`card_disk` answers how far the file runs on in one piece from an
+offset), so that a read is one transfer, as today. A read across pieces
+(two transfers, one operation) would let that go; that's for later.
+
+**Where a find's sectors land: the stream's own first slot.** A find is
+given the memory it may use until it's done. While a stream is finding,
+its run is empty and nothing is reserved, so it lends slot 0, which is
+aligned for a copy. Once the file is found, the run starts at slot 0, as
+it does today, and the first read overwrites the sector. The walk's own
+state (about 600 bytes, mostly the long name being spelled) is in the
+find, which is in the stream, as a stream's transfer is in it now; the
+walker builds its answer straight into the stream's file. About 600 bytes
+more per stream, 3.5 KB for the 6.
 
 **What only the find knows waits for the find.** `hi_stream_size`,
-`hi_stream_read` and `hi_stream_seek` need the file's size and extents. On
-a finding stream they build the wait the way a blocking read does. The
-find's sector becomes key 0 (re-keyed if it's waiting; each next sector is
-submitted at key 0 while the find is hurried). Then they call `io_poll`
-until the file is found. Each such wait is counted in `blocking=`. Calls
-that don't wait: `hi_stream_found` (new), `hi_stream_cached_ahead` (0
-while finding), `hi_stream_name`, `hi_stream_stats`. The player never
-meets the wait. The Vine asks `hi_stream_found` before anything else
-(`stream_warm`), and its codecs open only on warm streams. The test ROMs
-that open a stream and read it straight away (the stream test, two
-decoders) still work: they wait. Their `blocking=` counts each grow by one
-per stream opened, so they need new baselines. (The other way would be an
-assert there, with each test building its own wait: but a read already
-waits for its bytes, and this is the same thing.)
+`hi_stream_read` and `hi_stream_seek` need the file. On a finding stream
+they build the wait the way a blocking read does: the find's key becomes
+0, then they call `io_poll` until it's done. Each such wait is counted in
+`blocking=`. The calls that don't wait: `hi_stream_found` (new),
+`hi_stream_cached_ahead` (0 while finding), `hi_stream_name`,
+`hi_stream_stats`. The player never meets the wait: the Vine asks
+`hi_stream_found` before anything else (`stream_warm`), and its codecs open
+only on warm streams. The test ROMs that open a stream and read it straight
+away (the stream test, two decoders) still work: they wait, and their
+`blocking=` counts grow by one per stream opened, so they need new
+baselines. (The other way would be an assert, with each test building its
+own wait. But a read already waits for its bytes, and this is the same
+thing.)
 
-**Close while finding** cancels the stream's transfer, as with any read:
-once close returns, nothing more lands in slot 0.
+**Close while finding** cancels the find, as it cancels a read: once close
+returns, nothing more lands in slot 0.
 
 **The walker's volume mounts at boot, with the card** (`card_disk_mount`:
 one or two blocking reads, before anything plays). Then every find starts
-at the root folder, and two streams finding at once don't both mount. The
-walker gets a walk of the mount alone (`fat32_mount_start`: the same steps,
-ending when the volume is mounted). `card_disk_find`, the blocking find,
-has no caller left and goes. `card_disk` lends the streams its volume.
+at the root folder, and two finds at once don't both mount. The walker
+gets a walk of the mount alone (`fat32_mount_start`: the same steps, ending
+when the volume is mounted). `card_disk_find`, the blocking find, goes: a
+find that has to block is the operation, at key 0, and its wait.
 
 **The Vine** changes in one line: `stream_warm` asks `hi_stream_found`
 first. `vine_open` stops blocking; nothing else changes.
 
-**Then step 5, and the prefetch size if it's needed, on the same branch.**
-Step 5 regressed for two reasons (the I/O story, step 5). Async finds take
-away the second. With rounds, the video's prefetches ran back to back
-through the audio stream's blocking FatFs reads, and each of those reads
-waited behind one: about 11 ms of pre-roll. Now a find's sectors are keyed
-like any read, and a stream with nothing cached goes before one with
-runway. The first reason is the prefetch size. A prefetch is one unit,
-chosen while the loader was synchronous. While it waited, a blocking read
-could replace it with a bigger read. With rounds it's on the card at once,
-so the blocking read waits for it and then pays for its own. Bigger
-prefetches would make that rarer. But the transfer cost table ("Transfer
+**Then step 5, and the prefetch size if it's needed.** Step 5 regressed for
+two reasons (the I/O story, step 5). Async finds take away the second: with
+rounds, the video's prefetches ran back to back through the audio stream's
+blocking FatFs reads, and each of those reads waited behind one (about 11
+ms of pre-roll). The first reason is the prefetch size. A prefetch is one
+unit, chosen while the loader was synchronous; while it waited, a blocking
+read could replace it with a bigger read. With rounds it's on the card at
+once, so the blocking read waits for it and then pays for its own. Bigger
+prefetches would make that rarer, but the transfer cost table ("Transfer
 cost") says big reads buy little throughput (2.6 MB/s at one unit, 3.2 at
 eight), and they're the longest an urgent read may have to wait behind (a
 full read takes about 10 ms with its copy). So step 5 is measured first
-with the prefetch as it is. `PREFETCH_UNITS` (1 today) is tuned only if the
-player's numbers ask for it, like the warm knob: try 2 and 4.
+with the prefetch as it is; `PREFETCH_UNITS` (1 today) is tuned only if the
+player's numbers ask for it, like the warm knob (try 2 and 4).
 
-**Built in commits, each checked on its own** (the quick check), and
-**judged together** on the player, with verify full and the numbers below
-(Nelson: the system, not the stream test's counts):
+**Built in commits, behavior first, each checked on its own** (the quick
+check), and **judged together** on the player, with verify full and the
+numbers below (Nelson: the system, not the stream test's counts):
 
-1. The walker's volume mounts at boot (`fat32_mount_start`): the same
-   reads, one of them moved to boot. Host test: the mount alone, on every
-   image.
-2. Async finds: `hi_stream_open` returns at once; the find is the first
-   part of the stream's read; `hi_stream_found`, and the waits. The Vine's
-   `stream_warm`.
-3. Step 5 (`io-rounds`, e2ed6da, onto this).
-4. The prefetch size, if step 5's numbers ask for it.
+1. **The walker's volume mounts at boot** (`fat32_mount_start`): the same
+   reads, one moved to boot. Host test: the mount alone, on every image.
+2. **The layer, changing nothing.** `card_disk`'s find and read; the
+   stream reads through them, and its open still waits for its find (the
+   find at key 0, and `io_poll` until it's done: today's blocking find).
+   The same transfers in the same order: every stream's trace and the card's
+   the same as before.
+3. **The find stops being waited for.** `hi_stream_open` returns finding;
+   `hi_stream_found`; the waits above. The Vine's `stream_warm`.
+4. **Step 5** (`io-rounds`, e2ed6da, onto this).
+5. **The prefetch size,** if step 5's numbers ask for it.
 
 **Measured, against main.** Already in every run's log: ready, frame 0,
 holds and skips, `blocking=` (0 in the player, as now), the card's reads
 and sectors. New, with a temporary probe: `vine_open`'s own time, and the
 longest turn of the loop between the open and ready. Today that turn is
-the open's own call, about 10 ms of finds on our card; expected after it:
-well under a millisecond. With one Vine, the rest moves little, by design.
-The finds take the same card time; what changes is that nothing waits for
-them. Ready may move a little either way, since the finds' reads now come
-between the loop's turns.
+the open's own call, about 10 ms of finds on our card; afterwards it should
+be well under a millisecond. With one Vine, the rest moves little, by
+design: the finds take the same card time; what changes is that nothing
+waits for them. Ready may move a little either way, since the finds' reads
+now come between the loop's turns.
 
 **Expected new baselines:** the stream test's and two decoders'
-`blocking=` counts (above), and the timing facts at a new start phase.
-With Nelson's OK, as always.
+`blocking=` counts (above), and the timing facts at a new start phase,
+with Nelson's OK, as always.
 
-**Not now:** a Vine's second find reading the folder again ("The walker",
-open); reading folders in bigger pieces; neighbors, decks, the crash cut;
-musts below a low-water mark.
+**Not now:** a read across pieces of the file; a Vine's second find
+reading the folder again ("The walker", open); reading folders in bigger
+pieces; neighbors, decks, the crash cut; musts below a low-water mark.
 
-**For Nelson:**
+**To talk through (Nelson):**
 
-1. Should size, read and seek on a finding stream wait for the find, as
+1. Names: `card_disk`'s two operations (a find, a read), and what the
+   stream holds for its file.
+2. Should size, read and seek on a finding stream wait for the find, as
    above, or assert?
-2. Step 5 (and the prefetch size, if needed) on this branch, judged with
-   the finds (the plan from this morning), or a branch of its own after?
+3. A host test for the layer, like the I/O layer's (`io.c` with a fake
+   card, over the walker's images)? It would want the layer in a file of
+   its own, apart from FatFs's disk.
+4. Step 5 (and the prefetch size, if needed) on this branch, judged with
+   the finds, as planned this morning, or a branch of its own after?
 
 ## Decks own the memory (2026-10-18 night, for review)
 
