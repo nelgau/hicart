@@ -54,6 +54,7 @@ typedef struct {
 // its size needs; an empty file has none).
 typedef struct {
     uint32_t size;
+    uint32_t cluster_sectors;       // sectors per cluster: extents are whole clusters
     int num_extents;
     fat32_extent_t extent[FAT32_MAX_EXTENTS];
 } fat32_file_t;

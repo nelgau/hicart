@@ -132,7 +132,7 @@ static int oracle(FATFS *fs, const char *path, fat32_file_t *out) {
     if (f_open(&fil, full, FA_READ) != FR_OK) {
         return -1;
     }
-    *out = (fat32_file_t){ .size = f_size(&fil) };
+    *out = (fat32_file_t){ .size = f_size(&fil), .cluster_sectors = fs->csize };
     int pieces = 0;
     uint32_t piece_end = 0;             // the sector after the latest piece
     uint32_t cluster_bytes = fs->csize * FAT32_SECTOR_SIZE;
@@ -191,9 +191,11 @@ static void check_file(fat32_volume_t *vol, FATFS *fs, const char *path) {
         return;
     }
     files_checked++;
-    if (got.size != want.size || got.num_extents != want.num_extents) {
-        fail("%s: size %u in %d extents, FatFs %u in %d", path, got.size, got.num_extents,
-            want.size, want.num_extents);
+    if (got.size != want.size || got.num_extents != want.num_extents ||
+        got.cluster_sectors != want.cluster_sectors) {
+        fail("%s: size %u in %d extents of %u-sector clusters, FatFs %u in %d of %u", path,
+            got.size, got.num_extents, got.cluster_sectors, want.size, want.num_extents,
+            want.cluster_sectors);
         return;
     }
     for (int i = 0; i < want.num_extents; i++) {

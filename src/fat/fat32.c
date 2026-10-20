@@ -289,6 +289,7 @@ static fat32_status_t found_entry(fat32_find_t *f, const uint8_t *e) {
         return FAT32_NOT_FOUND;             // a folder, not a file
     }
     f->file.size = le32(e + 28);
+    f->file.cluster_sectors = f->vol->sectors_per_cluster;
     uint32_t cluster_bytes = f->vol->sectors_per_cluster * FAT32_SECTOR_SIZE;
     f->clusters_left = (f->file.size + cluster_bytes - 1) / cluster_bytes;
     if (f->clusters_left == 0) {

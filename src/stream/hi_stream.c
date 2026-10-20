@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <libdragon.h>
-#include <fatfs/ff.h>
 
 #include "stream/hi_stream.h"
 #include "io/io.h"
@@ -13,7 +12,6 @@
 #define PREFETCH_UNITS          1       // units per prefetch read (8 sectors)
 #define BLOCKING_MIN_UNITS      1       // units per blocking read, at least
 #define MAX_TRANSFER_UNITS      (SD_BUFFER_SECTORS / UNIT_SECTORS)
-#define MAX_EXTENTS             32      // contiguous runs per file
 
 #define DEFAULT_BYTE_RATE       (64 * 1024)
 
@@ -21,19 +19,12 @@
 // run); keys, which order reads; the read, which brings units from the card
 // into the run through the I/O layer; and last the stream API itself.
 
-// A contiguous run of the file on the card.
-typedef struct {
-    uint32_t offset;            // file offset of its first byte (cluster aligned)
-    uint32_t start;             // card sector holding that byte
-    uint32_t count;             // sectors in the run
-} extent_t;
-
 struct hi_stream_s {
     bool open;
     char name[48];              // the file, for logs
     uint32_t size;              // file size in bytes
     uint32_t file_units;        // units in the file
-    extent_t ext[MAX_EXTENTS];
+    fat32_extent_t ext[FAT32_MAX_EXTENTS];  // where it is on the card (fat32.h)
     int num_ext;
 
     // The cache (see "The cache" below): the slots, and the run of the file
@@ -69,54 +60,30 @@ static hi_stream_t streams[HI_STREAM_MAX];
 // --------------------------------------------------------------------------
 // Where the file is on the card
 
-static void add_extent(hi_stream_t *s, uint32_t offset, uint32_t start, uint32_t count) {
-    if (s->num_ext > 0) {
-        extent_t *e = &s->ext[s->num_ext - 1];
-        if (e->start + e->count == start) {
-            e->count += count;
-            return;
-        }
-    }
-    assertf(s->num_ext < MAX_EXTENTS, "stream: file in more than %d pieces", MAX_EXTENTS);
-    s->ext[s->num_ext++] = (extent_t){ offset, start, count };
-}
-
-// Walk the file's cluster chain once, through FatFs, and keep it as a list of
-// contiguous runs. After this, finding a sector is arithmetic: no FatFs in
-// the data path.
+// Find the file on the card once, with the walker (card_disk_find), and keep
+// its extents. After this, finding a sector is arithmetic.
 static void map_file(hi_stream_t *s, const char *name) {
-    char path[128];
-    int n = snprintf(path, sizeof(path), "%d:/%s", card_disk_volume(), name);
-    assertf(n > 0 && n < (int)sizeof(path), "stream: name too long: %s", name);
+    fat32_file_t file;
+    bool found = card_disk_find(name, &file);
+    assertf(found, "stream: no %s on the card", name);
 
-    FIL fil;
-    FRESULT res = f_open(&fil, path, FA_READ);
-    assertf(res == FR_OK, "stream: can't open %s (FatFs error %d)", name, res);
-
-    s->size = f_size(&fil);
-    s->file_units = (s->size + HI_STREAM_UNIT - 1) / HI_STREAM_UNIT;
-
-    FATFS *fs = fil.obj.fs;
-    uint32_t cluster_bytes = fs->csize * 512;
+    uint32_t cluster_bytes = file.cluster_sectors * 512;
     assertf(cluster_bytes % HI_STREAM_UNIT == 0,
         "stream: %lu-byte clusters aren't a multiple of %d", cluster_bytes, HI_STREAM_UNIT);
 
-    for (uint32_t off = 0; off < s->size; off += cluster_bytes) {
-        // Seeking inside the cluster (not to its first byte) makes FatFs
-        // follow the chain to it: fil.clust is then the cluster holding off.
-        res = f_lseek(&fil, off + 1);
-        assertf(res == FR_OK, "stream: seek in %s failed (FatFs error %d)", name, res);
-        uint32_t sector = fs->database + (fil.clust - 2) * fs->csize;
-        add_extent(s, off, sector, fs->csize);
+    s->size = file.size;
+    s->file_units = (s->size + HI_STREAM_UNIT - 1) / HI_STREAM_UNIT;
+    for (int i = 0; i < file.num_extents; i++) {
+        s->ext[i] = file.extent[i];
     }
-    f_close(&fil);
+    s->num_ext = file.num_extents;
     s->stats.extents = s->num_ext;
 }
 
 // The piece of the file on the card that holds file unit u. Extents are
 // whole clusters, and a cluster is a whole number of units, so a unit is
 // never split between two extents.
-static const extent_t *extent_of(hi_stream_t *s, uint32_t u) {
+static const fat32_extent_t *extent_of(hi_stream_t *s, uint32_t u) {
     uint32_t offset = u * HI_STREAM_UNIT;
     for (int i = s->num_ext - 1; i >= 0; i--) {
         if (s->ext[i].offset <= offset) {
@@ -129,14 +96,14 @@ static const extent_t *extent_of(hi_stream_t *s, uint32_t u) {
 
 // The card sector where file unit u begins.
 static uint32_t sector_of(hi_stream_t *s, uint32_t u) {
-    const extent_t *e = extent_of(s, u);
-    return e->start + (u * HI_STREAM_UNIT - e->offset) / 512;
+    const fat32_extent_t *e = extent_of(s, u);
+    return e->sector + (u * HI_STREAM_UNIT - e->offset) / 512;
 }
 
 // How many units from u to the end of the piece of the file on the card
 // that holds it.
 static uint32_t units_to_extent_end(hi_stream_t *s, uint32_t u) {
-    const extent_t *e = extent_of(s, u);
+    const fat32_extent_t *e = extent_of(s, u);
     return (e->offset + e->count * 512) / HI_STREAM_UNIT - u;
 }
 

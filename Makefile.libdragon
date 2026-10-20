@@ -12,6 +12,7 @@ include $(N64_INST)/include/n64.mk
 #   src/core/     what plays the Vines (src/core/main.c is the product's main)
 #   src/stream/   streams of a file's bytes, and readers over them
 #   src/io/       the I/O layer: transfers from the card, lowest key first
+#   src/fat/      the walker: where a file is on a FAT32 card
 #   src/sd/       the SD device: the card's commands, its buffer, its DMA
 #   src/logging/  data leaving the implementation, to be collected elsewhere
 #   tests/        the test ROMs, each with its own main, and the sync test's
@@ -29,7 +30,8 @@ FAKE_CARD = src/sd/sd_fake.c
 SD      = $(filter-out $(CART_CARD) $(FAKE_CARD),$(wildcard src/sd/*.c))
 STREAM  = $(wildcard src/stream/*.c)
 IO      = $(wildcard src/io/*.c)
-PARTS   = $(CORE) $(STREAM) $(IO) $(SD) $(LOGGING)
+FAT     = $(wildcard src/fat/*.c)
+PARTS   = $(CORE) $(STREAM) $(IO) $(FAT) $(SD) $(LOGGING)
 
 # Layout padding, linked first into the playback test only in a padded build
 # (HI_PAD_*, under "Build options").
