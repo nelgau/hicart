@@ -72,12 +72,15 @@ static void vblank_handler(void *arg) {
     };
 }
 
-void av_log_init(int ch, float fps, int wave_hz, int loop_samples) {
+void av_log_init(int ch) {
     channel = ch;
+    vi_install_vblank_handler(vblank_handler, NULL);
+}
+
+void av_log_clip(float fps, int wave_hz, int loop_samples) {
     clip_fps = fps;
     clip_wave_hz = wave_hz;
     clip_loop = loop_samples;
-    vi_install_vblank_handler(vblank_handler, NULL);
 }
 
 void av_log_drawn(int frame_idx, const surface_t *fb) {

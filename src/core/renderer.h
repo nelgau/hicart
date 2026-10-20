@@ -11,16 +11,14 @@
 // RDP has finished that frame, so the decoder can't reuse it before
 // (renderer.c).
 
-// Set up drawing frames like info's (size, colorspace) on the display.
-// Nothing paces showing: a frame is drawn when its time comes, and shown
-// from the next vblank on.
-void renderer_open(const video_info_t *info);
+// Set up drawing frames of this size and colorspace on the display, once,
+// for every clip; renderer_draw asserts on a frame that isn't. Nothing paces
+// showing: a frame is drawn when its time comes, and shown from the next
+// vblank on.
+void renderer_open(int width, int height, const yuv_colorspace_t *colorspace);
 
 // Wait until the RDP is idle, take every lent frame back, and tear down.
 void renderer_close(void);
-
-// Is it open (renderer_open, and not closed since)?
-bool renderer_is_open(void);
 
 // A free framebuffer, or NULL if none is free yet. Never waits.
 surface_t *renderer_framebuffer(void);

@@ -1,6 +1,8 @@
 #ifndef __MEDIA_H
 #define __MEDIA_H
 
+#include <yuv.h>
+
 #include "io/card_disk.h"
 
 // Where the Vines live, and which one plays.
@@ -10,6 +12,13 @@
 // (src/sd/sd_fake.c), both mounted as card:/ (src/io/card_disk.h). rom:/ is
 // for the player's own assets.
 #define HI_MEDIA_PREFIX CARD_DISK_PREFIX
+
+// What every Vine's video is (scripts/encode-media.sh): 224x224, MPEG-1,
+// which libdragon decodes as BT.601 with TV levels. The renderer is opened
+// for these, and asserts on a frame that isn't.
+#define HI_MEDIA_WIDTH          224
+#define HI_MEDIA_HEIGHT         224
+#define HI_MEDIA_COLORSPACE     YUV_BT601_TV
 
 // The clip to play, by name in sdcard/ (without the extension). A build can
 // pick another: make -f Makefile.libdragon playback HI_CLIP=<name>. The

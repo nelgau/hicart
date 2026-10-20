@@ -26,10 +26,14 @@
 // Recording is a few register reads per vblank; the analysis happens in
 // av_log_print_summary(), after playback.
 
-// Start watching: the clip's audio plays on mixer channel ch, its frames
-// at fps, its samples at wave_hz, looping every loop_samples. Call after
+// Start watching mixer channel ch, where the clip's audio plays. Call after
 // display_init, audio_init and mixer_init.
-void av_log_init(int ch, float fps, int wave_hz, int loop_samples);
+void av_log_init(int ch);
+
+// The clip whose audio starts now: its frames at fps, its samples at wave_hz,
+// looping every loop_samples (for av_log_print_summary). Each time it starts,
+// at its open and after a restart: the same numbers.
+void av_log_clip(float fps, int wave_hz, int loop_samples);
 
 // A frame (frame_idx) was drawn into fb and its show queued.
 void av_log_drawn(int frame_idx, const surface_t *fb);

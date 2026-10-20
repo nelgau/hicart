@@ -4,6 +4,7 @@
 #include "core/vine.h"
 #include "core/renderer.h"
 #include "core/speaker.h"
+#include "core/media.h"
 #include "stream/hi_stream.h"
 #include "io/io.h"
 
@@ -20,7 +21,7 @@
 // It opens the Vine and makes it active; the Vine does the rest by itself
 // (DESIGN, "A Vine's life"): it warms its streams, opens its codecs,
 // pre-rolls, and starts. The loop only connects: after the Vine's step, the
-// speaker, the renderer and the logs follow its state (follow). Turn after
+// speaker follows its state (update_speaker). Turn after
 // turn, while the Vine plays, the loop asks it whether a newer frame is due
 // by the time a frame drawn now would appear. If one is, it asks its caller
 // what to do next (on_frame, player.h) and draws it, unless told to stop or
@@ -34,27 +35,20 @@
 // the other logs (the frame log, the A/V log, memory) each get a line of
 // their own where something happens.
 
-// The speaker, the renderer and the logs follow the Vine's state (DESIGN, "A
-// Vine's life": the loop connects; it doesn't decide). Checked right after
-// whatever can change it: the Vine's step, and a restart.
-//   - open (or playing), and the renderer isn't: the renderer and the A/V
-//     log open, for frames and audio like its (its info exists once open);
-//   - playing, and the speaker isn't playing its audio: that audio starts,
-//     from its first sample, in the turn its clock did;
-//   - not playing, and the speaker is: it stops.
-static void follow(vine_t *v)
+// The speaker plays the Vine's audio while the Vine plays, and stops when it
+// doesn't (DESIGN, "A Vine's life": the loop connects; it doesn't decide).
+// Checked right after whatever can change that: the Vine's step, and a
+// restart. When the audio starts, from its first sample, in the turn the
+// Vine's clock did, the logs mark the moment: the frame log's "ready", the
+// clip's numbers for the A/V log, and the memory.
+static void update_speaker(vine_t *v)
 {
-    vine_state_t state = vine_state(v);
-    if (state != VINE_WARMING && !renderer_is_open()) {
-        video_info_t info = vine_info(v);
-        renderer_open(&info);
-        waveform_t *wave = &vine_audio(v)->wave;
-        av_log_init(SPEAKER_MIXER_CH, info.framerate, wave->frequency, wave->loop_len);
-        mem_probe("clip open");
-    }
-    bool playing = state == VINE_PLAYING;
+    bool playing = vine_state(v) == VINE_PLAYING;
     if (playing && speaker_playing() != vine_audio(v)) {
         frame_log_ready();
+        waveform_t *wave = &vine_audio(v)->wave;
+        av_log_clip(vine_info(v).framerate, wave->frequency, wave->loop_len);
+        mem_probe("clip open");
         speaker_play(vine_audio(v));
     } else if (!playing && speaker_playing() != NULL) {
         speaker_stop();
@@ -70,7 +64,7 @@ static void decode_ahead_and_load(vine_t *v)
 {
     renderer_release_drawn();
     bool decoded = vine_work(v);
-    follow(v);
+    update_speaker(v);
     frame_budget_step(FB_AHEAD, decoded);
 
     bool loaded = io_poll();
@@ -84,6 +78,11 @@ static void decode_ahead_and_load(vine_t *v)
 void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 {
     frame_log_opening();
+
+    // The renderer, for every clip's frames, and the A/V log, watching the
+    // speaker's channel.
+    renderer_open(HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT, &HI_MEDIA_COLORSPACE);
+    av_log_init(SPEAKER_MIXER_CH);
 
     // Open the clip as a Vine, in a deck of its own, and make it active: it
     // gets itself ready, and starts. The frame budget counts from here, its
@@ -155,7 +154,7 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
             // itself once it's pre-rolled. The frame on screen stays up
             // meanwhile.
             vine_restart(playing);
-            follow(playing);
+            update_speaker(playing);
 
             frame_log_restart();
             av_log_restart();

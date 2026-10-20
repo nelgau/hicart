@@ -1,4 +1,5 @@
 #include <libdragon.h>
+#include <string.h>
 #include <yuv.h>
 #include <display.h>
 #include <rdpq.h>
@@ -11,7 +12,8 @@
 // See renderer.h.
 
 static yuv_blitter_t blitter;
-static bool is_open;            // renderer_open, and not closed since
+static int frame_width, frame_height;   // the frames it draws (renderer_open)
+static yuv_colorspace_t frame_colorspace;
 
 // --------------------------------------------------------------------------
 // Frames lent to the RDP
@@ -76,7 +78,7 @@ void renderer_release_drawn(void) {
 // --------------------------------------------------------------------------
 // Drawing
 
-void renderer_open(const video_info_t *info) {
+void renderer_open(int width, int height, const yuv_colorspace_t *colorspace) {
     // Two framebuffers, exactly: the blit's one U/V buffer (renderer_draw)
     // counts on the next draw waiting for this one to be shown.
     assertf(display_get_num_buffers() == 2,
@@ -90,16 +92,18 @@ void renderer_open(const video_info_t *info) {
     // scaled up to 240x240. Scaling would filter frames that already lost
     // resolution when they were encoded for the N64. 320x240 has square
     // pixels on a 4:3 screen, so the frame stays square.
+    frame_width = width;
+    frame_height = height;
+    frame_colorspace = *colorspace;
     blitter = yuv_blitter_new_fmv(
-        info->width, info->height,
+        width, height,
         display_get_width(), display_get_height(),
         &(yuv_fmv_parms_t){
-            .cs = &info->colorspace,
+            .cs = &frame_colorspace,
             .zoom = YUV_ZOOM_NONE,
             .enable_dithering = vi_16bpp, // YUV blitter will dither in 16bpp mode
         }
     );
-    is_open = true;
 }
 
 void renderer_close(void) {
@@ -113,11 +117,6 @@ void renderer_close(void) {
 
     yuv_blitter_free(&blitter);
     yuv_close();
-    is_open = false;
-}
-
-bool renderer_is_open(void) {
-    return is_open;
 }
 
 surface_t *renderer_framebuffer(void) {
@@ -125,6 +124,13 @@ surface_t *renderer_framebuffer(void) {
 }
 
 void renderer_draw(surface_t *fb, const video_frame_t *frame) {
+    // Every clip is drawn with the one blitter, set up at the open.
+    assertf(frame->yuv.y.width == frame_width && frame->yuv.y.height == frame_height,
+        "renderer: a %dx%d frame, opened for %dx%d",
+        frame->yuv.y.width, frame->yuv.y.height, frame_width, frame_height);
+    yuv_colorspace_t cs = video_get_info(frame->video).colorspace;
+    assertf(memcmp(&cs, &frame_colorspace, sizeof(cs)) == 0,
+        "renderer: a frame in another colorspace than it was opened for");
     rdpq_attach(fb, NULL);
     // The blit first has the RSP interleave the frame's U and V planes into
     // libdragon's one U/V buffer (yuv.c, internal_buffer), which the RDP reads
