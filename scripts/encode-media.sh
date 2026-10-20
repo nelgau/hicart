@@ -31,7 +31,15 @@ SD_IMAGE="$ROOT/sdimg/sd.img"
 # inputs and tools. The slice count is capped at the number of macroblock
 # rows, so 16 means "one slice per macroblock row" for any height up to
 # 256 px (14 slices at 224). See NOTES.md, 2026-10-14.
-VIDEOCONV_FLAGS=(--codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts "-threads 16")
+#
+# --audio-match-video: each clip's audio is cut or padded with silence to
+# exactly its video's length (frames / fps), so it loops with its frames and
+# every pass starts at the first one's phase (DESIGN, "The seam"). The
+# sources' audio runs up to about 28 ms short of their pictures, and
+# ffmpeg's decode up to 22 ms past where it's meant to end (NOTES,
+# 2026-10-20 night).
+VIDEOCONV_FLAGS=(--codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts "-threads 16"
+                 --audio-match-video)
 
 # --- Build the conversion tools from the submodule ------------------------
 
@@ -59,6 +67,32 @@ for src in "${sources[@]}"; do
     echo "[media] encoding $(basename "$src")"
     "$VIDEOCONV" -o "$OUT_DIR" "${VIDEOCONV_FLAGS[@]}" "$src"
 done
+
+# --- Each clip's audio as long as its video --------------------------------
+
+# Within a sample of frames x rate / fps: the video's frames counted, its
+# frame rate from the MPEG-1 sequence header, the audio's length from the
+# wav64 header.
+python3 -I - "$OUT_DIR" <<'PY'
+import glob, os, struct, subprocess, sys
+RATES = {1: 24000/1001, 2: 24, 3: 25, 4: 30000/1001, 5: 30, 6: 50, 7: 60000/1001, 8: 60}
+bad = 0
+for m1v in sorted(glob.glob(os.path.join(sys.argv[1], "*.m1v"))):
+    data = open(m1v, "rb").read(16)
+    assert data[:4] == b"\x00\x00\x01\xb3", m1v
+    fps = RATES[data[7] & 0x0F]
+    frames = int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+        "-show_entries", "stream=nb_read_frames", "-of", "default=noprint_wrappers=1:nokey=1", m1v],
+        capture_output=True, text=True, check=True).stdout.split()[0])
+    wav = m1v[:-4] + ".wav64"
+    freq, length = struct.unpack(">ii", open(wav, "rb").read(16)[8:16])
+    want = frames * freq / fps
+    ok = abs(length - want) < 1
+    bad += not ok
+    print("[media] %s: %d frames at %.3f fps, audio %d samples (want %.2f)%s" % (
+        os.path.basename(m1v)[:-4], frames, fps, length, want, "" if ok else ": WRONG"))
+sys.exit(1 if bad else 0)
+PY
 
 # --- Fake SD card image (emulator builds only) ----------------------------
 
