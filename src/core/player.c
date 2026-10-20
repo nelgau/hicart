@@ -55,22 +55,23 @@ static void update_speaker(vine_t *v)
     }
 }
 
-// Spare time: the Vine's step (decoding ahead, or whatever its state needs:
-// vine_work), then bring in one transfer from the card. Both, every time,
-// so neither starves the other; the Vine first, because decoding is what's
-// needed when the decoder is behind. The frames the RDP has finished
-// drawing are released first, so the decoder can reuse them.
-static void decode_ahead_and_load(vine_t *v)
+// Spare time: one step of the I/O, then the Vine's step (decoding ahead, or
+// whatever its state needs: vine_work). Both, every time, so neither starves
+// the other. The I/O first: a read that lands is in its stream for the
+// Vine's step, and the card gets its next job before the Vine decodes, so it
+// works while the CPU does. The frames the RDP has finished drawing are
+// released first, so the decoder can reuse them.
+static void spare_time(vine_t *v)
 {
     renderer_release_drawn();
-    bool decoded = vine_work(v);
-    update_speaker(v);
-    frame_budget_step(FB_AHEAD, decoded);
-
     bool loaded = io_poll();
     frame_budget_step(FB_LOAD, loaded);
 
-    if (!decoded && !loaded) {
+    bool worked = vine_work(v);
+    update_speaker(v);
+    frame_budget_step(FB_AHEAD, worked);
+
+    if (!worked && !loaded) {
         frame_budget_idle();
     }
 }
@@ -117,7 +118,7 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
         frame_budget_step(FB_NEXT, due);
 
         if (!due) {
-            decode_ahead_and_load(playing);
+            spare_time(playing);
             continue;
         }
 
@@ -137,7 +138,7 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
             // is, spare time, keeping the audio mixed.
             surface_t *fb = renderer_framebuffer();
             while (fb == NULL) {
-                decode_ahead_and_load(playing);
+                spare_time(playing);
                 did_mix = speaker_mix();
                 frame_budget_step(FB_AUDIO, did_mix);
                 fb = renderer_framebuffer();
