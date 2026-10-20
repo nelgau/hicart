@@ -13,11 +13,12 @@
 // path, each step either asks for one sector (by number) or is done.
 // Whoever drives it brings that sector and steps it again:
 //
-//   fat32_status_t st = fat32_find_start(&f, &vol, "dir/clip.m1v");
+//   fat32_status_t st = fat32_find_start(&f, &vol, "dir/clip.m1v", &file);
 //   while (st == FAT32_WANTS_SECTOR) {
 //       read_sector(fat32_find_sector(&f), buf);   // 512 bytes
 //       st = fat32_find_step(&f, buf);
 //   }
+//   // FAT32_FOUND: file says where it is
 //
 // So the same walk runs against an image file on the host, blocking on the
 // console (a transfer and its wait per sector), and later with transfers
@@ -62,7 +63,7 @@ typedef struct {
 
 typedef enum {
     FAT32_WANTS_SECTOR,             // bring fat32_find_sector's sector to fat32_find_step
-    FAT32_FOUND,                    // fat32_find_file says what
+    FAT32_FOUND,                    // the file the find was given says where it is
     FAT32_NOT_FOUND,                // no such file, or a folder on the way isn't there
     FAT32_MOUNTED,                  // a mount alone is done: the volume is mounted
 } fat32_status_t;
@@ -97,11 +98,14 @@ typedef struct {
         uint16_t chars[260];
     } long_name;
 
-    fat32_file_t file;
+    fat32_file_t *file;             // where the answer goes: its owner's
 } fat32_find_t;
 
-// Start finding path on vol. Returns FAT32_WANTS_SECTOR: the walk has begun.
-fat32_status_t fat32_find_start(fat32_find_t *f, fat32_volume_t *vol, const char *path);
+// Start finding path on vol; what's found goes into *file, which is its
+// owner's, as path is (both are used until the find ends). Returns
+// FAT32_WANTS_SECTOR: the walk has begun.
+fat32_status_t fat32_find_start(fat32_find_t *f, fat32_volume_t *vol, const char *path,
+                                fat32_file_t *file);
 
 // Start mounting vol, alone, as a walk like a find's: it ends with
 // FAT32_MOUNTED. Returns FAT32_WANTS_SECTOR, or FAT32_MOUNTED at once if vol
@@ -114,8 +118,5 @@ uint32_t fat32_find_sector(const fat32_find_t *f);
 // Here's that sector (FAT32_SECTOR_SIZE bytes). Returns what the find wants
 // next, or that it's done.
 fat32_status_t fat32_find_step(fat32_find_t *f, const uint8_t *sector);
-
-// What it found, once it returned FAT32_FOUND.
-const fat32_file_t *fat32_find_file(const fat32_find_t *f);
 
 #endif

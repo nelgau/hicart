@@ -97,14 +97,11 @@ DWORD get_fattime(void) { return 0; }
 static fat32_status_t walk(fat32_volume_t *vol, const char *path, fat32_file_t *out) {
     static fat32_find_t f;
     uint8_t sector[FAT32_SECTOR_SIZE];
-    fat32_status_t st = fat32_find_start(&f, vol, path);
+    fat32_status_t st = fat32_find_start(&f, vol, path, out);
     while (st == FAT32_WANTS_SECTOR) {
         read_sector(fat32_find_sector(&f), sector);
         sector_reads++;
         st = fat32_find_step(&f, sector);
-    }
-    if (st == FAT32_FOUND) {
-        *out = *fat32_find_file(&f);
     }
     return st;
 }

@@ -110,25 +110,44 @@ io-test-host:
 		src/io/io.c tests/io_test_host.c
 	build/host/io-test
 
-# FAT32 test: the walker (src/fat/fat32.c) on this machine, against FatFs as
-# the oracle (tests/fat32_test_host.c), on FAT32 images made to vary where a
-# walker could go wrong (scripts/make-fat32-test-images.py: mkfs.fat and
-# mtools, as the card's own images are made). FatFs is libdragon's copy,
-# built with warnings off: it's not our code. Prints FAT32 TEST
-# PASSED/FAILED.
+# The walker's card images (scripts/make-fat32-test-images.py: mkfs.fat and
+# mtools, as the card's own images are made), for the FAT32 and card_file
+# tests; made again when the script changes. FatFs, the oracle in both, is
+# libdragon's copy, built for this machine with warnings off: it's not our
+# code.
 FATFS_DIR = libdragon/src/fatfs
+FAT32_IMAGES = build/fat32-images/.made
 
-.PHONY: fat32-test-host
-fat32-test-host:
-	mkdir -p build/host
+$(FAT32_IMAGES): scripts/make-fat32-test-images.py
 	rm -rf build/fat32-images
 	scripts/make-fat32-test-images.py build/fat32-images
-	$(HOST_CC) -std=gnu11 -O2 -w -I$(FATFS_DIR) -c -o build/host/ff.o $(FATFS_DIR)/ff.c
-	$(HOST_CC) -std=gnu11 -O2 -w -I$(FATFS_DIR) -c -o build/host/ffunicode.o $(FATFS_DIR)/ffunicode.c
+	touch $@
+
+build/host/%.o: $(FATFS_DIR)/%.c
+	mkdir -p build/host
+	$(HOST_CC) -std=gnu11 -O2 -w -I$(FATFS_DIR) -c -o $@ $<
+
+HOST_FATFS = build/host/ff.o build/host/ffunicode.o
+
+# FAT32 test: the walker (src/fat/fat32.c) on this machine, against FatFs as
+# the oracle (tests/fat32_test_host.c), on FAT32 images made to vary where a
+# walker could go wrong. Prints FAT32 TEST PASSED/FAILED.
+.PHONY: fat32-test-host
+fat32-test-host: $(FAT32_IMAGES) $(HOST_FATFS)
 	$(HOST_CC) -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/host -Isrc -I$(FATFS_DIR) \
-		-o build/host/fat32-test src/fat/fat32.c tests/fat32_test_host.c \
-		build/host/ff.o build/host/ffunicode.o
+		-o build/host/fat32-test src/fat/fat32.c tests/fat32_test_host.c $(HOST_FATFS)
 	build/host/fat32-test build/fat32-images/*.img
+
+# Card file test: the card's files (src/io/card_file.c), each operation's
+# life, through the I/O layer and the walker, against a fake card serving
+# one of the walker's images, with FatFs saying what the bytes are
+# (tests/card_file_test_host.c). Prints CARD FILE TEST PASSED/FAILED.
+.PHONY: card-file-test-host
+card-file-test-host: $(FAT32_IMAGES) $(HOST_FATFS)
+	$(HOST_CC) -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/host -Isrc -I. -I$(FATFS_DIR) \
+		-o build/host/card-file-test src/io/card_file.c src/io/io.c src/fat/fat32.c \
+		tests/card_file_test_host.c $(HOST_FATFS)
+	build/host/card-file-test build/fat32-images
 
 .PHONY: build-sync-test
 build-sync-test:

@@ -4,8 +4,9 @@
 
 #include "stream/hi_stream.h"
 #include "io/io.h"
-#include "sd/sd_card.h"
 #include "io/card_disk.h"
+#include "io/card_file.h"
+#include "sd/sd_card.h"
 
 // See hi_stream.h for the model. Sizes (DESIGN.md "Stream"):
 #define UNIT_SECTORS            (HI_STREAM_UNIT / 512)
@@ -17,15 +18,16 @@
 
 // The file is laid out top-down: where a file is on the card; its cache (the
 // run); keys, which order reads; the read, which brings units from the card
-// into the run through the I/O layer; and last the stream API itself.
+// into the run (a read of the card's file: card_file.h); and last the
+// stream API itself.
 
 struct hi_stream_s {
     bool open;
     char name[48];              // the file, for logs
     uint32_t size;              // file size in bytes
     uint32_t file_units;        // units in the file
-    fat32_extent_t ext[FAT32_MAX_EXTENTS];  // where it is on the card (fat32.h)
-    int num_ext;
+    card_file_t file;           // where it is on the card (card_file.h)
+    card_find_t find;           // finding it, at the open
 
     // The cache (see "The cache" below): the slots, and the run of the file
     // they hold.
@@ -45,11 +47,11 @@ struct hi_stream_s {
     uint32_t byte_rate;
 
     // Its read, at most one (see "The read"): the units it brings to the
-    // run's end, and its transfer.
+    // run's end, and the card's read that brings them.
     struct {
         uint32_t first_unit;
         uint32_t num_units;
-        io_transfer_t transfer;
+        card_read_t card;
     } read;
 
     hi_stream_stats_t stats;
@@ -60,62 +62,24 @@ static hi_stream_t streams[HI_STREAM_MAX];
 // --------------------------------------------------------------------------
 // Where the file is on the card
 
-// Find the file on the card once, with the walker (card_disk_find), and keep
-// its extents. After this, finding a sector is arithmetic.
-static void map_file(hi_stream_t *s, const char *name) {
-    fat32_file_t file;
-    bool found = card_disk_find(name, &file);
-    assertf(found, "stream: no %s on the card", name);
-
-    uint32_t cluster_bytes = file.cluster_sectors * 512;
+// The find is done (hi_stream_open): the file's size, and where it is.
+// After this, where a unit is on the card is card_file's arithmetic.
+static void find_done(void *ctx, card_find_t *f, bool found) {
+    hi_stream_t *s = ctx;
+    assertf(found, "stream: no %s on the card", f->path);
+    uint32_t cluster_bytes = s->file.cluster_sectors * CARD_SECTOR_SIZE;
     assertf(cluster_bytes % HI_STREAM_UNIT == 0,
         "stream: %lu-byte clusters aren't a multiple of %d", cluster_bytes, HI_STREAM_UNIT);
-
-    s->size = file.size;
+    s->size = s->file.size;
     s->file_units = (s->size + HI_STREAM_UNIT - 1) / HI_STREAM_UNIT;
-    for (int i = 0; i < file.num_extents; i++) {
-        s->ext[i] = file.extent[i];
-    }
-    s->num_ext = file.num_extents;
-    s->stats.extents = s->num_ext;
-}
-
-// The piece of the file on the card that holds file unit u. Extents are
-// whole clusters, and a cluster is a whole number of units, so a unit is
-// never split between two extents.
-static const fat32_extent_t *extent_of(hi_stream_t *s, uint32_t u) {
-    uint32_t offset = u * HI_STREAM_UNIT;
-    for (int i = s->num_ext - 1; i >= 0; i--) {
-        if (s->ext[i].offset <= offset) {
-            return &s->ext[i];
-        }
-    }
-    assertf(0, "stream: offset %lu not mapped", offset);
-    return NULL;
-}
-
-// The card sector where file unit u begins.
-static uint32_t sector_of(hi_stream_t *s, uint32_t u) {
-    const fat32_extent_t *e = extent_of(s, u);
-    return e->sector + (u * HI_STREAM_UNIT - e->offset) / 512;
+    s->stats.extents = s->file.num_extents;
 }
 
 // How many units from u to the end of the piece of the file on the card
-// that holds it.
-static uint32_t units_to_extent_end(hi_stream_t *s, uint32_t u) {
-    const fat32_extent_t *e = extent_of(s, u);
-    return (e->offset + e->count * 512) / HI_STREAM_UNIT - u;
-}
-
-// How many sectors hold n units from u: n whole units, except that the
-// file's last unit is usually shorter.
-static uint32_t sectors_of(hi_stream_t *s, uint32_t u, uint32_t n) {
-    uint32_t start = u * HI_STREAM_UNIT;
-    uint32_t end = (u + n) * HI_STREAM_UNIT;
-    if (end > s->size) {
-        end = s->size;
-    }
-    return (end - start + 511) / 512;
+// that holds it. Pieces are whole clusters, and a cluster is a whole number
+// of units, so a unit is never split between two pieces.
+static uint32_t units_to_piece_end(hi_stream_t *s, uint32_t u) {
+    return card_file_piece_end(&s->file, u * HI_STREAM_UNIT) / HI_STREAM_UNIT - u;
 }
 
 // --------------------------------------------------------------------------
@@ -301,13 +265,12 @@ static io_key_t key_should(uint64_t rank) {
 // The read
 //
 // A stream has at most one read: it brings a few units to the end of the
-// run. Step 1's read has one step, the data (where the file is on the card
-// is known since its open: map_file), so it's one transfer through the I/O
-// layer (src/io/io.h). The story, in the order it happens:
+// run, as one read of the card's file (card_file.h: where the file is on the
+// card is known since its open). The story, in the order it happens:
 //
 //   submit_read     choose the units after the run's end; reserve their
 //                   slots (making room drops units the reader has passed
-//                   from the run's front); submit the transfer, with a key
+//                   from the run's front); submit the card's read, with a key
 //   update_read     the runway changed: the waiting read's key follows; or
 //                   there's room and no read: one is submitted
 //   read_done       the units are in their slots: the run grows to include
@@ -321,7 +284,7 @@ static io_key_t key_should(uint64_t rank) {
 // already under way; when the cancel returns, nothing more lands in the
 // slots, and the new run starts over in them.
 
-static void read_done(void *ctx, io_transfer_t *t);
+static void read_done(void *ctx, card_read_t *r);
 
 // How many units a read for s would bring from the end of its run, up to
 // max_units: as many as one card read and one DMA can take. Changes nothing.
@@ -330,7 +293,7 @@ static uint32_t choose_read(hi_stream_t *s, uint32_t max_units) {
     uint32_t u = end_unit(s);
     uint32_t n = min_u32(max_units, MAX_TRANSFER_UNITS);
     n = min_u32(n, s->file_units - u);              // the end of the file
-    n = min_u32(n, units_to_extent_end(s, u));      // the end of this piece on the card
+    n = min_u32(n, units_to_piece_end(s, u));       // the end of this piece on the card
     n = min_u32(n, s->num_slots - end_slot(s));     // the end of the slots (one DMA)
     n = min_u32(n, room(s));                        // the room in the run
     return n;
@@ -349,16 +312,18 @@ static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
     // Making room moved the run's front, not its end: the units go right
     // after it.
     uint32_t u = end_unit(s);
+    uint32_t offset = u * HI_STREAM_UNIT;
     s->read.first_unit = u;
     s->read.num_units = n;
-    s->read.transfer = (io_transfer_t){
-        .first_sector = sector_of(s, u),
-        .num_sectors = sectors_of(s, u, n),
+    s->read.card = (card_read_t){
+        .file = &s->file,
+        .offset = offset,
+        .len = min_u32(n * HI_STREAM_UNIT, s->size - offset),   // the file's last unit is shorter
         .dst = slot_data(s, end_slot(s)),
         .done = read_done,
         .ctx = s,
     };
-    io_submit(&s->read.transfer, key);
+    card_read_submit(&s->read.card, key);
     return n;
 }
 
@@ -367,15 +332,15 @@ static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
 // it gets one. A read on the card is left alone: its key no longer decides
 // anything.
 static void update_read(hi_stream_t *s) {
-    switch (s->read.transfer.io.state) {
-    case IO_WAITING:
-        io_set_key(&s->read.transfer, key_should(runs_out_at(s)));
+    switch (card_read_state(&s->read.card)) {
+    case CARD_WAITING:
+        card_read_set_key(&s->read.card, key_should(runs_out_at(s)));
         break;
-    case IO_ADMITTED:
+    case CARD_UNDER_WAY:
         break;
-    case IO_NEW:
-    case IO_DONE:
-    case IO_CANCELLED:
+    case CARD_NEW:
+    case CARD_DONE:
+    case CARD_CANCELLED:
         if (room(s) > 0) {
             submit_read(s, PREFETCH_UNITS, key_should(runs_out_at(s)));
         }
@@ -388,18 +353,18 @@ static void update_read(hi_stream_t *s) {
 // Nothing to do if its read is already one, or is on the card (bringing the
 // run's end); a waiting prefetch is replaced.
 static void hurry_read(hi_stream_t *s, uint32_t want) {
-    switch (s->read.transfer.io.state) {
-    case IO_ADMITTED:
+    switch (card_read_state(&s->read.card)) {
+    case CARD_UNDER_WAY:
         return;
-    case IO_WAITING:
-        if (s->read.transfer.io.key == KEY_BLOCKING) {
+    case CARD_WAITING:
+        if (card_read_key(&s->read.card) == KEY_BLOCKING) {
             return;
         }
-        io_cancel(&s->read.transfer);
+        card_read_cancel(&s->read.card);
         break;
-    case IO_NEW:
-    case IO_DONE:
-    case IO_CANCELLED:
+    case CARD_NEW:
+    case CARD_DONE:
+    case CARD_CANCELLED:
         break;
     }
     uint32_t got = submit_read(s, want, KEY_BLOCKING);
@@ -409,14 +374,14 @@ static void hurry_read(hi_stream_t *s, uint32_t want) {
 
 // The read's units are in their slots: the run grows to include them, and
 // the next read is asked for.
-static void read_done(void *ctx, io_transfer_t *t) {
+static void read_done(void *ctx, card_read_t *r) {
     hi_stream_t *s = ctx;
     // Closing a stream cancels its read, so it's never told after.
     assertf(s->open, "stream: a read done for a closed stream");
     assertf(end_unit(s) == s->read.first_unit, "stream: the run moved under a read");
     s->run.length += s->read.num_units;
     s->stats.transfers++;
-    s->stats.sectors += t->num_sectors;
+    s->stats.sectors += (r->len + CARD_SECTOR_SIZE - 1) / CARD_SECTOR_SIZE;
     trace_add(s, s->read.first_unit, s->read.num_units);
     update_read(s);
 }
@@ -448,16 +413,28 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
         name += strlen(CARD_DISK_PREFIX);
     }
     snprintf(s->name, sizeof(s->name), "%s", name);
-    map_file(s, name);
+
+    // Where the file is: found now, waiting for it (the find at key 0, and
+    // the I/O layer until it's done). Its sectors land in the first slot,
+    // free while the run is empty.
+    s->find = (card_find_t){
+        .path = name, .file = &s->file, .sector = slot_data(s, 0),
+        .done = find_done, .ctx = s,
+    };
+    card_find_submit(&s->find, KEY_BLOCKING);
+    while (card_find_state(&s->find) != CARD_DONE) {
+        io_poll();
+    }
     update_read(s);
     return s;
 }
 
 // The slots are the opener's again once this returns: cancelling the
-// stream's read makes it so (io_cancel waits for a copy under way into them,
+// stream's find and its read makes it so (a cancel waits for a copy under way into them,
 // and discards data still on the card).
 void hi_stream_close(hi_stream_t *s) {
-    io_cancel(&s->read.transfer);
+    card_find_cancel(&s->find);
+    card_read_cancel(&s->read.card);
     s->open = false;
 }
 
@@ -489,7 +466,7 @@ static void move_reader(hi_stream_t *s, uint32_t offset) {
     s->pos = offset;
     uint32_t u = reader_unit(s);
     if (units_forward(s, s->run.first_unit, u) > s->run.length) {
-        io_cancel(&s->read.transfer);
+        card_read_cancel(&s->read.card);
         start_run_over(s, u);
     }
     update_read(s);

@@ -208,7 +208,7 @@ static bool short_name_matches(const fat32_find_t *f, const uint8_t *e) {
 // of the extent before it, if it follows it on the card).
 static void add_cluster(fat32_find_t *f, uint32_t cluster) {
     const fat32_volume_t *vol = f->vol;
-    fat32_file_t *file = &f->file;
+    fat32_file_t *file = f->file;
     uint32_t sector = cluster_sector(vol, cluster);
     uint32_t cluster_bytes = vol->sectors_per_cluster * FAT32_SECTOR_SIZE;
     if (file->num_extents > 0) {
@@ -248,8 +248,10 @@ static fat32_status_t start_at_root(fat32_find_t *f) {
     return FAT32_WANTS_SECTOR;
 }
 
-fat32_status_t fat32_find_start(fat32_find_t *f, fat32_volume_t *vol, const char *path) {
-    *f = (fat32_find_t){ .vol = vol };
+fat32_status_t fat32_find_start(fat32_find_t *f, fat32_volume_t *vol, const char *path,
+                                fat32_file_t *file) {
+    *f = (fat32_find_t){ .vol = vol, .file = file };
+    *file = (fat32_file_t){0};
     take_name(f, path);
     if (vol->mounted) {
         return start_at_root(f);
@@ -273,10 +275,6 @@ uint32_t fat32_find_sector(const fat32_find_t *f) {
     return f->want;
 }
 
-const fat32_file_t *fat32_find_file(const fat32_find_t *f) {
-    return &f->file;
-}
-
 // The entry for the path's part being looked for, e: a folder on the way
 // (look in it next), or the file (map it).
 static fat32_status_t found_entry(fat32_find_t *f, const uint8_t *e) {
@@ -298,10 +296,10 @@ static fat32_status_t found_entry(fat32_find_t *f, const uint8_t *e) {
     if (is_folder) {
         return FAT32_NOT_FOUND;             // a folder, not a file
     }
-    f->file.size = le32(e + 28);
-    f->file.cluster_sectors = f->vol->sectors_per_cluster;
+    f->file->size = le32(e + 28);
+    f->file->cluster_sectors = f->vol->sectors_per_cluster;
     uint32_t cluster_bytes = f->vol->sectors_per_cluster * FAT32_SECTOR_SIZE;
-    f->clusters_left = (f->file.size + cluster_bytes - 1) / cluster_bytes;
+    f->clusters_left = (f->file->size + cluster_bytes - 1) / cluster_bytes;
     if (f->clusters_left == 0) {
         return FAT32_FOUND;                 // empty: no clusters
     }

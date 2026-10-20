@@ -138,7 +138,8 @@ def fragmented(out):
 
 
 def folders(out):
-    """8 KB clusters, in an MBR's first partition: folders inside folders."""
+    """8 KB clusters, in an MBR's first partition: folders inside folders, and
+    a file in pieces among them (the card_file test's image)."""
     im = Image(os.path.join(out, "c8k-mbr-folders.img"), 16, mbr=True)
     for folder in ("vines", "vines/2016", "vines/2016/may", "Long Folder Name", "Long Folder Name/inner"):
         im.mkdir(folder)
@@ -148,6 +149,12 @@ def folders(out):
     im.put("vines/readme", 10)
     im.put("Long Folder Name/inner/deep file.bin", 70000)
     im.put("Long Folder Name/beside.bin", 9000)
+    pads = ["vines/2016/may/pad-%02d" % i for i in range(10)]
+    for pad in pads:
+        im.put(pad, 9000)                       # 2 clusters each
+    im.delete(*pads[0::2])
+    im.fill_holes_next()
+    im.put("vines/2016/may/in-pieces.bin", 60000)   # 8 clusters, in the holes
 
 
 def names(out):
