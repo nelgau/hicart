@@ -231,6 +231,39 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (overnight, 3:20 to 3:50): the three homes, swept
+
+Nelson (3:19): merge, then run the sweeps overnight. Main 04a6e32 (fork
+d27a5d47d), with the layout tools from `layout-rewind` applied uncommitted
+and removed after (the tree clean). The rewind ROM, NTSC, 64 placements
+per sweep (0 to 8064 by 128); both sweeps took 29 minutes.
+
+| sweep | pre-roll | slow (>= 108.5 ms) | play D-misses (median, max) | writebacks (median) | held 3+ |
+|---|---|---|---|---|---|
+| bss, last night: prototype + small data placed | 106.1 to 109.7 ms | 2 (2304, 4992) | 1.05 M, 3.24 M | 333 k | 0 |
+| bss, main now | 105.9 to 109.5 | 2 (2304, 4992) | 0.87 M, 3.07 M | 293 k | 0 |
+| text, main now | 106.4 to 106.9 | 0 | 0.70 M, 1.39 M | 229 k | 0 |
+
+- The block, with the buffer living in it, does as well as the
+  prototype's swap, a little better: the same pre-roll spread, fewer
+  misses and writebacks.
+- The same two slow bss placements as last night, by the same amounts:
+  the third mechanism (not the data cache, not the keys; NOTES on
+  `layout-rewind`), untouched by this.
+- The text sweep moves the code, the rodata (the decoder's tables), the
+  data and the bss, but not the block, the small data or the stack: the
+  pre-roll stays within 0.5 ms over all 64, and every frame is on time.
+- **The tables.** `qtable0`'s slots per text padding (8 slots per 128
+  bytes; the other tables move with it). With `qtable0` on the stack's hot
+  slots (12 placements): play D-misses median 0.97 M, writebacks 366 k. On
+  the block's slots (9): 0.68 M, 233 k. Elsewhere (43): 0.65 M, 218 k. So
+  the tables cost when they meet the stack, not the block, and only in the
+  play's misses: the pre-roll and the holds don't move.
+- The bss sweep's big play spikes (2560: 2.80 M misses, 1.96 M
+  writebacks; 6784: 3.07 M, 2.24 M; four more over 2 M) are something else
+  in the bss or the heap meeting a hot line (bss padding doesn't move the
+  tables or the code). Not traced. Every frame on time in those too.
+
 ## 2026-10-20 (~3:00): three homes in the data cache, built (branch `decoder-block`)
 
 Nelson (2:46): write the fix that was agreed, build it, check the frame
