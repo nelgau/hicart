@@ -77,12 +77,13 @@ static void decode_ahead_and_load(vine_t *v)
 
 void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 {
-    frame_log_opening();
-
     // The renderer, for every clip's frames, and the A/V log, watching the
-    // speaker's channel.
+    // speaker's channel. They're the player's, not a clip's: the frame log's
+    // clock for the clip's open starts after them.
     renderer_open(HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT, &HI_MEDIA_COLORSPACE);
     av_log_init(SPEAKER_MIXER_CH);
+
+    frame_log_opening();
 
     // Open the clip as a Vine, in a deck of its own, and make it active: it
     // gets itself ready, and starts. The frame budget counts from here, its
