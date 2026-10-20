@@ -2,14 +2,18 @@
 """The facts a test run's log promises, and the rules for comparing them.
 
     verify_facts.py facts KIND LOG            print the facts of one run
-    verify_facts.py compare BASELINE FACTS    one line: PASS or FAIL, and why
+    verify_facts.py compare BASELINE FACTS    one line: PASS, FAIL or TIMING, and why
 
 KIND is what the ROM is: playback, playback-short, rewind, sync, stream or
 two-decoders. Facts are
 "key: value" lines, the same format as the baselines in tests/baselines/, so
 a baseline can be read as a list of what a run promises.
 
-compare exits 1 when a rule fails. The rules (scripts/verify.sh prints them):
+compare exits 1 when a rule fails. Its verdict is TIMING when every broken
+rule is a timing fact's (TIMING_FACTS: holds, frames shown late, skips, A/V,
+decode time), which layout alone can move: scripts/verify.sh then runs the
+same test at other layouts before calling it a failure (DESIGN, "A failure
+that moves with layout"). The rules (scripts/verify.sh prints them):
 
   - Exact, unless listed below: whether the run finished, the passes played,
     frames shown late, the heard clock's check, the frame hash, and every
@@ -40,6 +44,11 @@ SKIPS_TOLERANCE = 1
 AV_TOLERANCE_MS = 2.0
 MEMORY_TOLERANCE_KB = 16
 DECODE_TOLERANCE = 0.25
+
+# The facts layout alone can move past their tolerance: a run that breaks
+# only these rules is TIMING, not FAIL. Everything else is exact.
+TIMING_FACTS = ("frame log held", "on screen held", "shown late", "skips",
+                "av median ms", "av p95 ms", "decode ms per picture")
 
 # How many of the facts that moved within tolerance a PASS line names, and
 # how many broken rules a FAIL lists, to keep a tier to one screen.
@@ -224,21 +233,27 @@ def compare(baseline_path, facts_path):
     base, base_lines = parse(baseline_path)
     now, now_lines = parse(facts_path)
     failures, moved = [], []
+    exact_failed = False
     for key in base:
         if key not in now:
             failures.append("missing: " + key)
+            exact_failed = True
             continue
         ok, note = compare_fact(key, base[key], now[key])
         if not ok:
             failures.append(note)
+            exact_failed = exact_failed or not key.startswith(TIMING_FACTS)
         elif note:
             moved.append(note)
     for key in now:
         if key not in base:
             failures.append("new: %s: %s" % (key, now[key]))
-    failures += compare_test_lines(base_lines, now_lines)
+            exact_failed = True
+    test_lines = compare_test_lines(base_lines, now_lines)
+    failures += test_lines
+    exact_failed = exact_failed or bool(test_lines)
     if failures:
-        print("FAIL")
+        print("FAIL" if exact_failed else "TIMING")
         for f in failures[:FAILURES_SHOWN]:
             print("    " + f)
         if len(failures) > FAILURES_SHOWN:

@@ -28,8 +28,12 @@
 # touches timing: the sync, the decoder, the loop.
 #
 # The ares runs are compared with tests/baselines/ by scripts/verify_facts.py,
-# which says what must match exactly and what may move, and by how much.
-# Everything a tier made (ROMs, logs, facts) is in build/verify/<tier>/.
+# which says what must match exactly and what may move, and by how much. A
+# run that fails only on timing facts, in a test that takes a layout padding,
+# runs again at two other layouts; if it passes at either, it's LAYOUT:
+# printed, not counted as a failure (DESIGN, "A failure that moves with
+# layout"). Everything a tier made (ROMs, logs, facts) is in
+# build/verify/<tier>/.
 #
 # Environment:
 #   LIBDRAGON_MAKE  how to run Makefile.libdragon (the Makefile passes its
@@ -77,8 +81,9 @@ BUILDS=(
 # slow ones don't start last.
 #
 # The smoke tier's playback runs are "playback-short": two passes are too
-# few frames for an A/V p95 to mean anything (verify_facts.py). Two decoders
-# takes about 160 s alone and 280 s beside another ares, so it gets 600.
+# few frames for an A/V p95 to mean anything (verify_facts.py). The limits
+# are the host's real time and only catch a hung run: two decoders took 382 s
+# alone and up to 600 s beside another ares (2026-10-20), so it gets 900.
 SMOKE_RUNS=(
     "playback-hard-2x-ntsc  playback-short  hard-2x  NTSC  300"
     "playback-hard-2x-pal   playback-short  hard-2x  PAL   300"
@@ -86,7 +91,7 @@ SMOKE_RUNS=(
     "sync-test              sync            sync     NTSC  300"
 )
 FULL_RUNS=(
-    "two-decoders           two-decoders    two-dec  NTSC  600"
+    "two-decoders           two-decoders    two-dec  NTSC  900"
     "playback-2013-pal      playback        2013     PAL   300"
     "playback-2014-ntsc     playback        2014     NTSC  300"
     "playback-hard-ntsc     playback        hard     NTSC  300"
@@ -107,24 +112,27 @@ NEUTRAL_CFLAGS="-Wno-builtin-macro-redefined -D__LINE__=0 -D__FILE__=__func__"
 # --- Printing ----------------------------------------------------------------
 
 FAILURES=0
+LAYOUTS=0
 START=$SECONDS
 
-# One check's line: its name, PASS or FAIL, and a note. Any detail lines
-# follow it, indented, from the caller.
+# One check's line: its name, PASS, FAIL or LAYOUT, and a note. Any detail
+# lines follow it, indented, from the caller.
 report() {      # name verdict [note]
     printf "  %-28s %s\n" "$1" "$2${3:+  $3}"
-    if [ "$2" = FAIL ]; then
-        FAILURES=$((FAILURES + 1))
-    fi
+    case "$2" in
+        FAIL)   FAILURES=$((FAILURES + 1)) ;;
+        LAYOUT) LAYOUTS=$((LAYOUTS + 1)) ;;
+    esac
 }
 
 finish() {      # tier
-    local took=$((SECONDS - START))
+    local took=$((SECONDS - START)) layouts=
+    [ "$LAYOUTS" -gt 0 ] && layouts=", $LAYOUTS layout"
     if [ "$FAILURES" -eq 0 ]; then
-        echo "verify $1: PASS in ${took} s"
+        echo "verify $1: PASS${layouts:+ (${layouts#, })} in ${took} s"
         exit 0
     fi
-    echo "verify $1: FAIL ($FAILURES) in ${took} s; logs in build/verify/$1/"
+    echo "verify $1: FAIL ($FAILURES$layouts) in ${took} s; logs in build/verify/$1/"
     exit 1
 }
 
@@ -315,28 +323,103 @@ run_all() {         # runs...
     wait "${pids[@]}"
 }
 
-# Each run's facts against its baseline.
-# compare prints PASS or FAIL and a note on its first line, then for a FAIL
-# a line per broken rule.
-check_runs() {      # runs...
-    local r name kind build region timeout secs result verdict note
+# One run's facts against its baseline, into <name>.result: the verdict
+# (PASS, FAIL, or TIMING: only timing facts failed) and a note on the first
+# line, then a line per broken rule. A padded run is compared with the
+# baseline of the run it repeats.
+compare_one() {     # name kind baseline-name
+    if [ ! -f "$OUT/$1.log" ]; then
+        echo "FAIL didn't run" > "$OUT/$1.result"
+        return
+    fi
+    $FACTS facts "$2" "$OUT/$1.log" > "$OUT/$1.facts"
+    if [ ! -f "tests/baselines/$3.txt" ]; then
+        echo "FAIL no baseline (tests/baselines/$3.txt)" > "$OUT/$1.result"
+        return
+    fi
+    $FACTS compare "tests/baselines/$3.txt" "$OUT/$1.facts" > "$OUT/$1.result"
+}
+
+# The layouts a timing failure is tried at (DESIGN, "A failure that moves
+# with layout"): a name, then the padding. Each is half the data cache's
+# 8 KB period away from the plain build, once in the code (the code, the
+# decoder's tables and the data move) and once in bss (bss and the heap).
+LAYOUT_PADDINGS=(
+    "text  HI_PAD_TEXT=4096"
+    "bss   HI_PAD_BSS=4096"
+)
+
+# Each run that only timing facts failed, in a test that takes a padding
+# (playback, rewind), again at each layout: <name>-<layout>.result. What
+# that cost goes in LAYOUT_COST, if anything ran.
+LAYOUT_COST=
+layout_runs() {     # runs...
+    local t=$SECONDS r name kind build region timeout target options l lname padding verdict padded=()
     for r in "$@"; do
         read -r name kind build region timeout <<< "$r"
-        if [ ! -f "$OUT/$name.log" ]; then
-            report "$name" FAIL "didn't run"
-            continue
-        fi
-        secs=$(cat "$OUT/$name.seconds")
-        $FACTS facts "$kind" "$OUT/$name.log" > "$OUT/$name.facts"
-        if [ ! -f "tests/baselines/$name.txt" ]; then
-            report "$name" FAIL "no baseline (tests/baselines/$name.txt)"
-            continue
-        fi
-        result=$($FACTS compare "tests/baselines/$name.txt" "$OUT/$name.facts")
-        read -r verdict note <<< "$(head -1 <<< "$result")"
-        report "$name" "$verdict" "${secs} s${note:+; $note}"
-        tail -n +2 <<< "$result"
+        read -r verdict _ < "$OUT/$name.result"
+        [ "$verdict" = TIMING ] || continue
+        read -r target options <<< "$(build_spec "$build")"
+        case "$target" in
+            playback|rewind) ;;
+            *) continue ;;
+        esac
+        for l in "${LAYOUT_PADDINGS[@]}"; do
+            read -r lname padding <<< "$l"
+            if [ ! -f "$OUT/$build-$lname.z64" ] \
+                && $LIBDRAGON_MAKE "$target" $options "$padding" > "$OUT/build-$build-$lname.txt" 2>&1; then
+                cp "build/hicart-$target.z64" "$OUT/$build-$lname.z64"
+            fi
+            padded+=("$name-$lname $kind $build-$lname $region $timeout")
+        done
     done
+    [ ${#padded[@]} -gt 0 ] || return
+    $LIBDRAGON_MAKE roms > /dev/null 2>&1
+    run_all "${padded[@]}"
+    for r in "${padded[@]}"; do
+        read -r name kind build region timeout <<< "$r"
+        compare_one "$name" "$kind" "${name%-*}"
+    done
+    LAYOUT_COST="layout checks: ${#padded[@]} padded runs, $((SECONDS - t)) s"
+}
+
+# Each run's line. A TIMING run is LAYOUT if it passed at another layout,
+# FAIL if it failed at every one (or couldn't be tried).
+report_runs() {     # runs...
+    local r name kind build region timeout verdict note l lname padding v tried passed
+    for r in "$@"; do
+        read -r name kind build region timeout <<< "$r"
+        read -r verdict note <<< "$(head -1 "$OUT/$name.result")"
+        [ -f "$OUT/$name.seconds" ] && note="$(cat "$OUT/$name.seconds") s${note:+; $note}"
+        tried=() passed=0
+        if [ "$verdict" = TIMING ]; then
+            for l in "${LAYOUT_PADDINGS[@]}"; do
+                read -r lname padding <<< "$l"
+                [ -f "$OUT/$name-$lname.result" ] || continue
+                read -r v _ < "$OUT/$name-$lname.result"
+                [ "$v" = PASS ] && passed=1
+                tried+=("$padding: $v, $(cat "$OUT/$name-$lname.seconds" 2> /dev/null || echo "?") s")
+            done
+            if [ "$passed" = 1 ]; then verdict=LAYOUT; else verdict=FAIL; fi
+        fi
+        report "$name" "$verdict" "$note"
+        tail -n +2 "$OUT/$name.result"
+        if [ ${#tried[@]} -gt 0 ]; then
+            printf -v note "%s; " "${tried[@]}"
+            echo "    at other layouts: ${note%; }"
+        fi
+    done
+}
+
+check_runs() {      # runs...
+    local r name kind build region timeout
+    for r in "$@"; do
+        read -r name kind build region timeout <<< "$r"
+        compare_one "$name" "$kind" "$name"
+    done
+    layout_runs "$@"
+    report_runs "$@"
+    [ -z "$LAYOUT_COST" ] || echo "  ($LAYOUT_COST)"
 }
 
 # Record each run's facts as its baseline, if it finished.
