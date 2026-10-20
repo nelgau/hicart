@@ -231,6 +231,48 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (afternoon): I/O step 5 tried, not merged; a Vine's life next
+
+Branch `io-rounds`: 9981a3a (the stream test's waits after a cancel become
+`while (!io_poll()) {}`, which holds either way; it passes in ares, and is
+on `vine-life` too), e2ed6da (`io_poll` goes round until nothing changes;
+host tests pass).
+
+**Verify full on e2ed6da: FAIL (2) in 415 s.**
+
+| | main | step 5 |
+|---|---|---|
+| pre-roll ready, hard NTSC / rewind NTSC | 106.6 ms | 117.8 ms |
+| pre-roll ready, 2014 NTSC / 2013 PAL | 90.4 / 99.8 | 93.9 / 100.9 |
+| frame 0, PAL hard / rewind | 253.9 ms | 273.9 ms (a vblank later) |
+| 2014 NTSC frames held 3 | 5 | 7 (both paddings too: not layout) |
+| stream test: card reads / copies | 2252 / 2243 | 3224 / 2368, the same bytes copied |
+| stream test, sequential: transfers / blocking | 207 / 207 | 283 / 1 |
+| playback hard NTSC: card reads = copies | | 940 = 940 |
+
+Read from the code (`hi_stream.c`): a waiting read is re-keyed
+(`update_read`, `io_set_key`) but never resized; it's cancelled by a seek
+(`move_reader`), by a blocked reader (`hurry_read` replaces a waiting
+prefetch with a key-0 read of what it needs), or by close. Prefetches are
+one unit (`PREFETCH_UNITS 1`, chosen 10-16 while the loader was
+synchronous). With rounds a prefetch is on the card at once, so a blocked
+reader can't replace it (two card reads where there was one), a seek finds
+it on the card (its read thrown away), and the video stream's prefetches run
+back to back through the audio stream's FatFs reads (the likely cause of the
+pre-roll's 11 ms; not proven).
+
+Nelson: one thing per call isn't something to design around; the stream
+test isn't the proxy, the system is; pieces that only work together go in
+together. Decided: step only between coherent points. The Vine's life
+first (DESIGN), then the walker, then async opens, going round and the
+prefetch size, judged together on the player against criteria written
+first. Warming a stream: a knob per stream, tuned until the codecs' opens
+make no blocking read (Nelson).
+
+Also (Nelson, step 5's review): if the I/O layer ever has a wait, it waits
+for one transfer (`io_wait(t)`), added when a second waiter for "this
+transfer" appears. Paused.
+
 ## 2026-10-20 (midday): I/O step 4, FatFs's reads become transfers (branch `fatfs-transfers`)
 
 DESIGN, "Step 1, and what follows", item 4. FatFs's disk read submits each
