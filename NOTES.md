@@ -281,7 +281,18 @@ against 2,253, the same bytes): its random pass seeks all the time, and a
 prefetch already on the card is discarded. Its sequential reads stopped
 blocking (1 each, the find, against 208, 39, 61).
 
-**Verify full:** running.
+**Verify full** (5c1dab6, 362 s): 3 FAIL, the ones expected, every other
+run PASS (the hard clip's 10 passes NTSC and PAL, 2013 PAL, 2014 NTSC, two
+decoders, rewind PAL, the sync test), the frame hash the same:
+
+- the stream test: its streams' counts (the sequential reads' blocking 207
+  to 1, the random ones' about the same) and the card's totals (above);
+- rewind NTSC, at every layout: the new start phase (no skips against 2, 3
+  frames held 1, the A/V median +4.4 against +9.3);
+- the frame-hash run, at every layout: shown late 2:0 against 2:1, the one
+  late frame of the last baselines gone.
+
+New baselines wait for Nelson's OK.
 
 ## 2026-10-20 (evening): the walker, built (branch `walker`)
 
