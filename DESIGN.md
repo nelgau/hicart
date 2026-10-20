@@ -1515,19 +1515,51 @@ the shape changing again.
 
 - **warming:** `vine_open` has opened the two streams (still blocking,
   through FatFs, until the walker) and returned. Each stream's ordinary
-  prefetch brings the start of its file. Nothing else happens.
-- **open:** the codecs are open, and the Vine decodes. It gets here from
-  warming once both streams have their warm minimum cached: then
-  `video_open_reader` and `wav64_load_reader` run, and their header reads
-  find the bytes there, so they don't wait. `vine_ready` says when it has
-  pre-rolled; `vine_start` plays it.
-- **playing:** today's `playing`, until `vine_stop`; `vine_rewind` takes
-  it back to open, at its start, as today.
+  prefetch brings the start of its file.
+- **open:** the codecs are open. It gets here from warming once both
+  streams have their warm minimum cached: then `video_open_reader` and
+  `wav64_load_reader` run, and their header reads find the bytes there, so
+  they don't wait. The Vine decodes ahead: pre-roll is this state's work,
+  not the player's.
+- **playing:** its clock runs, from its first sample.
 
-**One step per turn:** `vine_work`, the player's spare-time step, does what
-the state needs. Warming: if both streams are warm, open the codecs.
-Open or playing: decode a step ahead (today's `video_poll`). Bounded, and
-it never waits, the codecs' opens included once the streams are warm.
+**A Vine manages itself** (Nelson: Vines, the active one most of all, manage
+themselves as far as possible). Whoever decides says only which Vine is
+**active** (`vine_set_active`; "Flipping: the story", "One Vine is
+active"), and can ask a Vine to start over (`vine_restart`). The Vine does
+everything else by itself, in `vine_work`, its one step per turn, which
+never waits:
+
+| state | its step |
+|---|---|
+| warming | if both streams are warm, open the codecs: open |
+| open | decode a step ahead; if it's active and ready (`vine_ready`: frames decoded, the start of the audio cached), start its clock: playing |
+| playing | decode a step ahead; if it's no longer active, stop and rewind: open, at its start |
+
+`vine_restart` stops a playing Vine and rewinds it, at once: it's open
+again, at its start, and starts again by itself once it's ready, since
+it's still active. (The frame on screen stays up: nothing newer is drawn
+meanwhile.) Being active is a mark, not an event: the Vine moves toward it
+each turn, and nothing has to be remembered.
+
+**The loop connects; it doesn't decide.** A Vine never touches the speaker
+or the renderer (`vine.h`). Each turn, right after the Vine's step, the
+loop makes them follow the Vine's state: a rule checked every turn, not a
+moment someone has to catch.
+
+- The speaker plays the audio of the Vine that's playing, from its first
+  sample, and stops when none is.
+- The renderer and the A/V log open once the active Vine is open (its
+  info: size, frame rate, the audio's rate).
+- A new frame is drawn when the playing Vine has one.
+
+So the player has no pre-roll and no start of its own: its loop has one
+shape (mix; the Vine's step and the I/O; follow; draw), the same at the
+open, at a restart and, later, at a flip. With one Vine, it's made active
+once, after `vine_open`. The logs keep their marks: "ready" is the turn the
+Vine starts playing. (Nelson, for later: whether starting and stopping the
+audio can itself be downstream of something noticing which Vine is
+active.)
 
 **How warm: a knob per stream, tuned** (Nelson: "we tune it until it
 works"; making the codecs' opens asynchronous is a much larger change,
@@ -1538,16 +1570,23 @@ both (the header read inside the open), 0 once the knob is right. Too small,
 and the open still works, with a blocking read. Start: 4096 each (one unit,
 each stream's first read).
 
-**The info comes with open.** `vine_info` (size, frame rate) exists once
-the Vine is open, not right after `vine_open`. The player opens the
-renderer and the A/V log after pre-roll, when they're first needed,
-instead of right after `vine_open`.
+**The info comes with open.** `vine_info` (size, frame rate) and
+`vine_audio` exist once the Vine is open, not right after `vine_open`.
 
 **What changes, measured:** the codecs open a few turns later, after the
 streams' first reads land, instead of blocking for them; the renderer opens
-after pre-roll. The pre-roll ("ready ... ms after open") and frame 0 may
-move either way: the verify says. Expected in the logs: `blocking=0` for
-both streams.
+once the Vine is open. The pre-roll ("ready ... ms after open") and frame 0
+may move either way: the verify says. Expected in the logs: `blocking=0`
+for both streams.
+
+**Built, the first part** (branch `vine-states`, 1a4dbba: the states and
+the warm knob, the player still pre-rolling and starting): `blocking=0`
+for both streams in every run; the pre-roll about 4 ms sooner (hard clip
+106.6 to 102.3 ms) and frame 0 a vblank sooner (hard NTSC 260.9 to 244.2
+ms, PAL 253.9 to 233.8). Verify's two FAILs follow from the earlier start,
+at every layout: rewind NTSC's A/V median +10.5 ms (baseline +4.5, still
+within a vblank), hard PAL 3 frames trading between 1 and 2 vblanks (2
+allowed). To approve as baselines once the rest is built.
 
 **Not now:** the streams' opens stay blocking (the walker makes them
 transfers); a neighbor Vine, decks and the crash cut come after.
