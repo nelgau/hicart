@@ -2049,6 +2049,50 @@ the same as the start's alone.
 length, so every pass starts at the first one's phase); drawing every
 vblank.
 
+## The seam: each clip's audio exactly as long as its video (2026-10-20 night, for review)
+
+**Why.** Since the start is chosen, pass 0 begins with frame 0 1 ms after
+its audio, every run. Every pass after it begins wherever its seam puts
+it: the audio loops by itself, and each clip's audio file is a little
+longer or shorter than its frames (NOTES 10-20 night: -28 to +22 ms), so
+each wrap moves the phase. That's the f93 skips, the f169 long holds, and
+2013 PAL's frame 0 up to 31 ms after its audio.
+
+**The rule, from the files** (Nelson asked how to decide; measured): a
+Vine's loop is its frames, so the audio's loop is exactly the video's
+length, frames / fps. The sources' edit lists say each audio starts at 0
+(no priming to skip: ffmpeg's decode starts on the stream's first sample)
+and how long it plays; ffmpeg cuts only whole AAC frames off the end, so
+our files run 3 to 22 ms past that. So: what runs past the video's end is
+cut; what's missing before it (the authored audio ends up to about 28 ms
+before the picture) is silence.
+
+**Where: videoconv64, in the fork** (Nelson: fine to change the tool and
+the fork). A flag, off by default, upstream-shaped: `--audio-match-video`,
+"cut or pad the audio with silence to the video's exact length, so a
+looping video's audio loops with its frames". With it, the audio is
+extracted after the video is encoded (as `--seek` already makes it), to
+exactly the encoded video's length: its frames (counted in the output) over
+its rate, in samples at the extraction rate (ffmpeg's `apad`, then
+`atrim`). `audioconv64` keeps the length (it did, to the sample). Our
+`encode-media.sh` passes the flag.
+
+**Then the media again.** The environment matches the manifest here
+(Ubuntu 24.04, ffmpeg 6.1.1-3ubuntu5, x86_64): first re-encoded as it is,
+to show the outputs reproduce (every hash the manifest's); then with the
+flag, which should change only the `.wav64` files.
+
+**Measured:** each `.wav64`'s length against frames x 32,000 / fps (the
+pipeline checks it, for every clip); in ares, every pass's start in the
+A/V log (`av: pass N starts`) about +1.1 ms, not just pass 0; the seams'
+holds and skips (f93, f169) gone from the frame logs. New baselines, with
+Nelson's OK: every clip's audio changes.
+
+**Not now:** clips with a variable frame rate (2013-06-21, and, Nelson
+says, a bunch more): ours is 165 frames at 25 fps, 6.6 s against the
+source's 6.507 s, so its picture's timing is off before its audio's is.
+Its own look.
+
 ## Decks own the memory (2026-10-18 night, for review)
 
 What a deck holds, once a flip can put a different Vine in it while the RDP
