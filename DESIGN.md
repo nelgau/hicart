@@ -1383,7 +1383,11 @@ behavior first ("Refactors don't change behavior", rule list):
    after (branch `cancel-waits`): close becomes a cancel, and the waits are
    counted (`io_stats`, printed by the playback and two-decoders tests).
 3. **Keys become "runs out at"** on `get_ticks()`: nearly one line, a
-   policy change, measured on its own.
+   policy change, measured on its own. Built (branch `runs-out-at`); still
+   a should: musts below a low-water mark come with the decks, when a
+   neighbor's pre-roll is a different kind of should to go before (Claude,
+   Nelson asking whether to build it now on estimates: no observable
+   effect until then).
 4. **FatFs's reads become transfers** (must, key 0): opens stop waiting for
    the card to be idle first, since FatFs's transfers simply go next.
 5. **One call does everything that's ready.** Step 1's `io_poll` does one

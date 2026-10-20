@@ -280,13 +280,21 @@ static uint32_t cached_ahead(hi_stream_t *s) {
     return bytes > in ? bytes - in : 0;
 }
 
-// Milliseconds of playback cached ahead of the read position. For a reader
-// in the run, or right at its end.
-static uint32_t runway_ms(hi_stream_t *s) {
+// Playback cached ahead of the read position, in ticks of the CPU's clock
+// (TICKS_PER_SECOND). For a reader in the run, or right at its end.
+static uint64_t runway_ticks(hi_stream_t *s) {
     uint32_t bytes = (s->run.length - reader_distance(s)) * HI_STREAM_UNIT;
     uint32_t in = s->pos % HI_STREAM_UNIT;
     bytes -= in < bytes ? in : bytes;
-    return (uint32_t)((uint64_t)bytes * 1000 / s->byte_rate);
+    return (uint64_t)bytes * TICKS_PER_SECOND / s->byte_rate;
+}
+
+// When the reader runs out of what's cached, reading on at the stream's
+// rate: now plus the runway, on get_ticks()'s clock, which is 64 bits and
+// never wraps (the CPU's 32-bit counter wraps about every 91 s, and a
+// wrapped time would sort wrong).
+static uint64_t runs_out_at(hi_stream_t *s) {
+    return get_ticks() + runway_ticks(s);
 }
 
 static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
@@ -306,14 +314,20 @@ static uint32_t min_u32(uint32_t a, uint32_t b) {
 //
 // The order the I/O layer serves reads in (DESIGN.md, "A transfer and the
 // order"): one 64-bit key, lowest first, the class in the top bit, must (0)
-// before should (1). Step 1 keeps today's loader's choice, "least runway
-// first": every read is a should, ranked by its stream's runway in ms, and
-// the only must is a blocker's, key 0.
+// before should (1). A read is a should, ranked by when its stream runs out
+// (runs_out_at): the one that runs out first goes first, today's loader's
+// "least runway first" restated on the clock. Unlike runway, that stays
+// true as time passes, so the key only changes when the facts do: the
+// reader moves, or a read lands. The only must is a blocker's, key 0.
+// (Musts for playing streams below a low-water mark come with the decks,
+// when there's another kind of should to go before: DESIGN.md.)
 
+#define KEY_SHOULD              (1ull << 63)            // the class bit
 #define KEY_BLOCKING            ((io_key_t)0)           // must 0: the most urgent
 
-static io_key_t key_should(uint32_t rank) {
-    return (1ull << 63) | rank;
+static io_key_t key_should(uint64_t rank) {
+    assertf(rank < KEY_SHOULD, "stream: rank %llu doesn't fit in 63 bits", rank);
+    return KEY_SHOULD | rank;
 }
 
 // --------------------------------------------------------------------------
@@ -388,7 +402,7 @@ static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
 static void update_read(hi_stream_t *s) {
     switch (s->read.transfer.io.state) {
     case IO_WAITING:
-        io_set_key(&s->read.transfer, key_should(runway_ms(s)));
+        io_set_key(&s->read.transfer, key_should(runs_out_at(s)));
         break;
     case IO_ADMITTED:
         break;
@@ -396,7 +410,7 @@ static void update_read(hi_stream_t *s) {
     case IO_DONE:
     case IO_CANCELLED:
         if (room(s) > 0) {
-            submit_read(s, PREFETCH_UNITS, key_should(runway_ms(s)));
+            submit_read(s, PREFETCH_UNITS, key_should(runs_out_at(s)));
         }
         break;
     }

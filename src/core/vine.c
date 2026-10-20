@@ -36,7 +36,7 @@
 #define VINE_READY_FRAMES       2
 #define VINE_READY_AUDIO_BYTES  HI_STREAM_UNIT
 
-// The streams. Their reads are ranked by runway, in ms at these rates.
+// The streams. Their reads are ranked by when they run out, at these rates.
 // Audio: every clip's is ~16 KB/s (VADPCM); 10 slots (40 KB) is ~2.5 s.
 // Video: our clips are 66-95 KB/s; 24 slots (96 KB) is ~1 s at the most,
 // plus what the decoder's own buffer holds (32 KB).

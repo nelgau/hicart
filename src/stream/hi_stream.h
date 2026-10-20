@@ -24,9 +24,9 @@
 // Each stream has at most one read, which brings units to the end of its run
 // through the I/O layer (src/io/io.h): one transfer at a time over all the
 // streams, a card read, then a copy into the stream. The I/O layer serves the
-// lowest key first, and a stream's key is its runway (playback time cached
-// ahead of its read position), so the stream with the least runway goes
-// first; a blocking read's key is 0. io_poll() moves things along. A file is
+// lowest key first, and a stream's key is when its reader runs out (now plus
+// its runway: playback time cached ahead of its read position), so the
+// stream that runs out first goes first; a blocking read's key is 0. io_poll() moves things along. A file is
 // a circle: prefetching past its end continues from its start, so a decoder
 // that loops finds the start already cached when it rewinds.
 //
