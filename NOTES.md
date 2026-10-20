@@ -231,6 +231,34 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (midday): I/O step 4, FatFs's reads become transfers (branch `fatfs-transfers`)
+
+DESIGN, "Step 1, and what follows", item 4. FatFs's disk read submits each
+chunk with key 0 and polls until it's in; its status answers ready once
+initialized, with no card command; the stream's open no longer waits for an
+idle card; `io_move_admitted` goes (the stream test watches a cancelled read
+end with `io_poll`, which does one thing per call).
+
+- **Which reads FatFs makes** (a probe, not committed): in the stream and
+  rewind tests, one sector into its window, always unaligned (`win` sits 84
+  bytes into `FATFS`, which is malloc'd), and the stream test's reference
+  reads, 64 sectors into aligned memory. Several sectors into unaligned
+  memory: never. Both cases make the same card reads as before.
+- **Verify full** (ebb17f1): PASS (1 layout) in 378 s. stream-test PASS, so
+  the card's trace is the same; the frame hash the same; rewind-pal LAYOUT
+  (2 skips; `HI_PAD_BSS=4096` passes, `HI_PAD_TEXT=4096` fails on A/V
+  median +11.3); 2014 NTSC passes outright now (its late frame moved with
+  layout).
+- **The move** (e3e2ca5, `src/sd/sdhi.c` to `src/io/card_disk.c`): not the
+  same bytes as BASE, because the link goes folder by folder (core, stream,
+  io, sd, logging), so the object lands elsewhere in the ROM. Checked
+  instead object by object, built with `__LINE__` and `__FILE__`
+  neutralized: 26 objects, 447 allocated sections, all identical. Only
+  their order differs.
+- **The rename** (68db04b): `card_disk_mount`, `card_disk_volume`,
+  `CARD_DISK_PREFIX` (`card:/`), Nelson's pick; `sdhi` was a placeholder
+  from the first version.
+
 ## 2026-10-20 (morning): verify labels what moves with layout (branch `verify-layout`)
 
 Nelson: make verify trustworthy, a failure should mean something's wrong;

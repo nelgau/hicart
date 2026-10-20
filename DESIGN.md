@@ -1457,7 +1457,14 @@ behavior first ("Refactors don't change behavior", rule list):
    Nelson asking whether to build it now on estimates: no observable
    effect until then).
 4. **FatFs's reads become transfers** (must, key 0): opens stop waiting for
-   the card to be idle first, since FatFs's transfers simply go next.
+   the card to be idle first, since FatFs's transfers simply go next. Built
+   (branch `fatfs-transfers`, 2026-10-20): the same card reads, in the same
+   order (the stream test's trace, an exact fact, unchanged). FatFs's disk
+   status answers from what's known, ready once initialized, since asking
+   the card can't happen while a read is in flight (Nelson: the card is
+   sealed in the cart; a missing one shows up as a failed read).
+   `io_move_admitted`, which built the open's wait, is gone. FatFs's disk is
+   `card_disk` (`src/io/`), mounted as `card:/`.
 5. **One call does everything that's ready.** Step 1's `io_poll` does one
    thing per call, as today's loader: moves the admitted transfer along one
    part, or admits the next. Going round until nothing changes starts the
