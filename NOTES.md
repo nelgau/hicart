@@ -251,7 +251,7 @@ the world, then the outputs, then work for later). In commits:
 2. **b5a1f58, the loop's shape.** The world (the facts, `vine_advance`,
    the caller's answer, which can restart before anything shows it), the
    outputs (the frame, then the speaker and the mixing), spare time once a
-   turn (Nelson's `spared`). The video before the audio, unlike the
+   turn (Nelson's flag, `ran_spare_time`, renamed from `spared` in review). The video before the audio, unlike the
    story's first drawing: the draw stays right after its facts.
 
 **Measured** (quick checks): every pass 0 starts with frame 0 +1.1 to +1.2

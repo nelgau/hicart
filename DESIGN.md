@@ -1999,7 +1999,7 @@ each turn:
     speaker_mix()                            ...and the audio device kept fed
 
     // work for later: once a turn
-    if (!spared) spare_time(v)               the I/O's step, the Vine's step
+    if (!ran_spare_time) spare_time(v)       the I/O's step, the Vine's step
 ```
 
 - **The world first:** the Vine's clock, and the caller's answer, since a
@@ -2012,8 +2012,8 @@ each turn:
   with the drawing. Drawing every vblank, later, is `if (due)` becoming
   always.
 - **Spare time once a turn** (Nelson's flag): in the wait for a
-  framebuffer, or at the bottom. `spared` is the turn's own, not carried
-  across turns. (Unconditional spare time at the bottom would add a Vine
+  framebuffer, or at the bottom. `ran_spare_time` is the turn's own, not
+  carried across turns (named so it says what happened: Nelson). (Unconditional spare time at the bottom would add a Vine
   step after every turn that waited.)
 - `update_speaker` has one place, and so has `speaker_mix`; the restart's
   extra call goes.

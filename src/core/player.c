@@ -153,12 +153,12 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
         // facts it was judged by: in a free framebuffer, usually free at once
         // (the frame before went up at least a vblank ago); until one is,
         // spare time.
-        bool spared = false;
+        bool ran_spare_time = false;
         if (due) {
             surface_t *fb = renderer_framebuffer();
             while (fb == NULL) {
                 spare_time(playing);
-                spared = true;
+                ran_spare_time = true;
                 fb = renderer_framebuffer();
             }
             const video_frame_t *frame = vine_current_frame(playing);
@@ -174,7 +174,7 @@ void player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 
         // Work for later, once a turn: here, unless the wait for a
         // framebuffer already did it.
-        if (!spared) {
+        if (!ran_spare_time) {
             spare_time(playing);
         }
     }
