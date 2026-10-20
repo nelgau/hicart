@@ -1670,9 +1670,10 @@ I/O layer's.
 
 **On the console, the switch.** `map_file` asks the walker instead of
 FatFs, blocking as today, through `card_disk_find` (`card_disk.c` owns the
-walker's volume, mounted by the first find, and brings the card up on
-whichever read comes first, FatFs's or the walker's). The stream keeps the
-walker's extents (`fat32_extent_t`). Measured: the opens' time and the fake card's
+walker's volume, mounted by the first find). The stream keeps the walker's
+extents (`fat32_extent_t`). The card comes up at boot (`card_disk_mount`,
+asserted by `boot`: Nelson), not on the first read, so a Vine's open
+doesn't pay for it. Measured: the opens' time and the fake card's
 reads per open, against FatFs's. The stream test keeps reading its
 reference bytes through FatFs (`fopen`), so at runtime too every byte a
 stream brings through the walker's runs is checked against FatFs's.
@@ -1688,9 +1689,31 @@ at the mount: the hard clip's video 8 reads against 9, its audio 8 and 8.
 So blocking, it's about as fast. What it buys is the shape: the open can
 be driven by transfers that come back.
 
-**Open.** A Vine's second find walks the root folder from its start again
-(7 of its 8 reads; FatFs did the same): one walk for both of a Vine's
-files, or a find that's async, makes that cost go away or stop mattering.
+**Open: a Vine's second find** walks the root folder from its start again
+(7 of its 8 reads; FatFs did the same). Talked through (Nelson, 15:42):
+
+- One find for both of a Vine's files: odd (Nelson), a call that opens two
+  files; it puts what a Vine is into the filesystem.
+- A small cache of filesystem sectors under the walker (`card_disk`
+  answers from memory): the walker unchanged, and never stale, since the
+  card is sealed and nothing writes it. But an oldest-out cache smaller
+  than the folder misses on every read of a second scan from the start
+  (the first scan's tail is evicted before the second reaches it): it
+  helps our 11 clips, not a full card.
+- Claude's suggestion: neither yet. With async opens the repeated reads
+  stop stalling and only cost card time (about 4 ms a Vine), so measure
+  it there. And knowing what's on the card (a listing at boot, or an index
+  we write when we make the card), which decks need anyway, can keep each
+  file's folder entry (its first cluster and size): then an open reads
+  only its FAT sector, whatever the folder's size.
+- Nelson: to come back to later. The real card has 267 Vines, three files
+  each (11 entries a Vine with their long names): a root folder of about
+  2,940 entries, 184 sectors. A find reads half of it on average, so about
+  60 ms a file at 0.6 ms a read, about 120 ms a Vine, 240 ms for the last
+  one (FatFs's the same). Our test card's 11 clips hide this. Two levers:
+  keeping the folder's entries (above), and asking for many sectors at
+  once (a read's fixed cost is about 0.34 ms against 0.05 ms a sector on
+  the fake card, so the folder in 64-sector reads is about 11 ms).
 
 **Not now:** async opens (the walker is ready for them); dropping FatFs
 from the build (nothing reads through it at runtime now; the stream

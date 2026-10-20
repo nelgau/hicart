@@ -291,9 +291,17 @@ reference reads mount FatFs too, so both read it (the probe: the maps read
 reads through FatFs, so only the walker mounts. Waiting for Nelson's OK to
 record the stream test's new baseline.
 
-**Open:** a Vine's second find re-reads the folder (one walk for both of a
-Vine's files, or async finds); whether the card should come up at boot
-(`card_disk_mount`) rather than on the first read.
+**The card comes up at boot** (Nelson, 15:42; f393154): `card_disk_mount`
+brings it up, `boot` asserts it did (it's sealed in the cart). Quick check:
+ready about 1 ms earlier; the hard clip PAL's A/V median +9.0 against
++11.2, with both paddings too. Not a regression: the steady offsets span
+the same [0, 20] ms (min +0.0, p95 +19.4, max +20.0 in both); the clip
+starts at another phase against the audio's buffers (pass 0's f0 offset
++18.9 against +17.4), and the median of that spread wraps. The probe's
+runs showed the same +9.0.
+
+**Open:** a Vine's second find re-reads the folder (DESIGN, the walker:
+talked through, waiting for async opens).
 
 ## 2026-10-20 (afternoon): a Vine's life, built (branch `vine-states`)
 
