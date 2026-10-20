@@ -185,20 +185,29 @@ static bool move_admitted(void) {
     return false;
 }
 
-// Step 1 does one thing per call, as today's loader did: move the admitted
-// transfer along one part if it can go on without waiting, or else admit the
-// lowest waiting. Going round until nothing changes (DESIGN.md, "One I/O
-// call does everything that's ready") is a later step, measured on its own.
+// One call does everything that's ready (DESIGN.md, "Step 1, and what
+// follows", item 5): it goes round, moving the admitted transfer along as far
+// as it goes without waiting and admitting the lowest waiting whenever the
+// card is free, until nothing changes. So a copy done, its callback, and the
+// next transfer onto the card are one call: the card isn't left idle until
+// the next.
 bool io_poll(void) {
     assertf(!delivering, "io: io_poll from inside a callback");
-    if (slot.stage != SLOT_FREE) {
-        return move_admitted();
+    bool did_anything = false;
+    for (;;) {
+        if (slot.stage != SLOT_FREE) {
+            bool moved = move_admitted();
+            if (!moved) {
+                break;              // the card read or the copy is still under way
+            }
+        } else if (waiting) {
+            admit(lowest_waiting());
+        } else {
+            break;                  // nothing on the card, nothing waiting
+        }
+        did_anything = true;
     }
-    if (!waiting) {
-        return false;
-    }
-    admit(lowest_waiting());
-    return true;
+    return did_anything;
 }
 
 bool io_busy(void) {

@@ -1,10 +1,11 @@
 // The card as FatFs's disk, read through the I/O layer, and the card's
 // bring-up at boot. FatFs is synchronous, so each of its reads builds its own
 // wait (io.h): it submits the sectors with key 0, the most urgent, and polls
-// the I/O layer until they're in. So its reads go next once the card is
-// free, and nothing gets between two of them: its next read is submitted
-// before io_poll can admit anything else. (The streams' files are
-// card_file.c's.)
+// the I/O layer until they're in. So each of its reads goes next once the
+// card is free. Between two of them, a read already waiting goes first: the
+// io_poll that finishes FatFs's read admits it before FatFs submits its next.
+// (The streams' files are card_file.c's: the player reads nothing through
+// FatFs.)
 
 #include <libdragon.h>
 #include <fatfs/ff.h>

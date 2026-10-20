@@ -139,10 +139,12 @@ static io_transfer_t make(uint32_t sector, int i) {
         .dst = memory[i], .done = on_done };
 }
 
-// The next transfer goes through, one io_poll per part: admitted, the card
-// read, the copy, done.
+// The next transfer goes through: on the card (admitted by this io_poll if
+// the card was free, or already, by the call that delivered the one
+// before), its card read, its copy, done.
 static void run_one(void) {
-    check(io_poll(), "a waiting transfer is admitted");
+    io_poll();
+    check(io_busy(), "a transfer is on the card");
     finish_read();
     check(io_poll(), "the card read done starts the copy");
     finish_copy();
@@ -164,8 +166,8 @@ static void finish(void) {
 // --------------------------------------------------------------------------
 // The tests
 
-static void test_one_thing_per_call(void) {
-    start("one thing per call");
+static void test_a_transfers_life(void) {
+    start("a transfer's life: each call does what's ready");
     io_transfer_t a = make(100, 0);
     io_submit(&a, 1);
     check(a.io.state == IO_WAITING, "submitted: waiting");
@@ -183,6 +185,28 @@ static void test_one_thing_per_call(void) {
     check(io_poll(), "the copy done: delivered");
     check(num_heard == 1 && heard[0] == &a && a.io.state == IO_DONE, "told once, done");
     check(memory[0][0] == 100 && memory[0][1023] == 100, "its data is in its memory");
+    finish();
+}
+
+static void test_a_call_goes_round(void) {
+    start("a call goes round: delivered, and the next onto the card at once");
+    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_submit(&a, 1);
+    io_submit(&b, 2);
+    check(io_poll(), "a admitted");
+    check(a.io.state == IO_ADMITTED && b.io.state == IO_WAITING, "b waits: the card is a's");
+    finish_read();
+    check(io_poll(), "a's card read done: its copy starts");
+    finish_copy();
+    check(io_poll(), "one call: a's copy done...");
+    check(num_heard == 1 && heard[0] == &a, "...a told...");
+    check(b.io.state == IO_ADMITTED && card.reads == 2 && card.sector == 2, "...and b on the card");
+    check(!io_poll(), "b's card read isn't done: nothing to do");
+    finish_read();
+    io_poll();
+    finish_copy();
+    io_poll();
+    check(num_heard == 2 && heard[1] == &b, "then b told");
     finish();
 }
 
@@ -258,7 +282,7 @@ static void test_callback_rules(void) {
     io_submit(&a, 1);
     run_one();
     check(num_heard == 1 && heard[0] == &a, "a told");
-    check(!io_busy(), "the follow-up waits, not yet admitted (one thing per call)");
+    check(follow.io.state == IO_ADMITTED, "the follow-up onto the card in the same call");
     run_one();
     check(num_heard == 2 && heard[1] == &follow, "then the follow-up");
     finish();
@@ -289,9 +313,9 @@ static void test_cancel_on_the_card(void) {
     check(a.io.state == IO_WAITING, "a new transfer in the same memory waits");
     check(!io_poll(), "the cancelled card read isn't done: nothing to do");
     finish_read();
-    check(io_poll(), "the card read done: its data is discarded");
+    check(io_poll(), "the card read done: its data is discarded...");
     check(card.copies == 0, "no copy");
-    check(!io_busy(), "the slot is free");
+    check(a.io.state == IO_ADMITTED && card.sector == 2, "...and the new transfer onto the card");
     run_one();
     check(num_heard == 1 && heard[0] == &a && card.sector == 2, "only the new transfer told");
     finish();
@@ -355,7 +379,8 @@ static void test_cancel_leaves_finished_alone(void) {
 }
 
 int main(void) {
-    test_one_thing_per_call();
+    test_a_transfers_life();
+    test_a_call_goes_round();
     test_lowest_key_first();
     test_key_0_goes_next();
     test_set_key();

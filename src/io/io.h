@@ -96,10 +96,12 @@ void io_set_key(io_transfer_t *t, io_key_t key);
 // A transfer that's new, done or already cancelled is left alone.
 void io_cancel(io_transfer_t *t);
 
-// Moves the admitted transfer along, or admits the next: what today's
-// loader did in one call (step 1). Returns true if it did anything. Called
-// by the player once a turn, and by whoever is building a wait. Asserts
-// that it isn't called from inside a callback.
+// Does everything that's ready: moves the admitted transfer along as far as
+// it goes without waiting (the card read done starts the copy; the copy done
+// runs its callback), and admits the lowest waiting whenever the card is
+// free, until nothing changes. Returns true if it did anything. Called by
+// the player once a turn, and by whoever is building a wait. Asserts that
+// it isn't called from inside a callback.
 bool io_poll(void);
 
 // Is a transfer on the card or being copied?
