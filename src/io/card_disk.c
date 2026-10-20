@@ -103,17 +103,23 @@ static fat_disk_t card_disk_fatfs =
     .disk_ioctl = card_disk_ioctl,
 };
 
-// The card's volume, as the walker sees it: mounted by the first find.
+// The card's volume, as the walker sees it: mounted at boot.
 static fat32_volume_t card_disk_fat32;
 
-bool card_disk_find(const char *path, fat32_file_t *file) {
-    assertf(card_disk_up, "card_disk: a find before the card is up (card_disk_mount)");
-    fat32_find_t find;
-    fat32_status_t st = fat32_find_start(&find, &card_disk_fat32, path);
+// A walk (a mount or a find), from its start to its end, waiting for each
+// sector it asks for.
+static fat32_status_t card_disk_walk(fat32_find_t *f, fat32_status_t st) {
     while (st == FAT32_WANTS_SECTOR) {
-        card_disk_read_sectors(card_disk_bounce, fat32_find_sector(&find), 1);
-        st = fat32_find_step(&find, (const uint8_t *)card_disk_bounce);
+        card_disk_read_sectors(card_disk_bounce, fat32_find_sector(f), 1);
+        st = fat32_find_step(f, (const uint8_t *)card_disk_bounce);
     }
+    return st;
+}
+
+bool card_disk_find(const char *path, fat32_file_t *file) {
+    assertf(card_disk_fat32.mounted, "card_disk: a find before boot mounted the card");
+    fat32_find_t find;
+    fat32_status_t st = card_disk_walk(&find, fat32_find_start(&find, &card_disk_fat32, path));
     if (st != FAT32_FOUND) {
         return false;
     }
@@ -127,6 +133,10 @@ bool card_disk_mount(void) {
         return false;
     }
     card_disk_up = true;
+    // The walker's volume: one or two reads, before anything plays (and a
+    // card that isn't FAT32 asserts here, saying what it is).
+    fat32_find_t mount;
+    card_disk_walk(&mount, fat32_mount_start(&mount, &card_disk_fat32));
     int volume = fat_mount(CARD_DISK_PREFIX, &card_disk_fatfs, FAT_MOUNT_DEFERRED);
     return volume >= 0;
 }

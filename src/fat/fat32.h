@@ -32,8 +32,9 @@
 #define FAT32_SECTOR_SIZE   512
 #define FAT32_MAX_EXTENTS      32          // pieces a file may be in
 
-// Where the volume's parts are. The first find mounts it (reads its first
-// sector, and its boot sector if that was an MBR); the finds after it use it.
+// Where the volume's parts are. Mounting it reads its first sector, and its
+// boot sector if that was an MBR: a mount alone does that (fat32_mount_start),
+// or else the first find does it first. The finds after it use it.
 typedef struct {
     bool mounted;
     uint32_t fat_sector;            // the first FAT's first sector
@@ -63,11 +64,13 @@ typedef enum {
     FAT32_WANTS_SECTOR,             // bring fat32_find_sector's sector to fat32_find_step
     FAT32_FOUND,                    // fat32_find_file says what
     FAT32_NOT_FOUND,                // no such file, or a folder on the way isn't there
+    FAT32_MOUNTED,                  // a mount alone is done: the volume is mounted
 } fat32_status_t;
 
 // One find, in its driver's memory. Use the functions, not the fields.
 typedef struct {
     fat32_volume_t *vol;
+    bool mount_only;                // a mount alone: done once the volume is mounted
     const char *name;               // the path's part being looked for, up to '/' or its end
     int name_len;
     bool name_is_last;              // the file itself, not a folder on the way
@@ -99,6 +102,11 @@ typedef struct {
 
 // Start finding path on vol. Returns FAT32_WANTS_SECTOR: the walk has begun.
 fat32_status_t fat32_find_start(fat32_find_t *f, fat32_volume_t *vol, const char *path);
+
+// Start mounting vol, alone, as a walk like a find's: it ends with
+// FAT32_MOUNTED. Returns FAT32_WANTS_SECTOR, or FAT32_MOUNTED at once if vol
+// is already mounted.
+fat32_status_t fat32_mount_start(fat32_find_t *f, fat32_volume_t *vol);
 
 // The sector the find asks for (while it returns FAT32_WANTS_SECTOR).
 uint32_t fat32_find_sector(const fat32_find_t *f);

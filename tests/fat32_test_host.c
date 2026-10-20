@@ -7,7 +7,8 @@
 // folder) must be missing for both; the same paths in other cases, and with a leading
 // slash, must find the same files. A file in more pieces than the walker
 // takes must make it complain. The cards it must refuse (bad-*.img) must
-// make it complain, saying why.
+// make it complain, saying why. A mount alone must mount what the first find
+// mounts, and refuse what it refuses.
 //
 //   fat32-test-host IMAGE...
 //
@@ -108,6 +109,19 @@ static fat32_status_t walk(fat32_volume_t *vol, const char *path, fat32_file_t *
     return st;
 }
 
+// The walker's mount alone, driven against the image.
+static fat32_status_t mount_alone(fat32_volume_t *vol) {
+    static fat32_find_t f;
+    uint8_t sector[FAT32_SECTOR_SIZE];
+    fat32_status_t st = fat32_mount_start(&f, vol);
+    while (st == FAT32_WANTS_SECTOR) {
+        read_sector(fat32_find_sector(&f), sector);
+        sector_reads++;
+        st = fat32_find_step(&f, sector);
+    }
+    return st;
+}
+
 // The walker, expected to complain: did it (complaint says what)?
 static bool walk_complains(fat32_volume_t *vol, const char *path) {
     static fat32_file_t unused;
@@ -119,6 +133,23 @@ static bool walk_complains(fat32_volume_t *vol, const char *path) {
     walk(vol, path, &unused);
     expecting_assert = false;
     return false;
+}
+
+static bool mount_complains(fat32_volume_t *vol) {
+    complaint[0] = '\0';
+    expecting_assert = true;
+    if (setjmp(assert_jump) != 0) {
+        return true;
+    }
+    mount_alone(vol);
+    expecting_assert = false;
+    return false;
+}
+
+static bool same_volume(const fat32_volume_t *a, const fat32_volume_t *b) {
+    return a->mounted == b->mounted && a->fat_sector == b->fat_sector &&
+        a->data_sector == b->data_sector && a->sectors_per_cluster == b->sectors_per_cluster &&
+        a->num_clusters == b->num_clusters && a->root_cluster == b->root_cluster;
 }
 
 // FatFs's answer, as the stream's open got it: seeking into each cluster
@@ -318,6 +349,17 @@ static void check_card(const char *name) {
         check_file(&vol, &fs, lower);
     }
 
+    // The mount alone: the same volume the first find mounted; and on a
+    // mounted volume, done at once, asking for nothing.
+    fat32_volume_t alone = {0};
+    if (mount_alone(&alone) != FAT32_MOUNTED || !same_volume(&alone, &vol)) {
+        fail("%s: the mount alone isn't the volume the first find mounted", name);
+    }
+    long reads_before = sector_reads;
+    if (mount_alone(&vol) != FAT32_MOUNTED || sector_reads != reads_before) {
+        fail("%s: a mount of a mounted volume asked for sectors", name);
+    }
+
     printf("%s: %d files, %d folders; %d finds agree (%d extents); up to %d pieces a file",
         name, num_files, num_folders, files_checked, extents_checked, image_most_pieces);
     if (files_refused) {
@@ -359,6 +401,13 @@ static void check_refused(const char *name) {
         fail("%s: the walker says \"%s\", not that it's %s", name, complaint, refusals[i].says);
     } else {
         printf("%s: refused: %s\n", name, complaint);
+    }
+    // The mount alone refuses it too, saying the same.
+    fat32_volume_t alone = {0};
+    if (!mount_complains(&alone)) {
+        fail("%s: the mount alone took it", name);
+    } else if (!strstr(complaint, refusals[i].says)) {
+        fail("%s: the mount alone says \"%s\", not that it's %s", name, complaint, refusals[i].says);
     }
 }
 

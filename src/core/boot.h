@@ -7,8 +7,9 @@
 // itself, while the player draws on a screen of its own:
 //
 //   boot()           the debug output (ares's log, the cart's USB), the ROM's
-//                    own filesystem, the SD card (up, and mounted as card:/;
-//                    without it, an assert), the RDP, YUV
+//                    own filesystem, the SD card (up, and its volume mounted,
+//                    as card:/ and for the walker; without it, an assert),
+//                    the RDP, YUV
 //                    conversion, the joypad, audio and the mixer, and the
 //                    video codecs
 //   boot_display()   the screen the player draws on, and a line saying which

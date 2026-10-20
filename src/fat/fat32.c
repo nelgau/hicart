@@ -259,6 +259,16 @@ fat32_status_t fat32_find_start(fat32_find_t *f, fat32_volume_t *vol, const char
     return FAT32_WANTS_SECTOR;
 }
 
+fat32_status_t fat32_mount_start(fat32_find_t *f, fat32_volume_t *vol) {
+    *f = (fat32_find_t){ .vol = vol, .mount_only = true };
+    if (vol->mounted) {
+        return FAT32_MOUNTED;
+    }
+    f->walk = WALK_FIRST_SECTOR;
+    f->want = 0;
+    return FAT32_WANTS_SECTOR;
+}
+
 uint32_t fat32_find_sector(const fat32_find_t *f) {
     return f->want;
 }
@@ -376,6 +386,12 @@ static fat32_status_t follow_file_chain(fat32_find_t *f, const uint8_t *s) {
     return FAT32_FOUND;
 }
 
+// The volume is mounted: a mount alone is done; a find goes on to the root
+// folder.
+static fat32_status_t mounted(fat32_find_t *f) {
+    return f->mount_only ? FAT32_MOUNTED : start_at_root(f);
+}
+
 fat32_status_t fat32_find_step(fat32_find_t *f, const uint8_t *s) {
     switch (f->walk) {
     case WALK_FIRST_SECTOR:
@@ -384,7 +400,7 @@ fat32_status_t fat32_find_step(fat32_find_t *f, const uint8_t *s) {
         assertf(!is_fat16_boot_sector(s), "fat32: the card is FAT12 or FAT16, not FAT32");
         if (is_fat32_boot_sector(s)) {
             mount(f->vol, s, 0);
-            return start_at_root(f);
+            return mounted(f);
         }
         // An MBR: the volume is in its first partition.
         assertf(s[446 + 4] != 0xEE, "fat32: the card is partitioned GPT, not MBR");
@@ -394,7 +410,7 @@ fat32_status_t fat32_find_step(fat32_find_t *f, const uint8_t *s) {
         return FAT32_WANTS_SECTOR;
     case WALK_BOOT_SECTOR:
         mount(f->vol, s, f->want);
-        return start_at_root(f);
+        return mounted(f);
     case WALK_FOLDER:
         return look_in_folder(f, s);
     case WALK_FOLDER_FAT:
