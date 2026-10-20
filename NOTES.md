@@ -262,7 +262,24 @@ and NTSC refreshes at 59.826 Hz, so a loop of 181,333 samples is 5.66755
 s, 339.07 vblanks; the drift that runs through a pass goes on through the
 wrap. The seam's jump (5 to 6 ms a pass before) is what's gone.
 
-**Verify full:** running.
+**Verify full** (498 s): the host tests, two-decoders, rewind (both) and
+sync PASS; six FAILs, each against the old baselines and each what the
+seam changes (padded runs the same):
+- skips: 2013 PAL 10 to 0; the hard clip (and hash) NTSC 3 to 0, PAL 4 to 0.
+- frames held 1: 2013 PAL 10 to 4; hard NTSC 13 to 5; hard PAL 317 to 315.
+- 2014 NTSC frames held 3: 5 to 0.
+- av median: 2013 PAL +11.2 to +10.2 ms; hard NTSC +8.2 to +8.6 ms.
+- the stream test PASSES (every byte as FatFs reads it); its counts move
+  because the `.wav64` files' sizes moved (2013's: 107,611 to 108,300
+  bytes).
+
+2013 on PAL, the variable-rate clip: 165 frames at 25 fps, 6.6 s; its
+passes start alternately about +1 and +11 ms (+1.1, +10.9, +0.8, +10.6 ...
++19.8, +9.6), all within the sync rule's one vblank (20 ms on PAL). A pass
+is about 329.5 PAL vblanks (6.6 s at 31,995 Hz over 49.92 Hz), so half a
+vblank goes each pass: one frame held 1 every other pass (4 in 10 passes,
+one of them a pass's last frame) where there were 10 skips and 10 held 1.
+
 
 ## 2026-10-20 (night): the seam measured: where each clip's audio and video lengths differ
 
