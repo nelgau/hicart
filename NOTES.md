@@ -300,6 +300,16 @@ starts at another phase against the audio's buffers (pass 0's f0 offset
 +18.9 against +17.4), and the median of that spread wraps. The probe's
 runs showed the same +9.0.
 
+**New baselines** (Nelson, 15:42), recorded after the card-at-boot change,
+full then smoke; then verify full against them: **PASS in 341 s**. What
+moved: the stream test's card totals (one more read, above); A/V medians
+and p95s by tenths, the hard clip PAL's median +11.2 to +9.0 (the wrap
+above); the hard clip NTSC's 10 passes, skips 3 to 4 and held-1 13 to 11
+(at the seams: f93 let go at 3 of 9, held 1 vblank at 6), and in the
+frame-hash run one frame that appeared a vblank after it was shown (2:1;
+where, not found yet); decode ms per picture by hundredths. The frame
+hash is the same (942 frames, 2fe70bd0).
+
 **Open:** a Vine's second find re-reads the folder (DESIGN, the walker:
 talked through, waiting for async opens).
 
