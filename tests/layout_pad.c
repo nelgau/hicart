@@ -1,19 +1,23 @@
 // Layout padding, for measuring how code and data placement move timing
 // (scripts/layout-sweep.sh, NOTES 2026-10-19 "the layout hunt"). Linked
-// first into the playback test only when a HI_PAD_* option is set, so
-// ordinary builds don't contain it.
+// first into the playback and rewind tests only when a HI_PAD_* option is
+// set, so ordinary builds don't contain it.
 //
-// Three paddings, each a run of zero bytes nothing ever reads or runs:
-//   HI_PAD_TEXT      at the start of the program's own code: everything
-//                    after it moves (our code, libdragon's code, then
-//                    rodata, data, bss and the heap)
-//   HI_PAD_TEXT_END  at the end of all code: code stays put; rodata,
-//                    data, bss and the heap move
+// Four paddings, each a run of zero bytes nothing ever reads or runs:
+//   HI_PAD_TEXT      at the start of the program's own code: our code,
+//                    libdragon's code, rodata and data move
+//   HI_PAD_TEXT_END  at the end of all code: code stays put; rodata and
+//                    data move
 //   HI_PAD_DATA      at the start of our data (after the .data sections of
-//                    libc and libdragon): code, rodata and that data stay
-//                    put; our data, all of bss and the heap move
-// The linker keeps the first and third because the build names their
-// symbols as roots (-u); the second is in a keep.text section.
+//                    libc and libdragon): our data moves
+//   HI_PAD_BSS       at the start of .bss (after the small data): bss and
+//                    the heap move, everything before them stays put
+// Under the first three, what comes after the data keeps its cache slots:
+// the fork's linker script starts the small data at a fixed point in the
+// cache's 8 KB period (n64.ld), and bss and the heap follow it. (Before
+// that line, they moved bss and the heap too.) The linker keeps the first,
+// third and fourth because the build names their symbols as roots (-u); the
+// second is in a keep.text section.
 //
 // "The heap moves" needs a footnote: the heap starts where bss ends, so a
 // block allocated early moves with the padding, but a block aligned to more
@@ -28,11 +32,16 @@
 // the data cache's writebacks over the whole play, and print them as one
 // "emux:" line. With an ares that has scripts/ares-dcache-trace.patch, the
 // same profiler slot bounds its trace of which cache lines evict which.
+// Two more windows, each its own line: "emux open:", around vine_open (the
+// streams' opens, FatFs, the headers), and "emux pre-roll:", from the play's
+// start to the first time vine_ready says yes (what "pre-roll: ready ... ms
+// after open" measures). Both wrap vine.c's functions, called from player.c.
 
 #include <libdragon.h>
 #include <emux.h>
 
 #include "core/player.h"
+#include "core/vine.h"
 
 #ifndef HI_PAD_TEXT
 #define HI_PAD_TEXT 0
@@ -42,6 +51,9 @@
 #endif
 #ifndef HI_PAD_DATA
 #define HI_PAD_DATA 0
+#endif
+#ifndef HI_PAD_BSS
+#define HI_PAD_BSS 0
 #endif
 
 #define STR_(x) #x
@@ -59,6 +71,10 @@ __asm__(
     ".pushsection .data.hi_pad_data, \"aw\", @progbits\n"
     ".globl hi_pad_data\n"
     "hi_pad_data: .rept " STR(HI_PAD_DATA) "\n.byte 0\n.endr\n"
+    ".popsection\n"
+    ".pushsection .bss.hi_pad_bss, \"aw\", @nobits\n"
+    ".globl hi_pad_bss\n"
+    "hi_pad_bss: .skip " STR(HI_PAD_BSS) "\n"
     ".popsection\n"
 );
 
@@ -146,7 +162,27 @@ static void print_heap_events(void)
 
 // The profiler slot for the whole play: the first one libdragon leaves to
 // applications (its audio and video code use the ones below, profile.h).
-#define PLAY_SLOT PROFILE_SLOT_USER
+// ares's trace (scripts/ares-dcache-trace.patch) follows PROFILE_SLOT_USER:
+// the play, or with HI_PAD_TRACE_PREROLL=1 the first pre-roll instead.
+#if HI_PAD_TRACE_PREROLL
+#define PLAY_SLOT       (PROFILE_SLOT_USER + 2)
+#define PREROLL_SLOT    PROFILE_SLOT_USER
+#else
+#define PLAY_SLOT       PROFILE_SLOT_USER
+#define PREROLL_SLOT    (PROFILE_SLOT_USER + 2)
+#endif
+#define OPEN_SLOT       (PROFILE_SLOT_USER + 1)
+
+static bool prerolling;         // the first pre-roll's window is open
+
+static void print_slot(const char *what, int slot)
+{
+    debugf("%s cycles %llu icache hits %llu misses %llu dcache hits %llu misses %llu writebacks %llu\n",
+        what, emux_prof_read(slot, EMUX_PROF_CYCLES),
+        emux_prof_read(slot, EMUX_PROF_ICACHE_HITS), emux_prof_read(slot, EMUX_PROF_ICACHE_MISSES),
+        emux_prof_read(slot, EMUX_PROF_DCACHE_HITS), emux_prof_read(slot, EMUX_PROF_DCACHE_MISSES),
+        emux_prof_read(slot, EMUX_PROF_DCACHE_WBS));
+}
 
 void __real_player_play(const char *clip, player_on_frame_t on_frame, void *ctx);
 
@@ -154,15 +190,36 @@ void __wrap_player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
 {
     emux_prof_reset();
     emux_prof_start(PLAY_SLOT);
+    emux_prof_start(PREROLL_SLOT);
+    prerolling = true;
     __real_player_play(clip, on_frame, ctx);
     emux_prof_stop(PLAY_SLOT);
 
-    debugf("emux: cycles %llu icache hits %llu misses %llu dcache hits %llu misses %llu writebacks %llu\n",
-        emux_prof_read(PLAY_SLOT, EMUX_PROF_CYCLES),
-        emux_prof_read(PLAY_SLOT, EMUX_PROF_ICACHE_HITS), emux_prof_read(PLAY_SLOT, EMUX_PROF_ICACHE_MISSES),
-        emux_prof_read(PLAY_SLOT, EMUX_PROF_DCACHE_HITS), emux_prof_read(PLAY_SLOT, EMUX_PROF_DCACHE_MISSES),
-        emux_prof_read(PLAY_SLOT, EMUX_PROF_DCACHE_WBS));
+    print_slot("emux:", PLAY_SLOT);
+    print_slot("emux open:", OPEN_SLOT);
+    print_slot("emux pre-roll:", PREROLL_SLOT);
 #if HI_PAD_TRACE
     print_heap_events();
 #endif
+}
+
+void __real_vine_open(vine_t *v, vine_deck_t *deck, const char *clip);
+
+void __wrap_vine_open(vine_t *v, vine_deck_t *deck, const char *clip)
+{
+    emux_prof_start(OPEN_SLOT);
+    __real_vine_open(v, deck, clip);
+    emux_prof_stop(OPEN_SLOT);
+}
+
+bool __real_vine_ready(vine_t *v);
+
+bool __wrap_vine_ready(vine_t *v)
+{
+    bool ready = __real_vine_ready(v);
+    if (ready && prerolling) {
+        emux_prof_stop(PREROLL_SLOT);
+        prerolling = false;
+    }
+    return ready;
 }

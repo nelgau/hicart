@@ -33,7 +33,7 @@ PARTS   = $(CORE) $(STREAM) $(IO) $(SD) $(LOGGING)
 
 # Layout padding, linked first into the playback test only in a padded build
 # (HI_PAD_*, under "Build options").
-LAYOUT_PAD = $(if $(strip $(HI_PAD_TEXT)$(HI_PAD_TEXT_END)$(HI_PAD_DATA)),tests/layout_pad.c)
+LAYOUT_PAD = $(if $(strip $(HI_PAD_TEXT)$(HI_PAD_TEXT_END)$(HI_PAD_DATA)$(HI_PAD_BSS)),tests/layout_pad.c)
 
 # The objects for a list of sources.
 objs = $(patsubst %.c,$(BUILD_DIR)/%.o,$(1))
@@ -120,7 +120,7 @@ $(ELF_DIR)/hicart-two-decoders.elf: $(call objs,tests/two_decoders.c $(PARTS) $(
 $(ROM_DIR)/hicart-rewind.z64: N64_ROM_TITLE="Home Invader 64 RW"
 $(ROM_DIR)/hicart-rewind.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-rewind.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-rewind.elf: $(call objs,tests/rewind.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-rewind.elf: $(call objs,$(LAYOUT_PAD) tests/rewind.c $(PARTS) $(FAKE_CARD))
 
 $(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
 $(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
@@ -192,27 +192,34 @@ $(call objs,src/logging/frame_hash.c src/core/vine.c src/core/renderer.c src/cor
 -include $(wildcard $(patsubst %.o,%.d,$(call objs,$(wildcard src/*/*.c tests/*.c))))
 
 # HI_PAD_TEXT, HI_PAD_TEXT_END, HI_PAD_DATA: bytes of layout padding in the
-# playback test (tests/layout_pad.c), for measuring how placement moves
-# timing (scripts/layout-sweep.sh). Setting any of them links
-# tests/layout_pad.c first; the others default to 0. Unset, the playback
-# test is built as usual. HI_PAD_TRACE=1 (with a padding, even 0) also
+# playback and rewind tests (tests/layout_pad.c), for measuring how
+# placement moves timing (scripts/layout-sweep.sh). Setting any of them
+# links tests/layout_pad.c first; the others default to 0. Unset, the tests
+# are built as usual. HI_PAD_TRACE=1 (with a padding, even 0) also
 # records the heap's calls and prints them after the play, for
 # scripts/dcache-conflicts.py.
 HI_PAD_TEXT ?=
 HI_PAD_TEXT_END ?=
 HI_PAD_DATA ?=
+HI_PAD_BSS ?=
 HI_PAD_TRACE ?=
+HI_PAD_TRACE_PREROLL ?=
 ifneq ($(LAYOUT_PAD),)
-$(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TEXT=$(or $(HI_PAD_TEXT),0) -DHI_PAD_TEXT_END=$(or $(HI_PAD_TEXT_END),0) -DHI_PAD_DATA=$(or $(HI_PAD_DATA),0)
-$(ELF_DIR)/hicart-playback.elf: LDFLAGS += --undefined=hi_pad_text --undefined=hi_pad_data --wrap=player_play
+$(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TEXT=$(or $(HI_PAD_TEXT),0) -DHI_PAD_TEXT_END=$(or $(HI_PAD_TEXT_END),0) -DHI_PAD_DATA=$(or $(HI_PAD_DATA),0) -DHI_PAD_BSS=$(or $(HI_PAD_BSS),0)
+PADDED_ELFS = $(ELF_DIR)/hicart-playback.elf $(ELF_DIR)/hicart-rewind.elf
+$(PADDED_ELFS): LDFLAGS += --undefined=hi_pad_text --undefined=hi_pad_data --undefined=hi_pad_bss \
+	--wrap=player_play --wrap=vine_open --wrap=vine_ready
+ifneq ($(HI_PAD_TRACE_PREROLL),)
+$(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TRACE_PREROLL=1
+endif
 ifneq ($(HI_PAD_TRACE),)
 $(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TRACE=1
-$(ELF_DIR)/hicart-playback.elf: LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
+$(PADDED_ELFS): LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
 endif
 endif
 PAD_STAMP = $(BUILD_DIR)/pad.stamp
 $(PAD_STAMP): FORCE
 	@mkdir -p $(dir $@)
-	@echo '$(HI_PAD_TEXT) $(HI_PAD_TEXT_END) $(HI_PAD_DATA) $(HI_PAD_TRACE)' | cmp -s - $@ || echo '$(HI_PAD_TEXT) $(HI_PAD_TEXT_END) $(HI_PAD_DATA) $(HI_PAD_TRACE)' > $@
+	@echo '$(HI_PAD_TEXT) $(HI_PAD_TEXT_END) $(HI_PAD_DATA) $(HI_PAD_BSS) $(HI_PAD_TRACE) $(HI_PAD_TRACE_PREROLL)' | cmp -s - $@ || echo '$(HI_PAD_TEXT) $(HI_PAD_TEXT_END) $(HI_PAD_DATA) $(HI_PAD_BSS) $(HI_PAD_TRACE) $(HI_PAD_TRACE_PREROLL)' > $@
 $(call objs,tests/layout_pad.c): $(PAD_STAMP)
-$(ELF_DIR)/hicart-playback.elf: $(PAD_STAMP)
+$(ELF_DIR)/hicart-playback.elf $(ELF_DIR)/hicart-rewind.elf: $(PAD_STAMP)
