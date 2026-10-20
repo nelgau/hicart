@@ -1901,7 +1901,7 @@ pieces; neighbors, decks, the crash cut; musts below a low-water mark.
    on its own: if it still regresses, main can take the finds without it
    (a fast-forward to the commit before).
 
-## Choosing the start, then the loop's shape: the story (2026-10-20, for review)
+## Choosing the start, then the loop's shape: the story (2026-10-20; built)
 
 Two changes, in this order: the Vine's start becomes a moment chosen
 against the vblanks, instead of whenever it happens to be ready; then the
@@ -1952,18 +1952,21 @@ V (a lead of about 1 ms, so rounding never puts frame 0 a vblank later).
 It's arithmetic, so it's in `vine_sync.c` with the rest, tested on the
 host with made-up timings (`sync-test`).
 
-**A moment, not a delay.** The Vine keeps the start as a moment on
-`get_ticks()`'s clock: "my first sample is heard at t". Like "runs out
-at", a moment stays true however late someone acts on it; a delay goes
-stale. So it doesn't matter when the speaker hears of it.
+**Worked out where it's used, fresh** (as built; the first draft had the
+Vine keep the start as a moment for the speaker to meet later). When
+`update_speaker` puts a playing Vine's audio on the speaker, it reads the
+two latencies and the refresh rate together, right then, and asks the
+Vine how long the mixer should wait before the first sample
+(`vine_audio_wait`, which is the sync's `vine_sync_start_wait`). Nothing
+waits between the reading and the starting, so nothing goes stale, and the
+Vine keeps no new state.
 
-**The speaker meets it, to the sample.** `update_speaker` gives the
-speaker the Vine's audio and its moment; the speaker works out how many
-samples from now its first sample must be written, (t - now - the audio
-latency, read then) times the rate, and asks the mixer to start the
-channel there: `mixer_add_event`, which runs a callback at an exact output
-sample (the mixer splits its mixing there, at most one sample late, about
-0.03 ms). `speaker.c` stays the only code that touches the mixer.
+**The speaker meets it, to the sample.** `speaker_play(audio, wait)` asks
+the mixer to start the channel that many samples after where it writes
+now: `mixer_add_event`, which runs a callback at an exact output sample
+(the mixer splits its mixing there, at most one sample late, about 0.03
+ms). Until then `speaker_mixed` says nothing is mixed. `speaker.c` stays
+the only code that touches the mixer.
 
 **The clock before the first sample** needs nothing: the clock is the
 heard audio, and until the channel starts nothing plays, so no frame is
@@ -1991,9 +1994,9 @@ each turn:
     if (next == RESTART) { vine_restart(v); due = false; }
 
     // the outputs, from the world
-    update_speaker(v)                        audio: what plays (a start at its moment, or a stop)
-    speaker_mix()                            ...and the audio device kept fed
     if (due) draw it                         video (waiting for a framebuffer runs spare time)
+    update_speaker(v)                        audio: what plays (a start on its sample, or a stop)
+    speaker_mix()                            ...and the audio device kept fed
 
     // work for later: once a turn
     if (!spared) spare_time(v)               the I/O's step, the Vine's step
@@ -2002,9 +2005,10 @@ each turn:
 - **The world first:** the Vine's clock, and the caller's answer, since a
   restart changes the world (today it's inside drawing). Then the outputs
   follow the world in the same turn, and a restart draws nothing, as now.
-- **The outputs, both every turn:** audio (what plays, and mixing it:
-  mixing is to the audio device what drawing is to a framebuffer) and
-  video when a newer frame is due. Today's `continue` skips the speaker
+- **The outputs, both every turn:** video when a newer frame is due, then
+  audio (what plays, and mixing it: mixing is to the audio device what
+  drawing is to a framebuffer). The video first, as built: the draw stays
+  right after the facts it was judged by, the window it had before. Today's `continue` skips the speaker
   with the drawing. Drawing every vblank, later, is `if (due)` becoming
   always.
 - **Spare time once a turn** (Nelson's flag): in the wait for a
@@ -2029,17 +2033,21 @@ each turn:
 Then new baselines, with Nelson's OK: the start's offsets, holds and A/V
 medians move, deliberately.
 
+**Settled (Nelson, 18:28):** the lead is 1 ms, the easiest to maintain
+(aiming exactly would leave frame 0's vblank to rounding). And "frame 0
+with its audio" is best everywhere: a frame never appears before its
+audio, so this start gives the smallest lead there can be (NTSC 30 fps:
+the longest stretch before a hold of 1; PAL 30 fps: the 2,2,1 pattern's
+offsets about 0, 6.7, 13.3 ms; 24 and 25 fps likewise).
+
+**Built** (branch `start-phase`, NOTES 10-20 evening, latest): every pass
+0 starts with frame 0 +1.1 to +1.2 ms after its audio, in every run and
+layout; frame 0 drawn when it was; then the loop's shape, its verdicts
+the same as the start's alone.
+
 **Not now:** the seam itself (trimming the audio's loop to the video's
 length, so every pass starts at the first one's phase); drawing every
 vblank.
-
-**For Nelson:**
-
-1. The lead before V: about 1 ms, or frame 0 and its first sample exactly
-   together?
-2. Which phase is best may differ by frame rate and region (PAL's 2,2,1
-   at 30 fps). Start with "frame 0 with its audio" everywhere, and compute
-   the alternatives from the measurements?
 
 ## Decks own the memory (2026-10-18 night, for review)
 

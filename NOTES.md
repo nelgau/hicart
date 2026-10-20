@@ -231,6 +231,46 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (evening, latest): the start chosen, and the loop's shape (branch `start-phase`)
+
+DESIGN, "Choosing the start, then the loop's shape". Talked through first
+(Nelson: what the phase is, where `mixer_add_event` belongs, whether this
+brings the speaker and the renderer together; then the loop's shape, his:
+the world, then the outputs, then work for later). In commits:
+
+1. **ab65cc1, the start, chosen.** The sync answers how long the mixer
+   should wait before the first sample, so it's heard 1 ms before frame
+   0's vblank (`vine_sync_start_wait`); `update_speaker` asks with the
+   latencies read right then, and the speaker starts the channel on that
+   sample (`mixer_add_event`). Simpler than the story's first draft (the
+   Vine keeping a moment): worked out where it's used, nothing goes stale.
+   The sync test: the arithmetic in 7,548 cases each for NTSC, PAL and 60
+   Hz, 0 wrong; in the simulation, frame 0 1.00 ms after its audio, and
+   the hard clip's first pass on NTSC holds no frame 1 vblank (at the
+   worst phase, one: the story's estimate, confirmed).
+2. **b5a1f58, the loop's shape.** The world (the facts, `vine_advance`,
+   the caller's answer, which can restart before anything shows it), the
+   outputs (the frame, then the speaker and the mixing), spare time once a
+   turn (Nelson's `spared`). The video before the audio, unlike the
+   story's first drawing: the draw stays right after its facts.
+
+**Measured** (quick checks): every pass 0 starts with frame 0 +1.1 to +1.2
+ms after its audio, hard clip NTSC and PAL, 2014, rewind and each of its
+restarts, the padded builds (before: +6.4 to +19.2 by luck). Frame 0 drawn
+when it was (hard NTSC 257.9 ms, 2014 242.5). Rewind NTSC holds no frame 1
+vblank (3 before); 2014 NTSC 5 frames held 3 (7 before). The heard
+clock's self-check 0 steps off. Later passes start where each seam puts
+them (hard clip pass 1 +16.1 ms): the seam is its own story.
+
+The loop's shape changed no verdict. The frame log's "ready" is 1 to 2 ms
+later: it's stamped where the speaker follows the Vine, now after the next
+turn's world, and a probe puts that turn's `vine_advance` at 2.25 ms (its
+first frame taken from the decoder), which used to come after the stamp.
+(Why the first take costs 2.25 ms, against about 0.5 ms a frame after, is
+not looked into.)
+
+**Verify full:** running.
+
 ## 2026-10-20 (evening, later): async opens, built (branch `async-opens`)
 
 DESIGN, "Async opens: the story", rewritten with Nelson before building:
