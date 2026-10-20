@@ -105,15 +105,6 @@ bool io_poll(void);
 // Is a transfer on the card or being copied?
 bool io_busy(void);
 
-// Moves the admitted transfer along one part, if it can without waiting,
-// and admits nothing. Returns true if it did anything. Temporary, for the
-// one wait today's loader made without starting anything new: a stream's
-// open, while FatFs reads the card directly, builds it from this (while
-// (io_busy()) io_move_admitted()), until FatFs's reads become transfers
-// (DESIGN.md, "Step 1, and what follows", item 4). Asserts that it isn't
-// called from inside a callback.
-bool io_move_admitted(void);
-
 // What cancel cost: how many cancels waited for a copy under way, and for
 // how long in all.
 typedef struct {

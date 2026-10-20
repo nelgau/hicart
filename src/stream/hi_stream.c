@@ -458,13 +458,6 @@ static void read_done(void *ctx, io_transfer_t *t) {
 // Opening and closing
 
 hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
-    // Opening maps the file through FatFs, which reads the card directly: no
-    // transfer may be under way. The one under way finishes, and nothing new
-    // starts (until FatFs's reads are transfers: DESIGN.md, "Step 1, and what
-    // follows").
-    while (io_busy()) {
-        io_move_admitted();
-    }
     assertf(parms && parms->slots && parms->num_slots > 0,
         "stream: %s opened without cache memory", name);
     assertf(((uintptr_t)parms->slots & (HI_STREAM_SLOTS_ALIGN - 1)) == 0,

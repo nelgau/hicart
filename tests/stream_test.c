@@ -172,8 +172,10 @@ static int test_file(const char *name) {
         hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
         bool started = io_poll() && io_busy();                 // the card read starts
         int at_start = hi_stream_try_read(s, 0, buf, 1);        // the seek: the run starts over
+        // io_poll does one thing per call, so this ends when the card is
+        // idle, before the new run's read is admitted.
         while (io_busy()) {
-            io_move_admitted();                                 // the cancelled read ends
+            io_poll();                                          // the cancelled read ends
         }
         uint32_t after_cancel = hi_stream_stats(s).transfers;
         while (io_poll() || io_busy()) {}
@@ -216,7 +218,7 @@ static int test_file(const char *name) {
             uint32_t seek = SEEK_TEST_UNIT * HI_STREAM_UNIT;
             int at_seek = hi_stream_try_read(s, seek, buf, 1);  // the seek: the run starts over
             while (io_busy()) {
-                io_move_admitted();                             // the cancelled read ends
+                io_poll();                                      // the cancelled read ends
             }
             int still = hi_stream_try_read(s, seek, buf, 1);
             uint32_t after = hi_stream_stats(s).transfers;

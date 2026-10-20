@@ -201,11 +201,6 @@ bool io_poll(void) {
     return true;
 }
 
-bool io_move_admitted(void) {
-    assertf(!delivering, "io: io_move_admitted from inside a callback");
-    return move_admitted();
-}
-
 bool io_busy(void) {
     return slot.stage != SLOT_FREE;
 }
