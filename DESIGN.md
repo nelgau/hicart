@@ -1596,8 +1596,84 @@ spare time runs the I/O's step before the Vine's. The reds were the loop
 seam at a new start phase (NOTES); new baselines (Nelson), and verify full
 PASS against them.
 
+**Open: the loop's shape** (Nelson, 2026-10-20, after building it: "we're
+getting closer"). Where `update_speaker` sits: it feels like output, next
+to `speaker_mix`, not like work (Claude: both at the top of the turn, and in
+the wait for a framebuffer). And the shape for drawing every vblank, for
+animation: the draw paced by the display (a free framebuffer), not by a
+frame coming due; then the draw's CPU time is time with no I/O and no
+decoding, the first thing to measure.
+
 **Not now:** the streams' opens stay blocking (the walker makes them
 transfers); a neighbor Vine, decks and the crash cut come after.
+
+## The walker: the story (2026-10-20, for review)
+
+**Why.** A stream's open is FatFs's: `map_file` (`hi_stream.c`) opens the
+file and follows its cluster chain with one `f_lseek` per cluster, all of
+it blocking. The two streams' opens are about 10.5 ms of a Vine's open
+(NOTES 10-18), most of it a fixed cost per open, not the chain. FatFs is
+synchronous by nature, so as long as it's in the open, the open blocks.
+Nelson's expectation, from the I/O story: FatFs isn't used at runtime in
+the end. The walker is our own small, read-only FAT32 code that does what
+`map_file` needs, and nothing else.
+
+**What it does:** finds a file by its path on the card and says where it
+is: its size, and its pieces on the card as runs of contiguous sectors
+(today's extents). It reads nothing else: no file data, no writes, no
+free-space map.
+
+**FAT32 only** (Nelson). We format the card ourselves; anything else is an
+assert, with what it found. Sectors of 512 bytes; any cluster size FAT32
+allows. The volume may start at sector 0 (a "superfloppy", as our images
+are, `make-sd-image.sh`) or in the first partition of an MBR (as cards ship
+formatted). Long names (VFAT), since ours are long
+(`2016-05-01.ixWOBgjwE76.m1v`), matched without regard to case, as FatFs
+does; folders, by walking each one in the path.
+
+**The walker never reads; it asks.** Its logic is a small state machine
+over sectors: started with a path, each step either asks for one sector
+(by number) or is done. Whoever drives it brings the sector and steps it
+again. So the same walker code runs:
+
+- on the host, against an image file, next to FatFs (the oracle, below);
+- on the console, driven blocking at first: each sector a transfer with
+  key 0 and its wait, like FatFs's disk today (`card_disk.c`), a drop-in
+  for `map_file`;
+- later, driven by transfers that come back (async opens), with no change
+  to the walker itself: that's why it asks.
+
+What it asks for, in order: the first sector (an MBR or the boot sector);
+the boot sector, if it was an MBR; then, for each folder in the path and
+for the file, the folder's sectors until the name turns up, following the
+folder's own chain through the FAT; then the file's chain, one FAT sector
+at a time (one FAT sector maps 128 clusters: at 32 KB clusters, 4 MB of
+file, so a Vine's chain is one or two). The mount (the first two steps)
+happens once.
+
+**FatFs is the oracle.** On the host, FatFs (libdragon's, built for the
+host with a disk that reads the image file) and the walker map every file
+of every generated image, and must agree on every run, and on every file
+that isn't there. The images are made with `mkfs.fat` and `mtools`, as ours
+are, varied where the walker could go wrong: cluster sizes (4 to 64 KB);
+fragmented files (copy, delete, copy bigger, so chains jump); names long
+and short, upper and lower case, many files (a folder longer than a
+cluster), folders inside folders; superfloppy and MBR. The host test is in
+tier 0 (`make verify`), next to the I/O layer's.
+
+**On the console, the switch.** `map_file` asks the walker instead of
+FatFs, blocking as today. Measured: the opens' time and the fake card's
+reads per open, against FatFs's. The stream test keeps reading its
+reference bytes through FatFs (`fopen`), so at runtime too every byte a
+stream brings through the walker's runs is checked against FatFs's.
+
+**Where it lives:** `src/fat/` (its own folder: it knows FAT32, which
+neither the I/O layer nor the streams should). Name to settle (Nelson):
+`fat32.c`, with `fat32_find_t` the walk, `fat32_find_start(path)`,
+`fat32_find_step(sector)`, and what it found.
+
+**Not now:** async opens (the walker is ready for them); dropping FatFs
+from the build (the tests still use it); exFAT, FAT16, writing.
 
 ## Decks own the memory (2026-10-18 night, for review)
 
