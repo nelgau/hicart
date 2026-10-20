@@ -337,6 +337,42 @@ static void test_cancel_leaves_finished_alone(void) {
     finish();
 }
 
+static void test_move_admitted(void) {
+    start("io_move_admitted: the admitted transfer goes on, nothing is admitted");
+    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_submit(&a, 1);
+    check(!io_move_admitted(), "nothing admitted: nothing to do (a waits)");
+    check(a.io.state == IO_WAITING, "a still waits");
+    io_poll();
+    io_submit(&b, 0);
+    finish_read();
+    check(io_move_admitted(), "the card read done: the copy starts");
+    finish_copy();
+    check(io_move_admitted(), "the copy done: delivered");
+    check(num_heard == 1 && heard[0] == &a, "a told");
+    check(!io_busy() && !io_move_admitted(), "the card is idle, and b wasn't admitted");
+    check(b.io.state == IO_WAITING, "b still waits");
+    run_one();
+    check(num_heard == 2 && heard[1] == &b, "io_poll admits b");
+    finish();
+}
+
+static void on_done_moving(void *ctx, io_transfer_t *t) {
+    (void)ctx;
+    heard[num_heard++] = t;
+    EXPECT_ASSERT(io_move_admitted(), "io_move_admitted from inside a callback");
+}
+
+static void test_move_admitted_not_in_callbacks(void) {
+    start("io_move_admitted isn't for callbacks either");
+    io_transfer_t a = make(1, 0);
+    a.done = on_done_moving;
+    io_submit(&a, 1);
+    run_one();
+    check(num_heard == 1, "a told");
+    finish();
+}
+
 int main(void) {
     test_one_thing_per_call();
     test_lowest_key_first();
@@ -348,6 +384,8 @@ int main(void) {
     test_cancel_copying();
     test_submitted_once();
     test_cancel_leaves_finished_alone();
+    test_move_admitted();
+    test_move_admitted_not_in_callbacks();
     printf(failures ? "IO TEST FAILED (%d)\n" : "IO TEST PASSED\n", failures);
     return failures ? 1 : 0;
 }

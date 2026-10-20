@@ -101,9 +101,16 @@ void io_cancel(io_transfer_t *t);
 // that it isn't called from inside a callback.
 bool io_poll(void);
 
-// Is a transfer on the card or being copied? For FatFs, which reads the card
-// directly until its reads become transfers (DESIGN.md, "Step 1, and what
-// follows").
+// Is a transfer on the card or being copied?
 bool io_busy(void);
+
+// Moves the admitted transfer along one part, if it can without waiting,
+// and admits nothing. Returns true if it did anything. Step 1 only, for the
+// two waits today's loader made without starting anything new: a stream's
+// open, while FatFs reads the card directly (until its reads become
+// transfers), and a stream's close, for its own transfer (until cancel waits
+// for a copy). Both build their wait from this: while (...) io_move_admitted().
+// Asserts that it isn't called from inside a callback.
+bool io_move_admitted(void);
 
 #endif

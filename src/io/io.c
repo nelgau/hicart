@@ -143,19 +143,11 @@ void io_cancel(io_transfer_t *t) {
     }
 }
 
-// Step 1 does one thing per call, as today's loader did: move the admitted
-// transfer along one part if it can go on without waiting, or else admit the
-// lowest waiting. Going round until nothing changes (DESIGN.md, "One I/O
-// call does everything that's ready") is a later step, measured on its own.
-bool io_poll(void) {
-    assertf(!delivering, "io: io_poll from inside a callback");
+// The admitted transfer goes on one part, if it can without waiting.
+static bool move_admitted(void) {
     switch (slot.stage) {
     case SLOT_FREE:
-        if (!waiting) {
-            return false;
-        }
-        admit(lowest_waiting());
-        return true;
+        return false;
     case SLOT_READING_CARD:
         if (!sd_read_ready(&slot.read)) {
             return false;
@@ -170,6 +162,27 @@ bool io_poll(void) {
         return true;
     }
     return false;
+}
+
+// Step 1 does one thing per call, as today's loader did: move the admitted
+// transfer along one part if it can go on without waiting, or else admit the
+// lowest waiting. Going round until nothing changes (DESIGN.md, "One I/O
+// call does everything that's ready") is a later step, measured on its own.
+bool io_poll(void) {
+    assertf(!delivering, "io: io_poll from inside a callback");
+    if (slot.stage != SLOT_FREE) {
+        return move_admitted();
+    }
+    if (!waiting) {
+        return false;
+    }
+    admit(lowest_waiting());
+    return true;
+}
+
+bool io_move_admitted(void) {
+    assertf(!delivering, "io: io_move_admitted from inside a callback");
+    return move_admitted();
 }
 
 bool io_busy(void) {
