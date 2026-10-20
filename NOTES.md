@@ -292,7 +292,12 @@ decoders, rewind PAL, the sync test), the frame hash the same:
 - the frame-hash run, at every layout: shown late 2:0 against 2:1, the one
   late frame of the last baselines gone.
 
-New baselines wait for Nelson's OK.
+**New baselines** (Nelson, 17:19), full then smoke; then verify full
+against them: **PASS in 302 s**, every run, no layout label, the frame hash
+the same (942 frames, 2fe70bd0). What moved, besides the above: skips and
+held-1 counts by one or two at the seams, A/V medians by tenths (the hard
+clip 2x NTSC +9.9 to +4.8, rewind NTSC +9.3 to +4.4, 2013 PAL +11.1 to
++9.7).
 
 ## 2026-10-20 (evening): the walker, built (branch `walker`)
 

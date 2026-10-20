@@ -1,12 +1,12 @@
 finished: yes
 passes: 0
-skips: 0
+skips: 1
 back: 0
-frame log held: 0:0 1:79 2:153 3:0 4+:0
-on screen held: 0:0 1:79 2:152 3:0 4+:0
+frame log held: 0:0 1:78 2:153 3:0 4+:0
+on screen held: 0:0 1:78 2:152 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
-av median ms: +9.4
+av median ms: +8.4
 peak used KB: 1492
 restarts: 2
 memory across restart 1: the same
