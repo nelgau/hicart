@@ -2049,7 +2049,7 @@ the same as the start's alone.
 length, so every pass starts at the first one's phase); drawing every
 vblank.
 
-## The seam: each clip's audio exactly as long as its video (2026-10-20 night, for review)
+## The seam: each clip's audio exactly as long as its video (2026-10-20 night; built)
 
 **Why.** Since the start is chosen, pass 0 begins with frame 0 1 ms after
 its audio, every run. Every pass after it begins wherever its seam puts
@@ -2083,10 +2083,21 @@ to show the outputs reproduce (every hash the manifest's); then with the
 flag, which should change only the `.wav64` files.
 
 **Measured:** each `.wav64`'s length against frames x 32,000 / fps (the
-pipeline checks it, for every clip); in ares, every pass's start in the
-A/V log (`av: pass N starts`) about +1.1 ms, not just pass 0; the seams'
-holds and skips (f93, f169) gone from the frame logs. New baselines, with
-Nelson's OK: every clip's audio changes.
+pipeline checks it, for every clip); in ares, the last frame of each pass
+held like every other (2 vblanks, 30 fps on NTSC), and the seams' holds
+and skips (f93, f169) gone. (Not every pass starting at +1.1 ms, as first
+written: a loop is never a whole number of vblanks, since the audio plays
+at 31,995 Hz on the console and NTSC refreshes at 59.826 Hz, so the drift
+through a pass goes on through the wrap, about 1.1 ms a pass on 2014. What
+goes is the jump at each seam.) New baselines, with Nelson's OK: every
+clip's audio changes.
+
+**Built** (branch `seam`; the fork's `audio-match-video`, 00b78ad and
+ce53a16; NOTES 10-20 night, later): the flag takes the video's frames over
+the rate its MPEG-1 sequence header names (for a variable-rate source the
+analysis's average isn't the rate the stream plays at); all 11 clips
+within a sample; only the `.wav64` files changed; 2014's frames held 3 gone
+(5 to 0), every pass's last frame held 2.
 
 **Not now:** clips with a variable frame rate (2013-06-21, and, Nelson
 says, a bunch more): ours is 165 frames at 25 fps, 6.6 s against the

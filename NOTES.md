@@ -231,6 +231,39 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (night, later): the seam, built (branch `seam`)
+
+DESIGN, "The seam". Nelson: fine to change the tool and the fork.
+
+1. **Fork `audio-match-video`, 00b78ad:** videoconv64's
+   `--audio-match-video`, off by default: the audio extracted after the
+   video's encode, to exactly its length (aresample, apad, atrim), cut or
+   padded with silence. Without the flag the outputs are the same bytes
+   (checked on the hard clip: m1v, seek, wav64).
+2. **ce53a16:** the length at the rate the stream plays at. The first try
+   took the analysis's rate, 25.82 fps for 2013 (its average: a variable
+   frame rate), while the MPEG-1 header says 25; the pipeline's check
+   caught it (204,495 samples against 211,200). Now the rate comes from the
+   MPEG-1 sequence header.
+3. **bd9ea07, 770f1a3: the media.** First re-encoded with the old tools:
+   every output the manifest's hash, so this environment reproduces it
+   (Ubuntu 24.04, ffmpeg 6.1.1-3ubuntu5, x86_64). With the flag only the
+   `.wav64` files change; the pipeline's check: all 11 within a sample of
+   frames x 32,000 / fps.
+
+**In ares** (quick check): 2014 NTSC's frames held 3, 0 (baseline 5), and
+every pass's last frame held 2 like the rest; the hard clip's f93 held 2
+at its seam, NTSC and PAL, no skips on PAL (baseline 1); smoke PASS.
+
+**Not what the story said:** passes don't all start at +1.1 ms. 2014's
+start +1.2, +2.2, +3.3 ... +9.6 ms: about 1.1 ms more a pass. The console
+plays the audio at 31,995 Hz (the A/V log: "AI buffers ... at 31995 Hz")
+and NTSC refreshes at 59.826 Hz, so a loop of 181,333 samples is 5.66755
+s, 339.07 vblanks; the drift that runs through a pass goes on through the
+wrap. The seam's jump (5 to 6 ms a pass before) is what's gone.
+
+**Verify full:** running.
+
 ## 2026-10-20 (night): the seam measured: where each clip's audio and video lengths differ
 
 Nelson: how to decide what, and how much, to trim or pad? Measured on
