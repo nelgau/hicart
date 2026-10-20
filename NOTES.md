@@ -231,6 +231,60 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (afternoon): a Vine's life, built (branch `vine-states`)
+
+DESIGN, "A Vine's life". In commits, each checked on its own:
+
+1. **1a4dbba, the states and the warm knob.** `vine_open` opens the two
+   streams; `vine_work` opens the codecs once both have
+   `VINE_*_WARM_BYTES` (4096) cached from the start. `blocking=0` for both
+   streams in every run since: the codecs' header reads find their bytes.
+2. **7365e58, the Vine manages itself** (Nelson: Vines self-manage as far
+   as possible; the main loop stays simple, no state machine in it). Its
+   active mark (`vine_set_active`), `vine_restart`, and `vine_work` moving
+   it warming, open, playing; `vine_advance` says no frame is due while it
+   isn't playing, so the loop's turn is the same in every state.
+3. **12b2ee2, the renderer opens once** before the loop, for what every
+   Vine is (`media.h`: 224x224, BT.601 TV), asserting on a frame that
+   isn't (Nelson); the A/V log starts watching before the loop and gets the
+   clip's numbers when its audio starts. `follow` became `update_speaker`
+   (Nelson: the name confused).
+4. **949cc35, the measurement.** The frame log's clock for a clip's open
+   starts after the renderer's setup (below).
+5. **e0777b1, spare time: the I/O's step, then the Vine's** (Nelson: so a
+   read that lands is there for the Vine; and the card gets its next job
+   before the decode). Neutral in the quick check.
+
+**Where the pre-roll's 3.5 ms went** (a temporary probe in both versions,
+rewind NTSC): the Vine's open 10.99 / 11.04 ms, from the open's end to ready
+91.14 / 91.58 ms, open plus loop 102.1 / 102.6 ms, frame 0 drawn 244.2 /
+244.2 ms, for the first version and the self-managing one. The "ready" mark
+had moved by the renderer's open and the A/V log's start (~3 ms), which
+came before `vine_open` but after the frame log's clock. The loop's own turn
+costs almost nothing (282 spare-time turns against 514, longer each).
+Main's "ready" (106.6 ms) included the renderer's open too.
+
+**The reds: the loop seam, at a new start phase.** The clip starts at a
+different moment against the vblanks (frame 0 a vblank earlier on the hard
+clip NTSC, a vblank later on 2014), so every seam lands at another phase:
+
+- 2014: its 9 long holds are all f169, the last frame of each pass (its
+  audio is 22.2 ms longer than its video): main 5 held 3 and 4 held 4, now
+  7 and 2 (29 vblanks held in all, against 31).
+- The hard clip, two passes: its 2 skips are both f93, its last picture,
+  at both seams (its audio is 21.9 ms shorter): main held it 1 vblank.
+- Near-ties and the A/V median, as at every change of phase.
+
+Away from the seams no frame is late. The fix for the seam itself is in
+DESIGN (trim the audio's loop to the video's length).
+
+**The quick check** for iterating (Nelson: smoke while iterating, full
+before merging): verify smoke plus the 2014 clip NTSC, about 90 s.
+
+**New baselines** (Nelson, 14:23): recorded after step 5, full and smoke
+(379ca0d). Then verify full against them: **PASS in 336 s**, every run, no
+layout label, the frame hash the same.
+
 ## 2026-10-20 (afternoon): I/O step 5 tried, not merged; a Vine's life next
 
 Branch `io-rounds`: 9981a3a (the stream test's waits after a cancel become

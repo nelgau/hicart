@@ -1588,6 +1588,14 @@ at every layout: rewind NTSC's A/V median +10.5 ms (baseline +4.5, still
 within a vblank), hard PAL 3 frames trading between 1 and 2 vblanks (2
 allowed). To approve as baselines once the rest is built.
 
+**Built, all of it** (branch `vine-states`, 2026-10-20): the Vine manages
+itself (its active mark, `vine_restart`); the loop's turn is the same in
+every state, connecting only through `update_speaker`; the renderer opens
+once, for every Vine's format (`media.h`), asserting on a frame that isn't;
+spare time runs the I/O's step before the Vine's. The reds were the loop
+seam at a new start phase (NOTES); new baselines (Nelson), and verify full
+PASS against them.
+
 **Not now:** the streams' opens stay blocking (the walker makes them
 transfers); a neighbor Vine, decks and the crash cut come after.
 
