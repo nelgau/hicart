@@ -267,6 +267,75 @@ static void same_with_latencies(sim_t s) {
     check(compared > 0 && differ == 0, s.name, "the latencies changed what's on screen");
 }
 
+// The start, chosen (vine_sync_start_wait). Its arithmetic, at every
+// latency and every place between two vblanks that "now" can be, with one
+// to three frames queued: the first sample heard the lead before a vblank a
+// frame can appear at, the first one it can reach; the wait never negative,
+// at most a vblank.
+static void start_arithmetic(const char *name, double hz) {
+    double vblank = 1 / hz;
+    int cases = 0, wrong = 0;
+    for (double audio = 0.05; audio < 0.3; audio += 0.0037) {
+        for (int i = 0; i < 37; i++) {
+            for (int queued = 1; queued <= 3; queued++) {
+                double video = vblank - i * vblank / 37 + (queued - 1) * vblank;
+                double wait = vine_sync_start_wait(audio, video, vblank);
+                double appears = wait + audio + VINE_SYNC_START_LEAD_S;
+                double vblanks_on = (appears - video) / vblank;
+                bool on_a_vblank = fabs(vblanks_on - round(vblanks_on)) < 1e-6 && vblanks_on > -1e-6;
+                if (wait < 0 || wait > vblank + 1e-9 || !on_a_vblank) {
+                    wrong++;
+                }
+                cases++;
+            }
+        }
+    }
+    printf("SYNC the start's arithmetic, %s: %d cases, %d wrong\n", name, cases, wrong);
+    check(cases > 0 && wrong == 0, name, "the start's first sample isn't the lead before a vblank it can reach");
+}
+
+// The start, chosen, in the simulation: the latencies at a moment just after
+// vblank 0, the wait from the arithmetic, so the audio's first sample comes
+// out when the arithmetic says. Frame 0 then appears at the vblank after it,
+// the lead behind its audio. And a pass of the hard clip's length at 30 fps
+// on NTSC's 59.826 Hz, whose frames come a little faster than two vblanks
+// (33.33 ms against 33.43): started this way, its offsets drift up from the
+// lead and no frame of the pass is held 1; started at the worst phase (the
+// first sample just after a vblank), one soon is.
+static int held_1_in_first_pass(const result_t *r, int frames) {
+    int n = 0;
+    for (int i = 1; i < r->num_shown; i++) {
+        n += r->shown[i].pass_no == 0 && r->shown[i].index < frames - 1 && r->shown[i].held == 1;
+    }
+    return n;
+}
+
+static void start_chosen(void) {
+    const char *name = "the start, chosen";
+    double hz = 59.826, fps = 30;
+    int frames = 94;
+    double now = 0.004, audio_latency = 0.15;
+    double video_latency = 1 / hz - now;           // the next vblank: a frame obtained now appears there
+    double wait = vine_sync_start_wait(audio_latency, video_latency, 1 / hz);
+    sim_t s = { .name = name, .fps = fps, .hz = hz, .frames = frames, .loop = frames / fps,
+                .start = now + wait + audio_latency, .vblanks = (int)(hz * 4) };
+    simulate(&s, &res);
+    double appears = res.shown[0].first_vblank / hz;
+    double offset = appears - s.start;
+    int chosen_held_1 = held_1_in_first_pass(&res, frames);
+
+    sim_t worst = s;
+    worst.start = 0.0005;
+    simulate(&worst, &res);
+    int worst_held_1 = held_1_in_first_pass(&res, frames);
+
+    printf("SYNC %s: frame 0 appears %.2f ms after its first sample is heard; the first pass "
+        "(%d frames, 30 fps on %.3f Hz) holds 1 vblank %d times (started at the worst phase: %d)\n",
+        name, offset * 1000, frames, hz, chosen_held_1, worst_held_1);
+    check(fabs(offset - VINE_SYNC_START_LEAD_S) < 1e-6, name, "frame 0 doesn't appear the lead after its audio");
+    check(chosen_held_1 == 0, name, "a frame of the first pass is held 1");
+}
+
 int hi_sync_test(void) {
     failures = 0;
 
@@ -414,6 +483,11 @@ int hi_sync_test(void) {
                                  .loop = 170 / 30.0 + 0.0222, .start = 0.0005, .vblanks = 2040 });
     same_with_latencies((sim_t){ .name = "first pass, audio 150 ms away", .fps = 30, .hz = 60,
                                  .frames = 1000, .loop = 1000 / 30.0, .start = 0.1503, .vblanks = 120 });
+
+    start_arithmetic("NTSC", 59.826);
+    start_arithmetic("PAL", 50);
+    start_arithmetic("60 Hz", 60);
+    start_chosen();
 
     printf("SYNC TEST %s\n", failures ? "FAILED" : "PASSED");
     return failures;

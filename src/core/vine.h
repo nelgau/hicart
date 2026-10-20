@@ -107,6 +107,13 @@ void vine_restart(vine_t *v);
 // Once it's open (asserts).
 wav64_t *vine_audio(vine_t *v);
 
+// When the loop puts a playing Vine's audio on the speaker: how long the
+// mixer should wait, from where it writes now, before its first sample, so
+// it's heard just before the vblank frame 0 appears at (its sync's rule:
+// vine_sync_start_wait). The latencies as for vine_advance, read together;
+// vblank, the display's period.
+double vine_audio_wait(vine_t *v, double audio_latency, double video_latency, double vblank);
+
 // Is a newer frame due? mixed is where the mixer has written its audio up
 // to (speaker_mixed: seconds within the loop), audio_latency how long until
 // a sample mixed now is heard (audio_get_output_latency), video_latency how

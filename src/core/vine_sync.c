@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include "core/vine_sync.h"
 
 // See vine_sync.h.
@@ -57,4 +59,20 @@ void vine_sync_video_reached(vine_sync_t *s, bool begins_pass) {
     if (begins_pass) {
         s->video_pass = !s->video_pass;
     }
+}
+
+double vine_sync_start_wait(double audio_latency, double video_latency, double vblank) {
+    // A frame obtained now appears video_latency from now, and one obtained
+    // later at a vblank after that. A sample written now is heard
+    // audio_latency from now: the soonest the first sample can be heard.
+    // Frame 0 appears at the first of those vblanks that the sample, heard
+    // the lead before it, can reach; the mixer waits until then.
+    double soonest = audio_latency + VINE_SYNC_START_LEAD_S;
+    double vblanks_on = ceil((soonest - video_latency) / vblank);
+    if (vblanks_on < 0) {
+        vblanks_on = 0;
+    }
+    double appears = video_latency + vblanks_on * vblank;
+    double wait = appears - VINE_SYNC_START_LEAD_S - audio_latency;
+    return wait > 0 ? wait : 0;
 }

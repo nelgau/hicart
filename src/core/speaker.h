@@ -22,9 +22,12 @@
 // (otherwise it would return at once); returns whether it did.
 bool speaker_mix(void);
 
-// Play audio from its start. It should loop by itself (the Vine sets that
-// up: wav64_set_loop), and keeps playing until speaker_stop.
-void speaker_play(wav64_t *audio);
+// Play audio from its start, its first sample written wait seconds after
+// where the mixer writes now: on that exact sample (the mixer starts the
+// channel there, mixer_add_event, at most a sample late). It should loop by
+// itself (the Vine sets that up: wav64_set_loop), and keeps playing until
+// speaker_stop.
+void speaker_play(wav64_t *audio, double wait);
 
 // Stop the audio.
 void speaker_stop(void);
@@ -35,8 +38,8 @@ wav64_t *speaker_playing(void);
 // Where the mixer has written the playing audio up to: seconds within its
 // loop (the channel's position over the audio's sample rate). It only moves
 // in speaker_mix, and goes back when the mixer wraps the loop. 0 when
-// nothing is playing (the loop reads it every turn; a Vine that isn't
-// playing ignores it).
+// nothing is playing, and before the first sample is written (the loop
+// reads it every turn; a Vine that isn't playing ignores it).
 double speaker_mixed(void);
 
 #endif

@@ -38,9 +38,11 @@
 // The speaker plays the Vine's audio while the Vine plays, and stops when it
 // doesn't (DESIGN, "A Vine's life": the loop connects; it doesn't decide).
 // Checked right after whatever can change that: the Vine's step, and a
-// restart. When the audio starts, from its first sample, in the turn the
-// Vine's clock did, the logs mark the moment: the frame log's "ready", the
-// clip's numbers for the A/V log, and the memory.
+// restart. The audio starts from its first sample, on the sample the Vine's
+// sync chose: heard just before the vblank frame 0 appears at (DESIGN,
+// "Choosing the start"), with the latencies read here, together. In the
+// turn the Vine's clock started, the logs mark the moment: the frame log's
+// "ready", the clip's numbers for the A/V log, and the memory.
 static void update_speaker(vine_t *v)
 {
     bool playing = vine_state(v) == VINE_PLAYING;
@@ -49,7 +51,9 @@ static void update_speaker(vine_t *v)
         waveform_t *wave = &vine_audio(v)->wave;
         av_log_clip(vine_info(v).framerate, wave->frequency, wave->loop_len);
         mem_probe("clip open");
-        speaker_play(vine_audio(v));
+        double wait = vine_audio_wait(v, audio_get_output_latency(), display_get_output_latency(),
+            1.0 / display_get_refresh_rate());
+        speaker_play(vine_audio(v), wait);
     } else if (!playing && speaker_playing() != NULL) {
         speaker_stop();
     }

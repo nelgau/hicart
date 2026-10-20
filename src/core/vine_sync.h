@@ -63,6 +63,20 @@ void vine_sync_audio_reached(vine_sync_t *s, double t);
 bool vine_sync_frame_due(const vine_sync_t *s, int index, bool begins_pass,
                          double audio_latency, double video_latency);
 
+// The start's lead: the audio's first sample is heard this long before the
+// vblank frame 0 appears at, so rounding never puts frame 0 a vblank later
+// (DESIGN, "Choosing the start"; Nelson: whatever's most natural).
+#define VINE_SYNC_START_LEAD_S  0.001
+
+// When a Vine starts: how long the mixer should wait, from where it writes
+// now, before the audio's first sample, so that sample is heard
+// VINE_SYNC_START_LEAD_S before a vblank: the one frame 0 appears at, the
+// first the sample can reach. So the start's phase is chosen, not whatever
+// it was when the Vine became ready. audio_latency and video_latency as for
+// vine_sync_frame_due, read at the same moment; vblank, the display's
+// period. Never negative, and at most a vblank.
+double vine_sync_start_wait(double audio_latency, double video_latency, double vblank);
+
 // The video advanced to the next frame: it's the current frame now.
 // begins_pass says whether it begins a pass, as for vine_sync_frame_due.
 void vine_sync_video_reached(vine_sync_t *s, bool begins_pass);

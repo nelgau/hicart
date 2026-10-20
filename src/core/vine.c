@@ -157,6 +157,11 @@ wav64_t *vine_audio(vine_t *v) {
     return v->audio;
 }
 
+double vine_audio_wait(vine_t *v, double audio_latency, double video_latency, double vblank) {
+    assertf(v->state == VINE_PLAYING, "vine: its audio's start asked while not playing");
+    return vine_sync_start_wait(audio_latency, video_latency, vblank);
+}
+
 // --------------------------------------------------------------------------
 // Its life
 

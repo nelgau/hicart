@@ -8,6 +8,7 @@
 // bracketed for the A/V log (av_log_mix_begin/end).
 
 static wav64_t *playing;        // the audio on the channel (NULL: none)
+static bool started;            // its first sample has been written
 
 bool speaker_mix(void) {
     if (audio_get_queued_buffers() >= audio_get_num_buffers()) {
@@ -19,17 +20,31 @@ bool speaker_mix(void) {
     return true;
 }
 
-void speaker_play(wav64_t *audio) {
-    av_log_mix_begin();
-    mixer_ch_stop(SPEAKER_MIXER_CH);
+// The mixer reached the first sample's place (speaker_play): the channel
+// starts there. Runs inside the mixing (speaker_mix), once.
+static int start_on_this_sample(void *ctx) {
+    wav64_t *audio = ctx;
     mixer_ch_play(SPEAKER_MIXER_CH, &audio->wave);
-    av_log_mix_end();
+    started = true;
+    return 0;
+}
+
+void speaker_play(wav64_t *audio, double wait) {
+    speaker_stop();
+    int64_t samples = (int64_t)(wait * audio_get_frequency() + 0.5);
+    mixer_add_event(samples > 0 ? samples : 0, start_on_this_sample, audio);
     playing = audio;
 }
 
 void speaker_stop(void) {
+    if (playing && !started) {
+        mixer_remove_event(start_on_this_sample, playing);
+    }
+    av_log_mix_begin();
     mixer_ch_stop(SPEAKER_MIXER_CH);
+    av_log_mix_end();
     playing = NULL;
+    started = false;
 }
 
 wav64_t *speaker_playing(void) {
@@ -37,7 +52,7 @@ wav64_t *speaker_playing(void) {
 }
 
 double speaker_mixed(void) {
-    if (!playing) {
+    if (!playing || !started) {
         return 0;
     }
     return mixer_ch_get_pos(SPEAKER_MIXER_CH) / playing->wave.frequency;
