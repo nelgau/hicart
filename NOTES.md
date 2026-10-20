@@ -260,7 +260,7 @@ per sweep (0 to 8064 by 128); both sweeps took 29 minutes.
   the tables cost when they meet the stack, not the block, and only in the
   play's misses: the pre-roll and the holds don't move.
 - The bss sweep's big play spikes (2560: 2.80 M misses, 1.96 M
-  writebacks; 6784: 3.07 M, 2.24 M; four more over 2 M) are something else
+  writebacks; 6784: 3.07 M, 2.24 M; six more over 2 M) are something else
   in the bss or the heap meeting a hot line (bss padding doesn't move the
   tables or the code). Not traced. Every frame on time in those too.
 
