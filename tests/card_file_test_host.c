@@ -61,9 +61,10 @@ void host_assert_failed(const char *file, int line, const char *cond, const char
     } while (0)
 
 // --------------------------------------------------------------------------
-// The fake card: the image's sectors. Reads and copies finish at the next
-// look, unless the card is held; each copy's memory is remembered, in order,
-// so a test can see whose sector went when.
+// The fake card: the image's sectors. A card read or a copy finishes the
+// second time it's looked at (as if time passed between two io_polls), unless
+// the card is held; each copy's memory is remembered, in order, so a test can
+// see whose sector went when.
 
 static FILE *image;
 
@@ -80,6 +81,7 @@ static void read_image(uint32_t sector, void *dst, uint32_t count) {
 static struct {
     bool held;                      // reads and copies don't finish
     bool reading, copying;
+    int looks;                      // at the read or the copy under way
     uint32_t sector, count;
     int reads;
     void *copied_to[MAX_COPIES];    // each copy's memory, in order
@@ -89,13 +91,14 @@ static struct {
 void sd_read_start(sd_read_t *r, uint32_t sector, uint32_t count) {
     *r = (sd_read_t){ .sector = sector, .count = count };
     card.reading = true;
+    card.looks = 0;
     card.sector = sector;
     card.count = count;
     card.reads++;
 }
 
 bool sd_read_ready(sd_read_t *r) {
-    if (card.reading && !card.held) {
+    if (card.reading && !card.held && card.looks++ >= 1) {
         card.reading = false;
         r->done = true;
     }
@@ -110,11 +113,12 @@ void sd_read_dma_start(sd_read_t *r, void *dst, uint32_t first, uint32_t n) {
     }
     card.copies++;
     card.copying = true;
+    card.looks = 0;
 }
 
 bool sd_read_dma_ready(sd_read_t *r) {
     (void)r;
-    if (card.copying && !card.held) {
+    if (card.copying && !card.held && card.looks++ >= 1) {
         card.copying = false;
     }
     return !card.copying;
@@ -206,9 +210,9 @@ static card_find_t make_find(const char *path, card_file_t *file, sector_t *sect
                           .done = on_find_done, .ctx = h };
 }
 
-// The I/O layer, until it has nothing left to do.
+// The I/O layer, until nothing is under way or waiting.
 static void poll_until_idle(void) {
-    while (io_poll()) {
+    while (io_poll() || io_busy()) {
     }
 }
 
