@@ -2104,17 +2104,33 @@ says, a bunch more): ours is 165 frames at 25 fps, 6.6 s against the
 source's 6.507 s, so its picture's timing is off before its audio's is.
 Its own look.
 
-## Decks own the memory (2026-10-18 night, for review)
+## Decks own the memory (2026-10-18 night; brought up to date 2026-10-20 night, for review)
 
 What a deck holds, once a flip can put a different Vine in it while the RDP
 may still be drawing the last one's frame. This answers open question 2
 under "The Vine: the story".
 
-**The problem.** Today each decoder allocates its own pictures, and
-`video_close` needs every reference dropped first ("Every reference must be
-dropped before #video_close", `video.h`). So a deck can't close its Vine
-while the RDP still holds one of its frames. Two ways around that are
-turned down:
+**What's built.** The deck exists: `vine_deck_t` (`vine.h`), allocated once
+by its owner (the player, today) and kept across clips. It holds the two
+streams' caches (24 video slots and 10 audio slots of 4 KB, 136 KB), and a
+Vine's streams borrow them. A Vine opens in two steps ("A Vine's life",
+"Async opens"): `vine_open` starts the two finds and returns (0.39 ms);
+the Vine warms until the start of each file is cached, and only then
+does `vine_work` open the codecs, so the header is read from the cache.
+What the deck doesn't hold yet is the decoder's memory.
+
+**The problem.** The decoder makes its own pictures: one block of 3 + 4
+(the one it's decoding and the two it predicts from, plus the four it may
+decode ahead), 7 of 73.5
+KB, 514.5 KB, made when it reads the header and freed by `video_close`.
+And a frame's reference goes back through its decoder: a frame names the
+video it came from (`video_frame_t::video`), and `video_frame_unref` asks
+that video's codec to drop it. So `video_close` needs every reference
+dropped first ("Every reference must be dropped before #video_close",
+`video.h`; it asserts), and a deck can't close its Vine while the RDP still
+holds one of its frames. Even without the assert, a picture the RDP gave
+back after its decoder had gone would have nowhere to go. Two ways around
+that are turned down:
 
 - **Close waits for its frames to come back.** The wait is short (one RDP
   sync), but that isn't the cost. The cost is a pending intention:
@@ -2132,18 +2148,24 @@ deck is made, and it's two different things:
 - **the picture pool:** the pictures frames are decoded into, lent out,
   reference-counted and returned;
 - **the decoder's working memory:** the compressed-data (bitstream) buffer
-  and the rest of what decoding needs.
+  (32 KB) and the rest of what decoding needs.
 
 A decoder is made **on** that memory and owns none of it. Closing it frees
-nothing. A picture the RDP still holds from the old clip is simply **busy**
-in the pool: the new decoder decodes into the free ones, and the busy one
-becomes free when its last reference drops. Close and open happen at once,
-with nothing deferred and nothing to remember.
+nothing. **The references live with the pictures:** the pool counts them,
+and a frame names its pool and its picture, not its decoder, so dropping a
+reference reaches the pool whether or not the decoder is still open. The
+decoder's own references (the pictures it predicts from, the ones queued
+ahead) are references like any other, and closing drops them. A picture
+the RDP still holds from the old clip is simply **busy** in the pool: the
+new decoder decodes into the free ones, and the busy one becomes free when
+its last reference drops. Close and open happen at once, with nothing
+deferred and nothing to remember.
 
 It's the rule the project already follows elsewhere: the caller owns the
 memory and the module borrows it (a stream's slots are its caller's,
-"Stream" above). And it makes the deck literal: the deck is the memory and
-the Vine is the tape; swapping tapes never touches the deck.
+"Stream" above; the deck already lends them). And it makes the deck
+literal: the deck is the memory and the Vine is the tape; swapping tapes
+never touches the deck.
 
 **Rewind is a different thing, and already safe.** Rewinding is the same
 tape back to its start; reopening is a different tape in the same deck. A
@@ -2156,7 +2178,15 @@ height, number of pictures. A clip whose header doesn't fit asserts at open,
 as the fork already does when a picture doesn't fit its buffer. On a 4 MB
 machine that limit exists anyway; this names it rather than adding it. For
 MPEG-1, width and height are what size a picture (the color layout is fixed
-by the format); the decoder's other allocations are small.
+by the format). A deck, measured ("Memory budget"): 547 KB of decoder (the
+pictures and the bitstream buffer) and 136 KB of streams, 683 KB.
+
+**The small allocations.** Opening the codecs also allocates small things
+each time: the decoder's own structures (one of them, `mpeg1_decoder_t`,
+2 KB aligned to 8 KB) and the audio's (`wav64_load_reader`: its state, the
+VADPCM tables and buffers). Whether these come from the deck too, or stay
+allocated at each open, is open: the fragmentation check below says
+whether they matter.
 
 **The video layer stays codec-agnostic.** `video_open_reader` already takes
 the codec explicitly (`&mpeg1_codec`); only `video_open` picks one by the
@@ -2187,23 +2217,26 @@ means the reader has no bytes yet. Two reasons share one name. With the
 decks owning their memory, pictures are lent out more often, so it gets a
 status of its own ("need a free picture").
 
-**Opening while another Vine plays.** Opening a Vine blocks about 16.6 ms
-today (measured, branch `rewind`, NOTES 2026-10-18 late night), about a
-vblank on NTSC. Reopening the far deck while the middle one plays must not
-disturb it. The lookups stop blocking with "I/O: the story" (mapping as a
-phase of a read, through the I/O layer); the header read has to stop
-blocking too.
+**Opening while another Vine plays.** No longer a blocker. When this was
+written, opening a Vine blocked about 16.6 ms (branch `rewind`, NOTES
+2026-10-18 late night); since "Async opens", `vine_open` takes 0.39 ms and
+the finds run as transfers, and the header comes from the cache (above).
+Not measured: what opening the codecs costs in `vine_work`, the header
+and, today, the 514.5 KB picture block; with the deck the block is
+already there.
+
+**The renderer's color buffers stay the renderer's** (Nelson, 2026-10-20
+night: "the renderer owns that. Maybe we'll see."). They aren't per deck:
+they're per frame drawn in one draw, so at most two, the two visible Vines
+during a flip (~25 KB each at 224x224; open question 4 under "The Vine:
+the story"). Not deck memory.
 
 **Open:**
 
-1. *The fork's API:* names, where the memory object is made, and how the
-   open parameters carry it.
-2. *A header read that doesn't block,* so an open mid-play costs the
-   playing Vine nothing.
-3. *The renderer's color buffers* (open question 4 under "The Vine: the
-   story"): whether they come from deck memory too, or stay the renderer's
-   own (its direction today: at most two, owned by the renderer, with no
-   deck association).
+1. *The fork's API:* names; where the pool is made (by the codec, for a
+   width, a height and a number of pictures); how the open parameters
+   carry it; and a frame naming its pool and picture instead of its video.
+2. *The small allocations:* from the deck too, or at each open (above).
 
 ## Decided (2026-10-16)
 
