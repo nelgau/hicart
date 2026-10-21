@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <libdragon.h>
 
 #include "core/boot.h"
@@ -65,8 +66,14 @@ int main(void)
     frame_log_init();
 
     playback_t playback = { .passes_begun = 0, .index_before = 0 };
-    static const char *const feed[] = { HI_CLIP_PATH };
-    player_play(feed, 1, 0, play_the_passes, &playback);
+    // The clip plays where it is in the feed, as the product would play it:
+    // its neighbors in their decks, getting ready meanwhile.
+    int start = 0;
+    while (start < hi_media_feed_count && strcmp(hi_media_feed[start], HI_CLIP_PATH) != 0) {
+        start++;
+    }
+    assertf(start < hi_media_feed_count, "playback: %s isn't in the feed", HI_CLIP_PATH);
+    player_play(hi_media_feed, hi_media_feed_count, start, play_the_passes, &playback);
 
     display_close();
     console_init();
