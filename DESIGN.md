@@ -2231,12 +2231,65 @@ they're per frame drawn in one draw, so at most two, the two visible Vines
 during a flip (~25 KB each at 224x224; open question 4 under "The Vine:
 the story"). Not deck memory.
 
-**Open:**
+**The fork's API** (talked through with Nelson, 2026-10-20 night: "I like
+the shape of this"; the name his: "video picture pool"):
 
-1. *The fork's API:* names; where the pool is made (by the codec, for a
-   width, a height and a number of pictures); how the open parameters
-   carry it; and a frame naming its pool and picture instead of its video.
-2. *The small allocations:* from the deck too, or at each open (above).
+    // The pictures videos decode into: made once, lent to one video after
+    // another. Each picture counts its references, and a frame names its
+    // pool rather than its video, so a frame stays valid after its video
+    // closes, until its last reference drops.
+    typedef struct video_picture_pool_s video_picture_pool_t;
+
+    // A pool for videos up to width x height that decode up to
+    // buffered_pics ahead, laid out the way codec needs them.
+    video_picture_pool_t *video_picture_pool_alloc(video_codec_t *codec,
+        int width, int height, int buffered_pics);
+    void video_picture_pool_free(video_picture_pool_t *pool);  // asserts none is referenced
+
+    video_parms_t:  video_picture_pool_t *picture_pool;  // optional: decode into it; the header must fit (asserts)
+    video_frame_t:  video_picture_pool_t *pool;          // was: video_t *video
+                    int picture_id;
+    VIDEO_NEED_PICTURE                                    // beside VIDEO_NEED_DATA: no free picture
+
+- **The references move into the pool.** `video_frame_ref` and
+  `video_frame_unref` become a count in the generic video layer, and the
+  codec's two callbacks for them go. A frame given back after its decoder
+  closed lands on the pool, still there.
+- **The codec decides only the layout** (MPEG-1: three planes a picture,
+  rounded to macroblocks, 16-aligned, uncached). A pool made for one codec
+  asserts if another opens on it.
+- **One decode path.** A video given no pool makes its own when it reads
+  the header and frees it at close, so `video_open` is unchanged, and close
+  still asserts every frame came back, since there the pool goes with the
+  video. A lent pool is the only difference: upstream-shaped.
+- **The caller says buffered_pics, not a count of pictures**: the codec adds
+  its own three (7 = 3 + 4 today), so MPEG-1's insides stay out of ours.
+  With a pool given, the video takes buffered_pics from it, so one place
+  says it.
+- **The bitstream buffer stays out of it**: plain memory the decoder uses
+  while it's open, with no references and no life after close. When it
+  joins the deck, it's a plain pointer in the parameters, like a stream's
+  slots (Nelson: more can always go into the deck later).
+- **Two things read a frame's video today:** our renderer's colorspace
+  check, and the fork's `fmv.c`, which takes it to mean "I hold a frame".
+  `fmv.c` keeps a flag of its own. The colorspace check moves to where the
+  clip's header is known: a Vine asserts, when its codecs open, that its
+  clip is what every Vine's video is (`media.h`: 224x224, BT.601 TV), once a
+  clip rather than once a frame. The renderer keeps its size check (the
+  frame's own planes say it).
+
+**The steps**, each proven:
+
+1. The fork alone, behavior unchanged: the decoder decodes into a pool of
+   its own and frames name it; the colorspace check moves to the Vine. The
+   frame hash identical, verify passes.
+2. The deck lends its pool (`vine_deck_alloc`, for `media.h`'s size and
+   `VINE_BUFFERED_FRAMES`); `open_codecs` passes it.
+3. The new check: close a Vine while the RDP holds one of its frames, open
+   another at once, and the heap comes back the same.
+
+**Later:** the small allocations (above) and the bitstream buffer, into the
+deck.
 
 ## Decided (2026-10-16)
 
