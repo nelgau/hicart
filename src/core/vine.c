@@ -67,9 +67,14 @@ static uint8_t *cache_alloc(int num_slots) {
 void vine_deck_alloc(vine_deck_t *deck) {
     deck->video_cache = cache_alloc(VINE_VIDEO_SLOTS);
     deck->audio_cache = cache_alloc(VINE_AUDIO_SLOTS);
+    // Pictures for every Vine's video (media.h), decoding as far ahead as
+    // a Vine does: the one place that says how far.
+    deck->picture_pool = video_picture_pool_alloc(&mpeg1_codec,
+        HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT, VINE_BUFFERED_FRAMES);
 }
 
 void vine_deck_free(vine_deck_t *deck) {
+    video_picture_pool_free(deck->picture_pool);
     free(deck->audio_cache);
     free(deck->video_cache);
     *deck = (vine_deck_t){0};
@@ -90,6 +95,7 @@ static void audio_filename(char *dst, size_t size, const char *clip) {
 
 void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
     *v = (vine_t){0};
+    v->deck = deck;
     v->video_stream = hi_stream_open(clip,
         &(hi_stream_parms_t){ .slots = deck->video_cache, .num_slots = VINE_VIDEO_SLOTS,
                               .byte_rate = VINE_VIDEO_BYTE_RATE });
@@ -121,7 +127,7 @@ static void open_codecs(vine_t *v) {
     // where it is in the clip (video_frame_t::index).
     video_reader_t video_reader = hi_stream_video_reader(v->video_stream);
     v->video = video_open_reader(&mpeg1_codec, &video_reader,
-        &(video_parms_t){ .buffered_pics = VINE_BUFFERED_FRAMES });
+        &(video_parms_t){ .picture_pool = v->deck->picture_pool });
     video_set_loop(v->video, true);
     // Its frames are drawn as every Vine's video is (media.h): checked here,
     // once a clip, where its header is first known.
@@ -141,8 +147,9 @@ static void open_codecs(vine_t *v) {
 }
 
 void vine_close(vine_t *v) {
-    // The frames it holds go back first (the decoder asserts that none is
-    // still referenced when it closes); then the audio and the decoder, if
+    // The frames it holds go back first, to the deck's pictures, for the
+    // next clip to decode into (one the RDP is still drawing stays busy
+    // there until the renderer lets go); then the audio and the decoder, if
     // they opened (their readers print the streams' stats), then the
     // streams. The deck's memory stays with the deck.
     if (v->has_next) video_frame_unref(&v->next);

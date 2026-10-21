@@ -26,13 +26,16 @@
 // the renderer holds its own reference while the RDP draws.
 
 // A deck: the memory one Vine plays from, allocated once by its owner and
-// kept across clips (a flip loads another clip into the same deck). For now
-// that's the two streams' caches (hi_stream.h); the decoder still allocates
-// its own pictures. ("Deck", not "slot": a stream's cache is already made of
-// slots.)
+// kept across clips (a flip loads another clip into the same deck): the two
+// streams' caches (hi_stream.h), and the pictures its video decodes into
+// (video.h's picture pool), so a frame the RDP is still drawing stays the
+// deck's after its Vine closes, and the next clip decodes into the others
+// (DESIGN, "Decks own the memory"). ("Deck", not "slot": a stream's cache is
+// already made of slots.)
 typedef struct {
     uint8_t *video_cache;
     uint8_t *audio_cache;
+    video_picture_pool_t *picture_pool;
 } vine_deck_t;
 
 void vine_deck_alloc(vine_deck_t *deck);
@@ -48,6 +51,7 @@ typedef enum {
 // Use the functions below, not the fields.
 typedef struct {
     vine_state_t state;
+    vine_deck_t *deck;      // the memory it plays from
     bool active;            // wanted playing (vine_set_active)
     hi_stream_t *video_stream;  // the clip's .m1v on the card
     hi_stream_t *audio_stream;  // the clip's .wav64 on the card
