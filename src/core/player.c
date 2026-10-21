@@ -24,8 +24,7 @@
 // (DESIGN, "Choosing the start, then the loop's shape"; Nelson):
 //
 //   the world      is a newer frame due, by the time a frame drawn now would
-//                  appear? If one is, or a vblank has gone by since the
-//                  caller was last asked, the caller says what's next
+//                  appear? Told that, the caller says what's next
 //                  (what_next, player.h): keep playing, start over, or stop
 //   the outputs    the frame drawn, if a newer one is due; the speaker
 //                  following the Vine (update_speaker), and the audio mixed
@@ -108,7 +107,6 @@ void player_play(const char *clip, player_what_next_t what_next, void *ctx)
     frame_budget_start();
 
     player_next_t next = PLAYER_KEEP_PLAYING;
-    uint32_t asked_at = renderer_vblanks();     // the vblank the caller was last asked in
     while (next != PLAYER_STOP) {
         // The world. Is a newer frame due? The Vine is told three things read
         // at the same moment: how far the mixer has written the audio, how
@@ -123,41 +121,36 @@ void player_play(const char *clip, player_what_next_t what_next, void *ctx)
         bool due = vine_advance(playing, mixed, audio_latency, video_latency);
         frame_budget_step(FB_NEXT, due);
 
-        // If one is, or if a vblank has gone by since the caller was last
-        // asked, the caller says what's next, told whether a new frame is
-        // going up, which, and whether it begins a pass. Its answer changes
-        // the world before the outputs show it: starting over sends a playing
-        // Vine back to its start (it starts again by itself once it's
+        // The caller says what's next, every turn, told whether a new frame
+        // is going up, which, and whether it begins a pass. Its answer
+        // changes the world before the outputs show it: starting over sends a
+        // playing Vine back to its start (it starts again by itself once it's
         // pre-rolled), and a new frame isn't drawn, the one on screen staying
         // up meanwhile; stopping draws nothing, and the loop ends after this
         // turn.
-        uint32_t vblanks = renderer_vblanks();
-        if (due || vblanks != asked_at) {
-            asked_at = vblanks;
-            player_event_t event = { .kinds = 0, .frame_index = -1 };
-            if (due) {
-                event.kinds |= PLAYER_NEW_FRAME;
-                event.frame_index = vine_current_frame(playing)->index;
-                if (vine_current_begins_pass(playing)) {
-                    event.kinds |= PLAYER_PASS_BEGAN;
-                }
+        player_event_t event = { .kinds = 0, .frame_index = -1 };
+        if (due) {
+            event.kinds |= PLAYER_NEW_FRAME;
+            event.frame_index = vine_current_frame(playing)->index;
+            if (vine_current_begins_pass(playing)) {
+                event.kinds |= PLAYER_PASS_BEGAN;
             }
-            next = what_next(ctx, event);
-            switch (next) {
-            case PLAYER_KEEP_PLAYING:
-                break;
-            case PLAYER_RESTART:
-                if (vine_state(playing) == VINE_PLAYING) {
-                    vine_restart(playing);
-                    frame_log_restart();
-                    av_log_restart();
-                }
-                due = false;
-                break;
-            case PLAYER_STOP:
-                due = false;
-                break;
+        }
+        next = what_next(ctx, event);
+        switch (next) {
+        case PLAYER_KEEP_PLAYING:
+            break;
+        case PLAYER_RESTART:
+            if (vine_state(playing) == VINE_PLAYING) {
+                vine_restart(playing);
+                frame_log_restart();
+                av_log_restart();
             }
+            due = false;
+            break;
+        case PLAYER_STOP:
+            due = false;
+            break;
         }
 
         // The outputs, from the world. The frame first, right after the

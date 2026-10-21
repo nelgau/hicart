@@ -231,7 +231,7 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
-## 2026-10-20 (late night, latest): the crash cut, step 1: asked once a vblank (branch `crash-cut`)
+## 2026-10-20 (late night, latest): the crash cut, step 1: asked once a turn (branch `crash-cut`)
 
 Decks merged first (main 1a6a7d5, fork `hi-player` b0c5fee). DESIGN, "The
 crash cut: the story", talked through with Nelson (all five decided; the
@@ -252,6 +252,16 @@ d-pad, down is next; one press, one flip; the feed from the first clip).
 **Proof:** smoke PASS; verify full PASS (299 s, 11 runs) against the
 current baselines; the frame hash the same (942 frames, 2fe70bd0), peak
 1,492 KB the same; A/V medians within 0.3 ms.
+
+3. **Then asked once a turn instead** (Nelson: "The main loop is getting
+   weird again ... if we can avoid counting vblanks we should"). The count
+   rested on a wrong claim of mine, that a caller polling every turn would
+   see one press many times: `joypad_poll` makes the last state the
+   previous one at each call, and a press is the difference, so it's
+   reported once however often it's polled. So the question is part of
+   every turn's world, the vblank count and its handler are gone, and the
+   submodule is back at the fork's `hi-player` (b0c5fee); the fork's
+   `crash-cut` (873fdbe) is dropped.
 
 ## 2026-10-20 (late night, later): decks, steps 2 and 3, and VIDEO_NEED_PICTURE
 

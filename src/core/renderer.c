@@ -74,20 +74,6 @@ void renderer_release_drawn(void) {
 }
 
 // --------------------------------------------------------------------------
-// The vblanks, counted under interrupt since the open (renderer_vblanks)
-
-static volatile uint32_t vblanks;
-
-static void count_vblank(void *arg) {
-    (void)arg;
-    vblanks++;
-}
-
-uint32_t renderer_vblanks(void) {
-    return vblanks;
-}
-
-// --------------------------------------------------------------------------
 // Drawing
 
 void renderer_open(int width, int height, const yuv_colorspace_t *colorspace) {
@@ -105,8 +91,6 @@ void renderer_open(int width, int height, const yuv_colorspace_t *colorspace) {
     // resolution when they were encoded for the N64. 320x240 has square
     // pixels on a 4:3 screen, so the frame stays square.
     frame_colorspace = *colorspace;
-    vblanks = 0;
-    vi_install_vblank_handler(count_vblank, NULL);
     blitter = yuv_blitter_new_fmv(
         width, height,
         display_get_width(), display_get_height(),
@@ -127,7 +111,6 @@ void renderer_close(void) {
         rdp_draws_finished ? TICKS_TO_US(rdp_ticks_total / rdp_draws_finished) / 1000.0 : 0.0,
         TICKS_TO_US(rdp_ticks_max) / 1000.0);
 
-    vi_uninstall_vblank_handler(count_vblank, NULL);
     yuv_blitter_free(&blitter);
     yuv_close();
 }

@@ -8,7 +8,7 @@
 // forever; the carousel of Vines comes later (DESIGN, "The Vine: the story").
 // The test ROMs have mains of their own, in tests/.
 
-// The player's question, at least once a vblank (player.h): what next? The
+// The player's question, every turn (player.h): what next? The
 // product keeps playing, always. When there's a controller to read, this is
 // where its buttons are read.
 static player_next_t keep_playing(void *ctx, player_event_t event)

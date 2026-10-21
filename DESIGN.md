@@ -2328,18 +2328,22 @@ seems fine to me too"):
    later, all 267, from a list on the card. (Nelson: the product might
    shuffle it, with some entropy; whoever makes the list shuffles it. The
    console has no clock to seed from: the time of the first press, say.)
-2. **The player asks at least once a vblank, and before each new frame.**
-   Today it asks only before each new frame of the playing Vine, so
-   nothing is asked while nothing plays (the old story's open question 2).
-   libdragon reads the controllers once a vblank, under interrupt, and
-   `joypad_poll` reports a press once, at the first poll after it, however
-   often it's called. So a caller that polls whenever it's asked sees each
-   press once, if it's asked at least once a vblank. The event says
-   whether a new frame of the playing Vine is going up
-   (`PLAYER_NEW_FRAME`, with its index and `PLAYER_PASS_BEGAN` as today);
-   a caller that only cares about frames ignores the rest. It's also the
-   question the experiment needs: what's on screen this vblank. The loop
-   gains a vblank count to compare with: one check a turn.
+2. **The player asks once a turn.** Before, it asked only before each new
+   frame of the playing Vine, so nothing was asked while nothing played
+   (the old story's open question 2). Now the world part of every turn
+   asks, saying whether a new frame of the playing Vine is going up
+   (`PLAYER_NEW_FRAME`, with its index and `PLAYER_PASS_BEGAN` as before);
+   a caller that only cares about frames ignores the rest. libdragon reads
+   the controllers once a vblank, under interrupt, and `joypad_poll`
+   reports a press once, at the first poll after it, however often it's
+   called (each poll makes the last state the previous one; a press is the
+   difference). So a caller that polls whenever it's asked sees each press
+   once, and a turn is short, so no tap slips between two polls. (First
+   built as "at least once a vblank", with a vblank count: Nelson, "if we
+   can avoid counting vblanks we should". The count was there only because
+   I'd thought polling every turn would see a press many times; it
+   doesn't. When the experiment draws every vblank, its beat comes from the
+   framebuffers: with two, one is free once a vblank.)
 3. **A flip is the thermostat and one reopen.** The active mark moves to
    the neighbor (`vine_set_active`): the Vine that was playing stops and
    goes back to its start by itself, and the neighbor, normally ready,
@@ -2359,8 +2363,8 @@ seems fine to me too"):
    as long as the audio's own latency, and stays in sync. Shorter (a
    shorter queue, or cutting it) is a measured question of its own, later.
 
-**A press, now** (estimates, to measure): seen within a vblank (16.7 ms,
-20 on PAL); the incoming Vine starts that turn; its first sample heard
+**A press, now** (estimates, to measure): seen within a turn, after the
+controller's next read (at most a vblank: 16.7 ms, 20 on PAL); the incoming Vine starts that turn; its first sample heard
 about 150 ms later; frame 0 at the vblank after. About 150 to 190 ms.
 
 **Spare time, three Vines.** One I/O step, then the active Vine's step,
@@ -2390,7 +2394,7 @@ settled in step 3.
 
 **The steps**, each proven:
 
-1. *Asked once a vblank too*, behavior unchanged: the event's
+1. *Asked once a turn*, behavior unchanged: the event's
    `PLAYER_NEW_FRAME`; today's callers act only on it. The frame hash the
    same, verify passing.
 2. *The feed and three decks*, no flips yet: `player_play` takes the feed;

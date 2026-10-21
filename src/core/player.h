@@ -8,14 +8,15 @@
 // mixer, RDPQ and the video codecs to be up (boot.h). src/core/player.c
 // tells the story.
 //
-// The player asks one question, what should it do next, at least once a
-// vblank, and before each new frame of the playing Vine is drawn. The
-// caller answers (what_next). The answer is all the player takes from the
-// caller; what it tells the caller is player_event_t (DESIGN, "Programs and
-// checks": one callback, one question, one answer). Asked once a vblank, a
-// caller that reads the controller whenever it's asked sees each press once
-// (joypad_poll reports a press at the first poll after it: DESIGN, "The
-// crash cut").
+// The player asks one question, what should it do next, once every turn of
+// its loop, telling whether a new frame of the playing Vine is about to go
+// up (before it's drawn). The caller answers (what_next). The answer is all
+// the player takes from the caller; what it tells the caller is
+// player_event_t (DESIGN, "Programs and checks": one callback, one
+// question, one answer). A turn is short, so a caller that reads the
+// controller whenever it's asked sees each press once (joypad_poll reports
+// a press at the first poll after it, however often it's called: DESIGN,
+// "The crash cut").
 
 // What's happening when the player asks.
 enum {
@@ -30,8 +31,7 @@ typedef struct {
 
 typedef enum { PLAYER_KEEP_PLAYING, PLAYER_RESTART, PLAYER_STOP } player_next_t;
 
-// Asked at least once a vblank, and before each new frame is drawn: what
-// should the player do next?
+// Asked once a turn: what should the player do next?
 typedef player_next_t (*player_what_next_t)(void *ctx, player_event_t event);
 
 // PLAYER_RESTART: the playing Vine starts over from its first frame

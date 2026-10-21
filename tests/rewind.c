@@ -48,8 +48,8 @@ static void print_memory(int restart, const heap_stats_t *before, const heap_sta
         same ? "the same" : "DIFFERENT");
 }
 
-// The test's answer to the player's question (player.h), asked at least
-// once a vblank and before each new frame: only the new frames count.
+// The test's answer to the player's question (player.h), asked every turn:
+// only the new frames count.
 static player_next_t three_runs(void *ctx, player_event_t event)
 {
     rewind_test_t *test = ctx;

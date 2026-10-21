@@ -25,8 +25,8 @@
 #define HI_PASSES 10
 #endif
 
-// The test's answer to the player's question (player.h), asked at least
-// once a vblank and before each new frame: only the new frames count. Keep
+// The test's answer to the player's question (player.h), asked every turn:
+// only the new frames count. Keep
 // playing until HI_PASSES passes have played, then stop as the next one
 // begins, before its first frame is drawn. At each pass after
 // the first, the frame log marks the loop (after the frame before, the last
