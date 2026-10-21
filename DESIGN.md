@@ -2104,7 +2104,7 @@ says, a bunch more): ours is 165 frames at 25 fps, 6.6 s against the
 source's 6.507 s, so its picture's timing is off before its audio's is.
 Its own look.
 
-## Decks own the memory (2026-10-18 night; brought up to date 2026-10-20 night, for review)
+## Decks own the memory (2026-10-18 night; brought up to date 2026-10-20 night; built)
 
 What a deck holds, once a flip can put a different Vine in it while the RDP
 may still be drawing the last one's frame. This answers open question 2
@@ -2287,6 +2287,14 @@ the shape of this"; the name his: "video picture pool"):
    `VINE_BUFFERED_FRAMES`); `open_codecs` passes it.
 3. The new check: close a Vine while the RDP holds one of its frames, open
    another at once, and the heap comes back the same.
+
+**Built** (branch `decks`; the fork's `picture-pool`; NOTES 10-20 late
+night): step 1 (37dad41, 63b57bd), step 2 (86e083d), step 3 (the reopen
+test, b40d3b0), and `VIDEO_NEED_PICTURE` with them (Nelson: now; the fork's
+b0c5fee), checked by two decoders' (c). The reopen test found the one hole:
+the mixer's channel buffer, made during the first clip and kept, leaves 36
+KB under it when that clip closes; the next clip's allocations fill it,
+and every later close leaves the heap the same.
 
 **Later:** the small allocations (above) and the bitstream buffer, into the
 deck.

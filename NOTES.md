@@ -231,6 +231,49 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (late night, later): decks, steps 2 and 3, and VIDEO_NEED_PICTURE
+
+1. **Step 2, 86e083d: the deck lends its pool.** `vine_deck_alloc` makes
+   it (`media.h`'s 224x224, `VINE_BUFFERED_FRAMES` ahead: the one place
+   that says how far), `vine_deck_free` frees it, a Vine keeps its deck and
+   lends the pool to its decoder. Verify full PASS against the seam's
+   baselines (279 s): the frame hash the same (942 frames, 2fe70bd0), peak
+   1,492 KB the same, A/V medians within tolerance (2013 PAL +9.9, baseline
+   +10.2: the heap's layout moved, the pool made with the deck).
+2. **The fork's b0c5fee: `VIDEO_NEED_PICTURE`** (Nelson: do it now). A take
+   that finds no picture to decode into says so, instead of
+   `VIDEO_NEED_DATA` (or `VIDEO_END` in file mode); pl_mpeg's poll records
+   it (`plm_video_needs_picture`), and MPEG-1's poll stops there instead of
+   making room in the bitstream buffer (full of bytes not yet decoded
+   meanwhile, it would then have asserted that a picture didn't fit). The
+   Vine never sees it: it takes only frames already waiting.
+3. **Step 3, b40d3b0: the reopen test** (`tests/reopen.c`, in the full
+   tier; its message names the fork as "9xxxxxx": it's b0c5fee). Three
+   runs in one deck: the hard clip alone, each frame drawn hashed by index;
+   then twice the cut (the other clip, 2015-11-23, cut at f45: drawn, and
+   at once closed and the hard clip opened in the same deck). Both cuts:
+   the held picture intact while the hard clip warms, opens and decodes
+   ahead; all 94 of the hard clip's frames drawn then hash as alone.
+   Two decoders' new (c): 6 pictures taken and held, then the take says it
+   needs a picture, 8 more times; one dropped, the takes go on, as alone.
+
+**The mixer's hole** (the heap, in bytes, used / fragmented): the deck made
+1,463,168 / 424; at the hard clip's first frame in run 1, 1,502,744; after
+run 1 1,492,352 / 36,088. The mixer makes the speaker channel's sample
+buffer (29,184 bytes) when the channel first plays, during the first
+clip, after the clip's own allocations, and keeps it (every clip's audio
+is the same format, so it's never made again). So the first clip's close
+leaves a 36 KB hole under it. Nelson: fine as long as the hole is filled
+again. It is: at each cut's first frame the heap is 1,527,840 /
+600 (the next clip's open allocations, about 35.5 KB, fill it), the same
+in runs 2 and 3, and after runs 1, 2 and 3 the heap is the same to the
+byte. So the test compares against run 1, not the deck made.
+
+**Verify full** (298 s, 11 runs): everything PASS but the two new lines'
+runs: two-decoders (its new (c) line) and reopen-ntsc (no baseline yet).
+The frame hash the same, peak 1,492 KB the same. New baselines for those
+two wait for Nelson's OK.
+
 ## 2026-10-20 (late night): decks, step 1: the picture pool (branch `decks`)
 
 DESIGN, "Decks own the memory" (brought up to date; the API talked through
