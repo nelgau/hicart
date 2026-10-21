@@ -3,6 +3,82 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## Where we are (2026-10-21, afternoon): read this first
+
+Written so we can stop for a while and pick up exactly here.
+
+**What works** (main 285abcf; the fork's `hi-player` b0c5fee), in ares on
+the simulated card:
+- The feed: the 11 clips on the card in name order (`src/core/media.c`),
+  wrapping round. The d-pad flips: down next, up previous, one press one
+  flip. A press puts the next Vine's picture and sound up together, about
+  140 to 155 ms later (the audio queue's latency).
+- Three decks as a conveyor (`behind`, `playing`, `ahead`: DESIGN, "The
+  crash cut"). The neighbors pre-roll while one plays; a flip turns the
+  conveyor and the far deck reopens at once. The decks own the memory
+  (picture pools: "Decks own the memory"); 2,862 KB used, about 487 KB
+  free.
+- Underneath: the audio as the clock, every frame on time at 30 fps; the
+  first sample heard 1 ms before frame 0's vblank ("Choosing the start");
+  each clip's audio exactly its video's length ("The seam"); async opens
+  through the FAT32 walker and the I/O layer; the player asks its one
+  question once a turn.
+
+**The checks:** `make verify` (seconds), `make verify-smoke` (about a
+minute), `make verify-full` (about 5 minutes, 17 checks: playback,
+rewind, two decoders, stream, reopen, flip, sync). In this workspace:
+`N64_INST=/opt/libdragon`, `ARES=/home/claude/n64leak/ares148/build/rundir/bin/ares`
+(NOTES, "In this workspace"). Baselines in `tests/baselines/`, changed only
+with Nelson's OK.
+
+**How we work** (Nelson's, standing): the story in DESIGN first, talked
+through; refactors proven unchanged (the frame hash, BASE bytes); new
+baselines only with his OK; merge only on his word, fast-forward, the fork
+first; commit messages say why; simple and clear over clever (no side
+effects in conditions, no clever loop conditions, names that say what
+happens).
+
+**Where we were headed** (talked through 2026-10-21, 1 a.m.), roughly in
+order. Nelson: "the experience is kind of pulling at me."
+
+1. *The feel.* The flip's latency is the audio queue's (about 150 ms):
+   shorten the queue, measured. Then the experiment, cheaply: a slide or
+   fade one button from the crash cut, and let the thumb decide. Nelson:
+   the crash cut "feels really good", and an animation might get
+   annoying. Needs the renderer drawing two Vines (its color buffers, and
+   the fork's YUV blit taking its U/V buffer from the caller: "The Vine:
+   the story", open question 4) and drawing every vblank while something
+   moves.
+2. *The content.* All 267 Vines, not committed to the repo (Nelson: too
+   much for a repo): the card built from a source outside it, the feed
+   from a list file on the card. Two looks of their own: the encoder's
+   silence (every source starts with 1,984 zeros, 45 ms: the sound likely
+   48 ms late; settle it against a Vine with a sound you can see), and
+   the variable-frame-rate clips (2013 and others).
+3. *Two regions.* Two encodes of each clip, 30 and 25 fps: a
+   post-production problem; try the ways (speed change, dropped frames,
+   blending) side by side on one clip and watch. And the gateware's region
+   switching, not built yet.
+4. *The front door.* A title screen and a startup blip; "press start"
+   seeds the shuffle (Nelson: no EEPROM counter needed, the press's time is
+   enough). The cart's label (the name "Home Invader" echoes Space
+   Invaders; die-cut labels; a six-second loop as an idea), and a new
+   board to route.
+5. *The real cart, after Nov 18.* The real card (a folder of 267 files: a
+   find's reads, estimated about 120 ms an open), real audio, the parked
+   hardware list below, measured with the cart's own playback ROM.
+6. *Smaller:* the stick too; a held button repeating at a capped rate;
+   the mixer's channel buffer made up front (the one 36 KB hole: the
+   reopen test); the decks taking the small allocations and the bitstream
+   buffer; what `vine_open`'s 0.39 ms and the first frame take's 2.25 ms
+   are; a second find re-reading the folder. Layout-dependent stalls are
+   parked until the real console (ares's cache model is approximate; every
+   frame is on time).
+
+**Next, when we start again:** whichever pulls. The audio queue is the
+smallest step with a feel you can test at once; the two-region
+conversation needs no code to begin.
+
 ## Parked: hardware work for after Montreal (back Nov 18)
 
 No hardware changes until then (Nelson's call). Emulator-side work continues.
