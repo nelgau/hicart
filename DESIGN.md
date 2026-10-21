@@ -2299,6 +2299,121 @@ and every later close leaves the heap the same.
 **Later:** the small allocations (above) and the bitstream buffer, into the
 deck.
 
+## The crash cut: the story (2026-10-20 night, for review)
+
+Talked through with Nelson. Step 1 of "Flipping: the story", again: that
+story was written before a Vine managed itself ("A Vine's life"), before
+opens were async ("Async opens") and before the decks owned their memory
+("Decks own the memory"), and where they differ, this one stands. Most of
+what made a flip hard has gone with those; what's left is mostly where
+things live.
+
+**What it is.** A press, and the next Vine is there in place of the last:
+its picture and its sound together, from its start. At the end of it,
+Alex can use it.
+
+**Decided** (Nelson, "(1) is correct to me ... (3) is also correct ... (5)
+seems fine to me too"):
+
+1. **The player holds the feed; the caller says when.** `player_play` is
+   given the feed, a plain list of clips in order, and where to start, and
+   holds three decks for positions i - 1, i and i + 1 in it. The caller's
+   answer gains two words, `PLAYER_FLIP_NEXT` and `PLAYER_FLIP_PREVIOUS`,
+   and the event says where in the feed the playing Vine is, so the ends
+   are the caller's to decide (the player asserts there's a Vine to flip
+   to). Handed one Vine at a time, the player couldn't fill its far deck:
+   after a flip that deck takes the clip two along, so the player needs
+   the list anyway. A list is data: the player gains no state machine, and
+   the caller keeps the policy. For now the feed is the clips on the card;
+   later, all 267, from a list on the card. (Nelson: the product might
+   shuffle it, with some entropy; whoever makes the list shuffles it. The
+   console has no clock to seed from: the time of the first press, say.)
+2. **The player asks at least once a vblank, and before each new frame.**
+   Today it asks only before each new frame of the playing Vine, so
+   nothing is asked while nothing plays (the old story's open question 2).
+   libdragon reads the controllers once a vblank, under interrupt, and
+   `joypad_poll` reports a press once, at the first poll after it, however
+   often it's called. So a caller that polls whenever it's asked sees each
+   press once, if it's asked at least once a vblank. The event says
+   whether a new frame of the playing Vine is going up
+   (`PLAYER_NEW_FRAME`, with its index and `PLAYER_PASS_BEGAN` as today);
+   a caller that only cares about frames ignores the rest. It's also the
+   question the experiment needs: what's on screen this vblank. The loop
+   gains a vblank count to compare with: one check a turn.
+3. **A flip is the thermostat and one reopen.** The active mark moves to
+   the neighbor (`vine_set_active`): the Vine that was playing stops and
+   goes back to its start by itself, and the neighbor, normally ready,
+   starts on its own. The far deck closes its clip and opens the one two
+   along at once ("Decks own the memory": the reopen test), and its open
+   is 0.39 ms ("Async opens"). Nothing in the loop changes shape.
+4. **While the new Vine isn't up, the last picture stays.** The renderer
+   simply isn't asked to draw: the framebuffer on screen stays up, and
+   it's pixels, not a frame, so nothing is held even when its deck takes
+   another clip. No placeholder in the crash cut. (Nelson: if that turns
+   out weird, bite the bullet and let the renderer draw more Vines; it
+   will anyway for the experiment, with its color buffers.)
+5. **The outgoing audio plays out.** The audio queue holds about 150 ms of
+   the outgoing Vine when the press comes. The incoming Vine's frame 0
+   goes up only once its audio is heard, so the old picture and the old
+   sound end together, and the new ones start together. A flip takes about
+   as long as the audio's own latency, and stays in sync. Shorter (a
+   shorter queue, or cutting it) is a measured question of its own, later.
+
+**A press, now** (estimates, to measure): seen within a vblank (16.7 ms,
+20 on PAL); the incoming Vine starts that turn; its first sample heard
+about 150 ms later; frame 0 at the vblank after. About 150 to 190 ms.
+
+**Spare time, three Vines.** One I/O step, then the active Vine's step,
+then each neighbor's: ahead first, then behind (the old story wanted the
+direction of travel first; fixed order first, measured). A Vine's step is
+bounded (a slice), so the playing Vine's lead is what to watch.
+
+**The card, three Vines.** Today a read ranks by when its stream runs out
+(`runs_out_at`); a neighbor just opened has least cached and would go
+first, ahead of the playing Vine. Settled before (item 7 under "Still
+open"): a stream knows only whether its Vine is playing; playing streams
+first, least runway first; a stream that isn't playing keeps its
+beginning ready, at a lower priority. So a stream is told whether its
+Vine plays (by its Vine, at start and stop), and a not-playing stream's
+reads rank after every playing stream's: one bit in the key, under the
+class bit.
+
+**Memory.** Three decks, made once when the player starts: about 650 KB
+each (514.5 KB of pictures, 136 KB of streams), and about 35 KB more each
+for what a clip allocates at open; by arithmetic, about 515 KB free.
+Measured in step 2.
+
+**The logs.** The frame log, the A/V log and the frame hash follow one
+clip today. A flip is to them what a restart is (`frame_log_restart`,
+`av_log_restart`), with a new clip (`av_log_clip` when its audio starts):
+settled in step 3.
+
+**The steps**, each proven:
+
+1. *Asked once a vblank too*, behavior unchanged: the event's
+   `PLAYER_NEW_FRAME`; today's callers act only on it. The frame hash the
+   same, verify passing.
+2. *The feed and three decks*, no flips yet: `player_play` takes the feed;
+   the neighbors warm and pre-roll in spare time while the middle plays;
+   a stream told whether its Vine plays. This changes what the playing
+   Vine shares, so its facts may move: the point is to see that it stays
+   smooth with neighbors loading. Memory measured.
+3. *The flips*: the two answers, the decks' roles moving, the far deck's
+   reopen; the logs; the product's main reads the controller.
+4. *The flip test* (a ROM): scripted flips both ways, a burst of presses
+   (hammering), the ends of the feed; per flip, press to sound and press
+   to picture, measured; the heap the same across flips; each Vine's first
+   pass held as alone.
+
+**Open:**
+
+1. *Which way is next* on the d-pad: down, like scrolling down a feed?
+   And the stick too?
+2. *A held button:* one press, one flip for the crash cut; repeating at a
+   capped rate, later.
+3. *The feed, for now:* the clips on the card in name order (their names
+   start with their dates), starting at the hard clip, or at the first?
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
