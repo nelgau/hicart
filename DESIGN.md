@@ -2405,14 +2405,15 @@ settled in step 3.
    to picture, measured; the heap the same across flips; each Vine's first
    pass held as alone.
 
-**Open:**
+**Input and the feed** (Nelson, 2026-10-20 night):
 
-1. *Which way is next* on the d-pad: down, like scrolling down a feed?
-   And the stick too?
-2. *A held button:* one press, one flip for the crash cut; repeating at a
-   capped rate, later.
+1. *The d-pad*, for now (ares's keyboard): down is next, like scrolling
+   down a feed, and up is previous. The stick later ("it would be very
+   cool if the stick worked").
+2. *One press, one flip.* A held button repeating, at a capped rate,
+   later.
 3. *The feed, for now:* the clips on the card in name order (their names
-   start with their dates), starting at the hard clip, or at the first?
+   start with their dates), starting at the first.
 
 ## Decided (2026-10-16)
 
