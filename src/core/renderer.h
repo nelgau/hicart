@@ -31,4 +31,8 @@ void renderer_draw(surface_t *fb, const video_frame_t *frame);
 // decoders again. Cheap; the loop calls it all the time.
 void renderer_release_drawn(void);
 
+// How many vblanks have gone by since renderer_open: the display's beat,
+// for whatever happens once a vblank (the player's question: player.c).
+uint32_t renderer_vblanks(void);
+
 #endif

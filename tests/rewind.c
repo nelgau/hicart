@@ -48,10 +48,14 @@ static void print_memory(int restart, const heap_stats_t *before, const heap_sta
         same ? "the same" : "DIFFERENT");
 }
 
-// The test's answer to the player's question for each new frame (player.h).
+// The test's answer to the player's question (player.h), asked at least
+// once a vblank and before each new frame: only the new frames count.
 static player_next_t three_runs(void *ctx, player_event_t event)
 {
     rewind_test_t *test = ctx;
+    if (!(event.kinds & PLAYER_NEW_FRAME)) {
+        return PLAYER_KEEP_PLAYING;
+    }
     bool pass_began = event.kinds & PLAYER_PASS_BEGAN;
 
     // The first frame after a restart begins the next run.

@@ -185,15 +185,15 @@ static void print_slot(const char *what, int slot)
         emux_prof_read(slot, EMUX_PROF_DCACHE_WBS));
 }
 
-void __real_player_play(const char *clip, player_on_frame_t on_frame, void *ctx);
+void __real_player_play(const char *clip, player_what_next_t what_next, void *ctx);
 
-void __wrap_player_play(const char *clip, player_on_frame_t on_frame, void *ctx)
+void __wrap_player_play(const char *clip, player_what_next_t what_next, void *ctx)
 {
     emux_prof_reset();
     emux_prof_start(PLAY_SLOT);
     emux_prof_start(PREROLL_SLOT);
     prerolling = true;
-    __real_player_play(clip, on_frame, ctx);
+    __real_player_play(clip, what_next, ctx);
     emux_prof_stop(PLAY_SLOT);
 
     print_slot("emux:", PLAY_SLOT);

@@ -25,9 +25,10 @@
 #define HI_PASSES 10
 #endif
 
-// The test's answer to the player's question for each new frame
-// (player.h): keep playing until HI_PASSES passes have played, then stop as
-// the next one begins, before its first frame is drawn. At each pass after
+// The test's answer to the player's question (player.h), asked at least
+// once a vblank and before each new frame: only the new frames count. Keep
+// playing until HI_PASSES passes have played, then stop as the next one
+// begins, before its first frame is drawn. At each pass after
 // the first, the frame log marks the loop (after the frame before, the last
 // of the pass that ended) and memory is checked.
 typedef struct {
@@ -38,6 +39,9 @@ typedef struct {
 static player_next_t play_the_passes(void *ctx, player_event_t event)
 {
     playback_t *playback = ctx;
+    if (!(event.kinds & PLAYER_NEW_FRAME)) {
+        return PLAYER_KEEP_PLAYING;
+    }
 
     if (event.kinds & PLAYER_PASS_BEGAN) {
         if (playback->passes_begun > 0) {
