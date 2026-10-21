@@ -16,7 +16,8 @@
 #                               everything in ares (10 passes of the hard clip
 #                               NTSC and PAL, 2013 PAL, 2014-05-11 NTSC, the
 #                               frame hash, the rewind test NTSC and PAL, the
-#                               stream test, two decoders, the sync test).
+#                               stream test, two decoders, the reopen test,
+#                               the sync test).
 #   scripts/verify.sh baseline smoke|full
 #                               run a tier and record what its runs printed
 #                               as the new baselines (tests/baselines/). Only
@@ -72,6 +73,7 @@ BUILDS=(
     "stream     stream-test"
     "two-dec    two-decoders"
     "rewind     rewind"
+    "reopen     reopen"
     "sync       sync-test"
 )
 
@@ -100,6 +102,7 @@ FULL_RUNS=(
     "rewind-ntsc            rewind          rewind   NTSC  300"
     "rewind-pal             rewind          rewind   PAL   300"
     "stream-test            stream          stream   NTSC  300"
+    "reopen-ntsc            reopen          reopen   NTSC  300"
     "sync-test              sync            sync     NTSC  300"
 )
 

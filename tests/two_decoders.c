@@ -31,7 +31,8 @@
 //    for the RSP after every picture).
 // 4. References (video_frame_ref): a referenced picture stays intact while
 //    the decoder decodes ahead as far as it can, and across a rewind; its
-//    buffer is reused only once the reference is dropped.
+//    buffer is reused only once the reference is dropped. With every
+//    picture held, a take says it needs a picture (VIDEO_NEED_PICTURE).
 //
 // Same parameters as the player (src/core/player.c): 4 pictures decoded ahead,
 // a 24-slot (96 KB) video stream.
@@ -333,6 +334,52 @@ static void refs_rewind(void) {
     dec_close(&d);
 }
 
+// (c) Every picture held: take pictures one after another, keeping each
+// one's reference, until a take finds no picture to decode into. It must say
+// so (VIDEO_NEED_PICTURE, not VIDEO_NEED_DATA: the reader has bytes), and
+// keep saying so. Then drop the first one held: the decoder decodes into
+// it, and the next take goes on, as alone. (Not necessarily in that
+// picture: an I or P picture comes out only once the next is decoded.)
+#define ASKED_AGAIN     8
+
+static void refs_all_held(void) {
+    refs_failures = 0;
+    dec_t d;
+    dec_open(&d, TD_HARD, NULL, false);
+    video_frame_t held[TD_BUFFERED_PICS + 3];
+    int n = 0;
+    video_status_t st;
+    for (;;) {
+        video_frame_t f;
+        while ((st = video_take_frame(d.video, &f)) == VIDEO_NEED_DATA) {
+            io_poll();
+        }
+        if (st != VIDEO_FRAME) {
+            break;
+        }
+        assertf(n < (int)(sizeof(held) / sizeof(held[0])), "TD refs (c): more pictures than the decoder has");
+        if (y_hash(&f) != ref_hard[n]) refs_fail("picture isn't as alone", n);
+        held[n++] = f;
+    }
+    if (st != VIDEO_NEED_PICTURE) refs_fail("with every picture held, the take didn't say it needs one", n);
+    for (int i = 0; i < ASKED_AGAIN; i++) {
+        io_poll();
+        video_frame_t f;
+        if (video_take_frame(d.video, &f) != VIDEO_NEED_PICTURE) refs_fail("asked again, the take changed its answer", n);
+    }
+
+    video_frame_unref(&held[0]);
+    video_frame_t f = next_picture(&d);
+    if (y_hash(&f) != ref_hard[n]) refs_fail("picture isn't as alone", n);
+    for (int i = 1; i < n; i++) {
+        video_frame_unref(&held[i]);
+    }
+    printf("TD refs (c) every picture held: %d taken and held, then the take needs a picture "
+        "(asked %d more times); one dropped, the take goes on: %s\n", n, ASKED_AGAIN,
+        refs_failures ? "FAILED" : "as said, all as alone");
+    dec_close(&d);
+}
+
 static void timed(const char *ca, const char *cb) {
     dec_t a, b;
     dec_t *ds[] = { &a, &b };
@@ -373,6 +420,7 @@ int main(void) {
     // 4. References.
     refs_hold();
     refs_rewind();
+    refs_all_held();
 
     io_stats_t io = io_stats();
     printf("io: %lu cancels waited for a copy, %lu us in all\n",

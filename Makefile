@@ -26,6 +26,7 @@ OUT_PLAYBACK_Z64 = build/hicart-playback.z64
 OUT_STREAM_TEST_Z64 = build/hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
 OUT_SYNC_TEST_Z64 = build/hicart-sync-test.z64
+OUT_REOPEN_Z64 = build/hicart-reopen.z64
 
 .DEFAULT_GOAL := build
 
@@ -86,6 +87,18 @@ build-two-decoders:
 .PHONY: ares-test-two-decoders
 ares-test-two-decoders: build-two-decoders
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_TWO_DEC_Z64)
+
+# Reopen test (fake SD): a deck takes another clip at once while the RDP
+# still holds a frame of the one before; the held picture stays intact, the
+# next clip plays as it does alone, and the heap comes back the same. Prints
+# REOPEN lines, then REOPEN TEST PASSED/FAILED.
+.PHONY: build-reopen
+build-reopen:
+	$(LIBDRAGON_MAKE) reopen
+
+.PHONY: ares-test-reopen
+ares-test-reopen: build-reopen
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_REOPEN_Z64)
 
 # Sync test: the Vine's sync, which picks the frame on screen
 # (src/core/vine_sync.c), through made-up timings (tests/sync_test.c). Prints SYNC
