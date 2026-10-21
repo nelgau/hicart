@@ -270,6 +270,19 @@ for Nelson: rank by *active* instead of playing (the active Vine's streams
 first, before it plays), which would also serve a press that lands on a
 Vine still loading.
 
+3. **7548fc9, step 2c** (Nelson: active or playing, either): reads ranked
+   by the *active* Vine (`hi_stream_set_active`, from `vine_set_active`; a
+   walking find re-keyed too). The active Vine then started sooner, and a
+   neighbor's step (opening its codecs, its first picture) landed in its
+   first pass: f7 held 4. So spare time steps the neighbors only when the
+   playing Vine's step had nothing to do. The hard clip NTSC in the feed:
+   ready 105.5 ms after open, frame 0 drawn 258.3 ms (alone 102.1, 257.9);
+   holds as its baseline.
+4. **4e97835, baselines** (Nelson's OK): the playback runs' peak memory
+   (three decks), A/V medians within tolerance. Verify full against them:
+   PASS (299 s), the frame hash the same (942 frames, 2fe70bd0); pre-roll
+   ready 91 to 106 ms after open in every playback run.
+
 ## 2026-10-20 (late night, latest): the crash cut, step 1: asked once a turn (branch `crash-cut`)
 
 Decks merged first (main 1a6a7d5, fork `hi-player` b0c5fee). DESIGN, "The
