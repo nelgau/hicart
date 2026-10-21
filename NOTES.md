@@ -231,6 +231,45 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (later still): the crash cut, step 2: the feed and three decks
+
+1. **108378d, step 2a:** `player_play(feed, count, start, ...)`; a deck for
+   each Vine it can fill around the playing one (up to three, made once):
+   the one after, the one before. Only the playing Vine is active; spare
+   time steps the playing Vine, then the neighbor ahead, then behind. The
+   event's `position`. A stream is told whether its Vine plays (the Vine,
+   at start and stop: `hi_stream_set_playing`), and a not-playing stream's
+   reads rank after every playing one's (a bit under the class bit). The
+   product plays the feed (media.c, the card's clips in name order) from
+   the first. The tests on one-clip feeds: verify full PASS against the
+   current baselines (296 s), the frame hash the same (942 frames,
+   2fe70bd0), peak 1,492 KB the same. The product in ares, 25 s: no
+   assert, three decks, its first Vine ready 180 ms after open.
+2. **step 2b:** the playback test plays its clip where it is in the feed,
+   neighbors loading. Verify full: only the peak memory moves; holds,
+   skips, A/V and the frame hash (942 frames, 2fe70bd0) as before:
+
+   | run | peak used, before | with the neighbors |
+   |---|---|---|
+   | hard, NTSC and PAL, and hash | 1,492 KB | 2,862 KB |
+   | 2014 NTSC (position 1) | 1,491 KB | 2,861 KB |
+   | 2013 PAL (position 0: no Vine behind) | 1,491 KB | 2,827 KB |
+
+   Heap 3,349 KB; the hard clip playing: 2,862 used, **487 KB free**
+   (frag 8 KB); the arithmetic said about 515. 2013's 35 KB less is the
+   behind deck's Vine not opened (a clip's open allocations, as the reopen
+   test measured).
+
+**Found: the first Vine starts later.** The hard clip alone (the rewind
+run): ready 102 ms after open, frame 0 drawn 258 ms after. With its
+neighbors loading: ready 258 ms, frame 0 at 410 ms (both regions alike).
+While nothing plays, all six streams are in the not-playing class, so the
+playing Vine's warm reads share the card with its neighbors' from the
+start. Only at the player's start: a flip finds its Vine ready. A thought
+for Nelson: rank by *active* instead of playing (the active Vine's streams
+first, before it plays), which would also serve a press that lands on a
+Vine still loading.
+
 ## 2026-10-20 (late night, latest): the crash cut, step 1: asked once a turn (branch `crash-cut`)
 
 Decks merged first (main 1a6a7d5, fork `hi-player` b0c5fee). DESIGN, "The
