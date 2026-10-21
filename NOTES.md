@@ -262,6 +262,11 @@ current baselines; the frame hash the same (942 frames, 2fe70bd0), peak
    every turn's world, the vblank count and its handler are gone, and the
    submodule is back at the fork's `hi-player` (b0c5fee); the fork's
    `crash-cut` (873fdbe) is dropped.
+   d5c656c. Proof: smoke PASS; verify full PASS (299 s) against the
+   current baselines, the frame hash the same (942 frames, 2fe70bd0), peak
+   1,492 KB the same, A/V medians within 0.3 ms. Against main, the change
+   is the player's question and its callers: no renderer change, no fork
+   change.
 
 ## 2026-10-20 (late night, later): decks, steps 2 and 3, and VIDEO_NEED_PICTURE
 
