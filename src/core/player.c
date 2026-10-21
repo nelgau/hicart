@@ -25,7 +25,7 @@
 //
 //   the world      is a newer frame due, by the time a frame drawn now would
 //                  appear? Told that, the caller says what's next
-//                  (what_next, player.h): keep playing, start over, or stop
+//                  (the callback, player.h): keep playing, start over, or stop
 //   the outputs    the frame drawn, if a newer one is due; the speaker
 //                  following the Vine (update_speaker), and the audio mixed
 //   work for later spare time, once a turn: loading from the card, and the
@@ -84,7 +84,7 @@ static void spare_time(vine_t *v)
     }
 }
 
-void player_play(const char *clip, player_what_next_t what_next, void *ctx)
+void player_play(const char *clip, player_callback_t callback, void *ctx)
 {
     // The renderer, for every clip's frames, and the A/V log, watching the
     // speaker's channel. They're the player's, not a clip's: the frame log's
@@ -136,7 +136,7 @@ void player_play(const char *clip, player_what_next_t what_next, void *ctx)
                 event.kinds |= PLAYER_PASS_BEGAN;
             }
         }
-        next = what_next(ctx, event);
+        next = callback(ctx, event);
         switch (next) {
         case PLAYER_KEEP_PLAYING:
             break;

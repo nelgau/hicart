@@ -10,7 +10,7 @@
 //
 // The player asks one question, what should it do next, once every turn of
 // its loop, telling whether a new frame of the playing Vine is about to go
-// up (before it's drawn). The caller answers (what_next). The answer is all
+// up (before it's drawn). The caller answers (callback). The answer is all
 // the player takes from the caller; what it tells the caller is
 // player_event_t (DESIGN, "Programs and checks": one callback, one
 // question, one answer). A turn is short, so a caller that reads the
@@ -32,13 +32,13 @@ typedef struct {
 typedef enum { PLAYER_KEEP_PLAYING, PLAYER_RESTART, PLAYER_STOP } player_next_t;
 
 // Asked once a turn: what should the player do next?
-typedef player_next_t (*player_what_next_t)(void *ctx, player_event_t event);
+typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 
 // PLAYER_RESTART: the playing Vine starts over from its first frame
 // (stopped, rewound, pre-rolled and started again); a new frame isn't
 // drawn, and the frame on screen stays up meanwhile. A Vine not playing yet
 // is at its start already: nothing changes. PLAYER_STOP: a new frame isn't
 // drawn, and the player closes the clip and returns.
-void player_play(const char *clip, player_what_next_t what_next, void *ctx);
+void player_play(const char *clip, player_callback_t callback, void *ctx);
 
 #endif
