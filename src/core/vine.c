@@ -2,6 +2,7 @@
 #include <malloc.h>
 #include <string.h>
 
+#include "core/media.h"
 #include "core/vine.h"
 #include "logging/frame_log.h"
 #include "logging/frame_hash.h"
@@ -122,6 +123,14 @@ static void open_codecs(vine_t *v) {
     v->video = video_open_reader(&mpeg1_codec, &video_reader,
         &(video_parms_t){ .buffered_pics = VINE_BUFFERED_FRAMES });
     video_set_loop(v->video, true);
+    // Its frames are drawn as every Vine's video is (media.h): checked here,
+    // once a clip, where its header is first known.
+    video_info_t info = video_get_info(v->video);
+    assertf(info.width == HI_MEDIA_WIDTH && info.height == HI_MEDIA_HEIGHT,
+        "vine: %s is %dx%d; every Vine's video is %dx%d",
+        hi_stream_name(v->video_stream), info.width, info.height, HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT);
+    assertf(memcmp(&info.colorspace, &HI_MEDIA_COLORSPACE, sizeof(info.colorspace)) == 0,
+        "vine: %s isn't in every Vine's video's colorspace", hi_stream_name(v->video_stream));
 
     wav64_reader_t audio_reader = hi_stream_wav64_reader(v->audio_stream);
     v->audio = wav64_load_reader(&audio_reader, hi_stream_name(v->audio_stream), NULL);

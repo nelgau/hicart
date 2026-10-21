@@ -15,7 +15,8 @@
 
 // What every Vine's video is (scripts/encode-media.sh): 224x224, MPEG-1,
 // which libdragon decodes as BT.601 with TV levels. The renderer is opened
-// for these, and asserts on a frame that isn't.
+// for these, and a Vine asserts that its clip is these when it opens
+// (vine.c).
 #define HI_MEDIA_WIDTH          224
 #define HI_MEDIA_HEIGHT         224
 #define HI_MEDIA_COLORSPACE     YUV_BT601_TV

@@ -12,7 +12,8 @@
 // (renderer.c).
 
 // Set up drawing frames of this size and colorspace on the display, once,
-// for every clip; renderer_draw asserts on a frame that isn't. Nothing paces
+// for every clip (each Vine checks that its clip is these when it opens:
+// vine.c). Nothing paces
 // showing: a frame is drawn when its time comes, and shown from the next
 // vblank on.
 void renderer_open(int width, int height, const yuv_colorspace_t *colorspace);

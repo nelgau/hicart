@@ -1,5 +1,4 @@
 #include <libdragon.h>
-#include <string.h>
 #include <yuv.h>
 #include <display.h>
 #include <rdpq.h>
@@ -12,8 +11,7 @@
 // See renderer.h.
 
 static yuv_blitter_t blitter;
-static int frame_width, frame_height;   // the frames it draws (renderer_open)
-static yuv_colorspace_t frame_colorspace;
+static yuv_colorspace_t frame_colorspace;   // the frames it draws (renderer_open)
 
 // --------------------------------------------------------------------------
 // Frames lent to the RDP
@@ -92,8 +90,6 @@ void renderer_open(int width, int height, const yuv_colorspace_t *colorspace) {
     // scaled up to 240x240. Scaling would filter frames that already lost
     // resolution when they were encoded for the N64. 320x240 has square
     // pixels on a 4:3 screen, so the frame stays square.
-    frame_width = width;
-    frame_height = height;
     frame_colorspace = *colorspace;
     blitter = yuv_blitter_new_fmv(
         width, height,
@@ -124,13 +120,9 @@ surface_t *renderer_framebuffer(void) {
 }
 
 void renderer_draw(surface_t *fb, const video_frame_t *frame) {
-    // Every clip is drawn with the one blitter, set up at the open.
-    assertf(frame->yuv.y.width == frame_width && frame->yuv.y.height == frame_height,
-        "renderer: a %dx%d frame, opened for %dx%d",
-        frame->yuv.y.width, frame->yuv.y.height, frame_width, frame_height);
-    yuv_colorspace_t cs = video_get_info(frame->video).colorspace;
-    assertf(memcmp(&cs, &frame_colorspace, sizeof(cs)) == 0,
-        "renderer: a frame in another colorspace than it was opened for");
+    // Every clip is drawn with the one blitter, set up at the open: each
+    // Vine checks that its clip is what it was opened for (media.h), once,
+    // when the clip opens (vine.c).
     rdpq_attach(fb, NULL);
     // The blit first has the RSP interleave the frame's U and V planes into
     // libdragon's one U/V buffer (yuv.c, internal_buffer), which the RDP reads
