@@ -23,6 +23,8 @@
 
 struct hi_stream_s {
     bool open;
+    bool playing;               // its Vine plays (hi_stream_set_playing): its
+                                // reads go before those of a stream whose Vine doesn't
     char name[128];             // the file's path, without card:/: its find
                                 // reads it, and so do the logs
     uint32_t size;              // file size in bytes
@@ -237,16 +239,21 @@ static uint32_t min_u32(uint32_t a, uint32_t b) {
 // (runs_out_at): the one that runs out first goes first, today's loader's
 // "least runway first" restated on the clock. Unlike runway, that stays
 // true as time passes, so the key only changes when the facts do: the
-// reader moves, or a read lands. The only must is a blocker's, key 0.
-// (Musts for playing streams below a low-water mark come with the decks,
-// when there's another kind of should to go before: DESIGN.md.)
+// reader moves, a read lands, or its Vine starts or stops. A stream whose
+// Vine isn't playing (a neighbor keeping its beginning ready) ranks after
+// every one whose Vine is, by the bit under the class bit: just opened, it
+// has the least cached, and would otherwise go first (DESIGN.md, "The
+// crash cut"). The only must is a blocker's, key 0. (Musts for playing
+// streams below a low-water mark: DESIGN.md.)
 
 #define KEY_SHOULD              (1ull << 63)            // the class bit
+#define KEY_NOT_PLAYING         (1ull << 62)            // a should whose Vine isn't playing
 #define KEY_BLOCKING            ((io_key_t)0)           // must 0: the most urgent
 
-static io_key_t key_should(uint64_t rank) {
-    assertf(rank < KEY_SHOULD, "stream: rank %llu doesn't fit in 63 bits", rank);
-    return KEY_SHOULD | rank;
+static io_key_t key_should(hi_stream_t *s) {
+    uint64_t rank = runs_out_at(s);
+    assertf(rank < KEY_NOT_PLAYING, "stream: rank %llu doesn't fit in 62 bits", rank);
+    return KEY_SHOULD | (s->playing ? 0 : KEY_NOT_PLAYING) | rank;
 }
 
 // --------------------------------------------------------------------------
@@ -322,7 +329,7 @@ static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
 static void update_read(hi_stream_t *s) {
     switch (card_read_state(&s->read.card)) {
     case CARD_WAITING:
-        card_read_set_key(&s->read.card, key_should(runs_out_at(s)));
+        card_read_set_key(&s->read.card, key_should(s));
         break;
     case CARD_UNDER_WAY:
         break;
@@ -330,7 +337,7 @@ static void update_read(hi_stream_t *s) {
     case CARD_DONE:
     case CARD_CANCELLED:
         if (room(s) > 0) {
-            submit_read(s, PREFETCH_UNITS, key_should(runs_out_at(s)));
+            submit_read(s, PREFETCH_UNITS, key_should(s));
         }
         break;
     }
@@ -445,7 +452,7 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
         .path = s->name, .file = &s->file, .sector = slot_data(s, 0),
         .done = find_done, .ctx = s,
     };
-    card_find_submit(&s->find, key_should(runs_out_at(s)));
+    card_find_submit(&s->find, key_should(s));
     return s;
 }
 
@@ -456,6 +463,13 @@ void hi_stream_close(hi_stream_t *s) {
     card_find_cancel(&s->find);
     card_read_cancel(&s->read.card);
     s->open = false;
+}
+
+void hi_stream_set_playing(hi_stream_t *s, bool playing) {
+    s->playing = playing;
+    if (file_found(s)) {
+        update_read(s);         // a waiting read's key follows
+    }
 }
 
 bool hi_stream_found(hi_stream_t *s) {

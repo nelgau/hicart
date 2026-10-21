@@ -3,10 +3,11 @@
 
 #include <stdint.h>
 
-// Play one clip (an .m1v, with its .wav64 next to it) with its audio as the
-// clock, until whoever called it says to stop. Expects the display, audio,
-// mixer, RDPQ and the video codecs to be up (boot.h). src/core/player.c
-// tells the story.
+// Play a feed: count clips (each an .m1v, with its .wav64 next to it), in
+// order, from the one at start, with the playing Vine's audio as the clock,
+// until whoever called it says to stop. Its neighbors in the feed get
+// themselves ready meanwhile. Expects the display, audio, mixer, RDPQ and
+// the video codecs to be up (boot.h). src/core/player.c tells the story.
 //
 // The player asks one question, what should it do next, once every turn of
 // its loop, telling whether a new frame of the playing Vine is about to go
@@ -27,6 +28,7 @@ enum {
 typedef struct {
     uint32_t kinds;         // bits: PLAYER_NEW_FRAME, PLAYER_PASS_BEGAN
     int      frame_index;   // with PLAYER_NEW_FRAME, the frame about to go up; -1 otherwise
+    int      position;      // where the playing Vine is in the feed
 } player_event_t;
 
 typedef enum { PLAYER_KEEP_PLAYING, PLAYER_RESTART, PLAYER_STOP } player_next_t;
@@ -39,6 +41,6 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // drawn, and the frame on screen stays up meanwhile. A Vine not playing yet
 // is at its start already: nothing changes. PLAYER_STOP: a new frame isn't
 // drawn, and the player closes the clip and returns.
-void player_play(const char *clip, player_callback_t callback, void *ctx);
+void player_play(const char *const *feed, int count, int start, player_callback_t callback, void *ctx);
 
 #endif

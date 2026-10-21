@@ -93,7 +93,8 @@ int main(void)
     frame_log_init();
 
     rewind_test_t test = { .run = 1 };
-    player_play(HI_CLIP_PATH, three_runs, &test);
+    static const char *const feed[] = { HI_CLIP_PATH };
+    player_play(feed, 1, 0, three_runs, &test);
 
     display_close();
     console_init();

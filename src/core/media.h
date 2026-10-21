@@ -33,4 +33,10 @@
 // The clip's video; its audio is the .wav64 beside it.
 #define HI_CLIP_PATH HI_MEDIA_PREFIX HI_CLIP ".m1v"
 
+// The feed: every Vine on the card, in name order (their names start with
+// their dates), each its .m1v's path (media.c). For now; later, from a list
+// on the card (DESIGN, "The crash cut").
+extern const char *const hi_media_feed[];
+extern const int hi_media_feed_count;
+
 #endif

@@ -77,6 +77,13 @@ uint32_t hi_stream_size(hi_stream_t *s);
 // The file's name, without the "card:/" prefix (for logs).
 const char *hi_stream_name(hi_stream_t *s);
 
+// Whether the stream's Vine is playing (it isn't, when the stream opens).
+// A playing stream's reads go first, the one that runs out first first; a
+// stream whose Vine doesn't play keeps its beginning ready, its reads after
+// every playing stream's (DESIGN.md, "The crash cut"). Its waiting read's
+// key follows at once.
+void hi_stream_set_playing(hi_stream_t *s, bool playing);
+
 // How many bytes are cached from the read position on: what a reader there
 // can read without waiting (going round the file, like prefetching does).
 uint32_t hi_stream_cached_ahead(hi_stream_t *s);

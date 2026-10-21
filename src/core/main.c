@@ -4,8 +4,9 @@
 #include "core/media.h"
 #include "core/player.h"
 
-// Home Invader: bring the console up, then play. For now that's one clip,
-// forever; the carousel of Vines comes later (DESIGN, "The Vine: the story").
+// Home Invader: bring the console up, then play the feed, from its first
+// Vine (DESIGN, "The crash cut"). For now that one plays forever; flipping
+// comes next.
 // The test ROMs have mains of their own, in tests/.
 
 // The player's question, every turn (player.h): what next? The
@@ -22,5 +23,5 @@ int main(void)
 {
     boot();
     boot_display();
-    player_play(HI_CLIP_PATH, keep_playing, NULL);
+    player_play(hi_media_feed, hi_media_feed_count, 0, keep_playing, NULL);
 }

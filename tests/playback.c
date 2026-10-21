@@ -65,7 +65,8 @@ int main(void)
     frame_log_init();
 
     playback_t playback = { .passes_begun = 0, .index_before = 0 };
-    player_play(HI_CLIP_PATH, play_the_passes, &playback);
+    static const char *const feed[] = { HI_CLIP_PATH };
+    player_play(feed, 1, 0, play_the_passes, &playback);
 
     display_close();
     console_init();

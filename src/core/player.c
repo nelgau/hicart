@@ -14,13 +14,15 @@
 #include "logging/mem_probe.h"
 #include "logging/frame_hash.h"
 
-// The player plays one Vine: its frames through the renderer, its audio
-// through the speaker, with the audio as the clock (DESIGN, "The Vine: the
-// story").
+// The player plays one Vine of a feed at a time: its frames through the
+// renderer, its audio through the speaker, with the audio as the clock
+// (DESIGN, "The Vine: the story"). Its neighbors in the feed, the Vine
+// before it and the Vine after it, are in decks of their own, getting ready
+// (DESIGN, "The crash cut").
 //
-// It opens the Vine and makes it active; the Vine does the rest by itself
-// (DESIGN, "A Vine's life"): it warms its streams, opens its codecs,
-// pre-rolls, and starts. The loop only connects. Each turn has three parts
+// It opens the Vines and makes the playing one active; each does the rest by
+// itself (DESIGN, "A Vine's life"): it warms its streams, opens its codecs,
+// pre-rolls, and the active one starts. The loop only connects. Each turn has three parts
 // (DESIGN, "Choosing the start, then the loop's shape"; Nelson):
 //
 //   the world      is a newer frame due, by the time a frame drawn now would
@@ -29,7 +31,7 @@
 //   the outputs    the frame drawn, if a newer one is due; the speaker
 //                  following the Vine (update_speaker), and the audio mixed
 //   work for later spare time, once a turn: loading from the card, and the
-//                  Vine's step
+//                  Vines' steps
 //
 // The turn is the same whatever the Vine's state: one that isn't playing
 // never has a newer frame due, so nothing is drawn.
@@ -64,19 +66,70 @@ static void update_speaker(vine_t *v)
     }
 }
 
-// Spare time: one step of the I/O, then the Vine's step (decoding ahead, or
-// whatever its state needs: vine_work). Both, every time, so neither starves
-// the other. The I/O first: a read that lands is in its stream for the
-// Vine's step, and the card gets its next job before the Vine decodes, so it
-// works while the CPU does. The frames the RDP has finished drawing are
-// released first, so the decoder can reuse them.
-static void spare_time(vine_t *v)
+// --------------------------------------------------------------------------
+// The decks
+//
+// The playing Vine's, and one for each of its neighbors in the feed: as many
+// as the feed can fill, up to three, made once when the player starts. A
+// deck holds the Vine at its position in the feed, or none (a neighbor past
+// the feed's end). Only the playing Vine is active; its neighbors get
+// themselves ready, and wait.
+
+#define PLAYER_DECKS    3
+
+typedef struct {
+    vine_deck_t memory;
+    vine_t vine;
+    int position;           // its Vine's place in the feed, or -1: none
+} deck_t;
+
+static deck_t decks[PLAYER_DECKS];
+static int num_decks;
+
+// The deck holding the Vine at position p in the feed, or NULL.
+static deck_t *deck_at(int p) {
+    if (p < 0) {
+        return NULL;
+    }
+    for (int i = 0; i < num_decks; i++) {
+        if (decks[i].position == p) {
+            return &decks[i];
+        }
+    }
+    return NULL;
+}
+
+// The feed's clip at position p, opened in deck d (warming: it gets itself
+// ready from here).
+static void load(deck_t *d, const char *const *feed, int p) {
+    vine_open(&d->vine, &d->memory, feed[p]);
+    d->position = p;
+}
+
+// Spare time: one step of the I/O, then the Vines' steps (decoding ahead, or
+// whatever each one's state needs: vine_work): the playing one's, then the
+// neighbor ahead's, then the one behind's (DESIGN, "The crash cut": a fixed
+// order first, measured). All of them, every time, so none starves the
+// others. The I/O first: a read that lands is in its stream for its Vine's
+// step, and the card gets its next job before the Vines decode, so it works
+// while the CPU does. The frames the RDP has finished drawing are released
+// first, so the decoders can reuse them.
+static void spare_time(int current)
 {
     renderer_release_drawn();
     bool loaded = io_poll();
     frame_budget_step(FB_LOAD, loaded);
 
-    bool worked = vine_work(v);
+    static const int order[] = { 0, +1, -1 };
+    bool worked = false;
+    for (int i = 0; i < (int)(sizeof(order) / sizeof(order[0])); i++) {
+        deck_t *d = deck_at(current + order[i]);
+        if (d == NULL) {
+            continue;
+        }
+        bool did = vine_work(&d->vine);
+        worked = worked || did;
+    }
     frame_budget_step(FB_AHEAD, worked);
 
     if (!worked && !loaded) {
@@ -84,8 +137,13 @@ static void spare_time(vine_t *v)
     }
 }
 
-void player_play(const char *clip, player_callback_t callback, void *ctx)
+// --------------------------------------------------------------------------
+// The loop
+
+void player_play(const char *const *feed, int count, int start, player_callback_t callback, void *ctx)
 {
+    assertf(count > 0 && start >= 0 && start < count, "player: start %d in a feed of %d", start, count);
+
     // The renderer, for every clip's frames, and the A/V log, watching the
     // speaker's channel. They're the player's, not a clip's: the frame log's
     // clock for the clip's open starts after them.
@@ -94,14 +152,28 @@ void player_play(const char *clip, player_callback_t callback, void *ctx)
 
     frame_log_opening();
 
-    // Open the clip as a Vine, in a deck of its own, and make it active: it
-    // gets itself ready, and starts. The frame budget counts from here, its
-    // pre-roll included, as it always counted a restart's.
-    vine_deck_t deck;
-    vine_deck_alloc(&deck);
-    vine_t vine;
-    vine_t *playing = &vine;            // the Vine on screen and on the speaker
-    vine_open(playing, &deck, clip);
+    // The decks, made once, and the Vines in them: the one at start, made
+    // active (it gets itself ready, and starts), and its neighbors, the one
+    // after it and the one before (they get themselves ready, and wait). The
+    // frame budget counts from here, the pre-roll included, as it always
+    // counted a restart's.
+    num_decks = count < PLAYER_DECKS ? count : PLAYER_DECKS;
+    for (int i = 0; i < num_decks; i++) {
+        vine_deck_alloc(&decks[i].memory);
+        decks[i].position = -1;
+    }
+    int current = start;                // where the playing Vine is in the feed
+    load(&decks[0], feed, current);
+    int filled = 1;                     // decks holding a Vine
+    if (current + 1 < count && filled < num_decks) {
+        load(&decks[filled], feed, current + 1);
+        filled++;
+    }
+    if (current - 1 >= 0 && filled < num_decks) {
+        load(&decks[filled], feed, current - 1);
+        filled++;
+    }
+    vine_t *playing = &deck_at(current)->vine;  // the Vine on screen and on the speaker
     vine_set_active(playing, true);
 
     frame_budget_start();
@@ -128,7 +200,7 @@ void player_play(const char *clip, player_callback_t callback, void *ctx)
         // pre-rolled), and a new frame isn't drawn, the one on screen staying
         // up meanwhile; stopping draws nothing, and the loop ends after this
         // turn.
-        player_event_t event = { .kinds = 0, .frame_index = -1 };
+        player_event_t event = { .kinds = 0, .frame_index = -1, .position = current };
         if (due) {
             event.kinds |= PLAYER_NEW_FRAME;
             event.frame_index = vine_current_frame(playing)->index;
@@ -161,7 +233,7 @@ void player_play(const char *clip, player_callback_t callback, void *ctx)
         if (due) {
             surface_t *fb = renderer_framebuffer();
             while (fb == NULL) {
-                spare_time(playing);
+                spare_time(current);
                 ran_spare_time = true;
                 fb = renderer_framebuffer();
             }
@@ -179,7 +251,7 @@ void player_play(const char *clip, player_callback_t callback, void *ctx)
         // Work for later, once a turn: here, unless the wait for a
         // framebuffer already did it.
         if (!ran_spare_time) {
-            spare_time(playing);
+            spare_time(current);
         }
     }
 
@@ -189,8 +261,12 @@ void player_play(const char *clip, player_callback_t callback, void *ctx)
     renderer_close();
     frame_hash_finish();
     speaker_stop();
-    vine_close(playing);
-    vine_deck_free(&deck);
+    for (int i = 0; i < num_decks; i++) {
+        if (decks[i].position >= 0) {
+            vine_close(&decks[i].vine);
+        }
+        vine_deck_free(&decks[i].memory);
+    }
 
     mem_probe("clip closed");
 }
