@@ -17,7 +17,7 @@
 #                               NTSC and PAL, 2013 PAL, 2014-05-11 NTSC, the
 #                               frame hash, the rewind test NTSC and PAL, the
 #                               stream test, two decoders, the reopen test,
-#                               the sync test).
+#                               the flip test, the sync test).
 #   scripts/verify.sh baseline smoke|full
 #                               run a tier and record what its runs printed
 #                               as the new baselines (tests/baselines/). Only
@@ -74,6 +74,7 @@ BUILDS=(
     "two-dec    two-decoders"
     "rewind     rewind"
     "reopen     reopen"
+    "flip       flip"
     "sync       sync-test"
 )
 
@@ -103,6 +104,7 @@ FULL_RUNS=(
     "rewind-pal             rewind          rewind   PAL   300"
     "stream-test            stream          stream   NTSC  300"
     "reopen-ntsc            reopen          reopen   NTSC  300"
+    "flip-ntsc              flip            flip     NTSC  300"
     "sync-test              sync            sync     NTSC  300"
 )
 

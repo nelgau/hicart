@@ -1,4 +1,5 @@
 #include <libdragon.h>
+#include <stdlib.h>
 
 #include "core/player.h"
 #include "core/vine.h"
@@ -85,6 +86,29 @@ typedef struct {
 
 static deck_t decks[PLAYER_DECKS];
 static int num_decks;
+static int feed_count;              // the feed's length (player_play's count)
+
+// The position n Vines along the feed from p. A feed of three or more goes
+// round (Nelson: it wraps): after the last Vine comes the first, and before
+// the first, the last. A shorter one doesn't (with two, the Vine before and
+// the Vine after would be the same one): past its ends there's nothing, -1.
+static int along(int p, int n) {
+    int q = p + n;
+    if (feed_count >= 3) {
+        return ((q % feed_count) + feed_count) % feed_count;
+    }
+    return q >= 0 && q < feed_count ? q : -1;
+}
+
+// How many Vines apart two positions are, the short way round in a feed
+// that wraps.
+static int apart(int a, int b) {
+    int d = abs(a - b);
+    if (feed_count >= 3 && feed_count - d < d) {
+        return feed_count - d;
+    }
+    return d;
+}
 
 // The deck holding the Vine at position p in the feed, or NULL.
 static deck_t *deck_at(int p) {
@@ -104,6 +128,54 @@ static deck_t *deck_at(int p) {
 static void load(deck_t *d, const char *const *feed, int p) {
     vine_open(&d->vine, &d->memory, feed[p]);
     d->position = p;
+}
+
+// The deck for a neighbor that isn't in one: an empty one if there is, or
+// else the one holding the Vine farthest from position p (two away or more:
+// never p's or a neighbor's).
+static deck_t *spare_deck(int p) {
+    deck_t *far = NULL;
+    for (int i = 0; i < num_decks; i++) {
+        deck_t *d = &decks[i];
+        if (d->position < 0) {
+            return d;
+        }
+        int distance = apart(d->position, p);
+        if (distance >= 2 && (far == NULL || distance > apart(far->position, p))) {
+            far = d;
+        }
+    }
+    return far;
+}
+
+// The flip (DESIGN, "The crash cut"): the active mark moves from the Vine at
+// position from to its neighbor at to. The Vine that was playing stops and
+// goes back to its start by itself, ready again for a flip back; the new one
+// starts once it's ready, usually at once. Then each neighbor of the new
+// playing Vine is in a deck: one that isn't goes into the empty deck, or
+// the one holding the Vine left farthest behind, which closes its clip and
+// opens the new one at once (DESIGN, "Decks own the memory").
+static void flip(const char *const *feed, int from, int to) {
+    deck_t *incoming = deck_at(to);
+    assertf(incoming != NULL, "player: no Vine to flip to from %d (a feed of %d)", from, feed_count);
+    vine_set_active(&deck_at(from)->vine, false);
+    vine_set_active(&incoming->vine, true);
+
+    static const int neighbors[] = { +1, -1 };
+    for (int i = 0; i < (int)(sizeof(neighbors) / sizeof(neighbors[0])); i++) {
+        int p = along(to, neighbors[i]);
+        if (p < 0 || deck_at(p) != NULL) {
+            continue;
+        }
+        deck_t *d = spare_deck(to);
+        if (d == NULL) {
+            continue;                   // fewer decks than neighbors: a feed of two
+        }
+        if (d->position >= 0) {
+            vine_close(&d->vine);
+        }
+        load(d, feed, p);
+    }
 }
 
 // Spare time: one step of the I/O, then a Vine's step (decoding ahead, or
@@ -127,7 +199,7 @@ static void spare_time(int current)
     if (!worked) {
         static const int neighbors[] = { +1, -1 };
         for (int i = 0; i < (int)(sizeof(neighbors) / sizeof(neighbors[0])); i++) {
-            deck_t *d = deck_at(current + neighbors[i]);
+            deck_t *d = deck_at(along(current, neighbors[i]));
             if (d == NULL) {
                 continue;
             }
@@ -164,6 +236,7 @@ void player_play(const char *const *feed, int count, int start, player_callback_
     // after it and the one before (they get themselves ready, and wait). The
     // frame budget counts from here, the pre-roll included, as it always
     // counted a restart's.
+    feed_count = count;
     num_decks = count < PLAYER_DECKS ? count : PLAYER_DECKS;
     for (int i = 0; i < num_decks; i++) {
         vine_deck_alloc(&decks[i].memory);
@@ -172,12 +245,13 @@ void player_play(const char *const *feed, int count, int start, player_callback_
     int current = start;                // where the playing Vine is in the feed
     load(&decks[0], feed, current);
     int filled = 1;                     // decks holding a Vine
-    if (current + 1 < count && filled < num_decks) {
-        load(&decks[filled], feed, current + 1);
+    int ahead = along(current, +1), behind = along(current, -1);
+    if (ahead >= 0 && filled < num_decks) {
+        load(&decks[filled], feed, ahead);
         filled++;
     }
-    if (current - 1 >= 0 && filled < num_decks) {
-        load(&decks[filled], feed, current - 1);
+    if (behind >= 0 && behind != ahead && filled < num_decks) {
+        load(&decks[filled], feed, behind);
         filled++;
     }
     vine_t *playing = &deck_at(current)->vine;  // the Vine on screen and on the speaker
@@ -230,6 +304,17 @@ void player_play(const char *const *feed, int count, int start, player_callback_
         case PLAYER_STOP:
             due = false;
             break;
+        case PLAYER_FLIP_NEXT:
+        case PLAYER_FLIP_PREVIOUS: {
+            int to = along(current, next == PLAYER_FLIP_NEXT ? +1 : -1);
+            flip(feed, current, to);
+            current = to;
+            playing = &deck_at(current)->vine;
+            frame_log_restart();
+            av_log_restart();
+            due = false;
+            break;
+        }
         }
 
         // The outputs, from the world. The frame first, right after the

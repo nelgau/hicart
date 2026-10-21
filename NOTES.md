@@ -231,6 +231,31 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (late, after 11): the crash cut, steps 3 and 4: the flips, and the flip test
+
+1. **Step 3: the flips.** `PLAYER_FLIP_NEXT` and `PLAYER_FLIP_PREVIOUS`:
+   the active mark moves (the Vine that was playing stops and rewinds
+   itself; the new one starts once ready); each neighbor of the new
+   playing Vine is then in a deck, a missing one going into the empty deck
+   or the one holding the Vine farthest away (closed, and the new clip
+   opened at once). The logs count a flip as a restart. The feed wraps
+   (Nelson): positions go round in a feed of three or more. The product's
+   main polls the controller each turn: d-pad down next, up previous.
+2. **Step 4: the flip test** (`tests/flip.c`, in the full tier): the feed
+   from the first Vine; each Vine plays 20 frames, then the script
+   presses: back (round the start, to the last), next (round the end, to
+   the first), next twice, back, a burst of three presses on three turns,
+   next. Every press: its frame 0 next, at its position. Press to frame 0:
+   137 to 155 ms (the audio's latency: the old picture and sound end
+   together, the new start together); the burst's last, a Vine that began
+   loading at the press before, 236 ms. The heap at two presses from the
+   same Vine (positions 0 and 1, each pressed from twice): the same to the
+   byte. (Not across different Vines: their audio allocates differently.)
+   Holds: 2013-06-21 is 25 fps, held 2 or 3 vblanks on NTSC as timing
+   falls (15 or 16 held 3 across its two plays), so the test's facts are
+   its own lines only. The frame on screen across a flip: about 11
+   vblanks (16 for the burst).
+
 ## 2026-10-20 (later still): the crash cut, step 2: the feed and three decks
 
 1. **108378d, step 2a:** `player_play(feed, count, start, ...)`; a deck for

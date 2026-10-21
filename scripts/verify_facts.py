@@ -5,7 +5,7 @@
     verify_facts.py compare BASELINE FACTS    one line: PASS, FAIL or TIMING, and why
 
 KIND is what the ROM is: playback, playback-short, rewind, sync, stream,
-two-decoders or reopen. Facts are
+two-decoders, reopen or flip. Facts are
 "key: value" lines, the same format as the baselines in tests/baselines/, so
 a baseline can be read as a list of what a run promises.
 
@@ -17,7 +17,7 @@ that moves with layout"). The rules (scripts/verify.sh prints them):
 
   - Exact, unless listed below: whether the run finished, the passes played,
     frames shown late, the heard clock's check, the frame hash, and every
-    line of the sync, stream, two-decoders and reopen tests.
+    line of the sync, stream, two-decoders, reopen and flip tests.
   - Holds (how many vblanks each frame stayed up): frames held 0, 3 or 4+
     must match exactly; at our clips' cadences a frame is held 1 or 2, and
     anything longer is late. Up to NEAR_TIES frames may trade between 1 and
@@ -132,6 +132,15 @@ def reopen_facts(log):
     return [finished(log)] + lines_starting(log, ("REOPEN",))
 
 
+def flip_facts(log):
+    """The flip test (tests/flip.c): its FLIP lines, exactly (its "flip:"
+    lines are the timings behind them). Not the frame log's holds: the feed
+    holds a 25 fps clip, whose frames are held 2 or 3 vblanks on NTSC as
+    timing falls, and a few frames each from many clips are too few to
+    compare."""
+    return [finished(log)] + lines_starting(log, ("FLIP",))
+
+
 def playback_short_facts(log):
     return playback_facts(log, with_p95=False)
 
@@ -158,12 +167,13 @@ KINDS = {
     "stream": stream_facts,
     "two-decoders": two_decoders_facts,
     "reopen": reopen_facts,
+    "flip": flip_facts,
 }
 
 
 # --- Comparing -----------------------------------------------------------------
 
-TEST_LINE = ("SYNC", "STREAM", "TD", "TWO", "REOPEN", "fake SD")
+TEST_LINE = ("SYNC", "STREAM", "TD", "TWO", "REOPEN", "FLIP", "fake SD")
 
 
 def parse(path):

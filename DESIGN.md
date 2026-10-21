@@ -2418,6 +2418,15 @@ settled in step 3.
    later.
 3. *The feed, for now:* the clips on the card in name order (their names
    start with their dates), starting at the first.
+4. *It wraps around* (Nelson, 2026-10-20, late: "I'd like it to wrap"): in
+   a feed of three or more, after the last Vine comes the first, and
+   before the first, the last; the decks hold them like any neighbors. A
+   feed of two doesn't (its Vine before and Vine after would be the same).
+
+**Later** (Nelson): a cleaner way to load and manage the decks; built
+first as positions in the feed, each deck holding one or none, a missing
+neighbor going into the empty deck or the one holding the Vine farthest
+away.
 
 ## Decided (2026-10-16)
 

@@ -31,7 +31,13 @@ typedef struct {
     int      position;      // where the playing Vine is in the feed
 } player_event_t;
 
-typedef enum { PLAYER_KEEP_PLAYING, PLAYER_RESTART, PLAYER_STOP } player_next_t;
+typedef enum {
+    PLAYER_KEEP_PLAYING,
+    PLAYER_RESTART,
+    PLAYER_STOP,
+    PLAYER_FLIP_NEXT,           // to the Vine after the playing one in the feed
+    PLAYER_FLIP_PREVIOUS,       // to the Vine before it
+} player_next_t;
 
 // Asked once a turn: what should the player do next?
 typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
@@ -40,7 +46,13 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // (stopped, rewound, pre-rolled and started again); a new frame isn't
 // drawn, and the frame on screen stays up meanwhile. A Vine not playing yet
 // is at its start already: nothing changes. PLAYER_STOP: a new frame isn't
-// drawn, and the player closes the clip and returns.
+// drawn, and the player closes the clips and returns. PLAYER_FLIP_NEXT and
+// PLAYER_FLIP_PREVIOUS: the Vine after or before the playing one in the
+// feed plays instead, from its start, once it's ready (usually at once: it
+// got ready meanwhile); a new frame isn't drawn, and the frame on screen
+// stays up until the new Vine's first goes up. A feed of three or more
+// wraps around: after its last Vine comes its first, and before its first,
+// its last. A shorter one doesn't: there must be a Vine there (asserts).
 void player_play(const char *const *feed, int count, int start, player_callback_t callback, void *ctx);
 
 #endif

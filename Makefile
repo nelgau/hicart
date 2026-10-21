@@ -27,6 +27,7 @@ OUT_STREAM_TEST_Z64 = build/hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
 OUT_SYNC_TEST_Z64 = build/hicart-sync-test.z64
 OUT_REOPEN_Z64 = build/hicart-reopen.z64
+OUT_FLIP_Z64 = build/hicart-flip.z64
 
 .DEFAULT_GOAL := build
 
@@ -99,6 +100,18 @@ build-reopen:
 .PHONY: ares-test-reopen
 ares-test-reopen: build-reopen
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_REOPEN_Z64)
+
+# Flip test (fake SD): the crash cut, flipped by a script: both ways, round
+# the feed's ends, a burst of presses; each press's frame 0 next, and the
+# heap the same across flips. Prints FLIP lines, then FLIP TEST
+# PASSED/FAILED.
+.PHONY: build-flip
+build-flip:
+	$(LIBDRAGON_MAKE) flip
+
+.PHONY: ares-test-flip
+ares-test-flip: build-flip
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FLIP_Z64)
 
 # Sync test: the Vine's sync, which picks the frame on screen
 # (src/core/vine_sync.c), through made-up timings (tests/sync_test.c). Prints SYNC

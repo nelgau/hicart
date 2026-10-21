@@ -88,6 +88,8 @@ $(TWO_DEC_IMAGE): $(SD_IMAGE) scripts/make-two-decoders-image.sh
 #                             (tests/rewind.c; meant for HI_FRAME_HASH=1)
 #   hicart-reopen.z64         a deck taking another clip while the RDP holds
 #                             a frame of the last (tests/reopen.c)
+#   hicart-flip.z64           the crash cut, flipped by a script
+#                             (tests/flip.c)
 #   hicart-sync-test.z64      the sync's arithmetic (no card, no boot)
 #
 # Each: its title, its card image if it runs in ares, and its objects (a main
@@ -131,12 +133,17 @@ $(ROM_DIR)/hicart-reopen.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-reopen.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
 $(ELF_DIR)/hicart-reopen.elf: $(call objs,tests/reopen.c $(PARTS) $(FAKE_CARD))
 
+$(ROM_DIR)/hicart-flip.z64: N64_ROM_TITLE="Home Invader 64 FL"
+$(ROM_DIR)/hicart-flip.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-flip.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-flip.elf: $(call objs,tests/flip.c $(PARTS) $(FAKE_CARD))
+
 $(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
 $(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
 $(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c)
 
 # A target per ROM, by its name without hicart- (all: the cart's product).
-.PHONY: all fake playback playback-cart stream-test two-decoders rewind reopen sync-test roms
+.PHONY: all fake playback playback-cart stream-test two-decoders rewind reopen flip sync-test roms
 all:           $(ROM_DIR)/hicart.z64
 fake:          $(ROM_DIR)/hicart-fake.z64
 playback:      $(ROM_DIR)/hicart-playback.z64
@@ -145,8 +152,9 @@ stream-test:   $(ROM_DIR)/hicart-stream-test.z64
 two-decoders:  $(ROM_DIR)/hicart-two-decoders.z64
 rewind:        $(ROM_DIR)/hicart-rewind.z64
 reopen:        $(ROM_DIR)/hicart-reopen.z64
+flip:          $(ROM_DIR)/hicart-flip.z64
 sync-test:     $(ROM_DIR)/hicart-sync-test.z64
-roms: all fake playback playback-cart stream-test two-decoders rewind reopen sync-test
+roms: all fake playback playback-cart stream-test two-decoders rewind reopen flip sync-test
 
 # *.z64: ROMs from before they moved into build/.
 .PHONY: clean
