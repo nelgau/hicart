@@ -158,12 +158,15 @@ static void spare_time(void)
     bool loaded = io_poll();
     frame_budget_step(FB_LOAD, loaded);
 
-    bool worked = vine_work(&playing->vine);
-    if (!worked) {
-        worked = vine_work(&ahead->vine);
-    }
-    if (!worked) {
-        worked = vine_work(&behind->vine);
+    // The playing Vine's step, and only if it had nothing to do, the one
+    // ahead's, and only if that had nothing to do, the one behind's.
+    deck_t *const order[] = { playing, ahead, behind };
+    bool worked = false;
+    for (int i = 0; i < 3; i++) {
+        worked = vine_work(&order[i]->vine);
+        if (worked) {
+            break;
+        }
     }
     frame_budget_step(FB_AHEAD, worked);
 
