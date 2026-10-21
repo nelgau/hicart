@@ -89,9 +89,18 @@ static int current;                 // where the playing Vine is in the feed
 static deck_t decks[3];
 static deck_t *behind, *playing, *ahead;
 
-// The position n Vines along the feed from the playing one, round its ends.
+// The position n Vines along the feed from the playing one (n is -1, 0 or
+// +1), round its ends: after the last Vine comes the first, and before the
+// first, the last.
 static int position(int n) {
-    return ((current + n) % feed.count + feed.count) % feed.count;
+    int p = current + n;
+    if (p < 0) {
+        return p + feed.count;
+    }
+    if (p >= feed.count) {
+        return p - feed.count;
+    }
+    return p;
 }
 
 // The feed's clip at position p, opened in deck d (warming: it gets itself
@@ -100,38 +109,35 @@ static void load(deck_t *d, int p) {
     vine_open(&d->vine, &d->memory, feed.clips[p]);
 }
 
-// The flip: the conveyor turns by one, to the next Vine or the previous.
-// The Vine that was playing stops and goes back to its start by itself,
-// ready for a flip back; the one now playing starts once it's ready, usually
-// at once (it got ready meanwhile). The deck that came round to the far side
-// closes its clip and opens the Vine now one beyond, at once (DESIGN, "Decks
-// own the memory").
-static void flip(player_next_t direction) {
+// The flips: the conveyor turns by one. The Vine that was playing stops and
+// goes back to its start by itself, ready for a flip back; the one now
+// playing starts once it's ready, usually at once (it got ready meanwhile).
+// The deck that came round to the far side closes its clip and opens the
+// Vine now one beyond, at once (DESIGN, "Decks own the memory").
+
+// To the next Vine: behind <- playing <- ahead <- behind.
+static void flip_next(void) {
     vine_set_active(&playing->vine, false);
-    deck_t *came_round;
-    switch (direction) {
-    case PLAYER_FLIP_NEXT:          // behind <- playing <- ahead <- behind
-        came_round = behind;
-        behind = playing;
-        playing = ahead;
-        ahead = came_round;
-        current = position(+1);
-        vine_close(&ahead->vine);
-        load(ahead, position(+1));
-        break;
-    case PLAYER_FLIP_PREVIOUS:      // behind -> playing -> ahead -> behind
-        came_round = ahead;
-        ahead = playing;
-        playing = behind;
-        behind = came_round;
-        current = position(-1);
-        vine_close(&behind->vine);
-        load(behind, position(-1));
-        break;
-    default:
-        assertf(false, "player: a flip that isn't next or previous (%d)", direction);
-        return;
-    }
+    deck_t *came_round = behind;
+    behind = playing;
+    playing = ahead;
+    ahead = came_round;
+    current = position(+1);
+    vine_close(&ahead->vine);
+    load(ahead, position(+1));
+    vine_set_active(&playing->vine, true);
+}
+
+// To the previous Vine: behind -> playing -> ahead -> behind.
+static void flip_previous(void) {
+    vine_set_active(&playing->vine, false);
+    deck_t *came_round = ahead;
+    ahead = playing;
+    playing = behind;
+    behind = came_round;
+    current = position(-1);
+    vine_close(&behind->vine);
+    load(behind, position(-1));
     vine_set_active(&playing->vine, true);
 }
 
@@ -249,8 +255,13 @@ void player_play(const char *const *clips, int count, int start, player_callback
             due = false;
             break;
         case PLAYER_FLIP_NEXT:
+            flip_next();
+            frame_log_restart();
+            av_log_restart();
+            due = false;
+            break;
         case PLAYER_FLIP_PREVIOUS:
-            flip(next);
+            flip_previous();
             frame_log_restart();
             av_log_restart();
             due = false;
