@@ -3,10 +3,11 @@
 
 #include <stdint.h>
 
-// Play a feed: count clips (each an .m1v, with its .wav64 next to it), in
-// order, from the one at start, with the playing Vine's audio as the clock,
-// until whoever called it says to stop. Its neighbors in the feed get
-// themselves ready meanwhile. Expects the display, audio, mixer, RDPQ and
+// Play a feed: count clips (each an .m1v, with its .wav64 next to it; three
+// or more), in order, from the one at start, with the playing Vine's audio
+// as the clock, until whoever called it says to stop. Its neighbors in the
+// feed get themselves ready meanwhile. The feed wraps around: after its
+// last Vine comes its first, and before its first, its last. Expects the display, audio, mixer, RDPQ and
 // the video codecs to be up (boot.h). src/core/player.c tells the story.
 //
 // The player asks one question, what should it do next, once every turn of
@@ -50,9 +51,7 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // PLAYER_FLIP_PREVIOUS: the Vine after or before the playing one in the
 // feed plays instead, from its start, once it's ready (usually at once: it
 // got ready meanwhile); a new frame isn't drawn, and the frame on screen
-// stays up until the new Vine's first goes up. A feed of three or more
-// wraps around: after its last Vine comes its first, and before its first,
-// its last. A shorter one doesn't: there must be a Vine there (asserts).
-void player_play(const char *const *feed, int count, int start, player_callback_t callback, void *ctx);
+// stays up until the new Vine's first goes up.
+void player_play(const char *const *clips, int count, int start, player_callback_t callback, void *ctx);
 
 #endif

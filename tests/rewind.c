@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <libdragon.h>
 
 #include "core/boot.h"
@@ -93,8 +94,14 @@ int main(void)
     frame_log_init();
 
     rewind_test_t test = { .run = 1 };
-    static const char *const feed[] = { HI_CLIP_PATH };
-    player_play(feed, 1, 0, three_runs, &test);
+    // The clip plays where it is in the feed, its neighbors getting ready
+    // meanwhile, as the product plays it.
+    int start = 0;
+    while (start < hi_media_feed_count && strcmp(hi_media_feed[start], HI_CLIP_PATH) != 0) {
+        start++;
+    }
+    assertf(start < hi_media_feed_count, "rewind: %s isn't in the feed", HI_CLIP_PATH);
+    player_play(hi_media_feed, hi_media_feed_count, start, three_runs, &test);
 
     display_close();
     console_init();
