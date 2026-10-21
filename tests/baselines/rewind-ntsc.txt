@@ -3,7 +3,7 @@ passes: 0
 skips: 0
 back: 0
 frame log held: 0:0 1:0 2:232 3:0 4+:0
-on screen held: 0:0 1:0 2:231 3:0 4+:0
+on screen held: 0:0 1:0 2:232 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
 av median ms: +5.3

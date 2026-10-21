@@ -3,10 +3,10 @@ passes: 0
 skips: 0
 back: 0
 frame log held: 0:0 1:77 2:155 3:0 4+:0
-on screen held: 0:0 1:76 2:155 3:0 4+:0
+on screen held: 0:0 1:77 2:155 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
-av median ms: +9.8
+av median ms: +9.7
 peak used KB: 1492
 restarts: 2
 memory across restart 1: the same
