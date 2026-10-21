@@ -231,6 +231,28 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (late night, latest): the crash cut, step 1: asked once a vblank (branch `crash-cut`)
+
+Decks merged first (main 1a6a7d5, fork `hi-player` b0c5fee). DESIGN, "The
+crash cut: the story", talked through with Nelson (all five decided; the
+d-pad, down is next; one press, one flip; the feed from the first clip).
+
+1. **The fork's `crash-cut`, 873fdbe:** the VI's vblank handlers, 4 to 8.
+   display and joypad take two, and the playback test's frame log and A/V
+   log the other two, so a fifth (the renderer's count) asserted "Too many
+   vblank handlers".
+2. **288119d:** the player asks before each new frame, as before, and
+   whenever a vblank has gone by since it last asked (`renderer_vblanks`,
+   counted by the renderer's own handler). The event's `PLAYER_NEW_FRAME`
+   says a new frame is going up (its index, -1 otherwise, and
+   `PLAYER_PASS_BEGAN`); the playback and rewind tests act only on those.
+   The callback is `what_next`, not `on_frame`. A restart asked for while
+   the Vine isn't playing changes nothing.
+
+**Proof:** smoke PASS; verify full PASS (299 s, 11 runs) against the
+current baselines; the frame hash the same (942 frames, 2fe70bd0), peak
+1,492 KB the same; A/V medians within 0.3 ms.
+
 ## 2026-10-20 (late night, later): decks, steps 2 and 3, and VIDEO_NEED_PICTURE
 
 1. **Step 2, 86e083d: the deck lends its pool.** `vine_deck_alloc` makes
