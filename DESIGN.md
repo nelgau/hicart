@@ -2421,12 +2421,13 @@ settled in step 3.
 4. *It wraps around* (Nelson, 2026-10-20, late: "I'd like it to wrap"): in
    a feed of three or more, after the last Vine comes the first, and
    before the first, the last; the decks hold them like any neighbors. A
-   feed of two doesn't (its Vine before and Vine after would be the same).
-
-**Later** (Nelson): a cleaner way to load and manage the decks; built
-first as positions in the feed, each deck holding one or none, a missing
-neighbor going into the empty deck or the one holding the Vine farthest
-away.
+   feed has three Vines or more (it asserts).
+5. *The decks are a conveyor* (Nelson: "much simpler"): three named
+   pointers, `behind`, `playing` and `ahead`, into the three decks, holding
+   the Vines at current - 1, current and current + 1. A flip turns the
+   conveyor by one, and the deck that comes round to the far side closes
+   its clip and opens the Vine now one beyond. (Built first as a position
+   in each deck, a lookup by position and a search for a spare deck.)
 
 ## Decided (2026-10-16)
 

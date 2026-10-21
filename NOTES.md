@@ -231,6 +231,23 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-21 (after midnight): the decks as a conveyor
+
+Nelson: "I just want to challenge ourselves to make something simple and
+clear". 3b03f86: `behind`, `playing` and `ahead`, three pointers into the
+three decks, and `current`; a flip turns them by one and reloads the deck
+that came round. Gone: a position in each deck, `deck_at`, `spare_deck`,
+`apart`, `along`. A feed has three Vines or more (asserts); the rewind
+test plays its clip in the feed.
+
+**Proof:** the frame hash the same (942 frames, 2fe70bd0); the flip test's
+facts as its baseline (press to frame 0: 136 to 155 ms, the burst's 236,
+as before); smoke PASS. Verify full: the rewind runs' peak memory, 2,862
+KB (three decks, as the sketch said), nothing else, memory across each
+restart still the same: their baselines updated (69ce54b). The hard clip
+NTSC: LAYOUT (one frame shown a vblank late at this layout, PASS at both
+padded ones).
+
 ## 2026-10-20 (late, after 11): the crash cut, steps 3 and 4: the flips, and the flip test
 
 1. **Step 3: the flips.** `PLAYER_FLIP_NEXT` and `PLAYER_FLIP_PREVIOUS`:
