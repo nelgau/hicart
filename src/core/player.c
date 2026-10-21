@@ -124,11 +124,17 @@ static void spare_time(int current)
     frame_budget_step(FB_LOAD, loaded);
 
     bool worked = vine_work(&deck_at(current)->vine);
-    static const int neighbors[] = { +1, -1 };
-    for (int i = 0; i < (int)(sizeof(neighbors) / sizeof(neighbors[0])) && !worked; i++) {
-        deck_t *d = deck_at(current + neighbors[i]);
-        if (d != NULL) {
+    if (!worked) {
+        static const int neighbors[] = { +1, -1 };
+        for (int i = 0; i < (int)(sizeof(neighbors) / sizeof(neighbors[0])); i++) {
+            deck_t *d = deck_at(current + neighbors[i]);
+            if (d == NULL) {
+                continue;
+            }
             worked = vine_work(&d->vine);
+            if (worked) {
+                break;
+            }
         }
     }
     frame_budget_step(FB_AHEAD, worked);
