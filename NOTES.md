@@ -63,7 +63,10 @@ order. Nelson: "the experience is kind of pulling at me."
    seeds the shuffle (Nelson: no EEPROM counter needed, the press's time is
    enough). The cart's label (the name "Home Invader" echoes Space
    Invaders; die-cut labels; a six-second loop as an idea), and a new
-   board to route.
+   board to route. *Talked through the evening of 10-21* (DESIGN, "The
+   front door"): it looks like a lost N64 game; he presses start, and
+   it's his Vines. The first build is a hard cut from the title to his
+   first Vine, watched in ares before anything fancier.
 5. *The real cart, after Nov 18.* The real card (a folder of 267 files: a
    find's reads, estimated about 120 ms an open), real audio, the parked
    hardware list below, measured with the cart's own playback ROM.

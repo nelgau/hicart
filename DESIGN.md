@@ -2429,6 +2429,61 @@ settled in step 3.
    its clip and opens the Vine now one beyond. (Built first as a position
    in each deck, a lookup by position and a search for a spare deck.)
 
+## The front door: the story (2026-10-21 evening, for review)
+
+Talked through with Nelson; nothing built yet. What Alex sees before the
+Vines, and how he gets to them.
+
+**What it is**, in one sentence (Nelson: "I think that's it"): *it looks
+like a lost N64 game; he presses start, and it's his Vines.* The
+misdirection is the experience: nobody expects video from an N64.
+
+**Decided:**
+
+1. **The name is Home Invader**, the gift's title, not only the
+   hardware's. Alex knows it: years ago he and Nelson registered a YouTube
+   channel by that name and put up one weird video they cut together one
+   afternoon. At the reveal it gains a second meaning: home videos,
+   invading.
+2. **It looks like a game, a believable one from its era** (Nelson: "It
+   should look like a game, and I want to take the time to make it look
+   semi-professional"), with nice labels made for the cartridge. N64-era,
+   not 8- or 16-bit: low-poly shapes, soft textures, fog, a chrome logo.
+3. **The alien is the decoy**: a mascot Alex will take for the game's.
+   Our own invention, not the arcade invaders' (Nelson: "I wouldn't want
+   it to look too similar anyways").
+4. **His Vines stay out of sight until the reveal**: not on the title
+   screen, not behind it.
+5. **The reveal comes quickly.** No long setup (a fake loading screen, a
+   fake menu): the longer the game setup runs, the more the reveal has to
+   live up to it, and he'll boot it many more times than once. Built
+   first as a hard cut: START, the title music stops, and his first Vine
+   is on screen, his voice. Then watched in ares.
+
+**Open:**
+
+- Whether the hard cut is too abrupt. If watching it says so: a short
+  beat with the alien, two or three seconds (the lander beams down; the
+  TV in the room flickers on), then the Vine full screen.
+- The title music, and how it ends (stops at the cut, or fades).
+- How lively the title screen is: a still scene with a blinking PRESS
+  START, or more. It changes what he sees before START, not the reveal,
+  so it can wait.
+- The opening mark before the title. "Home Invaders presents Home
+  Invader" is out (Nelson: too repetitive, confusing). Nelson liked the
+  sketch's "© 2026 nelgau", though the sketch "kind of feels like it
+  belongs to the wrong era".
+- START seeds the shuffle (the press's time; no EEPROM counter).
+- The label and the title screen as one identity: the label a still, the
+  title screen that still with motion. Box-art busyness suits a label;
+  at 320×240 most of it is lost.
+- The 404 page Nelson once made for one of Alex's sites, hidden somewhere
+  on the cart: another time.
+
+Sketches (three creatures, two wordmarks, a 320×240 title screen) are on
+a Claude design canvas, "Home Invader sketches": first looks, nothing
+chosen.
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
