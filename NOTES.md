@@ -256,6 +256,12 @@ Resolved (2026-10-17 morning, see that entry):
    its own lines only. The frame on screen across a flip: about 11
    vblanks (16 for the burst).
 
+**Verify full** (46c0265, 306 s): everything PASS but two, both expected:
+playback-2013-pal's peak 2,861 KB (baseline 2,827: 2013 is the feed's
+first Vine, and with the feed wrapping its Vine behind, the last, is in a
+deck now, one clip's open allocations more), and flip-ntsc (no baseline
+yet). Both baselines wait for Nelson's OK.
+
 ## 2026-10-20 (later still): the crash cut, step 2: the feed and three decks
 
 1. **108378d, step 2a:** `player_play(feed, count, start, ...)`; a deck for
