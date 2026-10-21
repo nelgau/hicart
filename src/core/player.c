@@ -106,29 +106,30 @@ static void load(deck_t *d, const char *const *feed, int p) {
     d->position = p;
 }
 
-// Spare time: one step of the I/O, then the Vines' steps (decoding ahead, or
-// whatever each one's state needs: vine_work): the playing one's, then the
-// neighbor ahead's, then the one behind's (DESIGN, "The crash cut": a fixed
-// order first, measured). All of them, every time, so none starves the
-// others. The I/O first: a read that lands is in its stream for its Vine's
-// step, and the card gets its next job before the Vines decode, so it works
-// while the CPU does. The frames the RDP has finished drawing are released
-// first, so the decoders can reuse them.
+// Spare time: one step of the I/O, then a Vine's step (decoding ahead, or
+// whatever its state needs: vine_work): the playing one's, and only if it
+// had nothing to do, its neighbors', the one ahead and then the one behind.
+// The playing Vine comes first until it's as far ahead as it goes (DESIGN,
+// "The crash cut"): a neighbor's step (opening its codecs, the first
+// picture of its clip) taken while the playing Vine is still decoding its
+// first frames made one of them late (NOTES, "the first Vine's start"). The
+// I/O first: a read that lands is in its stream for its Vine's step, and the
+// card gets its next job before the Vines decode, so it works while the CPU
+// does. The frames the RDP has finished drawing are released first, so the
+// decoders can reuse them.
 static void spare_time(int current)
 {
     renderer_release_drawn();
     bool loaded = io_poll();
     frame_budget_step(FB_LOAD, loaded);
 
-    static const int order[] = { 0, +1, -1 };
-    bool worked = false;
-    for (int i = 0; i < (int)(sizeof(order) / sizeof(order[0])); i++) {
-        deck_t *d = deck_at(current + order[i]);
-        if (d == NULL) {
-            continue;
+    bool worked = vine_work(&deck_at(current)->vine);
+    static const int neighbors[] = { +1, -1 };
+    for (int i = 0; i < (int)(sizeof(neighbors) / sizeof(neighbors[0])) && !worked; i++) {
+        deck_t *d = deck_at(current + neighbors[i]);
+        if (d != NULL) {
+            worked = vine_work(&d->vine);
         }
-        bool did = vine_work(&d->vine);
-        worked = worked || did;
     }
     frame_budget_step(FB_AHEAD, worked);
 

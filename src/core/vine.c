@@ -187,6 +187,10 @@ vine_state_t vine_state(vine_t *v) {
 
 void vine_set_active(vine_t *v, bool active) {
     v->active = active;
+    // Its streams' reads go first while it's the active Vine, playing or
+    // still getting ready (hi_stream.h).
+    hi_stream_set_active(v->video_stream, active);
+    hi_stream_set_active(v->audio_stream, active);
 }
 
 // Ready to start: enough frames decoded and waiting, and enough of the
@@ -204,8 +208,6 @@ static void start(vine_t *v) {
     double loop = v->audio->wave.loop_len / (double)v->audio->wave.frequency;
     vine_sync_init(&v->sync, fps, loop);
     v->state = VINE_PLAYING;
-    hi_stream_set_playing(v->video_stream, true);
-    hi_stream_set_playing(v->audio_stream, true);
 }
 
 // Starting over. Two parts, in this order: its clock halts (no newer frame
@@ -217,8 +219,6 @@ static void start(vine_t *v) {
 // its pre-roll.
 static void stop_and_rewind(vine_t *v) {
     v->state = VINE_OPEN;
-    hi_stream_set_playing(v->video_stream, false);
-    hi_stream_set_playing(v->audio_stream, false);
 
     // The frames it holds go back. One the renderer still draws stays
     // valid: the renderer holds its own reference until the RDP is done.

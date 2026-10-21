@@ -23,8 +23,8 @@
 
 struct hi_stream_s {
     bool open;
-    bool playing;               // its Vine plays (hi_stream_set_playing): its
-                                // reads go before those of a stream whose Vine doesn't
+    bool active;                // its Vine is the active one (hi_stream_set_active):
+                                // its reads go before those of a stream whose Vine isn't
     char name[128];             // the file's path, without card:/: its find
                                 // reads it, and so do the logs
     uint32_t size;              // file size in bytes
@@ -239,21 +239,21 @@ static uint32_t min_u32(uint32_t a, uint32_t b) {
 // (runs_out_at): the one that runs out first goes first, today's loader's
 // "least runway first" restated on the clock. Unlike runway, that stays
 // true as time passes, so the key only changes when the facts do: the
-// reader moves, a read lands, or its Vine starts or stops. A stream whose
-// Vine isn't playing (a neighbor keeping its beginning ready) ranks after
-// every one whose Vine is, by the bit under the class bit: just opened, it
-// has the least cached, and would otherwise go first (DESIGN.md, "The
-// crash cut"). The only must is a blocker's, key 0. (Musts for playing
-// streams below a low-water mark: DESIGN.md.)
+// reader moves, a read lands, or its Vine becomes active or stops being
+// it. A stream whose Vine isn't the active one (a neighbor keeping its
+// beginning ready) ranks after every one whose Vine is, by the bit under
+// the class bit: just opened, it has the least cached, and would otherwise
+// go first (DESIGN.md, "The crash cut"). The only must is a blocker's, key
+// 0. (Musts for playing streams below a low-water mark: DESIGN.md.)
 
 #define KEY_SHOULD              (1ull << 63)            // the class bit
-#define KEY_NOT_PLAYING         (1ull << 62)            // a should whose Vine isn't playing
+#define KEY_NOT_ACTIVE          (1ull << 62)            // a should whose Vine isn't active
 #define KEY_BLOCKING            ((io_key_t)0)           // must 0: the most urgent
 
 static io_key_t key_should(hi_stream_t *s) {
     uint64_t rank = runs_out_at(s);
-    assertf(rank < KEY_NOT_PLAYING, "stream: rank %llu doesn't fit in 62 bits", rank);
-    return KEY_SHOULD | (s->playing ? 0 : KEY_NOT_PLAYING) | rank;
+    assertf(rank < KEY_NOT_ACTIVE, "stream: rank %llu doesn't fit in 62 bits", rank);
+    return KEY_SHOULD | (s->active ? 0 : KEY_NOT_ACTIVE) | rank;
 }
 
 // --------------------------------------------------------------------------
@@ -465,10 +465,15 @@ void hi_stream_close(hi_stream_t *s) {
     s->open = false;
 }
 
-void hi_stream_set_playing(hi_stream_t *s, bool playing) {
-    s->playing = playing;
+void hi_stream_set_active(hi_stream_t *s, bool active) {
+    s->active = active;
+    // Its find's key follows, while it walks; once it's found, its waiting
+    // read's (a find is waited on only inside wait_for_find, which returns
+    // with it found: no blocker's key is overwritten here).
     if (file_found(s)) {
-        update_read(s);         // a waiting read's key follows
+        update_read(s);
+    } else {
+        card_find_set_key(&s->find, key_should(s));
     }
 }
 
