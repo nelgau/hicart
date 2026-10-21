@@ -1,0 +1,12 @@
+finished: yes
+REOPEN run 1: the hard clip alone, a pass played
+REOPEN run 2: the other clip cut, its frame drawn and held; the hard clip opened at once
+REOPEN run 2, while held: the hard clip open and decoded ahead; the held picture intact
+REOPEN run 2: the hard clip after the cut, a pass played: its frames as in run 1
+REOPEN run 3: the other clip cut, its frame drawn and held; the hard clip opened at once
+REOPEN run 3, while held: the hard clip open and decoded ahead; the held picture intact
+REOPEN run 3: the hard clip after the cut, a pass played: its frames as in run 1
+REOPEN memory at run 3's first frame, against run 2's: the same
+REOPEN memory after run 2, against run 1: the same
+REOPEN memory after run 3, against run 2: the same
+REOPEN TEST PASSED
