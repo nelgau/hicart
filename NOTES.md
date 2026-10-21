@@ -231,6 +231,41 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-20 (late night): decks, step 1: the picture pool (branch `decks`)
+
+DESIGN, "Decks own the memory" (brought up to date; the API talked through
+with Nelson, his name "video picture pool"). The seam merged first (main
+0badfb8, fork `hi-player` ce53a16).
+
+1. **Fork `picture-pool`, 37dad41:** `video_picture_pool_t`
+   (`video_picture_pool_alloc(codec, width, height, buffered_pics)`, `_free`),
+   `video_parms_t.picture_pool`, `video_frame_t.pool` for `.video`. The
+   references are counted in the pool by the video layer; the codecs'
+   `frame_ref`/`frame_unref` go, `picture_pool_alloc`/`_free` come. MPEG-1
+   takes its pictures once the header gives its size: lent, or its own (made
+   then, freed at close, which still asserts every frame came back).
+   pl_mpeg's header no longer allocates (`plm_video_set_pictures`; a decoder
+   lent none, pl_mpeg's own player, allocates at its first picture). `fmv.c`
+   keeps a `has_frame` flag. Asserts: a lent pool made for another codec,
+   too small for the video, or already in use; freeing a pool still lent or
+   referenced.
+2. **63b57bd, the player:** the renderer can't ask a frame's video its
+   colorspace any more, so the check moves: a Vine asserts, when its codecs
+   open, that its clip is `media.h`'s 224x224 BT.601 TV, once a clip; the
+   renderer's per-frame size and colorspace checks go (Nelson: "there's no
+   reason to check it every frame").
+
+**Proof** (nothing lent yet: a pool of its own, the same size, allocated at
+the same moment): smoke PASS; verify full PASS against the seam's
+baselines (282 s), the frame hash the same (942 frames, 2fe70bd0), peak
+used 1,492 KB the same; within tolerance, the hard clip's A/V median +8.5
+(baseline +8.6), two-decoders' decode 15.78 ms a picture (15.79).
+
+Not in step 1: `VIDEO_NEED_PICTURE` (it changes what callers see; with
+step 2 or 3, when pictures are lent). Weaker: `video_frame_unref` on a
+frame with no pool returns (a codec that can't count references), so a
+zeroed frame no longer asserts "not from video_take_frame".
+
 ## 2026-10-20 (night, latest): the leading silence, and the silence at the seam
 
 Nelson: does the seam's padding make an audible gap? Measured each source
