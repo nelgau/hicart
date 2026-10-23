@@ -2,6 +2,7 @@
 
 #include "screens/logo.h"
 #include "screens/screen.h"
+#include "screens/sound.h"
 #include "core/fade.h"
 
 // See logo.h.
@@ -19,9 +20,11 @@ static void draw_logo(float alpha) {
     rdpq_detach_show();
 }
 
-// In, held, out, and one last frame of black: a screen returns on black
-// (DESIGN, "The front door: the shape").
+// The blip, as it starts fading in; then in, held, out, and one last frame
+// of black: a screen returns on black (DESIGN, "The front door: the
+// shape").
 void logo_play(void) {
+    sound_blip();
     fade_t in = fade_in(LOGO_FADE_MS);
     while (!fade_done(&in)) {
         draw_logo(fade_alpha(&in));

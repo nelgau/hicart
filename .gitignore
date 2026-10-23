@@ -1,3 +1,4 @@
 /build
 *.z64
 /build-media
+/filesystem/*.wav64

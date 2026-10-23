@@ -16,7 +16,8 @@
 // Text centered across the screen's width.
 extern const rdpq_textparms_t screen_centered;
 
-// Register the screens' font. Once, after boot_display.
+// Register the screens' font and load their sounds (screens/sound.h).
+// Once, after boot_display.
 void screens_init(void);
 
 // A free framebuffer, the mixer kept fed while it waits: every screen's

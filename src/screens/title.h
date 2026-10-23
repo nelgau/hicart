@@ -2,8 +2,8 @@
 #define __TITLE_H
 
 // The title: a still image, PRESS START blinking, music under it (DESIGN,
-// "The front door: the shape"). For now the image is placeholder text and
-// there's no music (step 3). It runs until a choice is made, and returns
+// "The front door: the shape"). For now the image is placeholder text, and
+// the music a placeholder loop. It runs until a choice is made, and returns
 // it; main decides what follows.
 
 typedef enum {

@@ -2,6 +2,7 @@
 
 #include "screens/title.h"
 #include "screens/screen.h"
+#include "screens/sound.h"
 #include "core/fade.h"
 
 // See title.h.
@@ -36,11 +37,14 @@ static void draw_title(float alpha, bool lit) {
     rdpq_detach_show();
 }
 
-// Fades in, then waits for START; then fades out, and one last frame of
-// black: a screen returns on black (DESIGN, "The front door: the shape").
+// Fades in with its music, then waits for START; then the chime, and the
+// picture and the music fade out together, one last frame of black, and
+// the music closed: a screen returns on black, and only the chime's tail
+// carries over (DESIGN, "The front door: the shape").
 title_choice_t title_play(void) {
     uint64_t came_up_at = get_ticks_ms();
     fade_t in = fade_in(TITLE_FADE_IN_MS);
+    sound_music_fade_in(TITLE_FADE_IN_MS);
     for (;;) {
         joypad_poll();
         joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
@@ -49,10 +53,13 @@ title_choice_t title_play(void) {
         }
         draw_title(fade_alpha(&in), press_start_lit(came_up_at));
     }
+    sound_chime();
     fade_t out = fade_out(TITLE_FADE_OUT_MS);
+    sound_music_fade_out(TITLE_FADE_OUT_MS);
     while (!fade_done(&out)) {
         draw_title(fade_alpha(&out), press_start_lit(came_up_at));
     }
     draw_title(0.0f, false);
+    sound_music_close();
     return TITLE_START;
 }

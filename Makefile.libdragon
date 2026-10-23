@@ -53,10 +53,22 @@ N64_C_AND_CXX_FLAGS += -Isrc -I.
 CFLAGS += -MP
 
 # filesystem/ is the ROM's own assets (title screens and the like), packed
-# into every ROM. The Vines are not in it: they live on the SD card (sdcard/,
-# encoded by `make media`, see scripts/encode-media.sh), and every build reads
-# them from card:/.
-DFS_FILES = $(wildcard $(FILESYSTEM_DIR)/*)
+# into every ROM, and made by the build from assets/ (so it isn't kept in
+# git). The Vines are not in it: they live on the SD card (sdcard/, encoded
+# by `make media`, see scripts/encode-media.sh), and every build reads them
+# from card:/.
+#
+# The screens' sounds (DESIGN, "The front door", step 3): assets/sounds/*.wav,
+# made by scripts/placeholder-sounds.py, converted to .wav64 (VADPCM). The
+# title's music loops by itself; the effects play once.
+SOUNDS = $(patsubst assets/sounds/%.wav,$(FILESYSTEM_DIR)/%.wav64,$(wildcard assets/sounds/*.wav))
+$(FILESYSTEM_DIR)/title-loop.wav64: AUDIOCONV_FLAGS = --wav-loop true
+$(FILESYSTEM_DIR)/%.wav64: assets/sounds/%.wav
+	@mkdir -p $(dir $@)
+	@echo "    [AUDIO] $@"
+	$(N64_AUDIOCONV) $(AUDIOCONV_FLAGS) -o $(FILESYSTEM_DIR) $< >/dev/null
+
+DFS_FILES = $(SOUNDS)
 $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 
 # The ROMs live in build/. n64.mk links the ROM at <path>.z64 from
@@ -162,7 +174,7 @@ roms: all fake playback playback-cart stream-test two-decoders rewind reopen fli
 # *.z64: ROMs from before they moved into build/.
 .PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR) *.z64
+	rm -rf $(BUILD_DIR) $(SOUNDS) *.z64
 
 # --- Build options ----------------------------------------------------------
 #
