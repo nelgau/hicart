@@ -2772,12 +2772,14 @@ question asked at the end of the turn, so its answer never makes the
 turn's frame stale (NOTES, 2026-10-23, "The question at the bottom": a
 turn ending in a restart, a flip or a stop now draws its frame first).
 
-**Open:** whether `update_speaker`, called every turn, belongs where it
-is. It's the player's (a Vine starts by itself, in its own step, at a
-moment the player doesn't choose, so the speaker follows the Vine's state
-every turn; a Vine never knows a mixer channel, the speaker never knows a
-Vine). Nelson: being its own function "suggests that it will be reused.
-And that's not true." To look at again once the loop is smaller.
+**Decided:** where `update_speaker` belongs. It's the player's (a Vine
+starts by itself, in its own step, at a moment the player doesn't choose,
+so the speaker follows the Vine's state every turn; a Vine never knows a
+mixer channel, the speaker never knows a Vine). Nelson: being its own
+function "suggests that it will be reused. And that's not true." Once the
+loop was smaller, it moved into the loop as the sound's section, set
+apart from the picture's by a blank line, the two outputs alike: the
+picture drawn if a frame is due, the speaker made to follow the Vine.
 
 ## Decided (2026-10-16)
 

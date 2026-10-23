@@ -28,8 +28,8 @@
 //   the world      is a newer frame due, by the time a frame drawn now would
 //                  appear?
 //   the outputs    the frame drawn, if a newer one is due, the caller's
-//                  overlay over it; the speaker following the Vine
-//                  (update_speaker), and the audio mixed
+//                  overlay over it; the speaker following the Vine, and
+//                  the audio mixed
 //   work for later spare time, once a turn: loading from the card, and the
 //                  Vines' steps
 //   the question   the caller says what's next (the callback, player.h):
@@ -53,28 +53,6 @@ static void log_audio_starting(vine_t *v)
     waveform_t *wave = &vine_audio(v)->wave;
     av_log_clip(vine_info(v).framerate, wave->frequency, wave->loop_len);
     mem_probe("clip playing");
-}
-
-// The speaker plays the Vine's audio while the Vine plays, and stops when it
-// doesn't (DESIGN, "A Vine's life": the loop connects; it doesn't decide).
-// One of the outputs: checked every turn, after whatever could change it
-// (the Vine's own step in the turn before, which starts it; a flip or a
-// restart in this one, which stop the audio playing). The audio starts from
-// its first sample, on the sample the Vine's sync chose: heard just before
-// the vblank frame 0 appears at (DESIGN, "Choosing the start"), with the
-// latencies read here, together; so where in the turn this runs doesn't
-// move the start.
-static void update_speaker(vine_t *v)
-{
-    bool vine_playing = vine_state(v) == VINE_PLAYING;
-    if (vine_playing && speaker_playing() != vine_audio(v)) {
-        log_audio_starting(v);
-        double wait = vine_audio_wait(v, audio_get_output_latency(), display_get_output_latency(),
-            1.0 / display_get_refresh_rate());
-        speaker_play(vine_audio(v), wait);
-    } else if (!vine_playing && speaker_playing() != NULL) {
-        speaker_stop();
-    }
 }
 
 // --------------------------------------------------------------------------
@@ -265,9 +243,26 @@ void player_play(const player_parms_t *parms)
             frame_budget_drawn();
             frame_log_show(frame->index);
         }
-        // Then the audio: the speaker follows the Vine, and the buffers are
-        // kept full (of silence, until the Vine plays).
-        update_speaker(&current->vine);
+
+        // Then the sound: the speaker plays the Vine's audio while the Vine
+        // plays, and stops when it doesn't (DESIGN, "A Vine's life": the loop
+        // connects; it doesn't decide). Checked every turn, after whatever
+        // could change it: the Vine's own step, in spare time, starts it; a
+        // flip or a restart, the last turn's answer, stops its audio. The
+        // audio starts from its first sample, on the sample the Vine's sync
+        // chose: heard just before the vblank frame 0 appears at (DESIGN,
+        // "Choosing the start"), from latencies read here, together, so where
+        // in the turn this runs doesn't move the start.
+        bool vine_playing = vine_state(&current->vine) == VINE_PLAYING;
+        if (vine_playing && speaker_playing() != vine_audio(&current->vine)) {
+            log_audio_starting(&current->vine);
+            double wait = vine_audio_wait(&current->vine, audio_get_output_latency(),
+                display_get_output_latency(), 1.0 / display_get_refresh_rate());
+            speaker_play(vine_audio(&current->vine), wait);
+        } else if (!vine_playing && speaker_playing() != NULL) {
+            speaker_stop();
+        }
+        // The buffers kept full (of silence, until the Vine plays).
         bool did_mix = speaker_mix();
         frame_budget_step(FB_AUDIO, did_mix);
 
