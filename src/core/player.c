@@ -5,7 +5,6 @@
 #include "core/renderer.h"
 #include "core/speaker.h"
 #include "core/media.h"
-#include "core/fade.h"
 #include "stream/hi_stream.h"
 #include "io/io.h"
 
@@ -190,9 +189,9 @@ static void spare_time(void)
 // --------------------------------------------------------------------------
 // The loop
 
-// How long a leaving fades the picture and the sound out for (DESIGN, "The
-// front door", step 2).
-#define PLAYER_LEAVE_MS     300
+void player_fade_sound_out(int duration_ms) {
+    speaker_fade_out(duration_ms);
+}
 
 void player_play(const player_parms_t *parms)
 {
@@ -230,15 +229,10 @@ void player_play(const player_parms_t *parms)
 
     frame_budget_start();
 
-    // The fades (DESIGN, "The front door", step 2): the first Vine's picture
-    // fades in from its frame 0; a leaving fades the picture and the sound
-    // out. They're kept apart, so a leaving before the fade-in has finished
-    // darkens from wherever the picture had got to: its alpha is the one's
-    // times the other's.
-    fade_t fading_in = fade_none();
-    fade_t fading_out = fade_none();
-    bool first_frame_drawn = false;
-    bool leaving = false;
+    // Every Vine's audio from full volume: a fade out (player_fade_sound_out)
+    // the last time the player played is forgotten.
+    speaker_full_volume();
+
     bool stopped = false;
     while (!stopped) {
         // The world. Is a newer frame due? The Vine is told three things read
@@ -260,57 +254,43 @@ void player_play(const player_parms_t *parms)
         // playing Vine back to its start (it starts again by itself once it's
         // pre-rolled), and a new frame isn't drawn, the one on screen staying
         // up meanwhile; stopping draws nothing, and the loop ends after this
-        // turn; leaving starts the fade out. While leaving, the caller isn't
-        // asked (nothing it could answer changes a leaving), and the loop
-        // ends once the fade is done.
-        if (leaving) {
-            if (fade_done(&fading_out)) {
-                stopped = true;
-                due = false;
+        // turn.
+        player_event_t event = { .kinds = 0, .frame_index = -1, .position = current_position };
+        if (due) {
+            event.kinds |= PLAYER_NEW_FRAME;
+            event.frame_index = vine_current_frame(&current->vine)->index;
+            if (vine_current_begins_pass(&current->vine)) {
+                event.kinds |= PLAYER_PASS_BEGAN;
             }
-        } else {
-            player_event_t event = { .kinds = 0, .frame_index = -1, .position = current_position };
-            if (due) {
-                event.kinds |= PLAYER_NEW_FRAME;
-                event.frame_index = vine_current_frame(&current->vine)->index;
-                if (vine_current_begins_pass(&current->vine)) {
-                    event.kinds |= PLAYER_PASS_BEGAN;
-                }
-            }
-            player_next_t next = parms->callback(parms->ctx, event);
-            switch (next) {
-            case PLAYER_KEEP_PLAYING:
-                break;
-            case PLAYER_RESTART:
-                if (vine_state(&current->vine) == VINE_PLAYING) {
-                    vine_restart(&current->vine);
-                    frame_log_restart();
-                    av_log_restart();
-                }
-                due = false;
-                break;
-            case PLAYER_STOP:
-                stopped = true;
-                due = false;
-                break;
-            case PLAYER_LEAVE:
-                fading_out = fade_out(PLAYER_LEAVE_MS);
-                speaker_fade_out(PLAYER_LEAVE_MS);
-                leaving = true;
-                break;
-            case PLAYER_FLIP_NEXT:
-                flip_next();
+        }
+        player_next_t next = parms->callback(parms->ctx, event);
+        switch (next) {
+        case PLAYER_KEEP_PLAYING:
+            break;
+        case PLAYER_RESTART:
+            if (vine_state(&current->vine) == VINE_PLAYING) {
+                vine_restart(&current->vine);
                 frame_log_restart();
                 av_log_restart();
-                due = false;
-                break;
-            case PLAYER_FLIP_PREVIOUS:
-                flip_previous();
-                frame_log_restart();
-                av_log_restart();
-                due = false;
-                break;
             }
+            due = false;
+            break;
+        case PLAYER_STOP:
+            stopped = true;
+            due = false;
+            break;
+        case PLAYER_FLIP_NEXT:
+            flip_next();
+            frame_log_restart();
+            av_log_restart();
+            due = false;
+            break;
+        case PLAYER_FLIP_PREVIOUS:
+            flip_previous();
+            frame_log_restart();
+            av_log_restart();
+            due = false;
+            break;
         }
 
         // The outputs, from the world. The frame first, right after the
@@ -326,12 +306,7 @@ void player_play(const player_parms_t *parms)
                 fb = renderer_framebuffer();
             }
             const video_frame_t *frame = vine_current_frame(&current->vine);
-            if (!first_frame_drawn) {
-                fading_in = fade_in(parms->fade_in_ms);
-                first_frame_drawn = true;
-            }
-            float alpha = fade_alpha(&fading_in) * fade_alpha(&fading_out);
-            renderer_draw(fb, frame, alpha);
+            renderer_draw(fb, frame, parms->overlay, parms->ctx);
             frame_budget_drawn();
             frame_log_show(frame->index);
         }
@@ -349,7 +324,7 @@ void player_play(const player_parms_t *parms)
     }
 
     // Close everything opened above, so the player can be entered again
-    // (DESIGN, "The front door: the shape": START leaves the Vines, and
+    // (DESIGN, "The front door: the shape": B leaves the Vines, and
     // comes back to them). The renderer goes first: it waits for the RDP
     // and releases every frame lent to it. The frame hash hashes its last
     // frames while their decoder is still open.

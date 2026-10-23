@@ -106,7 +106,7 @@ static void draw(vine_t *v) {
         spare_time(v, true);
         fb = renderer_framebuffer();
     }
-    renderer_draw(fb, vine_current_frame(v), 1.0f);     // alpha 1: no fades here
+    renderer_draw(fb, vine_current_frame(v), NULL, NULL);    // nothing over it
 }
 
 // The audio: the speaker follows the Vine, and the buffers are kept full.

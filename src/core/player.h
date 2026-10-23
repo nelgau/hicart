@@ -38,11 +38,15 @@ typedef enum {
     PLAYER_STOP,
     PLAYER_FLIP_NEXT,           // to the Vine after the playing one in the feed
     PLAYER_FLIP_PREVIOUS,       // to the Vine before it
-    PLAYER_LEAVE,               // fade out, then stop
 } player_next_t;
 
 // Asked once a turn: what should the player do next?
 typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
+
+// Drawn over each frame the player draws, once it's blitted and before it's
+// shown, in the framebuffer it's drawn in (rdpq attached): the caller's
+// fades, hints, anything (renderer.h).
+typedef void (*player_overlay_t)(void *ctx);
 
 // PLAYER_RESTART: the playing Vine starts over from its first frame
 // (stopped, rewound, pre-rolled and started again); a new frame isn't
@@ -52,10 +56,7 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // PLAYER_FLIP_PREVIOUS: the Vine after or before the playing one in the
 // feed plays instead, from its start, once it's ready (usually at once: it
 // got ready meanwhile); a new frame isn't drawn, and the frame on screen
-// stays up until the new Vine's first goes up. PLAYER_LEAVE: the picture
-// and the sound fade out together (DESIGN, "The front door", step 2: 0.3
-// s), the Vine playing on meanwhile; the caller isn't asked again, and
-// once the fade is done the player closes the clips and returns.
+// stays up until the new Vine's first goes up.
 //
 
 // What the player plays, and who it asks (DESIGN, "The screen directs, the
@@ -65,13 +66,20 @@ typedef struct {
     int count;                      // how many: three or more
     int start;                      // where in the feed to start
     player_callback_t callback;     // asked once a turn: what next?
-    void *ctx;                      // given to callback
-    int fade_in_ms;                 // how long the first Vine's picture fades in
-                                    // for, from black, from its frame 0 (its
-                                    // sound starts at full); 0: no fade, every
-                                    // frame drawn as it is
+    player_overlay_t overlay;       // drawn over each frame; NULL: nothing
+    void *ctx;                      // given to callback and overlay
 } player_parms_t;
 
 void player_play(const player_parms_t *parms);
+
+// The player offers dials, and its caller turns them (DESIGN, "The screen
+// directs, the player plays"): what's drawn over the Vines is the overlay;
+// how loud they are, this. Fade the Vines' sound out to silence over
+// duration_ms, smoothly (the mixer's own ramp: the callback is asked once a
+// turn, too seldom to step a volume without it being heard). Called from
+// inside the callback. The Vines play on, silent, until the callback says
+// to stop; a Vine whose sound starts afterwards starts silent. The next
+// player_play starts at full volume.
+void player_fade_sound_out(int duration_ms);
 
 #endif

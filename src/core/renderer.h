@@ -24,10 +24,15 @@ void renderer_close(void);
 // A free framebuffer, or NULL if none is free yet. Never waits.
 surface_t *renderer_framebuffer(void);
 
-// Draw frame into fb with this alpha (core/fade.h: 1 is all of it, as for
-// every frame that isn't fading; 0 is black), and show it once the RDP has
-// drawn it.
-void renderer_draw(surface_t *fb, const video_frame_t *frame, float alpha);
+// What's drawn over a frame, once it's blitted and before it's shown: in
+// the framebuffer the renderer has attached (rdpq), anything the caller
+// likes (DESIGN, "The screen directs, the player plays": the picture's
+// dial). NULL: nothing.
+typedef void (*renderer_overlay_t)(void *ctx);
+
+// Draw frame into fb, then the overlay over it (given ctx), and show it once
+// the RDP has drawn it.
+void renderer_draw(surface_t *fb, const video_frame_t *frame, renderer_overlay_t overlay, void *ctx);
 
 // Release the frames the RDP has finished drawing: they're free for their
 // decoders again. Cheap; the loop calls it all the time.

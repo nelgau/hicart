@@ -29,10 +29,16 @@ bool speaker_mix(void);
 // speaker_stop.
 void speaker_play(wav64_t *audio, double wait);
 
-// Fade the playing audio out to silence over duration_ms (DESIGN, "The
-// front door", step 2: leaving the Vines); it keeps playing, silent, until
-// speaker_stop. speaker_play starts the next audio at full volume.
+// Fade the audio out to silence over duration_ms, smoothly: the mixer's own
+// ramp, sample by sample (DESIGN, "The screen directs, the player plays":
+// the sound's dial). It keeps playing, silent, until speaker_stop. The fade
+// is remembered: audio played afterwards (even audio asked for before the
+// fade, whose first sample hadn't come yet) starts silent, until
+// speaker_full_volume.
 void speaker_fade_out(int duration_ms);
+
+// Forget a fade: audio played from now on starts at full volume.
+void speaker_full_volume(void);
 
 // Stop the audio.
 void speaker_stop(void);

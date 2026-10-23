@@ -2761,6 +2761,12 @@ The player loses `PLAYER_LEAVE`, its leaving state, its two fades and
    leaving and `PLAYER_LEAVE` go. The front door test shows the leaving
    still takes B's 0.3 s.
 
+Built 2026-10-23 (`screen-directs`), in the three steps. The front door
+test passes unchanged: the Vines still return 302 ms after B. The player
+lost `PLAYER_LEAVE`, its leaving state, its two fades and `fade_in_ms`;
+`renderer_draw` takes an overlay instead of an alpha; the speaker
+remembers a fade (`speaker_full_volume` at each `player_play`).
+
 **Open:** whether `update_speaker`, called every turn, belongs where it
 is. It's the player's (a Vine starts by itself, in its own step, at a
 moment the player doesn't choose, so the speaker follows the Vine's state
