@@ -2765,7 +2765,12 @@ Built 2026-10-23 (`screen-directs`), in the three steps. The front door
 test passes unchanged: the Vines still return 302 ms after B. The player
 lost `PLAYER_LEAVE`, its leaving state, its two fades and `fade_in_ms`;
 `renderer_draw` takes an overlay instead of an alpha; the speaker
-remembers a fade (`speaker_full_volume` at each `player_play`).
+remembers a fade (`speaker_full_volume` at each `player_play`). Then two
+more of Nelson's, reading the loop: `renderer_try_draw` (the renderer
+gets its own framebuffer, or draws nothing and says so), and the
+question asked at the end of the turn, so its answer never makes the
+turn's frame stale (NOTES, 2026-10-23, "The question at the bottom": a
+turn ending in a restart, a flip or a stop now draws its frame first).
 
 **Open:** whether `update_speaker`, called every turn, belongs where it
 is. It's the player's (a Vine starts by itself, in its own step, at a

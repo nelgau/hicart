@@ -313,6 +313,54 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (evening): the screen directs, the player plays (branch `screen-directs`)
+
+Built in the steps of DESIGN's story of the same name, each talked
+through: `playing` becomes `current` and the logs come out of
+`update_speaker` (5d236d4: the same bytes but the memory label's 7), the
+parms struct (29a2ea7), the two dials (3389a52). Then two of Nelson's,
+reading the loop: `renderer_try_draw` (155eb7c), and the question at the
+bottom (63d2208).
+
+### The question at the bottom
+
+Before, the callback was asked between the world and the outputs, and
+every answer but `PLAYER_KEEP_PLAYING` set `due` to false: a restart drops
+the Vine's frames, a flip changes which Vine is current, a stop ends the
+loop, so the frame judged due had gone stale. Nelson: what if the switch
+were at the bottom? Now a turn is the world, the outputs, the work for
+later, then the question, whose answer takes effect from the next turn.
+Nothing it answers can make what was drawn stale, and `due` is never
+rewritten. The event's meaning moves with it: a new frame went up this
+turn (not: one is about to).
+
+What changed: a turn that ends in a restart, a flip or a stop draws its
+frame first, one more frame of the old pass or Vine (33 to 40 ms).
+Measured by verify full at 63d2208:
+
+| Run | Before | After |
+|---|---|---|
+| rewind NTSC, restart 1 | f93 held 16 vblanks while the Vine started over | f93 held 2, then f0 held 14 |
+| rewind NTSC, restart 2 (mid-clip) | f46 held 16 | f46 held 2, then f47 held 14 |
+| rewind NTSC, all | 237 frames, 232 held 2 | 240 frames, 235 held 2 |
+| rewind PAL | 155 held 2 | 158 held 2 |
+| the five playback runs | | one more frame held 2 in the frame log (the frame before the stop now has one after it); on screen, the same |
+
+Each restart still takes 16 vblanks, and memory across both is still the
+same. Unchanged: the frame hash (942 frames, 2fe70bd0: it hashes pictures
+as they leave the decoder, so whether a frame is drawn can't move it),
+the flip, reopen, front door and two-decoders tests. The hard clip NTSC:
+LAYOUT, one frame shown a vblank late at this layout and none at either
+padded one (as on 10-21).
+
+New baselines, with Nelson's OK: rewind NTSC and PAL (beyond the two
+near-ties a hold may move), and the four playback runs that passed with
+their one frame as a near-tie (2013 PAL, 2014 NTSC, the hard clip PAL,
+the hash NTSC; two of them also moved 0.1 ms of A/V median). Copied from
+this run's facts, as `verify-baseline` does. The hard clip NTSC's stays:
+its plain build's late frame isn't something to promise, and its one
+frame shows as a near-tie.
+
 ## 2026-10-23 (afternoon): the front door, steps 1 to 4 (branch `front-door`)
 
 Built in an afternoon, each step talked through first (DESIGN, "The front

@@ -2,8 +2,8 @@ finished: yes
 passes: 0
 skips: 0
 back: 0
-frame log held: 0:0 1:77 2:155 3:0 4+:0
-on screen held: 0:0 1:77 2:155 3:0 4+:0
+frame log held: 0:0 1:77 2:158 3:0 4+:0
+on screen held: 0:0 1:77 2:157 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
 av median ms: +9.7
