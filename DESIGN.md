@@ -2626,6 +2626,46 @@ they return. The player's last frame is the fade's last drawn frame, at
 most a frame's time from black (a Vine's frames are drawn at its own
 rate); the title then fades in from black.
 
+Step 2 built 2026-10-23. Nelson, trying it: "This works"; and "shown"
+became alpha.
+
+### Step 3: the sounds (2026-10-23, talked through; Nelson: "It sounds great")
+
+**Placeholders, ours.** A script (`scripts/placeholder-sounds.py`) makes
+three WAVs, committed with it in `assets/sounds/`: a *blip* (a short
+pip, for the logo), a *chime* (two bell-like notes with a tail of about
+1.5 s, for START) and a *title loop* (a soft four-second chord, seamless
+when it loops). The build converts them to `.wav64` in the ROM's own
+filesystem: they're the cart's, not on the SD card.
+
+**Channels.** The Vines keep mixer channel 0 (`SPEAKER_MIXER_CH`). The
+effects play on 1 and the title's music on 2, both owned by
+`screens/sound.c`.
+
+**When:**
+- the blip as the logo starts fading in;
+- the music fades in with the title's picture and fades out with it over
+  the START second (the mixer's volume ramp, over the fade's own length);
+- the chime at START: its tail rings across the black and into the first
+  Vine, the carry-over;
+- B: no sound for now, only the fade.
+
+**Memory, and the PI.** The effects are loaded once into memory, whole
+and decoded (`WAV64_STREAMING_NONE`), at 16 kHz to keep them small (about
+50 KB of the 487 KB free): the chime plays on while the Vines read the
+card, and the card's reads are the PI's, so nothing else should read from
+the ROM then. The music streams from the ROM, only while the title is up,
+when nothing else is reading; it's opened when the title comes up and
+closed when it returns, so the Vines get its memory back.
+
+**Open (Nelson, 2026-10-23):** `player_play` is taking a lot of
+arguments, and its loop is getting complicated and bound up with
+rendering; "it would be so nice if this logic (and additional rendering
+stuff) could live outside of it. I don't want to over complicate things
+though. Let's talk about it later." Likewise the screens' fade loops,
+each spelled out by hand: a helper would earn its place once a fade
+carries the sound too (this step).
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
