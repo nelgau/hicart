@@ -11,7 +11,7 @@
 #define PRESS_START_Y   164     // PRESS START's baseline
 
 #define TITLE_FADE_IN_MS    500
-#define TITLE_FADE_OUT_MS   1000    // after START
+#define TITLE_FADE_OUT_MS   600     // after START
 
 // PRESS START blinks: lit for BLINK_LIT_MS of every BLINK_PERIOD_MS. Timed
 // on the 64-bit clock: the 32-bit tick counter wraps after about 91

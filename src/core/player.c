@@ -181,7 +181,7 @@ static void spare_time(void)
 
 // How long a leaving fades the picture and the sound out for (DESIGN, "The
 // front door", step 2).
-#define PLAYER_LEAVE_MS     500
+#define PLAYER_LEAVE_MS     300
 
 void player_play(const char *const *clips, int count, int start, int fade_in_ms,
     player_callback_t callback, void *ctx)

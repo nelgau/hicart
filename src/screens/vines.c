@@ -29,7 +29,7 @@ static player_next_t flip_or_leave(void *ctx, player_event_t event)
 
 // How long the first Vine's picture fades in for (DESIGN, "The front door",
 // step 2; its sound starts at full).
-#define VINES_FADE_IN_MS    300
+#define VINES_FADE_IN_MS    200
 
 // The feed from its first Vine, every time (DESIGN, "The front door: the
 // shape", open: from its first Vine, or where Alex left it).

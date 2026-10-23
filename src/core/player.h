@@ -53,8 +53,8 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // feed plays instead, from its start, once it's ready (usually at once: it
 // got ready meanwhile); a new frame isn't drawn, and the frame on screen
 // stays up until the new Vine's first goes up. PLAYER_LEAVE: the picture
-// and the sound fade out together (DESIGN, "The front door", step 2: half a
-// second), the Vine playing on meanwhile; the caller isn't asked again, and
+// and the sound fade out together (DESIGN, "The front door", step 2: 0.3
+// s), the Vine playing on meanwhile; the caller isn't asked again, and
 // once the fade is done the player closes the clips and returns.
 //
 // fade_in_ms: how long the first Vine's picture fades in for, from black,

@@ -2627,7 +2627,10 @@ most a frame's time from black (a Vine's frames are drawn at its own
 rate); the title then fades in from black.
 
 Step 2 built 2026-10-23. Nelson, trying it: "This works"; and "shown"
-became alpha.
+became alpha. Then, with the sounds in (step 3): the title's fade out and
+the Vines' fades felt slightly long, "a kind of 'heavy' quality": the
+title's fade out is now 0.6 s (its music with it), the Vines' fade in
+0.2 s, and B's fade out 0.3 s.
 
 ### Step 3: the sounds (2026-10-23, talked through; Nelson: "It sounds great")
 
