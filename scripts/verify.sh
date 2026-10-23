@@ -88,7 +88,8 @@ BUILDS=(
 # The smoke tier's playback runs are "playback-short": two passes are too
 # few frames for an A/V p95 to mean anything (verify_facts.py). The limits
 # are the host's real time and only catch a hung run: two decoders took 382 s
-# alone and up to 600 s beside another ares (2026-10-20), so it gets 900.
+# alone and up to 600 s beside another ares (2026-10-20), so it gets 900
+# (its pairs now take three passes, not ten: about 180 s alone, 2026-10-23).
 SMOKE_RUNS=(
     "playback-hard-2x-ntsc  playback-short  hard-2x  NTSC  300"
     "playback-hard-2x-pal   playback-short  hard-2x  PAL   300"

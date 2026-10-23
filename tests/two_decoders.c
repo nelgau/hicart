@@ -21,7 +21,7 @@
 // 1. Correctness. Each clip is decoded alone first, recording a hash of
 //    every picture (its Y plane). Then two decoders are opened and decoded
 //    in turns (a few slices of decode-ahead on each, then a picture from
-//    each); every picture must hash as it did alone. One of the clips,
+//    each), for three passes; every picture must hash as it did alone. One of the clips,
 //    qmat, is the hard clip with another intra quantization matrix
 //    (scripts/make-two-decoders-image.sh): the RSP holds one pair of
 //    matrices, so with it in a pair, a decoder using the other's matrices
@@ -46,6 +46,15 @@
 // hard clip alone must reproduce it, which proves this harness hashes what
 // the player hashes.
 #define TD_PICS             941
+// A pair takes three passes of the hard clip (94 pictures each) and the
+// next frame 0: hundreds of turns between the decoders and two rewinds each,
+// every picture checked against its clip alone. Ten, like the alone runs,
+// made this test most of verify full's time (2026-10-23: about 610 s of
+// about 630) for passes four to ten, which only a slow drift over many
+// rewinds with two decoders open would need; one decoder over ten passes is
+// the playback tests', three decks in turns the flip test's (Nelson: "Is it
+// possible to still be confident while shortening the runtime").
+#define TD_PAIR_PICS        283
 #define TD_TIME_PICS        300
 #define TD_WARMUP           16          // pictures before the clock starts
 #define TD_AHEAD_ROUNDS     3           // decode-ahead polls of each, per picture
@@ -188,7 +197,7 @@ static void pair(const char *ca, uint32_t *ra, const char *cb, uint32_t *rb, boo
     if (probe) mem_probe("td: pair, A open");
     dec_open(&b, cb, rb, false);
     if (probe) mem_probe("td: pair, B open");
-    run(two, 2, TD_PICS, true);
+    run(two, 2, TD_PAIR_PICS, true);
     printf("TD pair %s + %s (A opened first):\n", ca, cb);
     report("A", &a);
     report("B", &b);
