@@ -2,11 +2,15 @@
 
 #include "screens/title.h"
 #include "screens/screen.h"
+#include "core/fade.h"
 
 // See title.h.
 
 #define TITLE_Y         100     // the title's baseline
 #define PRESS_START_Y   164     // PRESS START's baseline
+
+#define TITLE_FADE_IN_MS    500
+#define TITLE_FADE_OUT_MS   1000    // after START
 
 // PRESS START blinks: lit for BLINK_LIT_MS of every BLINK_PERIOD_MS. Timed
 // on the 64-bit clock: the 32-bit tick counter wraps after about 91
@@ -14,23 +18,41 @@
 #define BLINK_PERIOD_MS 1000
 #define BLINK_LIT_MS    600
 
+// Whether PRESS START is lit now, the title having come up at shown_at.
+static bool press_start_lit(uint64_t shown_at) {
+    uint64_t into_period = (get_ticks_ms() - shown_at) % BLINK_PERIOD_MS;
+    return into_period < BLINK_LIT_MS;
+}
+
+// One frame of the title, shown of it showing (core/fade.h).
+static void draw_title(float shown, bool lit) {
+    surface_t *fb = screen_framebuffer();
+    rdpq_attach_clear(fb, NULL);
+    rdpq_text_print(&screen_centered, SCREEN_FONT, 0, TITLE_Y, "HOME INVADER");
+    if (lit) {
+        rdpq_text_print(&screen_centered, SCREEN_FONT, 0, PRESS_START_Y, "PRESS START");
+    }
+    fade_cover(shown);
+    rdpq_detach_show();
+}
+
+// Fades in, then waits for START; then fades out, and one last frame of
+// black: a screen returns on black (DESIGN, "The front door: the shape").
 title_choice_t title_play(void) {
     uint64_t shown_at = get_ticks_ms();
+    fade_t in = fade_in(TITLE_FADE_IN_MS);
     for (;;) {
         joypad_poll();
         joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
         if (pressed.start) {
-            return TITLE_START;
+            break;
         }
-        uint64_t into_period = (get_ticks_ms() - shown_at) % BLINK_PERIOD_MS;
-        bool press_start_lit = into_period < BLINK_LIT_MS;
-
-        surface_t *fb = screen_framebuffer();
-        rdpq_attach_clear(fb, NULL);
-        rdpq_text_print(&screen_centered, SCREEN_FONT, 0, TITLE_Y, "HOME INVADER");
-        if (press_start_lit) {
-            rdpq_text_print(&screen_centered, SCREEN_FONT, 0, PRESS_START_Y, "PRESS START");
-        }
-        rdpq_detach_show();
+        draw_title(fade_shown(&in), press_start_lit(shown_at));
     }
+    fade_t out = fade_out(TITLE_FADE_OUT_MS);
+    while (!fade_done(&out)) {
+        draw_title(fade_shown(&out), press_start_lit(shown_at));
+    }
+    draw_title(0.0f, false);
+    return TITLE_START;
 }

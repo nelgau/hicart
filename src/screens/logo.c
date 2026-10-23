@@ -2,18 +2,37 @@
 
 #include "screens/logo.h"
 #include "screens/screen.h"
+#include "core/fade.h"
 
 // See logo.h.
 
-#define LOGO_MS     2000    // how long the logo is up
-#define LOGO_Y      124     // the mark's baseline: the middle of 240 lines
+#define LOGO_FADE_MS    500     // fading in, and fading out
+#define LOGO_HOLD_MS    1000    // all shown, in between
+#define LOGO_Y          124     // the mark's baseline: the middle of 240 lines
 
+// One frame of the logo, shown of it showing (core/fade.h).
+static void draw_logo(float shown) {
+    surface_t *fb = screen_framebuffer();
+    rdpq_attach_clear(fb, NULL);
+    rdpq_text_print(&screen_centered, SCREEN_FONT, 0, LOGO_Y, "nelgau");
+    fade_cover(shown);
+    rdpq_detach_show();
+}
+
+// In, held, out, and one last frame of black: a screen returns on black
+// (DESIGN, "The front door: the shape").
 void logo_play(void) {
-    uint64_t shown_at = get_ticks_ms();
-    while (get_ticks_ms() - shown_at < LOGO_MS) {
-        surface_t *fb = screen_framebuffer();
-        rdpq_attach_clear(fb, NULL);
-        rdpq_text_print(&screen_centered, SCREEN_FONT, 0, LOGO_Y, "nelgau");
-        rdpq_detach_show();
+    fade_t in = fade_in(LOGO_FADE_MS);
+    while (!fade_done(&in)) {
+        draw_logo(fade_shown(&in));
     }
+    uint64_t held_at = get_ticks_ms();
+    while (get_ticks_ms() - held_at < LOGO_HOLD_MS) {
+        draw_logo(1.0f);
+    }
+    fade_t out = fade_out(LOGO_FADE_MS);
+    while (!fade_done(&out)) {
+        draw_logo(fade_shown(&out));
+    }
+    draw_logo(0.0f);
 }

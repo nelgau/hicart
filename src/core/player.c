@@ -5,6 +5,7 @@
 #include "core/renderer.h"
 #include "core/speaker.h"
 #include "core/media.h"
+#include "core/fade.h"
 #include "stream/hi_stream.h"
 #include "io/io.h"
 
@@ -178,7 +179,12 @@ static void spare_time(void)
 // --------------------------------------------------------------------------
 // The loop
 
-void player_play(const char *const *clips, int count, int start, player_callback_t callback, void *ctx)
+// How long a leaving fades the picture and the sound out for (DESIGN, "The
+// front door", step 2).
+#define PLAYER_LEAVE_MS     500
+
+void player_play(const char *const *clips, int count, int start, int fade_in_ms,
+    player_callback_t callback, void *ctx)
 {
     assertf(count >= 3, "player: a feed of %d; it takes three Vines or more (DESIGN, \"The crash cut\")", count);
     assertf(start >= 0 && start < count, "player: start %d in a feed of %d", start, count);
@@ -212,8 +218,17 @@ void player_play(const char *const *clips, int count, int start, player_callback
 
     frame_budget_start();
 
-    player_next_t next = PLAYER_KEEP_PLAYING;
-    while (next != PLAYER_STOP) {
+    // The fades (DESIGN, "The front door", step 2): the first Vine's picture
+    // fades in from its frame 0; a leaving fades the picture and the sound
+    // out. They're kept apart, so a leaving before the fade-in has finished
+    // darkens from wherever the picture had got to: how much shows is the
+    // one times the other.
+    fade_t fading_in = fade_none();
+    fade_t fading_out = fade_none();
+    bool first_frame_drawn = false;
+    bool leaving = false;
+    bool stopped = false;
+    while (!stopped) {
         // The world. Is a newer frame due? The Vine is told three things read
         // at the same moment: how far the mixer has written the audio, how
         // long until a sample mixed now is heard, and how long until a frame
@@ -233,42 +248,57 @@ void player_play(const char *const *clips, int count, int start, player_callback
         // playing Vine back to its start (it starts again by itself once it's
         // pre-rolled), and a new frame isn't drawn, the one on screen staying
         // up meanwhile; stopping draws nothing, and the loop ends after this
-        // turn.
-        player_event_t event = { .kinds = 0, .frame_index = -1, .position = current };
-        if (due) {
-            event.kinds |= PLAYER_NEW_FRAME;
-            event.frame_index = vine_current_frame(&playing->vine)->index;
-            if (vine_current_begins_pass(&playing->vine)) {
-                event.kinds |= PLAYER_PASS_BEGAN;
+        // turn; leaving starts the fade out. While leaving, the caller isn't
+        // asked (nothing it could answer changes a leaving), and the loop
+        // ends once the fade is done.
+        if (leaving) {
+            if (fade_done(&fading_out)) {
+                stopped = true;
+                due = false;
             }
-        }
-        next = callback(ctx, event);
-        switch (next) {
-        case PLAYER_KEEP_PLAYING:
-            break;
-        case PLAYER_RESTART:
-            if (vine_state(&playing->vine) == VINE_PLAYING) {
-                vine_restart(&playing->vine);
+        } else {
+            player_event_t event = { .kinds = 0, .frame_index = -1, .position = current };
+            if (due) {
+                event.kinds |= PLAYER_NEW_FRAME;
+                event.frame_index = vine_current_frame(&playing->vine)->index;
+                if (vine_current_begins_pass(&playing->vine)) {
+                    event.kinds |= PLAYER_PASS_BEGAN;
+                }
+            }
+            player_next_t next = callback(ctx, event);
+            switch (next) {
+            case PLAYER_KEEP_PLAYING:
+                break;
+            case PLAYER_RESTART:
+                if (vine_state(&playing->vine) == VINE_PLAYING) {
+                    vine_restart(&playing->vine);
+                    frame_log_restart();
+                    av_log_restart();
+                }
+                due = false;
+                break;
+            case PLAYER_STOP:
+                stopped = true;
+                due = false;
+                break;
+            case PLAYER_LEAVE:
+                fading_out = fade_out(PLAYER_LEAVE_MS);
+                speaker_fade_out(PLAYER_LEAVE_MS);
+                leaving = true;
+                break;
+            case PLAYER_FLIP_NEXT:
+                flip_next();
                 frame_log_restart();
                 av_log_restart();
+                due = false;
+                break;
+            case PLAYER_FLIP_PREVIOUS:
+                flip_previous();
+                frame_log_restart();
+                av_log_restart();
+                due = false;
+                break;
             }
-            due = false;
-            break;
-        case PLAYER_STOP:
-            due = false;
-            break;
-        case PLAYER_FLIP_NEXT:
-            flip_next();
-            frame_log_restart();
-            av_log_restart();
-            due = false;
-            break;
-        case PLAYER_FLIP_PREVIOUS:
-            flip_previous();
-            frame_log_restart();
-            av_log_restart();
-            due = false;
-            break;
         }
 
         // The outputs, from the world. The frame first, right after the
@@ -284,7 +314,12 @@ void player_play(const char *const *clips, int count, int start, player_callback
                 fb = renderer_framebuffer();
             }
             const video_frame_t *frame = vine_current_frame(&playing->vine);
-            renderer_draw(fb, frame);
+            if (!first_frame_drawn) {
+                fading_in = fade_in(fade_in_ms);
+                first_frame_drawn = true;
+            }
+            float shown = fade_shown(&fading_in) * fade_shown(&fading_out);
+            renderer_draw(fb, frame, shown);
             frame_budget_drawn();
             frame_log_show(frame->index);
         }

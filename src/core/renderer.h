@@ -24,8 +24,10 @@ void renderer_close(void);
 // A free framebuffer, or NULL if none is free yet. Never waits.
 surface_t *renderer_framebuffer(void);
 
-// Draw frame into fb and show it once the RDP has drawn it.
-void renderer_draw(surface_t *fb, const video_frame_t *frame);
+// Draw frame into fb and show it once the RDP has drawn it, with shown of
+// it showing (core/fade.h: 1 is all of it, as for every frame that isn't
+// fading; 0 is black).
+void renderer_draw(surface_t *fb, const video_frame_t *frame, float shown);
 
 // Release the frames the RDP has finished drawing: they're free for their
 // decoders again. Cheap; the loop calls it all the time.

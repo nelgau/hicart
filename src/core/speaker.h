@@ -29,6 +29,11 @@ bool speaker_mix(void);
 // speaker_stop.
 void speaker_play(wav64_t *audio, double wait);
 
+// Fade the playing audio out to silence over duration_ms (DESIGN, "The
+// front door", step 2: leaving the Vines); it keeps playing, silent, until
+// speaker_stop. speaker_play starts the next audio at full volume.
+void speaker_fade_out(int duration_ms);
+
 // Stop the audio.
 void speaker_stop(void);
 

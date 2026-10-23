@@ -10,7 +10,7 @@
 // "The front door: the shape"): the logo once, then the title, and from it
 // whatever was chosen (START: the Vines, until B leaves them), and the
 // title again. main owns the order; each screen runs until it's done and
-// returns (on black, once the screens fade: step 2).
+// returns, on black.
 // The test ROMs have mains of their own, in tests/.
 
 int main(void)

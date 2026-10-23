@@ -38,6 +38,7 @@ typedef enum {
     PLAYER_STOP,
     PLAYER_FLIP_NEXT,           // to the Vine after the playing one in the feed
     PLAYER_FLIP_PREVIOUS,       // to the Vine before it
+    PLAYER_LEAVE,               // fade out, then stop
 } player_next_t;
 
 // Asked once a turn: what should the player do next?
@@ -51,7 +52,15 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // PLAYER_FLIP_PREVIOUS: the Vine after or before the playing one in the
 // feed plays instead, from its start, once it's ready (usually at once: it
 // got ready meanwhile); a new frame isn't drawn, and the frame on screen
-// stays up until the new Vine's first goes up.
-void player_play(const char *const *clips, int count, int start, player_callback_t callback, void *ctx);
+// stays up until the new Vine's first goes up. PLAYER_LEAVE: the picture
+// and the sound fade out together (DESIGN, "The front door", step 2: half a
+// second), the Vine playing on meanwhile; the caller isn't asked again, and
+// once the fade is done the player closes the clips and returns.
+//
+// fade_in_ms: how long the first Vine's picture fades in for, from black,
+// from its frame 0 (its sound starts at full). 0: no fade, every frame
+// drawn as it is.
+void player_play(const char *const *clips, int count, int start, int fade_in_ms,
+    player_callback_t callback, void *ctx);
 
 #endif

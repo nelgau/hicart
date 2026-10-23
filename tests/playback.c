@@ -73,7 +73,7 @@ int main(void)
         start++;
     }
     assertf(start < hi_media_feed_count, "playback: %s isn't in the feed", HI_CLIP_PATH);
-    player_play(hi_media_feed, hi_media_feed_count, start, play_the_passes, &playback);
+    player_play(hi_media_feed, hi_media_feed_count, start, 0, play_the_passes, &playback);   // no fade in
 
     display_close();
     console_init();

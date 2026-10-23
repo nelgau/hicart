@@ -31,9 +31,16 @@ static int start_on_this_sample(void *ctx) {
 
 void speaker_play(wav64_t *audio, double wait) {
     speaker_stop();
+    // At full volume: a fade out (speaker_fade_out) leaves the channel at 0.
+    mixer_ch_set_vol(SPEAKER_MIXER_CH, 1.0f, 1.0f);
     int64_t samples = (int64_t)(wait * audio_get_frequency() + 0.5);
     mixer_add_event(samples > 0 ? samples : 0, start_on_this_sample, audio);
     playing = audio;
+}
+
+void speaker_fade_out(int duration_ms) {
+    int samples = duration_ms * audio_get_frequency() / 1000;
+    mixer_ch_set_vol_ramp(SPEAKER_MIXER_CH, 0.0f, 0.0f, samples);
 }
 
 void speaker_stop(void) {

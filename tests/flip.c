@@ -123,7 +123,7 @@ int main(void)
     frame_log_init();
 
     flip_test_t test = {0};
-    player_play(hi_media_feed, hi_media_feed_count, 0, follow_script, &test);
+    player_play(hi_media_feed, hi_media_feed_count, 0, 0, follow_script, &test);      // no fade in
 
     display_close();
     console_init();
