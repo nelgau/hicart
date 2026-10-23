@@ -320,6 +320,7 @@ void player_play(const player_parms_t *parms)
     // comes back to them). The renderer goes first: it waits for the RDP
     // and releases every frame lent to it. The frame hash hashes its last
     // frames while their decoder is still open.
+    speaker_probe_print("player");     // TEMP probe
     renderer_close();
     frame_hash_finish();
     speaker_stop();

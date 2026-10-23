@@ -11,8 +11,31 @@ static wav64_t *playing;        // the audio on the channel (NULL: none)
 static bool started;            // its first sample has been written
 static bool faded;              // faded out (speaker_fade_out): what plays starts silent
 
+// TEMP probe (audio latency, not to commit): how close the AI queue comes
+// to running dry, and the longest time between two calls, since the queue
+// was first full.
+static bool probe_full_once;
+static int probe_min_queued = 1000;
+static uint64_t probe_last_us, probe_max_gap_us;
+
+void speaker_probe_print(const char *where) {
+    printf("PROBE %s: queue min %d of %d buffers (%d samples each, %.1f ms each); longest between mixes %.1f ms\n",
+        where, probe_min_queued, audio_get_num_buffers(), audio_get_buffer_length(),
+        1000.0 * audio_get_buffer_length() / audio_get_frequency(), probe_max_gap_us / 1000.0);
+    probe_min_queued = 1000;
+    probe_max_gap_us = 0;
+}
+
 bool speaker_mix(void) {
-    if (audio_get_queued_buffers() >= audio_get_num_buffers()) {
+    int queued = audio_get_queued_buffers();
+    uint64_t now = get_ticks_us();
+    if (probe_full_once) {
+        if (queued < probe_min_queued) probe_min_queued = queued;
+        if (now - probe_last_us > probe_max_gap_us) probe_max_gap_us = now - probe_last_us;
+    }
+    probe_last_us = now;
+    if (queued >= audio_get_num_buffers()) {
+        probe_full_once = true;
         return false;           // every buffer queued: nothing to mix
     }
     av_log_mix_begin();
