@@ -1,20 +1,19 @@
 #include <libdragon.h>
 
 #include "screens/vines.h"
+#include "screens/input.h"
 #include "core/media.h"
 #include "core/player.h"
 
 // See vines.h.
 
-// The player's question, every turn (player.h): what next? The controller
-// says: a press is reported once, at the first poll after it (joypad_poll),
-// however often it's polled.
+// The player's question, every turn (player.h): what next? What was
+// pressed says (screens/input.h: each press reported once).
 static player_next_t flip_or_leave(void *ctx, player_event_t event)
 {
     (void)ctx;
     (void)event;
-    joypad_poll();
-    joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+    joypad_buttons_t pressed = input_pressed();
     if (pressed.b) {
         return PLAYER_LEAVE;
     }

@@ -5,7 +5,7 @@
     verify_facts.py compare BASELINE FACTS    one line: PASS, FAIL or TIMING, and why
 
 KIND is what the ROM is: playback, playback-short, rewind, sync, stream,
-two-decoders, reopen or flip. Facts are
+two-decoders, reopen, flip or front-door. Facts are
 "key: value" lines, the same format as the baselines in tests/baselines/, so
 a baseline can be read as a list of what a run promises.
 
@@ -17,7 +17,8 @@ that moves with layout"). The rules (scripts/verify.sh prints them):
 
   - Exact, unless listed below: whether the run finished, the passes played,
     frames shown late, the heard clock's check, the frame hash, and every
-    line of the sync, stream, two-decoders, reopen and flip tests.
+    line of the sync, stream, two-decoders, reopen, flip and front door
+    tests.
   - Holds (how many vblanks each frame stayed up): frames held 0, 3 or 4+
     must match exactly; at our clips' cadences a frame is held 1 or 2, and
     anything longer is late. Up to NEAR_TIES frames may trade between 1 and
@@ -141,6 +142,16 @@ def flip_facts(log):
     return [finished(log)] + lines_starting(log, ("FLIP",))
 
 
+def front_door_facts(log):
+    """The front door test (tests/front_door.c): its FRONT DOOR lines,
+    exactly (its "front door:" lines are the timings behind them), and how
+    many times the first Vine's frame 0 was drawn (the frame log's
+    "pre-roll:" line, once per trip into the Vines)."""
+    facts = [finished(log)] + lines_starting(log, ("FRONT DOOR",))
+    facts.append("first frames drawn: %d" % len(re.findall(r"^pre-roll: .*frame 0 drawn", log, re.M)))
+    return facts
+
+
 def playback_short_facts(log):
     return playback_facts(log, with_p95=False)
 
@@ -168,12 +179,13 @@ KINDS = {
     "two-decoders": two_decoders_facts,
     "reopen": reopen_facts,
     "flip": flip_facts,
+    "front-door": front_door_facts,
 }
 
 
 # --- Comparing -----------------------------------------------------------------
 
-TEST_LINE = ("SYNC", "STREAM", "TD", "TWO", "REOPEN", "FLIP", "fake SD")
+TEST_LINE = ("SYNC", "STREAM", "TD", "TWO", "REOPEN", "FLIP", "FRONT DOOR", "fake SD")
 
 
 def parse(path):

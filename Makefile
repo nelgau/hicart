@@ -31,6 +31,7 @@ OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
 OUT_SYNC_TEST_Z64 = build/hicart-sync-test.z64
 OUT_REOPEN_Z64 = build/hicart-reopen.z64
 OUT_FLIP_Z64 = build/hicart-flip.z64
+OUT_FRONT_DOOR_Z64 = build/hicart-front-door.z64
 
 .DEFAULT_GOAL := build
 
@@ -126,6 +127,19 @@ build-flip:
 .PHONY: ares-test-flip
 ares-test-flip: build-flip
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FLIP_Z64)
+
+# Front door test (fake SD): the screens in main's order, pressed through by
+# a script: the logo, then the title and the Vines three times, START in and
+# B out; every screen returning at its press, and the heap the same every
+# time the title comes back. Prints FRONT DOOR lines, then FRONT DOOR TEST
+# PASSED/FAILED.
+.PHONY: build-front-door
+build-front-door:
+	$(LIBDRAGON_MAKE) front-door
+
+.PHONY: ares-test-front-door
+ares-test-front-door: build-front-door
+	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FRONT_DOOR_Z64)
 
 # Sync test: the Vine's sync, which picks the frame on screen
 # (src/core/vine_sync.c), through made-up timings (tests/sync_test.c). Prints SYNC

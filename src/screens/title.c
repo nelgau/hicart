@@ -3,6 +3,7 @@
 #include "screens/title.h"
 #include "screens/screen.h"
 #include "screens/sound.h"
+#include "screens/input.h"
 #include "core/fade.h"
 
 // See title.h.
@@ -46,8 +47,7 @@ title_choice_t title_play(void) {
     fade_t in = fade_in(TITLE_FADE_IN_MS);
     sound_music_fade_in(TITLE_FADE_IN_MS);
     for (;;) {
-        joypad_poll();
-        joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        joypad_buttons_t pressed = input_pressed();
         if (pressed.start) {
             break;
         }
