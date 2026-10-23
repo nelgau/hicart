@@ -6,6 +6,7 @@
 #include "core/speaker.h"
 #include "core/vine.h"
 #include "io/io.h"
+#include "logging/mem_probe.h"
 
 // The reopen test (build/hicart-reopen.z64, make ares-test-reopen): a deck
 // takes another clip at once while the RDP still holds a frame of the one
@@ -69,14 +70,10 @@ static uint32_t y_hash(const video_frame_t *f) {
     return h;
 }
 
-static bool heap_same(const heap_stats_t *a, const heap_stats_t *b) {
-    return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
-}
-
 static void print_heap(const char *when, const heap_stats_t *s, const heap_stats_t *before) {
     debugf("reopen: memory %s: used %d, free %d, fragmented %d bytes (before: %d, %d, %d)\n",
         when, s->used, s->free, s->fragmented, before->used, before->free, before->fragmented);
-    debugf("REOPEN memory %s: %s\n", when, heap_same(s, before) ? "the same" : "DIFFERENT");
+    debugf("REOPEN memory %s: %s\n", when, mem_heap_same(s, before) ? "the same" : "DIFFERENT");
 }
 
 // --------------------------------------------------------------------------
@@ -268,8 +265,8 @@ int main(void)
     print_heap("at run 3's first frame, against run 2's", &first_frame[2], &first_frame[1]);
     print_heap("after run 2, against run 1", &after[1], &after[0]);
     print_heap("after run 3, against run 2", &after[2], &after[1]);
-    if (!heap_same(&first_frame[2], &first_frame[1]) || !heap_same(&after[1], &after[0]) ||
-        !heap_same(&after[2], &after[1])) {
+    if (!mem_heap_same(&first_frame[2], &first_frame[1]) || !mem_heap_same(&after[1], &after[0]) ||
+        !mem_heap_same(&after[2], &after[1])) {
         fail("the heap isn't the same");
     }
     debugf("REOPEN TEST %s\n", failures ? "FAILED" : "PASSED");

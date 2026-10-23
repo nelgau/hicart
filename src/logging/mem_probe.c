@@ -49,3 +49,7 @@ void mem_probe_print(void) {
     }
     printf("mem: peak used %d KB (at %s)\n", peak_used / 1024, peak_label);
 }
+
+bool mem_heap_same(const heap_stats_t *a, const heap_stats_t *b) {
+    return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
+}

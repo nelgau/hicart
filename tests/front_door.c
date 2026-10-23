@@ -6,6 +6,7 @@
 #include "screens/logo.h"
 #include "screens/title.h"
 #include "screens/vines.h"
+#include "logging/mem_probe.h"
 #include "tests/front_door_input.h"
 
 // The front door test (build/hicart-front-door.z64, make
@@ -31,10 +32,6 @@
 
 #define TRIPS   5
 #define SETTLED 2   // at_title from here on is compared: the third time the title came up
-
-static bool heap_same(const heap_stats_t *a, const heap_stats_t *b) {
-    return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
-}
 
 int main(void)
 {
@@ -106,7 +103,7 @@ int main(void)
             i + 1, at_title[i].used, at_title[i].free, at_title[i].fragmented);
     }
     for (int i = SETTLED + 1; i <= TRIPS; i++) {
-        if (!heap_same(&at_title[i], &at_title[SETTLED])) {
+        if (!mem_heap_same(&at_title[i], &at_title[SETTLED])) {
             same = false;
         }
     }

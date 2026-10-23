@@ -112,10 +112,6 @@ static player_next_t follow_script(void *ctx, player_event_t event)
     return PLAYER_STOP;     // the last Vine has played its frames
 }
 
-static bool heap_same(const heap_stats_t *a, const heap_stats_t *b) {
-    return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
-}
-
 int main(void)
 {
     boot();
@@ -161,7 +157,7 @@ int main(void)
                 continue;
             }
             compared++;
-            if (!heap_same(&test.memory[i], &test.memory[j])) {
+            if (!mem_heap_same(&test.memory[i], &test.memory[j])) {
                 same = false;
             }
             printf("flip: memory at press %d (from %d): used %d, free %d, fragmented %d bytes; "
