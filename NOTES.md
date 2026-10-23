@@ -65,8 +65,11 @@ order. Nelson: "the experience is kind of pulling at me."
    Invaders; die-cut labels; a six-second loop as an idea), and a new
    board to route. *Talked through the evening of 10-21* (DESIGN, "The
    front door"): it looks like a lost N64 game; he presses start, and
-   it's his Vines. The first build is a hard cut from the title to his
-   first Vine, watched in ares before anything fancier.
+   it's his Vines. ~~The first build is a hard cut from the title to his
+   first Vine, watched in ares before anything fancier.~~ Built 10-23
+   (`front-door`): a logo, the title, fades, placeholder sounds, B back to
+   the title, and a test ROM (the 10-23 entry below). Still to come: the
+   title's concept and art, and the label.
 5. *The real cart, after Nov 18.* The real card (a folder of 267 files: a
    find's reads, estimated about 120 ms an open), real audio, the parked
    hardware list below, measured with the cart's own playback ROM.
@@ -309,6 +312,52 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-23 (afternoon): the front door, steps 1 to 4 (branch `front-door`)
+
+Built in an afternoon, each step talked through first (DESIGN, "The front
+door: the shape" and steps 2 and 3): `main` owns the order, the screens
+live in `src/screens/` (logo, title, Vines), fades in `core/fade`, the
+placeholder sounds from `scripts/placeholder-sounds.py`. Nelson, trying
+it: "It works so well!", then with the sounds, "CLAUDE IT WORKS I LOVE IT
+SO MUCH". Tuned by feel: B leaves the Vines (not START); the fades out of
+the title and in and out of the Vines shortened (0.6, 0.2, 0.3 s);
+PRESS START stops blinking at START (it could flash as it faded). Also:
+`make emulate` on macOS opens ares with `open -n -W -a`, its output back
+in the terminal (run as a bare binary it came up without the menu bar or
+the keyboard).
+
+Measured by the front door test: the title returns 618 ms after START
+(its 0.6 s fade), the Vines 302 ms after B; the first Vine is ready about
+100 ms after its open and its frame 0 drawn at about 250 ms (the audio
+queue's wait: the picture waits for the sound to reach the speaker).
+
+### The front door test's 152 bytes
+
+With PRESS START held lit, the test's heap came up 152 bytes higher from
+the title's third coming up on than at its second: once, during the
+second trip's Vines, then steady. In four builds:
+
+| Build | The heap |
+|---|---|
+| 3 trips, as committed | +152 in trip 2's Vines, steady through trip 3 |
+| the same, read after every screen | the same +152 in trip 2, steady after |
+| an allocation tracer linked in (malloc wrapped) | no +152; no allocation from trip 2 alive at the end |
+| 8 trips | no +152: steady from the end of trip 1 through all 8 |
+
+So it comes and goes with the code's layout, happens at most once, and
+never grows: likely where the allocator places a block (a free chunk only
+slightly bigger than asked for is handed over whole, and its slack counts
+as used), which moves with the order things are freed in, and so with
+timing. Not chased (Nelson agreed): instrumenting it makes it vanish, and
+flipping (the flip test), reopening (the reopen test) and going in and
+out (eight trips) all leave the heap the same. The test now makes five
+trips and compares the title's coming up from the third time on: anything
+that grows with each trip shows three times.
+
+Worth doing sometime: a long soak in ares (say 50 trips, a burst of flips
+in each, the heap at every title), answering the question that matters
+for the gift directly: does memory stay bounded over hours of use.
 
 ## 2026-10-21 (after midnight): the decks as a conveyor
 

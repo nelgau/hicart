@@ -1,0 +1,16 @@
+finished: yes
+FRONT DOOR logo: returned
+FRONT DOOR trip 1: the title returned at START: yes
+FRONT DOOR trip 1: the Vines returned at B: yes
+FRONT DOOR trip 2: the title returned at START: yes
+FRONT DOOR trip 2: the Vines returned at B: yes
+FRONT DOOR trip 3: the title returned at START: yes
+FRONT DOOR trip 3: the Vines returned at B: yes
+FRONT DOOR trip 4: the title returned at START: yes
+FRONT DOOR trip 4: the Vines returned at B: yes
+FRONT DOOR trip 5: the title returned at START: yes
+FRONT DOOR trip 5: the Vines returned at B: yes
+FRONT DOOR presses made: 10 of 10
+FRONT DOOR memory each time the title came up, from the third time on: the same
+FRONT DOOR TEST PASSED
+first frames drawn: 5

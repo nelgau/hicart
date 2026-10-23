@@ -11,22 +11,26 @@
 // The front door test (build/hicart-front-door.z64, make
 // ares-test-front-door): the cartridge's screens in main's order (DESIGN,
 // "The front door: the shape"), pressed through by a script instead of a
-// thumb (tests/front_door_input.c): the logo, then three trips, each the
+// thumb (tests/front_door_input.c): the logo, then five trips, each the
 // title until START and the Vines until B, and the title once more.
 //
 // What shows that the front door works: every screen returns, and at the
 // press it should (the title at START, the Vines at B: each returns having
 // taken exactly its press, so none was lost or taken twice); every press of
 // the script is made; and the heap is the same every time the title comes
-// back (DESIGN, rule 5: enter, leave, enter). Not against the heap before
-// the first trip: the mixer makes the speaker's channel buffer when the
-// channel first plays, in the first Vines, and keeps it (NOTES, 2026-10-20,
-// "the reopen test"). The "front door:" lines are the timings behind them,
+// up from the third time on (DESIGN, rule 5: enter, leave, enter): three
+// trips' worth, so anything that grows with each trip shows three times.
+// Not before: the first trip leaves the mixer's channel buffers, made when
+// each channel first plays, and kept (NOTES, 2026-10-20, "the reopen
+// test"); and in some layouts the heap settles by a block's slack once in
+// the second (NOTES, 2026-10-23, "the front door test's 152 bytes").
+// The "front door:" lines are the timings behind them,
 // not facts: how long each screen took, and from each press to its
 // screen's return (the fade out).
 // Prints FRONT DOOR lines, then FRONT DOOR TEST PASSED or FAILED, and DONE.
 
-#define TRIPS   3
+#define TRIPS   5
+#define SETTLED 2   // at_title from here on is compared: the third time the title came up
 
 static bool heap_same(const heap_stats_t *a, const heap_stats_t *b) {
     return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
@@ -93,18 +97,21 @@ int main(void)
     printf("FRONT DOOR presses made: %d of %d\n", made, in_script);
     failures += made != in_script;
 
-    // The heap each time the title came up, from the second time on (the
-    // last: after the last trip), against the second time's.
+    // The heap each time the title came up: every time, for the numbers;
+    // from the third time on (the last: after the last trip), against the
+    // third time's, for the fact.
     bool same = true;
-    for (int i = 2; i <= TRIPS; i++) {
-        printf("front door: memory as the title came up, time %d: used %d, free %d, fragmented %d bytes "
-            "(time 2: %d, %d, %d)\n", i + 1, at_title[i].used, at_title[i].free, at_title[i].fragmented,
-            at_title[1].used, at_title[1].free, at_title[1].fragmented);
-        if (!heap_same(&at_title[i], &at_title[1])) {
+    for (int i = 0; i <= TRIPS; i++) {
+        printf("front door: memory as the title came up, time %d: used %d, free %d, fragmented %d bytes\n",
+            i + 1, at_title[i].used, at_title[i].free, at_title[i].fragmented);
+    }
+    for (int i = SETTLED + 1; i <= TRIPS; i++) {
+        if (!heap_same(&at_title[i], &at_title[SETTLED])) {
             same = false;
         }
     }
-    printf("FRONT DOOR memory each time the title came back: %s\n", same ? "the same" : "DIFFERENT");
+    printf("FRONT DOOR memory each time the title came up, from the third time on: %s\n",
+        same ? "the same" : "DIFFERENT");
     failures += !same;
 
     printf("FRONT DOOR TEST %s\n", failures ? "FAILED" : "PASSED");

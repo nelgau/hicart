@@ -129,10 +129,10 @@ ares-test-flip: build-flip
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FLIP_Z64)
 
 # Front door test (fake SD): the screens in main's order, pressed through by
-# a script: the logo, then the title and the Vines three times, START in and
+# a script: the logo, then the title and the Vines five times, START in and
 # B out; every screen returning at its press, and the heap the same every
-# time the title comes back. Prints FRONT DOOR lines, then FRONT DOOR TEST
-# PASSED/FAILED.
+# time the title comes up from the third time on. Prints FRONT DOOR lines,
+# then FRONT DOOR TEST PASSED/FAILED.
 .PHONY: build-front-door
 build-front-door:
 	$(LIBDRAGON_MAKE) front-door

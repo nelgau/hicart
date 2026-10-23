@@ -19,12 +19,11 @@ static const struct {
     press_t button;
     int after_ms;           // after the press before
 } script[] = {
-    { PRESS_START, 1500 },
-    { PRESS_B,     3000 },
-    { PRESS_START, 1500 },
-    { PRESS_B,     3000 },
-    { PRESS_START, 1500 },
-    { PRESS_B,     3000 },
+    { PRESS_START, 1500 }, { PRESS_B, 3000 },       // trip 1
+    { PRESS_START, 1500 }, { PRESS_B, 3000 },
+    { PRESS_START, 1500 }, { PRESS_B, 3000 },
+    { PRESS_START, 1500 }, { PRESS_B, 3000 },
+    { PRESS_START, 1500 }, { PRESS_B, 3000 },       // trip 5
 };
 #define SCRIPT_PRESSES  ((int)(sizeof(script) / sizeof(script[0])))
 
