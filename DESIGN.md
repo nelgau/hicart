@@ -2578,6 +2578,54 @@ and nobody else's.
 
 The audio queue (the flip's latency) is a step of its own, after.
 
+Step 1 built 2026-10-23 (`front-door`). Nelson, trying it: "It works so
+well!", and B leaves the Vines rather than START.
+
+### Step 2: the fades (2026-10-23, talked through; Nelson: "Yes, this is good")
+
+**How long:**
+- *The logo:* fades in over 0.5 s, holds 1 s, fades out over 0.5 s (two
+  seconds, as before).
+- *The title:* fades in over 0.5 s; at START it fades out over 1 s, then
+  returns.
+- *Into the Vines:* the picture fades in over 0.3 s from frame 0. The
+  sound starts at full: a Vine is six seconds long and its first words
+  matter; starting from silence after black isn't a cut (and the chime's
+  tail will bridge it, step 3).
+- *B:* the picture and the sound fade out together over 0.5 s, then the
+  title.
+- *Flips:* no fades. A flip stays the crash cut.
+
+**One shared piece, `core/fade`.** A fade is a start and a length, and
+says how much shows, from 0 (black) to 1 (all of it). Covering is black
+drawn over the finished frame, as transparent as that: the RDP's blender,
+a flat black rectangle over the framebuffer. Everything fades the same
+way: the logo and the title draw their text and cover; the renderer
+covers a Vine's frame after its blit (`renderer_draw` is told how much
+shows). All shown, nothing is drawn over: a frame that isn't fading is
+drawn exactly as before.
+
+**How the player fades.**
+- *Out:* a new answer, `PLAYER_LEAVE`: fade out, then stop. The player
+  keeps playing while the picture darkens and the sound ramps down (the
+  fork's `mixer_ch_set_vol_ramp`: one call, the mixer runs the ramp), and
+  doesn't ask meanwhile: nothing the caller could answer changes a
+  leaving. It returns when the fade is done. `PLAYER_STOP` stays
+  immediate (the tests).
+- *In:* `player_play` is told how long the first Vine's picture fades in
+  for, from its frame 0. The Vines screen says 300 ms; the tests say 0,
+  so their frames are drawn exactly as before and their baselines hold.
+- The two are kept apart, so a leaving that comes before the fade-in has
+  finished darkens from wherever the picture had got to: how much shows
+  is the fade-in's times the fade-out's.
+- The speaker plays every Vine from full volume (a ramp left at 0 by a
+  leaving doesn't carry into the next time in).
+
+**On black.** The logo and the title draw one last black frame before
+they return. The player's last frame is the fade's last drawn frame, at
+most a frame's time from black (a Vine's frames are drawn at its own
+rate); the title then fades in from black.
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
