@@ -15,26 +15,20 @@
 #define VINES_LEAVE_MS      300     // B: the picture and the sound fade out together
 
 typedef struct {
-    bool first_frame_seen;
+    bool first_frame_drawn;
     fade_t fading_in;       // from the first Vine's frame 0
     bool leaving;
     fade_t fading_out;      // from B
 } vines_t;
 
 // The player's question, every turn (player.h): what next? What was
-// pressed says (screens/input.h: each press reported once). The fade in
-// starts at the first new frame the player reports, just before it's drawn.
-// While leaving, presses aren't asked for (nothing pressed changes a
-// leaving), and the answer is to stop once the fade is done.
+// pressed says (screens/input.h: each press reported once). While leaving,
+// presses aren't asked for (nothing pressed changes a leaving), and the
+// answer is to stop once the fade is done.
 static player_next_t flip_or_leave(void *ctx, player_event_t event)
 {
     vines_t *vines = ctx;
-    bool new_frame = event.kinds & PLAYER_NEW_FRAME;
-    if (new_frame && !vines->first_frame_seen) {
-        vines->fading_in = fade_in(VINES_FADE_IN_MS);
-        vines->first_frame_seen = true;
-    }
-
+    (void)event;
     if (vines->leaving) {
         if (fade_done(&vines->fading_out)) {
             return PLAYER_STOP;
@@ -58,12 +52,18 @@ static player_next_t flip_or_leave(void *ctx, player_event_t event)
     return PLAYER_KEEP_PLAYING;
 }
 
-// Over each frame: the black of the fades. They're kept apart, so a leaving
-// before the fade in has finished darkens from wherever the picture had got
-// to: its alpha is the one's times the other's.
+// Over each frame: the black of the fades. The fade in starts with the first
+// frame drawn: its first call is over the first Vine's frame 0, which is
+// drawn black. The fades are kept apart, so a leaving before the fade in
+// has finished darkens from wherever the picture had got to: its alpha is
+// the one's times the other's.
 static void draw_fades(void *ctx)
 {
     vines_t *vines = ctx;
+    if (!vines->first_frame_drawn) {
+        vines->fading_in = fade_in(VINES_FADE_IN_MS);
+        vines->first_frame_drawn = true;
+    }
     fade_cover(fade_alpha(&vines->fading_in) * fade_alpha(&vines->fading_out));
 }
 
@@ -71,7 +71,7 @@ static void draw_fades(void *ctx)
 // shape", open: from its first Vine, or where Alex left it).
 void vines_play(void) {
     vines_t vines = {
-        .first_frame_seen = false,
+        .first_frame_drawn = false,
         .fading_in = fade_none(),
         .leaving = false,
         .fading_out = fade_none(),

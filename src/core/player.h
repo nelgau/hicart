@@ -11,8 +11,9 @@
 // the video codecs to be up (boot.h). src/core/player.c tells the story.
 //
 // The player asks one question, what should it do next, once every turn of
-// its loop, telling whether a new frame of the playing Vine is about to go
-// up (before it's drawn). The caller answers (callback). The answer is all
+// its loop, at the turn's end, telling whether a new frame of the current
+// Vine went up in it (drawn, the overlay over it). The caller answers
+// (callback); the answer takes effect from the next turn. The answer is all
 // the player takes from the caller; what it tells the caller is
 // player_event_t (DESIGN, "Programs and checks": one callback, one
 // question, one answer). A turn is short, so a caller that reads the
@@ -22,7 +23,7 @@
 
 // What's happening when the player asks.
 enum {
-    PLAYER_NEW_FRAME  = 1 << 0,     // a new frame of the playing Vine is about to go up
+    PLAYER_NEW_FRAME  = 1 << 0,     // a new frame of the current Vine went up this turn
     PLAYER_PASS_BEGAN = 1 << 1,     // ... and it begins a pass
 };
 
@@ -48,15 +49,15 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // fades, hints, anything (renderer.h).
 typedef void (*player_overlay_t)(void *ctx);
 
-// PLAYER_RESTART: the playing Vine starts over from its first frame
-// (stopped, rewound, pre-rolled and started again); a new frame isn't
-// drawn, and the frame on screen stays up meanwhile. A Vine not playing yet
-// is at its start already: nothing changes. PLAYER_STOP: a new frame isn't
-// drawn, and the player closes the clips and returns. PLAYER_FLIP_NEXT and
-// PLAYER_FLIP_PREVIOUS: the Vine after or before the playing one in the
-// feed plays instead, from its start, once it's ready (usually at once: it
-// got ready meanwhile); a new frame isn't drawn, and the frame on screen
-// stays up until the new Vine's first goes up.
+// PLAYER_RESTART: the current Vine starts over from its first frame
+// (stopped, rewound, pre-rolled and started again), the frame on screen
+// staying up meanwhile. A Vine not playing yet is at its start already:
+// nothing changes. PLAYER_STOP: the player closes the clips and returns.
+// PLAYER_FLIP_NEXT and PLAYER_FLIP_PREVIOUS: the Vine after or before the
+// current one in the feed plays instead, from its start, once it's ready
+// (usually at once: it got ready meanwhile), the frame on screen staying
+// up until the new Vine's first goes up. Each answer comes after the
+// turn's frame is drawn: the frame that went up with the answer stays.
 //
 
 // What the player plays, and who it asks (DESIGN, "The screen directs, the

@@ -22,16 +22,19 @@
 //
 // It opens the Vines and makes the current one active; each does the rest by
 // itself (DESIGN, "A Vine's life"): it warms its streams, opens its codecs,
-// pre-rolls, and the active one starts. The loop only connects. Each turn has three parts
+// pre-rolls, and the active one starts. The loop only connects. Each turn has four parts
 // (DESIGN, "Choosing the start, then the loop's shape"; Nelson):
 //
 //   the world      is a newer frame due, by the time a frame drawn now would
-//                  appear? Told that, the caller says what's next
-//                  (the callback, player.h): keep playing, start over, or stop
-//   the outputs    the frame drawn, if a newer one is due; the speaker
-//                  following the Vine (update_speaker), and the audio mixed
+//                  appear?
+//   the outputs    the frame drawn, if a newer one is due, the caller's
+//                  overlay over it; the speaker following the Vine
+//                  (update_speaker), and the audio mixed
 //   work for later spare time, once a turn: loading from the card, and the
 //                  Vines' steps
+//   the question   the caller says what's next (the callback, player.h):
+//                  keep playing, start over, flip, or stop; for the next
+//                  turn
 //
 // The turn is the same whatever the Vine's state: one that isn't playing
 // never has a newer frame due, so nothing is drawn.
@@ -248,51 +251,6 @@ void player_play(const player_parms_t *parms)
         bool due = vine_advance(&current->vine, mixed, audio_latency, video_latency);
         frame_budget_step(FB_NEXT, due);
 
-        // The caller says what's next, every turn, told whether a new frame
-        // is going up, which, and whether it begins a pass. Its answer
-        // changes the world before the outputs show it: starting over sends a
-        // playing Vine back to its start (it starts again by itself once it's
-        // pre-rolled), and a new frame isn't drawn, the one on screen staying
-        // up meanwhile; stopping draws nothing, and the loop ends after this
-        // turn.
-        player_event_t event = { .kinds = 0, .frame_index = -1, .position = current_position };
-        if (due) {
-            event.kinds |= PLAYER_NEW_FRAME;
-            event.frame_index = vine_current_frame(&current->vine)->index;
-            if (vine_current_begins_pass(&current->vine)) {
-                event.kinds |= PLAYER_PASS_BEGAN;
-            }
-        }
-        player_next_t next = parms->callback(parms->ctx, event);
-        switch (next) {
-        case PLAYER_KEEP_PLAYING:
-            break;
-        case PLAYER_RESTART:
-            if (vine_state(&current->vine) == VINE_PLAYING) {
-                vine_restart(&current->vine);
-                frame_log_restart();
-                av_log_restart();
-            }
-            due = false;
-            break;
-        case PLAYER_STOP:
-            stopped = true;
-            due = false;
-            break;
-        case PLAYER_FLIP_NEXT:
-            flip_next();
-            frame_log_restart();
-            av_log_restart();
-            due = false;
-            break;
-        case PLAYER_FLIP_PREVIOUS:
-            flip_previous();
-            frame_log_restart();
-            av_log_restart();
-            due = false;
-            break;
-        }
-
         // The outputs, from the world. The frame first, right after the
         // facts it was judged by, with the caller's overlay over it: in a free
         // framebuffer, usually free at once (the frame before went up at
@@ -317,6 +275,48 @@ void player_play(const player_parms_t *parms)
         // framebuffer already did it.
         if (!ran_spare_time) {
             spare_time();
+        }
+
+        // At the end of the turn, the caller says what's next, told whether
+        // a new frame went up in it, which, and whether it began a pass. Its
+        // answer changes the world for the next turn: starting over sends a
+        // playing Vine back to its start (it starts again by itself once
+        // it's pre-rolled), the frame on screen staying up meanwhile; a flip
+        // turns the conveyor; stopping ends the loop here. Asked here, after
+        // the outputs, nothing it answers can make what was drawn this turn
+        // stale (NOTES, 2026-10-23, "the question at the bottom").
+        player_event_t event = { .kinds = 0, .frame_index = -1, .position = current_position };
+        if (due) {
+            event.kinds |= PLAYER_NEW_FRAME;
+            event.frame_index = vine_current_frame(&current->vine)->index;
+            if (vine_current_begins_pass(&current->vine)) {
+                event.kinds |= PLAYER_PASS_BEGAN;
+            }
+        }
+        player_next_t next = parms->callback(parms->ctx, event);
+        switch (next) {
+        case PLAYER_KEEP_PLAYING:
+            break;
+        case PLAYER_RESTART:
+            if (vine_state(&current->vine) == VINE_PLAYING) {
+                vine_restart(&current->vine);
+                frame_log_restart();
+                av_log_restart();
+            }
+            break;
+        case PLAYER_STOP:
+            stopped = true;
+            break;
+        case PLAYER_FLIP_NEXT:
+            flip_next();
+            frame_log_restart();
+            av_log_restart();
+            break;
+        case PLAYER_FLIP_PREVIOUS:
+            flip_previous();
+            frame_log_restart();
+            av_log_restart();
+            break;
         }
     }
 
