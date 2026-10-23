@@ -4,6 +4,9 @@ LIBDRAGON_CLI_VER = 12.2.1
 LIBDRAGON_MAKEFILE = Makefile.libdragon
 
 ARES ?= ares
+# On macOS, the ares app that `make emulate` opens (open -a), by its name in
+# Applications or its path.
+ARES_APP ?= ares
 ECPPROG ?= ecpprog
 HOST_CC ?= cc
 NPX ?= npx
@@ -47,14 +50,25 @@ build-roms:
 
 # The product for ares: it streams from a simulated SD card
 # (src/sd/sd_fake.c, sdimg/sd.img) through the real FatFs + SD card driver,
-# since ares has no cart MCU. `emulate` opens it in ares, playing forever.
+# since ares has no cart MCU. `emulate` opens it in ares, to play with.
 .PHONY: build-fake
 build-fake:
 	$(LIBDRAGON_MAKE) fake
 
+# On macOS ares is opened as an app (open -a), so it gets the menu bar and
+# the keyboard: run as a bare binary from a terminal it can come up without
+# either. -n opens a new ares even if one is running (an open ares would
+# take no ROM), -W waits until it quits, as running the binary did, and
+# --stdout and --stderr send its output (the ROM's debug output among it)
+# back to this terminal. Elsewhere (Linux), the binary runs directly, as
+# the tests run it.
 .PHONY: emulate
 emulate: build-fake
+ifeq ($(shell uname -s),Darwin)
+	open -n -W -a "$(ARES_APP)" --stdout "$$(tty)" --stderr "$$(tty)" --args "$(abspath $(OUT_FAKE_Z64))"
+else
 	$(ARES) $(OUT_FAKE_Z64)
+endif
 
 # The playback test (tests/playback.c), on the simulated card: plays the clip
 # HI_PASSES times (default 10), then prints the logs' summaries. ares-test
