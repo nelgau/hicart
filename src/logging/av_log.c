@@ -77,6 +77,10 @@ void av_log_init(int ch) {
     vi_install_vblank_handler(vblank_handler, NULL);
 }
 
+void av_log_close(void) {
+    vi_uninstall_vblank_handler(vblank_handler, NULL);
+}
+
 void av_log_clip(float fps, int wave_hz, int loop_samples) {
     clip_fps = fps;
     clip_wave_hz = wave_hz;

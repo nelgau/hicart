@@ -1,0 +1,27 @@
+#ifndef __SCREEN_H
+#define __SCREEN_H
+
+#include <libdragon.h>
+
+// What every screen shares (DESIGN, "The front door: the shape"). The
+// cartridge is a sequence of screens, each a function that runs until it's
+// done and returns: the logo (screens/logo.h), the title (screens/title.h),
+// the Vines (screens/vines.h). main calls them in order; no screen knows
+// what comes before or after it.
+
+// The font the screens' text is drawn in: libdragon's built-in one, for the
+// placeholders.
+#define SCREEN_FONT     1
+
+// Text centered across the screen's width.
+extern const rdpq_textparms_t screen_centered;
+
+// Register the screens' font. Once, after boot_display.
+void screens_init(void);
+
+// A free framebuffer, the mixer kept fed while it waits: every screen's
+// loop keeps the mixer fed, so a sound's tail plays out under whichever
+// screen is running.
+surface_t *screen_framebuffer(void);
+
+#endif

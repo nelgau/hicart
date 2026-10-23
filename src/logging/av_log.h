@@ -30,6 +30,11 @@
 // display_init, audio_init and mixer_init.
 void av_log_init(int ch);
 
+// Stop watching: the vblank handler av_log_init installed is removed (the
+// VI takes only four; DESIGN, "The front door: the shape": the player is
+// entered again and again). What was recorded stays, for the summary.
+void av_log_close(void);
+
 // The clip whose audio starts now: its frames at fps, its samples at wave_hz,
 // looping every loop_samples (for av_log_print_summary). Each time it starts,
 // at its open and after a restart: the same numbers.

@@ -10,6 +10,8 @@ include $(N64_INST)/include/n64.mk
 
 # The code, by what it's for (each module's .h beside its .c):
 #   src/core/     what plays the Vines (src/core/main.c is the product's main)
+#   src/screens/  the cartridge's screens, in the order main calls them: the
+#                 logo, the title, the Vines (the product's ROMs only)
 #   src/stream/   streams of a file's bytes, and readers over them
 #   src/io/       the I/O layer: transfers from the card, lowest key first
 #   src/fat/      the walker: where a file is on a FAT32 card
@@ -32,6 +34,7 @@ STREAM  = $(wildcard src/stream/*.c)
 IO      = $(wildcard src/io/*.c)
 FAT     = $(wildcard src/fat/*.c)
 PARTS   = $(CORE) $(STREAM) $(IO) $(FAT) $(SD) $(LOGGING)
+SCREENS = $(wildcard src/screens/*.c)
 
 # Layout padding, linked first into the playback test only in a padded build
 # (HI_PAD_*, under "Build options").
@@ -97,12 +100,12 @@ $(TWO_DEC_IMAGE): $(SD_IMAGE) scripts/make-two-decoders-image.sh
 
 $(ROM_DIR)/hicart.z64: N64_ROM_TITLE="Home Invader 64"
 $(ROM_DIR)/hicart.z64: $(BUILD_DIR)/hicart.dfs
-$(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(PARTS) $(CART_CARD))
+$(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(CART_CARD))
 
 $(ROM_DIR)/hicart-fake.z64: N64_ROM_TITLE="Home Invader 64 SD"
 $(ROM_DIR)/hicart-fake.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-fake.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
 
 $(ROM_DIR)/hicart-playback.z64: N64_ROM_TITLE="Home Invader 64 PB"
 $(ROM_DIR)/hicart-playback.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)

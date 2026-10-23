@@ -301,9 +301,11 @@ void player_play(const char *const *clips, int count, int start, player_callback
         }
     }
 
-    // Close. The renderer goes first: it waits for the RDP and releases every
-    // frame lent to it. The frame hash hashes its last frames while their
-    // decoder is still open.
+    // Close everything opened above, so the player can be entered again
+    // (DESIGN, "The front door: the shape": START leaves the Vines, and
+    // comes back to them). The renderer goes first: it waits for the RDP
+    // and releases every frame lent to it. The frame hash hashes its last
+    // frames while their decoder is still open.
     renderer_close();
     frame_hash_finish();
     speaker_stop();
@@ -311,6 +313,7 @@ void player_play(const char *const *clips, int count, int start, player_callback
         vine_close(&decks[i].vine);
         vine_deck_free(&decks[i].memory);
     }
+    av_log_close();
 
     mem_probe("clip closed");
 }
