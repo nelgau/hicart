@@ -21,18 +21,17 @@ void renderer_open(int width, int height, const yuv_colorspace_t *colorspace);
 // Wait until the RDP is idle, take every lent frame back, and tear down.
 void renderer_close(void);
 
-// A free framebuffer, or NULL if none is free yet. Never waits.
-surface_t *renderer_framebuffer(void);
-
 // What's drawn over a frame, once it's blitted and before it's shown: in
 // the framebuffer the renderer has attached (rdpq), anything the caller
 // likes (DESIGN, "The screen directs, the player plays": the picture's
 // dial). NULL: nothing.
 typedef void (*renderer_overlay_t)(void *ctx);
 
-// Draw frame into fb, then the overlay over it (given ctx), and show it once
-// the RDP has drawn it.
-void renderer_draw(surface_t *fb, const video_frame_t *frame, renderer_overlay_t overlay, void *ctx);
+// Draw frame, then the overlay over it (given ctx), in a free framebuffer,
+// and show it once the RDP has drawn it; or, if no framebuffer is free yet,
+// nothing. Never waits: whether it drew. The framebuffers are the
+// renderer's own business.
+bool renderer_try_draw(const video_frame_t *frame, renderer_overlay_t overlay, void *ctx);
 
 // Release the frames the RDP has finished drawing: they're free for their
 // decoders again. Cheap; the loop calls it all the time.

@@ -294,19 +294,16 @@ void player_play(const player_parms_t *parms)
         }
 
         // The outputs, from the world. The frame first, right after the
-        // facts it was judged by: in a free framebuffer, usually free at once
-        // (the frame before went up at least a vblank ago); until one is,
-        // spare time.
+        // facts it was judged by, with the caller's overlay over it: in a free
+        // framebuffer, usually free at once (the frame before went up at
+        // least a vblank ago); until one is, spare time.
         bool ran_spare_time = false;
         if (due) {
-            surface_t *fb = renderer_framebuffer();
-            while (fb == NULL) {
+            const video_frame_t *frame = vine_current_frame(&current->vine);
+            while (!renderer_try_draw(frame, parms->overlay, parms->ctx)) {
                 spare_time();
                 ran_spare_time = true;
-                fb = renderer_framebuffer();
             }
-            const video_frame_t *frame = vine_current_frame(&current->vine);
-            renderer_draw(fb, frame, parms->overlay, parms->ctx);
             frame_budget_drawn();
             frame_log_show(frame->index);
         }

@@ -20,7 +20,7 @@ typedef enum {
     FB_NEXT,    // vine_advance: is a newer frame due?
     FB_AHEAD,   // vine_work: decoding ahead (after releasing what the RDP drew)
     FB_IDLE,    // free time: nothing to decode or load, until the next draw
-    FB_BLIT,    // renderer_draw: queueing the frame's blit
+    FB_BLIT,    // renderer_try_draw: queueing the frame's blit
     FB_AUDIO,   // speaker_mix: mixing the audio
     FB_LOAD,    // io_poll: bringing stream data in from the card
     FB_PHASES

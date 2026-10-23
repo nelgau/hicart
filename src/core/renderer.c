@@ -77,7 +77,7 @@ void renderer_release_drawn(void) {
 // Drawing
 
 void renderer_open(int width, int height, const yuv_colorspace_t *colorspace) {
-    // Two framebuffers, exactly: the blit's one U/V buffer (renderer_draw)
+    // Two framebuffers, exactly: the blit's one U/V buffer (renderer_try_draw)
     // counts on the next draw waiting for this one to be shown.
     assertf(display_get_num_buffers() == 2,
         "renderer: needs 2 framebuffers, the display has %lu (the blit's one U/V buffer counts on 2)",
@@ -115,11 +115,8 @@ void renderer_close(void) {
     yuv_close();
 }
 
-surface_t *renderer_framebuffer(void) {
-    return display_try_get();
-}
-
-void renderer_draw(surface_t *fb, const video_frame_t *frame, renderer_overlay_t overlay, void *ctx) {
+// Draw frame, and the overlay over it, into fb (renderer_try_draw).
+static void draw(surface_t *fb, const video_frame_t *frame, renderer_overlay_t overlay, void *ctx) {
     // Every clip is drawn with the one blitter, set up at the open: each
     // Vine checks that its clip is what it was opened for (media.h), once,
     // when the clip opens (vine.c).
@@ -142,4 +139,13 @@ void renderer_draw(surface_t *fb, const video_frame_t *frame, renderer_overlay_t
     rdp_queued_at = TICKS_READ();
     rdpq_detach_cb(rdp_draw_finished, fb);
     av_log_drawn(frame->index, fb);
+}
+
+bool renderer_try_draw(const video_frame_t *frame, renderer_overlay_t overlay, void *ctx) {
+    surface_t *fb = display_try_get();
+    if (fb == NULL) {
+        return false;
+    }
+    draw(fb, frame, overlay, ctx);
+    return true;
 }

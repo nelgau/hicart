@@ -101,12 +101,9 @@ static bool spare_time(vine_t *v, bool release) {
 
 // The current frame drawn, in a free framebuffer (spare time until one is).
 static void draw(vine_t *v) {
-    surface_t *fb = renderer_framebuffer();
-    while (fb == NULL) {
+    while (!renderer_try_draw(vine_current_frame(v), NULL, NULL)) {     // nothing over it
         spare_time(v, true);
-        fb = renderer_framebuffer();
     }
-    renderer_draw(fb, vine_current_frame(v), NULL, NULL);    // nothing over it
 }
 
 // The audio: the speaker follows the Vine, and the buffers are kept full.
