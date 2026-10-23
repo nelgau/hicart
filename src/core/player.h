@@ -57,10 +57,21 @@ typedef player_next_t (*player_callback_t)(void *ctx, player_event_t event);
 // s), the Vine playing on meanwhile; the caller isn't asked again, and
 // once the fade is done the player closes the clips and returns.
 //
-// fade_in_ms: how long the first Vine's picture fades in for, from black,
-// from its frame 0 (its sound starts at full). 0: no fade, every frame
-// drawn as it is.
-void player_play(const char *const *clips, int count, int start, int fade_in_ms,
-    player_callback_t callback, void *ctx);
+
+// What the player plays, and who it asks (DESIGN, "The screen directs, the
+// player plays"). Given with designated initializers: what's left out is 0.
+typedef struct {
+    const char *const *clips;       // the feed, in order: each an .m1v, its .wav64 beside it
+    int count;                      // how many: three or more
+    int start;                      // where in the feed to start
+    player_callback_t callback;     // asked once a turn: what next?
+    void *ctx;                      // given to callback
+    int fade_in_ms;                 // how long the first Vine's picture fades in
+                                    // for, from black, from its frame 0 (its
+                                    // sound starts at full); 0: no fade, every
+                                    // frame drawn as it is
+} player_parms_t;
+
+void player_play(const player_parms_t *parms);
 
 #endif

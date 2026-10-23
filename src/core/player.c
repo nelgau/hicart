@@ -194,11 +194,12 @@ static void spare_time(void)
 // front door", step 2).
 #define PLAYER_LEAVE_MS     300
 
-void player_play(const char *const *clips, int count, int start, int fade_in_ms,
-    player_callback_t callback, void *ctx)
+void player_play(const player_parms_t *parms)
 {
-    assertf(count >= 3, "player: a feed of %d; it takes three Vines or more (DESIGN, \"The crash cut\")", count);
-    assertf(start >= 0 && start < count, "player: start %d in a feed of %d", start, count);
+    assertf(parms->count >= 3, "player: a feed of %d; it takes three Vines or more (DESIGN, \"The crash cut\")",
+        parms->count);
+    assertf(parms->start >= 0 && parms->start < parms->count, "player: start %d in a feed of %d",
+        parms->start, parms->count);
 
     // The renderer, for every clip's frames, and the A/V log, watching the
     // speaker's channel. They're the player's, not a clip's: the frame log's
@@ -213,9 +214,9 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
     // ahead and the one behind (they get themselves ready, and wait). The
     // frame budget counts from here, the pre-roll included, as it always
     // counted a restart's.
-    feed.clips = clips;
-    feed.count = count;
-    current_position = start;
+    feed.clips = parms->clips;
+    feed.count = parms->count;
+    current_position = parms->start;
     for (int i = 0; i < 3; i++) {
         vine_deck_alloc(&decks[i].memory);
     }
@@ -276,7 +277,7 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
                     event.kinds |= PLAYER_PASS_BEGAN;
                 }
             }
-            player_next_t next = callback(ctx, event);
+            player_next_t next = parms->callback(parms->ctx, event);
             switch (next) {
             case PLAYER_KEEP_PLAYING:
                 break;
@@ -326,7 +327,7 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
             }
             const video_frame_t *frame = vine_current_frame(&current->vine);
             if (!first_frame_drawn) {
-                fading_in = fade_in(fade_in_ms);
+                fading_in = fade_in(parms->fade_in_ms);
                 first_frame_drawn = true;
             }
             float alpha = fade_alpha(&fading_in) * fade_alpha(&fading_out);

@@ -119,7 +119,14 @@ int main(void)
     frame_log_init();
 
     flip_test_t test = {0};
-    player_play(hi_media_feed, hi_media_feed_count, 0, 0, follow_script, &test);      // no fade in
+    player_parms_t parms = {
+        .clips = hi_media_feed,
+        .count = hi_media_feed_count,
+        .start = 0,
+        .callback = follow_script,
+        .ctx = &test,
+    };
+    player_play(&parms);
 
     display_close();
     console_init();

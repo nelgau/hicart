@@ -33,5 +33,12 @@ static player_next_t flip_or_leave(void *ctx, player_event_t event)
 // The feed from its first Vine, every time (DESIGN, "The front door: the
 // shape", open: from its first Vine, or where Alex left it).
 void vines_play(void) {
-    player_play(hi_media_feed, hi_media_feed_count, 0, VINES_FADE_IN_MS, flip_or_leave, NULL);
+    player_parms_t parms = {
+        .clips = hi_media_feed,
+        .count = hi_media_feed_count,
+        .start = 0,
+        .callback = flip_or_leave,
+        .fade_in_ms = VINES_FADE_IN_MS,
+    };
+    player_play(&parms);
 }

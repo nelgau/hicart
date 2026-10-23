@@ -101,7 +101,14 @@ int main(void)
         start++;
     }
     assertf(start < hi_media_feed_count, "rewind: %s isn't in the feed", HI_CLIP_PATH);
-    player_play(hi_media_feed, hi_media_feed_count, start, 0, three_runs, &test);   // no fade in
+    player_parms_t parms = {
+        .clips = hi_media_feed,
+        .count = hi_media_feed_count,
+        .start = start,
+        .callback = three_runs,
+        .ctx = &test,
+    };
+    player_play(&parms);
 
     display_close();
     console_init();
