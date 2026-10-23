@@ -2597,12 +2597,12 @@ well!", and B leaves the Vines rather than START.
 - *Flips:* no fades. A flip stays the crash cut.
 
 **One shared piece, `core/fade`.** A fade is a start and a length, and
-says how much shows, from 0 (black) to 1 (all of it). Covering is black
-drawn over the finished frame, as transparent as that: the RDP's blender,
-a flat black rectangle over the framebuffer. Everything fades the same
+gives the picture's alpha, from 0 (black) to 1 (all of it) (Nelson named
+it alpha). Covering is black drawn over the finished frame to give it that
+alpha: the RDP's blender, a flat black rectangle over the framebuffer. Everything fades the same
 way: the logo and the title draw their text and cover; the renderer
-covers a Vine's frame after its blit (`renderer_draw` is told how much
-shows). All shown, nothing is drawn over: a frame that isn't fading is
+covers a Vine's frame after its blit (`renderer_draw` is given its
+alpha). At alpha 1, nothing is drawn over: a frame that isn't fading is
 drawn exactly as before.
 
 **How the player fades.**
@@ -2616,8 +2616,8 @@ drawn exactly as before.
   for, from its frame 0. The Vines screen says 300 ms; the tests say 0,
   so their frames are drawn exactly as before and their baselines hold.
 - The two are kept apart, so a leaving that comes before the fade-in has
-  finished darkens from wherever the picture had got to: how much shows
-  is the fade-in's times the fade-out's.
+  finished darkens from wherever the picture had got to: its alpha is the
+  fade-in's times the fade-out's.
 - The speaker plays every Vine from full volume (a ramp left at 0 by a
   leaving doesn't carry into the next time in).
 

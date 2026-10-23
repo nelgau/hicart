@@ -221,8 +221,8 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
     // The fades (DESIGN, "The front door", step 2): the first Vine's picture
     // fades in from its frame 0; a leaving fades the picture and the sound
     // out. They're kept apart, so a leaving before the fade-in has finished
-    // darkens from wherever the picture had got to: how much shows is the
-    // one times the other.
+    // darkens from wherever the picture had got to: its alpha is the one's
+    // times the other's.
     fade_t fading_in = fade_none();
     fade_t fading_out = fade_none();
     bool first_frame_drawn = false;
@@ -318,8 +318,8 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
                 fading_in = fade_in(fade_in_ms);
                 first_frame_drawn = true;
             }
-            float shown = fade_shown(&fading_in) * fade_shown(&fading_out);
-            renderer_draw(fb, frame, shown);
+            float alpha = fade_alpha(&fading_in) * fade_alpha(&fading_out);
+            renderer_draw(fb, frame, alpha);
             frame_budget_drawn();
             frame_log_show(frame->index);
         }

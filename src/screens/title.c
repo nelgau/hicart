@@ -18,28 +18,28 @@
 #define BLINK_PERIOD_MS 1000
 #define BLINK_LIT_MS    600
 
-// Whether PRESS START is lit now, the title having come up at shown_at.
-static bool press_start_lit(uint64_t shown_at) {
-    uint64_t into_period = (get_ticks_ms() - shown_at) % BLINK_PERIOD_MS;
+// Whether PRESS START is lit now, the title having come up at came_up_at.
+static bool press_start_lit(uint64_t came_up_at) {
+    uint64_t into_period = (get_ticks_ms() - came_up_at) % BLINK_PERIOD_MS;
     return into_period < BLINK_LIT_MS;
 }
 
-// One frame of the title, shown of it showing (core/fade.h).
-static void draw_title(float shown, bool lit) {
+// One frame of the title, with this alpha (core/fade.h).
+static void draw_title(float alpha, bool lit) {
     surface_t *fb = screen_framebuffer();
     rdpq_attach_clear(fb, NULL);
     rdpq_text_print(&screen_centered, SCREEN_FONT, 0, TITLE_Y, "HOME INVADER");
     if (lit) {
         rdpq_text_print(&screen_centered, SCREEN_FONT, 0, PRESS_START_Y, "PRESS START");
     }
-    fade_cover(shown);
+    fade_cover(alpha);
     rdpq_detach_show();
 }
 
 // Fades in, then waits for START; then fades out, and one last frame of
 // black: a screen returns on black (DESIGN, "The front door: the shape").
 title_choice_t title_play(void) {
-    uint64_t shown_at = get_ticks_ms();
+    uint64_t came_up_at = get_ticks_ms();
     fade_t in = fade_in(TITLE_FADE_IN_MS);
     for (;;) {
         joypad_poll();
@@ -47,11 +47,11 @@ title_choice_t title_play(void) {
         if (pressed.start) {
             break;
         }
-        draw_title(fade_shown(&in), press_start_lit(shown_at));
+        draw_title(fade_alpha(&in), press_start_lit(came_up_at));
     }
     fade_t out = fade_out(TITLE_FADE_OUT_MS);
     while (!fade_done(&out)) {
-        draw_title(fade_shown(&out), press_start_lit(shown_at));
+        draw_title(fade_alpha(&out), press_start_lit(came_up_at));
     }
     draw_title(0.0f, false);
     return TITLE_START;

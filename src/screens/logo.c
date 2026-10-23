@@ -7,15 +7,15 @@
 // See logo.h.
 
 #define LOGO_FADE_MS    500     // fading in, and fading out
-#define LOGO_HOLD_MS    1000    // all shown, in between
+#define LOGO_HOLD_MS    1000    // at alpha 1, in between
 #define LOGO_Y          124     // the mark's baseline: the middle of 240 lines
 
-// One frame of the logo, shown of it showing (core/fade.h).
-static void draw_logo(float shown) {
+// One frame of the logo, with this alpha (core/fade.h).
+static void draw_logo(float alpha) {
     surface_t *fb = screen_framebuffer();
     rdpq_attach_clear(fb, NULL);
     rdpq_text_print(&screen_centered, SCREEN_FONT, 0, LOGO_Y, "nelgau");
-    fade_cover(shown);
+    fade_cover(alpha);
     rdpq_detach_show();
 }
 
@@ -24,7 +24,7 @@ static void draw_logo(float shown) {
 void logo_play(void) {
     fade_t in = fade_in(LOGO_FADE_MS);
     while (!fade_done(&in)) {
-        draw_logo(fade_shown(&in));
+        draw_logo(fade_alpha(&in));
     }
     uint64_t held_at = get_ticks_ms();
     while (get_ticks_ms() - held_at < LOGO_HOLD_MS) {
@@ -32,7 +32,7 @@ void logo_play(void) {
     }
     fade_t out = fade_out(LOGO_FADE_MS);
     while (!fade_done(&out)) {
-        draw_logo(fade_shown(&out));
+        draw_logo(fade_alpha(&out));
     }
     draw_logo(0.0f);
 }

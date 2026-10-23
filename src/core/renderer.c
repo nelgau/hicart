@@ -120,7 +120,7 @@ surface_t *renderer_framebuffer(void) {
     return display_try_get();
 }
 
-void renderer_draw(surface_t *fb, const video_frame_t *frame, float shown) {
+void renderer_draw(surface_t *fb, const video_frame_t *frame, float alpha) {
     // Every clip is drawn with the one blitter, set up at the open: each
     // Vine checks that its clip is what it was opened for (media.h), once,
     // when the clip opens (vine.c).
@@ -135,8 +135,8 @@ void renderer_draw(surface_t *fb, const video_frame_t *frame, float shown) {
     yuv_frame_t yuv = frame->yuv;
     yuv_blitter_run(&blitter, &yuv);
     // A fade covers the frame once it's blitted (DESIGN, "The front door",
-    // step 2); all shown, nothing is drawn over it.
-    fade_cover(shown);
+    // step 2); at alpha 1, nothing is drawn over it.
+    fade_cover(alpha);
     rdp_lend(frame, ++rdp_draws_queued);
     frame_hash_draw_queued(rdp_draws_queued);
     rdp_queued_at = TICKS_READ();

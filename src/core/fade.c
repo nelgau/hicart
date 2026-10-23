@@ -28,7 +28,7 @@ static float through(const fade_t *fade) {
     return (float)elapsed / fade->duration_ms;
 }
 
-float fade_shown(const fade_t *fade) {
+float fade_alpha(const fade_t *fade) {
     float t = through(fade);
     if (fade->out) {
         return 1.0f - t;
@@ -40,20 +40,21 @@ bool fade_done(const fade_t *fade) {
     return through(fade) >= 1.0f;
 }
 
-// The RDP's blender mixes the black in by its alpha (RDPQ_BLENDER_MULTIPLY:
-// the black times alpha, plus what's there times one minus alpha). The
-// mode is saved and put back, so whatever draws next finds it as it was.
-void fade_cover(float shown) {
-    if (shown >= 1.0f) {
+// The RDP's blender mixes the black in by the black's own alpha, one minus
+// the picture's (RDPQ_BLENDER_MULTIPLY: the black times its alpha, plus
+// what's there times one minus it). The mode is saved and put back, so
+// whatever draws next finds it as it was.
+void fade_cover(float alpha) {
+    if (alpha >= 1.0f) {
         return;
     }
-    float covered = 1.0f - shown;
-    uint8_t alpha = (uint8_t)(covered * 255.0f + 0.5f);
+    float black = 1.0f - alpha;
+    uint8_t black_alpha = (uint8_t)(black * 255.0f + 0.5f);
     rdpq_mode_push();
     rdpq_set_mode_standard();
     rdpq_mode_combiner(RDPQ_COMBINER_FLAT);
     rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
-    rdpq_set_prim_color(RGBA32(0, 0, 0, alpha));
+    rdpq_set_prim_color(RGBA32(0, 0, 0, black_alpha));
     rdpq_fill_rectangle(0, 0, display_get_width(), display_get_height());
     rdpq_mode_pop();
 }
