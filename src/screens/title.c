@@ -39,7 +39,8 @@ static void draw_title(float alpha, bool lit) {
 }
 
 // Fades in with its music, then waits for START; then the chime, and the
-// picture and the music fade out together, one last frame of black, and
+// picture (PRESS START lit, no longer blinking) and the music fade out
+// together, one last frame of black, and
 // the music closed: a screen returns on black, and only the chime's tail
 // carries over (DESIGN, "The front door: the shape").
 title_choice_t title_play(void) {
@@ -53,11 +54,13 @@ title_choice_t title_play(void) {
         }
         draw_title(fade_alpha(&in), press_start_lit(came_up_at));
     }
+    // From START on, PRESS START stays lit: still blinking, it could flash
+    // off and on again as it faded (Nelson).
     sound_chime();
     fade_t out = fade_out(TITLE_FADE_OUT_MS);
     sound_music_fade_out(TITLE_FADE_OUT_MS);
     while (!fade_done(&out)) {
-        draw_title(fade_alpha(&out), press_start_lit(came_up_at));
+        draw_title(fade_alpha(&out), true);
     }
     draw_title(0.0f, false);
     sound_music_close();
