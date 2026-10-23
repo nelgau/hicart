@@ -2667,7 +2667,106 @@ rendering; "it would be so nice if this logic (and additional rendering
 stuff) could live outside of it. I don't want to over complicate things
 though. Let's talk about it later." Likewise the screens' fade loops,
 each spelled out by hand: a helper would earn its place once a fade
-carries the sound too (this step).
+carries the sound too (this step). Talked through the same evening: the
+next section.
+
+Step 4 built 2026-10-23: the front door test (`tests/front_door.c`),
+the screens asking `screens/input.h` what was pressed. Merged to main
+(74936fd) with steps 1 to 3.
+
+## The screen directs, the player plays: the story (2026-10-23 evening, for review)
+
+Talked through with Nelson, reading `player.c` after the front door was
+merged. He: "this is where a lot of my focus concentrates ... a place
+that accumulates stuff that maybe belongs elsewhere." The player works,
+and nothing has to change. But to get the front door working the loop
+gained things that aren't about playing Vines (two fades, a leaving
+state, `fade_in_ms`), and more is coming that would land there too: a
+hint drawn over the Vines ("the d-pad flips"), the title's real art, an
+alien beat. Nelson: "I'm trying to simplify the core here so that as we
+start to extend it ... we don't have to really change the core ... things
+that are concerns of the client, like overlays, get pushed into the
+client ... we can keep reducing it to its essence. Because I never want
+to lose track of how it works ... this loop."
+
+**The principle.** The screen directs the show; the player plays Vines.
+The player offers dials, and the screen turns them; the player decides
+nothing about the show. (Nelson's word for where this leads is a
+director; "I don't think we're there yet.") The test of a line in the
+right place: what we add next stays in one place. A hint over the Vines
+shouldn't touch the loop; a fade shouldn't add state to the player.
+
+**Two dials, and why they differ.** Sound is continuous and the picture
+is discrete, so they get different handles:
+
+- *The picture: a callback.* The player is given an overlay function, and
+  the renderer calls it after each blit, before the frame is shown, where
+  `fade_cover` is called today. The screen draws what it likes on top:
+  its fade's black at its own alpha, a hint, nothing.
+- *The sound: an instruction.* `player_fade_sound_out(ms)`, called from
+  inside the screen's callback. A volume set turn by turn would step, and
+  be heard as zipper noise (Nelson: "I don't think that a piecewise one
+  that's applied frame by frame is going to sound good"); the mixer's own
+  ramp walks it sample by sample (`mixer_ch_set_vol_ramp`), so the screen
+  says it once and the mixer carries it out. Only the Vine's own sound
+  fades: a sound the screen plays at B, or the title's chime, doesn't.
+  (Fading the mixer's master volume was considered and dropped: it
+  "seems like going too far", reaching every channel.)
+
+**Leaving, then, is the screen's.** At B the Vines screen starts its own
+picture fade, calls `player_fade_sound_out(300)`, keeps answering
+`PLAYER_KEEP_PLAYING`, and answers `PLAYER_STOP` once its fade is done.
+Its fade in starts at the first `PLAYER_NEW_FRAME` the player reports
+(already reported just before that frame is drawn): nothing new needed.
+The player loses `PLAYER_LEAVE`, its leaving state, its two fades and
+`fade_in_ms`; it gains one function and one callback.
+
+**Decided (Nelson: "All of this sounds great"):**
+
+1. *Redrawing every vblank: not in this change.* The overlay works
+   either way: drawn when a new frame goes up, it updates at the clip's
+   rate (30 or 25 fps), smooth enough for a fade. Whether the renderer
+   should own the screen (keep the frame on screen and redraw it every
+   vblank, so `due` only means "a new frame goes up" and flips and
+   restarts stop setting it false; Nelson: "I don't want to depend on not
+   drawing a frame for every vblank") is for later, once measured: a 30
+   fps Vine blitted twice as often, the blit using the RSP the decoder
+   needs. The renderer would hold its own reference to the frame on screen
+   across a flip (the reopen test showed a held picture stays intact as
+   its deck moves on).
+2. *B during the pre-roll.* `player_fade_sound_out` before the first
+   Vine's sound has started would ramp a channel not yet playing, and the
+   sound would then start at full while the picture fades. So the speaker
+   remembers it was faded: a sound started afterwards starts silent. Each
+   `player_play` starts unfaded.
+3. *The fade in's start:* the first `PLAYER_NEW_FRAME`, as above.
+4. *The arguments as a struct:* `player_play(&parms)`, with the feed (its
+   clips and count), where to start (the tests use it), the callback
+   that says what's next, the overlay, and their context. The tests give
+   no overlay.
+
+**The order of the steps:**
+
+1. *`playing` becomes `current`*, its own step, proven unchanged (the
+   frame hash): the deck in the playing slot isn't always a Vine in the
+   `VINE_PLAYING` state (after a flip it's ready, and starts in its own
+   step), and the two names tripped us both up reading `update_speaker`.
+   With it, the logging comes out of `update_speaker` (it marks the
+   moment the audio starts for the frame log, the A/V log and the memory:
+   one helper of the logs' own), and the memory label says what it is
+   ("clip playing", not "clip open": taken when the audio starts).
+2. *The parms struct*, unchanged otherwise.
+3. *The dials:* the overlay callback and `player_fade_sound_out`; the
+   Vines screen takes over its fades and its leaving; the player's fades,
+   leaving and `PLAYER_LEAVE` go. The front door test shows the leaving
+   still takes B's 0.3 s.
+
+**Open:** whether `update_speaker`, called every turn, belongs where it
+is. It's the player's (a Vine starts by itself, in its own step, at a
+moment the player doesn't choose, so the speaker follows the Vine's state
+every turn; a Vine never knows a mixer channel, the speaker never knows a
+Vine). Nelson: being its own function "suggests that it will be reused.
+And that's not true." To look at again once the loop is smaller.
 
 ## Decided (2026-10-16)
 
