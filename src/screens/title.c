@@ -14,8 +14,6 @@
 #define BLINK_PERIOD_MS 1000
 #define BLINK_LIT_MS    600
 
-// A START press is reported once (joypad_poll), so the press that left the
-// Vines can't also be taken here.
 title_choice_t title_play(void) {
     uint64_t shown_at = get_ticks_ms();
     for (;;) {

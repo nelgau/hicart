@@ -15,7 +15,7 @@ static player_next_t flip_or_leave(void *ctx, player_event_t event)
     (void)event;
     joypad_poll();
     joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
-    if (pressed.start) {
+    if (pressed.b) {
         return PLAYER_STOP;
     }
     if (pressed.d_down) {

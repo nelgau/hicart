@@ -2501,9 +2501,10 @@ And: "that kind of simple experience that's common to a lot of games."
    it.
 3. *START*: a sound; the music and the picture fade out together, about
    a second.
-4. *The Vines*: the feed, as now (DESIGN, "The crash cut"). START leaves
-   them: the Vine's sound and picture fade out, and the title fades back
-   in with its music.
+4. *The Vines*: the feed, as now (DESIGN, "The crash cut"). B leaves
+   them (Nelson, after trying the skeleton: some button other than START;
+   B is the N64's usual back): the Vine's sound and picture fade out, and
+   the title fades back in with its music.
 
 The easter egg (the 404 page) will be reached from the title too; how is
 for another time.
@@ -2552,7 +2553,7 @@ before it returns, so the decks open into the memory they have now
 (measured, 2026-10-21): a short beat of black, with the chime's tail
 across it.
 
-**Leaving the Vines.** The callback answers `PLAYER_STOP` at a START
+**Leaving the Vines.** The callback answers `PLAYER_STOP` at a B
 press; the player fades out before it returns (step 2). Open: whether the
 feed starts again from its first Vine or where Alex left it (the shuffle
 START seeds may decide it).
@@ -2565,7 +2566,7 @@ and nobody else's.
 **The steps**, each shown and tried before the next:
 
 1. *The skeleton*: `main`'s sequence, a text logo and a text title, no
-   fades, no sound. START goes into the Vines and START comes back out.
+   fades, no sound. START goes into the Vines and B comes back out.
 2. *The fades*: in and out on each screen, the player's fade out on
    leaving included.
 3. *The sounds*: the blip, the chime and the music loop, the chime's tail
