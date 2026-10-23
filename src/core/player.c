@@ -21,7 +21,7 @@
 // before it and the Vine after it, are in decks of their own, getting ready
 // (DESIGN, "The crash cut").
 //
-// It opens the Vines and makes the playing one active; each does the rest by
+// It opens the Vines and makes the current one active; each does the rest by
 // itself (DESIGN, "A Vine's life"): it warms its streams, opens its codecs,
 // pre-rolls, and the active one starts. The loop only connects. Each turn has three parts
 // (DESIGN, "Choosing the start, then the loop's shape"; Nelson):
@@ -42,27 +42,35 @@
 // the other logs (the frame log, the A/V log, memory) each get a line of
 // their own where something happens.
 
+// The logs mark the moment a Vine's audio starts: the frame log's "ready",
+// the clip's numbers for the A/V log, and the memory (taken as the clip
+// plays, not as it opens).
+static void log_audio_starting(vine_t *v)
+{
+    frame_log_ready();
+    waveform_t *wave = &vine_audio(v)->wave;
+    av_log_clip(vine_info(v).framerate, wave->frequency, wave->loop_len);
+    mem_probe("clip playing");
+}
+
 // The speaker plays the Vine's audio while the Vine plays, and stops when it
 // doesn't (DESIGN, "A Vine's life": the loop connects; it doesn't decide).
 // One of the outputs: checked every turn, after whatever could change it
-// (the Vine's step in the turn before, a restart in this one). The audio
-// starts from its first sample, on the sample the Vine's sync chose: heard
-// just before the vblank frame 0 appears at (DESIGN, "Choosing the start"),
-// with the latencies read here, together; so where in the turn this runs
-// doesn't move the start. The logs mark the moment the audio starts: the
-// frame log's "ready", the clip's numbers for the A/V log, and the memory.
+// (the Vine's own step in the turn before, which starts it; a flip or a
+// restart in this one, which stop the audio playing). The audio starts from
+// its first sample, on the sample the Vine's sync chose: heard just before
+// the vblank frame 0 appears at (DESIGN, "Choosing the start"), with the
+// latencies read here, together; so where in the turn this runs doesn't
+// move the start.
 static void update_speaker(vine_t *v)
 {
-    bool playing = vine_state(v) == VINE_PLAYING;
-    if (playing && speaker_playing() != vine_audio(v)) {
-        frame_log_ready();
-        waveform_t *wave = &vine_audio(v)->wave;
-        av_log_clip(vine_info(v).framerate, wave->frequency, wave->loop_len);
-        mem_probe("clip open");
+    bool vine_playing = vine_state(v) == VINE_PLAYING;
+    if (vine_playing && speaker_playing() != vine_audio(v)) {
+        log_audio_starting(v);
         double wait = vine_audio_wait(v, audio_get_output_latency(), display_get_output_latency(),
             1.0 / display_get_refresh_rate());
         speaker_play(vine_audio(v), wait);
-    } else if (!playing && speaker_playing() != NULL) {
+    } else if (!vine_playing && speaker_playing() != NULL) {
         speaker_stop();
     }
 }
@@ -70,12 +78,14 @@ static void update_speaker(vine_t *v)
 // --------------------------------------------------------------------------
 // The decks
 //
-// A conveyor of three tapes (DESIGN, "The crash cut"): behind, playing and
-// ahead hold the feed's Vines at current - 1, current and current + 1,
-// round the feed (it wraps: after its last Vine comes its first). Made once
-// when the player starts. A flip turns the conveyor by one, and the deck
-// that comes round to the far side takes the Vine now one beyond. Only the
-// playing Vine is active; the other two get themselves ready, and wait.
+// A conveyor of three tapes (DESIGN, "The crash cut"): behind, current and
+// ahead hold the feed's Vines at current_position - 1, current_position and
+// current_position + 1, round the feed (it wraps: after its last Vine comes
+// its first). Made once when the player starts. A flip turns the conveyor
+// by one, and the deck that comes round to the far side takes the Vine now
+// one beyond. Only the current Vine is active; the other two get themselves
+// ready, and wait. The current Vine isn't always playing (VINE_PLAYING):
+// just after a flip it's ready, and starts in its own step (vine_work).
 
 typedef struct {
     vine_deck_t memory;
@@ -86,15 +96,15 @@ static struct {
     const char *const *clips;
     int count;
 } feed;                             // player_play's
-static int current;                 // where the playing Vine is in the feed
+static int current_position;        // where the current Vine is in the feed
 static deck_t decks[3];
-static deck_t *behind, *playing, *ahead;
+static deck_t *behind, *current, *ahead;
 
-// The position n Vines along the feed from the playing one (n is -1, 0 or
+// The position n Vines along the feed from the current one (n is -1, 0 or
 // +1), round its ends: after the last Vine comes the first, and before the
 // first, the last.
 static int position(int n) {
-    int p = current + n;
+    int p = current_position + n;
     if (p < 0) {
         return p + feed.count;
     }
@@ -110,44 +120,45 @@ static void load(deck_t *d, int p) {
     vine_open(&d->vine, &d->memory, feed.clips[p]);
 }
 
-// The flips: the conveyor turns by one. The Vine that was playing stops and
+// The flips: the conveyor turns by one. The Vine that was current stops and
 // goes back to its start by itself, ready for a flip back; the one now
-// playing starts once it's ready, usually at once (it got ready meanwhile).
+// current starts playing once it's ready, usually at once (it got ready
+// meanwhile).
 // The deck that came round to the far side closes its clip and opens the
 // Vine now one beyond, at once (DESIGN, "Decks own the memory").
 
-// To the next Vine: behind <- playing <- ahead <- behind.
+// To the next Vine: behind <- current <- ahead <- behind.
 static void flip_next(void) {
-    vine_set_active(&playing->vine, false);
+    vine_set_active(&current->vine, false);
     deck_t *came_round = behind;
-    behind = playing;
-    playing = ahead;
+    behind = current;
+    current = ahead;
     ahead = came_round;
-    current = position(+1);
+    current_position = position(+1);
     vine_close(&ahead->vine);
     load(ahead, position(+1));
-    vine_set_active(&playing->vine, true);
+    vine_set_active(&current->vine, true);
 }
 
-// To the previous Vine: behind -> playing -> ahead -> behind.
+// To the previous Vine: behind -> current -> ahead -> behind.
 static void flip_previous(void) {
-    vine_set_active(&playing->vine, false);
+    vine_set_active(&current->vine, false);
     deck_t *came_round = ahead;
-    ahead = playing;
-    playing = behind;
+    ahead = current;
+    current = behind;
     behind = came_round;
-    current = position(-1);
+    current_position = position(-1);
     vine_close(&behind->vine);
     load(behind, position(-1));
-    vine_set_active(&playing->vine, true);
+    vine_set_active(&current->vine, true);
 }
 
 // Spare time: one step of the I/O, then a Vine's step (decoding ahead, or
-// whatever its state needs: vine_work): the playing one's, and only if it
+// whatever its state needs: vine_work): the current one's, and only if it
 // had nothing to do, the one ahead's, and only if that had nothing to do,
-// the one behind's. The playing Vine comes first until it's as far ahead as
+// the one behind's. The current Vine comes first until it's as far ahead as
 // it goes (DESIGN, "The crash cut"): a neighbor's step (opening its codecs,
-// the first picture of its clip) taken while the playing Vine is still
+// the first picture of its clip) taken while the current Vine is still
 // decoding its first frames made one of them late (NOTES, "the first Vine's
 // start"). The I/O first: a read that lands is in its stream for its Vine's
 // step, and the card gets its next job before the Vines decode, so it works
@@ -159,9 +170,9 @@ static void spare_time(void)
     bool loaded = io_poll();
     frame_budget_step(FB_LOAD, loaded);
 
-    // The playing Vine's step, and only if it had nothing to do, the one
+    // The current Vine's step, and only if it had nothing to do, the one
     // ahead's, and only if that had nothing to do, the one behind's.
-    deck_t *const order[] = { playing, ahead, behind };
+    deck_t *const order[] = { current, ahead, behind };
     bool worked = false;
     for (int i = 0; i < 3; i++) {
         worked = vine_work(&order[i]->vine);
@@ -204,17 +215,17 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
     // counted a restart's.
     feed.clips = clips;
     feed.count = count;
-    current = start;
+    current_position = start;
     for (int i = 0; i < 3; i++) {
         vine_deck_alloc(&decks[i].memory);
     }
-    playing = &decks[0];
+    current = &decks[0];
     ahead = &decks[1];
     behind = &decks[2];
-    load(playing, position(0));
+    load(current, position(0));
     load(ahead, position(+1));
     load(behind, position(-1));
-    vine_set_active(&playing->vine, true);
+    vine_set_active(&current->vine, true);
 
     frame_budget_start();
 
@@ -239,7 +250,7 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
         double mixed = speaker_mixed();
         double audio_latency = audio_get_output_latency();
         double video_latency = display_get_output_latency();
-        bool due = vine_advance(&playing->vine, mixed, audio_latency, video_latency);
+        bool due = vine_advance(&current->vine, mixed, audio_latency, video_latency);
         frame_budget_step(FB_NEXT, due);
 
         // The caller says what's next, every turn, told whether a new frame
@@ -257,11 +268,11 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
                 due = false;
             }
         } else {
-            player_event_t event = { .kinds = 0, .frame_index = -1, .position = current };
+            player_event_t event = { .kinds = 0, .frame_index = -1, .position = current_position };
             if (due) {
                 event.kinds |= PLAYER_NEW_FRAME;
-                event.frame_index = vine_current_frame(&playing->vine)->index;
-                if (vine_current_begins_pass(&playing->vine)) {
+                event.frame_index = vine_current_frame(&current->vine)->index;
+                if (vine_current_begins_pass(&current->vine)) {
                     event.kinds |= PLAYER_PASS_BEGAN;
                 }
             }
@@ -270,8 +281,8 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
             case PLAYER_KEEP_PLAYING:
                 break;
             case PLAYER_RESTART:
-                if (vine_state(&playing->vine) == VINE_PLAYING) {
-                    vine_restart(&playing->vine);
+                if (vine_state(&current->vine) == VINE_PLAYING) {
+                    vine_restart(&current->vine);
                     frame_log_restart();
                     av_log_restart();
                 }
@@ -313,7 +324,7 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
                 ran_spare_time = true;
                 fb = renderer_framebuffer();
             }
-            const video_frame_t *frame = vine_current_frame(&playing->vine);
+            const video_frame_t *frame = vine_current_frame(&current->vine);
             if (!first_frame_drawn) {
                 fading_in = fade_in(fade_in_ms);
                 first_frame_drawn = true;
@@ -325,7 +336,7 @@ void player_play(const char *const *clips, int count, int start, int fade_in_ms,
         }
         // Then the audio: the speaker follows the Vine, and the buffers are
         // kept full (of silence, until the Vine plays).
-        update_speaker(&playing->vine);
+        update_speaker(&current->vine);
         bool did_mix = speaker_mix();
         frame_budget_step(FB_AUDIO, did_mix);
 
