@@ -2848,7 +2848,7 @@ list is kept current: a step that isn't on it doesn't happen.
 | picture | scaled to 224 wide, MPEG-1 (quality 70, quick), a seek point every 5 s, a slice per macroblock row | `videoconv64 --no-audio`, settings in `scripts/encode-media.sh` |
 | sound | decoded, resampled to 48 kHz, stereo (the sources: AAC, 44.1 kHz stereo) | ffmpeg, in `scripts/vine-sound.py` |
 | | the seam: cut or padded with silence to the picture's exact length (DESIGN, "The seam") | `scripts/vine-sound.py` |
-| | the level: one gain per clip toward −21 LUFS, at most +12 dB, peaks under −1 dBFS (below, "The level"; *to build*) | `scripts/vine-sound.py` |
+| | the level: one gain per clip toward −21 LUFS, at most +12 dB, peaks under −1 dBFS (below, "The level") | `scripts/vine-sound.py` |
 | | the fades: 5 ms in where the sound begins, 5 ms out where it ends | `scripts/vine-sound.py` |
 | | converted to `.wav64`: resampled to 32 kHz, mixed to mono, VADPCM, a seek point at each of the picture's I-frames | `audioconv64`, called by `scripts/vine-sound.py` |
 | | kept as it is: the encoder's zeros before the sound | (a sync decision of its own, below) |
@@ -2942,7 +2942,10 @@ under the target (quieter than −33 LUFS), so they stay quieter than the
 rest, by up to 29 dB; 35 have peaks that won't let them reach it. A
 question for Nelson's ear, with those clips in hand: is +12 the right
 limit, or do the quiet ones want more (and does the hiss that comes up
-with them matter)?
+with them matter)? Heard (three quiet ones, at +12 and at the full
+lift): "I think we need the 12 dB cap. We could explore a different
+value ... we'll only know it when the full experience is assembled and
+I'm flipping through them. For now, 12 dB works."
 
 **The proof,** as with the fades: only the `.wav64` files change (the
 lengths the same, the pictures the same), then the full checks, and

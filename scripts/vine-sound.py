@@ -16,6 +16,9 @@ The stages, in order:
   decode     the source's sound, resampled to 48 kHz, stereo (ffmpeg)
   the seam   cut, or padded with silence, to the picture's exact length
              (DESIGN, "The seam")
+  the level  one gain for the whole clip, toward TARGET_LUFS: at most
+             MAX_BOOST_DB up, and its peaks no higher than PEAK_CEILING_DBFS
+             (DESIGN, "The level")
   the fades  FADE_MS in where the sound begins, and out where it ends, so a
              loop doesn't click (NOTES, 2026-10-23, "The loop's click").
              Every clip: none of Alex's was made to loop (NOTES,
@@ -45,6 +48,10 @@ CHANNELS = 2
 CART_RATE = 32000       # the sound on the card (audioconv64 resamples to it)
 
 FADE_MS = 5             # the fades' length (Nelson, by ear: 5 or 10; shorter is worse)
+
+TARGET_LUFS = -21       # the level every clip is moved toward: the median of Alex's 266
+MAX_BOOST_DB = 12       # no clip raised more than this (Nelson: "we need the 12 dB cap")
+PEAK_CEILING_DBFS = -1  # no clip's true peak raised above this
 
 # MPEG-1's frame rates, by the code in its sequence header.
 MPEG1_RATES = {1: 24000 / 1001, 2: 24, 3: 25, 4: 30000 / 1001, 5: 30, 6: 50, 7: 60000 / 1001, 8: 60}
@@ -122,6 +129,32 @@ def the_seam(sound, frames, fps):
     return sound[:length] + [silence] * (length - len(sound))
 
 
+def loudness(sound):
+    """The sound's integrated loudness (LUFS) and its true peak (dBFS,
+    between samples too), by ffmpeg's EBU R128 meter."""
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = os.path.join(tmp, "sound.wav")
+        write_wav(sound, wav)
+        err = subprocess.run(["ffmpeg", "-nostats", "-i", wav, "-af", "ebur128=peak=true", "-f", "null", "-"],
+                             capture_output=True, text=True, check=True).stderr
+    summary = err[err.rindex("Summary:"):]
+    lufs = float(summary.split("I:")[1].split("LUFS")[0])
+    peak = float(summary.split("Peak:")[1].split("dBFS")[0])
+    return lufs, peak
+
+
+def the_level(sound, lufs, peak):
+    """One gain for the whole clip, toward TARGET_LUFS, held by the caps.
+    Returns the sound, the gain (dB) and what held it, if anything."""
+    gain, held = TARGET_LUFS - lufs, None
+    if gain > MAX_BOOST_DB:
+        gain, held = MAX_BOOST_DB, f"held at +{MAX_BOOST_DB} dB"
+    if gain > PEAK_CEILING_DBFS - peak:
+        gain, held = PEAK_CEILING_DBFS - peak, f"held by its peak at {peak:+.1f} dBFS"
+    factor = 10 ** (gain / 20)
+    return [tuple(int(v * factor) for v in frame) for frame in sound], gain, held
+
+
 def where_the_sound_is(sound):
     """The first and last frames that aren't silence: the sound begins
     after the encoder's zeros, and ends before any padding the seam added.
@@ -166,17 +199,22 @@ def convert(sound, i_frames, seek_fps, name, out_dir):
     audioconv64 = os.path.join(os.environ["N64_INST"], "bin", "audioconv64")
     with tempfile.TemporaryDirectory() as tmp:
         wav = os.path.join(tmp, name + ".wav")
-        with wave.open(wav, "wb") as w:
-            w.setnchannels(CHANNELS)
-            w.setsampwidth(2)
-            w.setframerate(RATE)
-            w.writeframes(struct.pack(f"<{len(sound) * CHANNELS}h", *[v for frame in sound for v in frame]))
+        write_wav(sound, wav)
         seekfile = os.path.join(tmp, name + ".seek.txt")
         with open(seekfile, "w") as f:
             for frame in i_frames:
                 f.write(timecode(frame / seek_fps) + "\n")
         subprocess.run([audioconv64, "-o", out_dir, "--wav-resample", str(CART_RATE), "--wav-mono",
                         "--wav-seek", seekfile, wav], check=True, capture_output=True)
+
+
+def write_wav(sound, path):
+    """The sound as a 16-bit WAV at RATE."""
+    with wave.open(path, "wb") as w:
+        w.setnchannels(CHANNELS)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(struct.pack(f"<{len(sound) * CHANNELS}h", *[v for frame in sound for v in frame]))
 
 
 def timecode(seconds):
@@ -203,6 +241,8 @@ def main():
     begins, ends = where_the_sound_is(sound)
     assert begins is not None, f"{name}: no sound at all"
     joins = how_it_joins(sound, begins, ends)
+    lufs, peak = loudness(sound)
+    sound, gain, held = the_level(sound, lufs, peak)
     sound = the_fades(sound, begins, ends)
     convert(sound, picture_i_frames(m1v), source_rate(mp4), name, out_dir)
 
@@ -210,7 +250,8 @@ def main():
     jump, p99, end_db, start_db = joins
     print(f"[sound] {name}: {len(sound) / RATE:.3f} s, the seam {'padded' if seam_ms >= 0 else 'cut'} "
           f"{abs(seam_ms):.1f} ms; the sound from {begins * 1000 / RATE:.1f} to {(ends + 1) * 1000 / RATE:.1f} ms; "
-          f"its end {end_db:+.1f} dB into its start {start_db:+.1f} dB, a jump of {jump:.0f} (p99 step {p99:.0f})")
+          f"its end {end_db:+.1f} dB into its start {start_db:+.1f} dB, a jump of {jump:.0f} (p99 step {p99:.0f}); "
+          f"{lufs:.1f} LUFS, peak {peak:+.1f} dBFS, gain {gain:+.1f} dB{', ' + held if held else ''}")
 
 
 if __name__ == "__main__":
