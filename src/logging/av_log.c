@@ -9,6 +9,7 @@
 
 #define AV_LOG_MAX      2048
 #define AV_MAX_FB       4
+#define AUDIO_QUEUE_UNSEEN  1000    // no mix seen yet with the queue filled
 
 typedef struct {
     uint32_t vblank;    // the vblank the frame appears at
@@ -42,6 +43,14 @@ static int clip_loop;           // samples
 static volatile bool mixing;
 static volatile int32_t mixed_snapshot = INT32_MIN;
 static bool restart_pending;    // the Vine started over; no frame has been drawn since
+
+// The audio queue (DESIGN, "The audio queue"): the fewest buffers still
+// queued when a mix began, and the longest between two mixes. Counted from
+// the first mix that leaves the queue full: at boot it starts empty.
+static bool queue_filled;
+static int queue_lowest = AUDIO_QUEUE_UNSEEN;
+static uint64_t last_mix_us;
+static uint64_t longest_between_mixes_us;
 
 static void vblank_handler(void *arg) {
     vblanks++;
@@ -109,12 +118,26 @@ void av_log_restart(void) {
 }
 
 void av_log_mix_begin(void) {
+    uint64_t now = get_ticks_us();
+    if (queue_filled) {
+        int queued = audio_get_queued_buffers();
+        if (queued < queue_lowest) {
+            queue_lowest = queued;
+        }
+        if (now - last_mix_us > longest_between_mixes_us) {
+            longest_between_mixes_us = now - last_mix_us;
+        }
+    }
+    last_mix_us = now;
     mixing = true;
 }
 
 void av_log_mix_end(void) {
     mixed_snapshot = mixer_ch_playing(channel) ? (int32_t)mixer_ch_get_pos(channel) : INT32_MIN;
     mixing = false;
+    if (audio_get_queued_buffers() == audio_get_num_buffers()) {
+        queue_filled = true;
+    }
 }
 
 // x moved by whole loops into [-loop/2, loop/2): the short way round.
@@ -203,6 +226,12 @@ void av_log_print_summary(void) {
     printf("av: %d frames appeared, %d unknown (mid-mix or audio stopped); show-to-appear vblanks 0:%d 1:%d 2:%d 3+:%d; AI buffers %d x %d samples at %d Hz\n",
         num_events, unknown, lat_hist[0], lat_hist[1], lat_hist[2], lat_hist[3],
         audio_get_num_buffers(), buf_len, ai_hz);
+    if (queue_lowest != AUDIO_QUEUE_UNSEEN) {
+        printf("av: audio queue: at its lowest, %d of %d buffers still queued as a mix began (%.0f ms of %.0f used); longest between mixes %.1f ms\n",
+            queue_lowest, audio_get_num_buffers(),
+            (audio_get_num_buffers() - queue_lowest) * buf_len * 1000.0 / ai_hz,
+            audio_get_num_buffers() * buf_len * 1000.0 / ai_hz, longest_between_mixes_us / 1000.0);
+    }
     printf("av: heard clock self-check: %d of %d steps off by more than 1 ms from the vblanks\n",
         jumps, checked);
 

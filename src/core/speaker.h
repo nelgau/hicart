@@ -53,6 +53,4 @@ wav64_t *speaker_playing(void);
 // reads it every turn; a Vine that isn't playing ignores it).
 double speaker_mixed(void);
 
-void speaker_probe_print(const char *where);   // TEMP probe
-
 #endif

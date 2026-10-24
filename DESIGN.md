@@ -2804,8 +2804,8 @@ its 10 buffers, and the loop's longest between two looks at the speaker
 was 22.9 ms (the hard clip, PAL). A Vine's open doesn't hold the loop
 up: its file is found and read a piece at a time, in spare time.
 
-**Decided.** 80 ms: half the queue, about 3.5 times the worst stretch
-seen. A flip and a Vine's start should each get about 80 ms quicker.
+**Decided.** 80 ms: half the queue. The most it ever drained between
+two mixes was 2 buffers (32 ms), so 80 is 2.5 times that. A flip and a Vine's start should each get about 80 ms quicker.
 `boot.c` asks for it in milliseconds (`AUDIO_INIT_LATENCY_MS`) and checks
 at boot that it got exactly that, so the rounding can't change it
 unseen. The A/V log keeps the probe's measure for good: the queue's
