@@ -26,6 +26,7 @@ BITSTREAM = fpga/top.bit
 OUT_Z64 = build/hicart.z64
 OUT_FAKE_Z64 = build/hicart-fake.z64
 OUT_DEV_Z64 = build/hicart-dev.z64
+OUT_FULL_Z64 = build/hicart-full.z64
 OUT_PLAYBACK_Z64 = build/hicart-playback.z64
 OUT_STREAM_TEST_Z64 = build/hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
@@ -60,10 +61,13 @@ build-fake:
 # On macOS ares is opened as an app (open -a), so it gets the menu bar and
 # the keyboard: run as a bare binary from a terminal it can come up without
 # either. -n opens a new ares even if one is running (an open ares would
-# take no ROM), -W waits until it quits, as running the binary did, and
-# --stdout and --stderr send its output (the ROM's debug output among it)
-# back to this terminal. Elsewhere (Linux), the binary runs directly, as
-# the tests run it.
+# take no ROM), and --stdout and --stderr send its output (the ROM's debug
+# output among it) back to this terminal. -W is meant to wait until it
+# quits, but with ares it can't: open says "Unable to block on application"
+# and returns while ares runs on, so the prompt comes back in the middle of
+# the log (Nelson, 10-24: even plain `open -W -a ares` does it). Elsewhere
+# (Linux), the binary runs directly, as the tests run it. A second argument
+# goes to ares before the ROM: settings.
 .PHONY: emulate
 emulate: build-fake
 	$(call ares_open,$(OUT_FAKE_Z64))
@@ -76,10 +80,24 @@ emulate-dev:
 	$(LIBDRAGON_MAKE) dev
 	$(call ares_open,$(OUT_DEV_Z64))
 
+# The product on the full card: all of Alex's Vines and the egg. Make the
+# card first: `make card-full`. With the full card on it, the ROM is over
+# 64 MB, and ares then turns off ISViewer, the window in the ROM's address
+# space the log goes out through ("ROM is too big so ISViewer is
+# disabled"): the ROM plays, and the terminal shows nothing. So ares runs in
+# homebrew mode, where the log goes out through its emulator extensions
+# instead (libdragon's debug_init_emulog takes either). Tried with a 137 MB
+# card, 10-24 (NOTES). ares keeps the setting for the runs after.
+.PHONY: emulate-full
+emulate-full:
+	@test -f cards/full.img || { echo "no cards/full.img: make card-full first" >&2; exit 1; }
+	$(LIBDRAGON_MAKE) full
+	$(call ares_open,$(OUT_FULL_Z64),--setting General/HomebrewMode=true)
+
 ifeq ($(shell uname -s),Darwin)
-ares_open = open -n -W -a "$(ARES_APP)" --stdout "$$(tty)" --stderr "$$(tty)" --args "$(abspath $(1))"
+ares_open = open -n -W -a "$(ARES_APP)" --stdout "$$(tty)" --stderr "$$(tty)" --args $(2) "$(abspath $(1))"
 else
-ares_open = $(ARES) $(1)
+ares_open = $(ARES) $(2) $(1)
 endif
 
 # The playback test (tests/playback.c), on the simulated card: plays the clip
@@ -263,7 +281,8 @@ run: program
 #   card       made from                            played by            in git
 #   test       media/test/vines                     make emulate, checks  yes
 #   dev        media/test/vines, media/full/egg     make emulate-dev      no
-#   full       media/full/vines, media/full/egg     (the SD card)         no
+#   full       media/full/vines, media/full/egg     make emulate-full,    no
+#                                                   and the SD card
 #
 # `make card-<name>` makes cards/<name>/, cards/<name>.img and
 # cards/<name>.manifest. Media encoding runs in its own image
