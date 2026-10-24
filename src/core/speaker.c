@@ -19,7 +19,7 @@ static int probe_min_queued = 1000;
 static uint64_t probe_last_us, probe_max_gap_us;
 
 void speaker_probe_print(const char *where) {
-    printf("PROBE %s: queue min %d of %d buffers (%d samples each, %.1f ms each); longest between mixes %.1f ms\n",
+    debugf("PROBE %s: queue min %d of %d buffers (%d samples each, %.1f ms each); longest between mixes %.1f ms\n",
         where, probe_min_queued, audio_get_num_buffers(), audio_get_buffer_length(),
         1000.0 * audio_get_buffer_length() / audio_get_frequency(), probe_max_gap_us / 1000.0);
     probe_min_queued = 1000;
