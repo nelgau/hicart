@@ -3,89 +3,93 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
-## Where we are (2026-10-21, afternoon): read this first
+## Where we are (2026-10-24, afternoon): read this first
 
-Written so we can stop for a while and pick up exactly here.
+Written so we can stop for a while and pick up exactly here. (The last
+version was 10-21's; the 10-23 and 10-24 entries below have the detail.)
 
-**What works** (main 285abcf; the fork's `hi-player` b0c5fee), in ares on
-the simulated card:
-- The feed: the 11 clips on the card in name order (`src/core/media.c`),
-  wrapping round. The d-pad flips: down next, up previous, one press one
-  flip. A press puts the next Vine's picture and sound up together, about
-  140 to 155 ms later (the audio queue's latency).
-- Three decks as a conveyor (`behind`, `playing`, `ahead`: DESIGN, "The
-  crash cut"). The neighbors pre-roll while one plays; a flip turns the
-  conveyor and the far deck reopens at once. The decks own the memory
-  (picture pools: "Decks own the memory"); 2,862 KB used, about 487 KB
-  free.
-- Underneath: the audio as the clock, every frame on time at 30 fps; the
-  first sample heard 1 ms before frame 0's vblank ("Choosing the start");
-  each clip's audio exactly its video's length ("The seam"); async opens
-  through the FAT32 walker and the I/O layer; the player asks its one
-  question once a turn.
+**What works** (main 29bec58, and branch `emulate-full` on it; the fork's
+`hi-player` b0c5fee), in ares on the simulated card:
+- *The front door* (DESIGN, "The front door"): a logo (100 ms of black,
+  then the blip), the title with its music looping, START and the chime,
+  the feed; B back to the title. Each screen returns on black. The title's
+  art and concept are placeholders.
+- *The feed,* read at boot from `card:/feed.txt` (a name per line; three or
+  more). The d-pad flips, one press one flip: 65 to 72 ms from the press to
+  the next Vine's first frame, its sound with it (the audio queue is 80 ms,
+  half what it was). Three decks as a conveyor ("The crash cut"); 2,852 KB
+  used at the peak.
+- *The sound of the Vines* (DESIGN, "What we do to Alex's Vines"): our own
+  step, with 5 ms fades where a clip loops, and every clip brought toward
+  -21 LUFS (at most +12 dB, true peak at most -1 dBFS). All 266 went
+  through the pipeline: 255 encode; 11 with low frame rates don't, left for
+  the region step.
+- *Three cards, each by name* ("The feed: a list on the card"): `test` (in
+  git; `make emulate` and the checks), `dev` (the test Vines and the egg;
+  `make emulate-dev`), `full` (Alex's 266 and the egg; `make
+  emulate-full`, on the branch). A card is made by `make card-<name>`. The
+  dev and full cards are never in git: the egg's song.
+- *The easter egg* ("The easter egg"): hold L+R on the title. Nelson's 2018
+  404 page for Alex's site, with his changes of 10-24: a wide oval read as
+  a ring with depth, the middle copy bumping on the song's beat.
+- *The PI:* nothing contends with it, on either side (DESIGN's constraints,
+  10-24).
 
 **The checks:** `make verify` (seconds), `make verify-smoke` (about a
-minute), `make verify-full` (about 5 minutes, 17 checks: playback,
-rewind, two decoders, stream, reopen, flip, sync). In this workspace:
-`N64_INST=/opt/libdragon`, `ARES=/home/claude/n64leak/ares148/build/rundir/bin/ares`
-(NOTES, "In this workspace"). Baselines in `tests/baselines/`, changed only
-with Nelson's OK.
+minute), `make verify-full` (about 8 minutes: the host tests, then 13 runs
+in ares, two at a time: two decoders, playback in both regions, rewind,
+stream, reopen, flip, the front door, sync). One known LAYOUT result
+(playback-2014-ntsc, a picture 2 vblanks late, passing in both padded
+builds) isn't counted. In this workspace: `N64_INST=/opt/libdragon`,
+`ARES=/home/claude/n64leak/ares148/build/rundir/bin/ares`; never two verify
+runs at once; kill a stray Xvfb by its PID, never `pkill -f`. The ares here
+draws nothing: anything that draws is checked by Nelson's eyes (the egg's
+copy mode crash, 10-24). Baselines in `tests/baselines/`, changed only with
+Nelson's OK.
 
 **How we work** (Nelson's, standing): the story in DESIGN first, talked
 through; refactors proven unchanged (the frame hash, BASE bytes); new
 baselines only with his OK; merge only on his word, fast-forward, the fork
 first; commit messages say why; simple and clear over clever, names that
-say what happens. (Corrected 10-24: this line used to add "no side effects
-in conditions, no clever loop conditions" as his. He never said it; I did.
-His words, 10-23: "Sometimes that's okay." A call in a condition is judged
-by how it reads, like anything else.)
+say what happens. (Corrected 10-24: an earlier version of this line added
+"no side effects in conditions, no clever loop conditions" as his. He
+never said it; I did. His words, 10-23: "Sometimes that's okay." A call in
+a condition is judged by how it reads, like anything else.) He likes to
+watch the work on his laptop; long checks he can't see wear on him, so say
+what's running and roughly how long.
 
-**Where we were headed** (talked through 2026-10-21, 1 a.m.), roughly in
-order. Nelson: "the experience is kind of pulling at me."
+**Where we're headed,** roughly in order:
 
-1. *The feel.* The flip's latency is the audio queue's (about 150 ms):
-   shorten the queue, measured. Then the experiment, cheaply: a slide or
-   fade one button from the crash cut, and let the thumb decide. Nelson:
-   the crash cut "feels really good", and an animation might get
-   annoying. Needs the renderer drawing two Vines (its color buffers, and
-   the fork's YUV blit taking its U/V buffer from the caller: "The Vine:
-   the story", open question 4) and drawing every vblank while something
-   moves.
-2. *The content.* All 267 Vines, not committed to the repo (Nelson: too
-   much for a repo): the card built from a source outside it, the feed
-   from a list file on the card. Two looks of their own: the encoder's
-   silence (every source starts with 1,984 zeros, 45 ms: the sound likely
-   48 ms late; settle it against a Vine with a sound you can see), and
-   the variable-frame-rate clips (2013 and others).
-3. *Two regions.* Two encodes of each clip, 30 and 25 fps: a
-   post-production problem; try the ways (speed change, dropped frames,
-   blending) side by side on one clip and watch. And the gateware's region
-   switching, not built yet.
-4. *The front door.* A title screen and a startup blip; "press start"
-   seeds the shuffle (Nelson: no EEPROM counter needed, the press's time is
-   enough). The cart's label (the name "Home Invader" echoes Space
-   Invaders; die-cut labels; a six-second loop as an idea), and a new
-   board to route. *Talked through the evening of 10-21* (DESIGN, "The
-   front door"): it looks like a lost N64 game; he presses start, and
-   it's his Vines. ~~The first build is a hard cut from the title to his
-   first Vine, watched in ares before anything fancier.~~ Built 10-23
-   (`front-door`): a logo, the title, fades, placeholder sounds, B back to
-   the title, and a test ROM (the 10-23 entry below). Still to come: the
-   title's concept and art, and the label.
-5. *The real cart, after Nov 18.* The real card (a folder of 267 files: a
-   find's reads, estimated about 120 ms an open), real audio, the parked
-   hardware list below, measured with the cart's own playback ROM.
-6. *Smaller:* the stick too; a held button repeating at a capped rate;
-   the mixer's channel buffer made up front (the one 36 KB hole: the
-   reopen test); the decks taking the small allocations and the bitstream
-   buffer; what `vine_open`'s 0.39 ms and the first frame take's 2.25 ms
-   are; a second find re-reading the folder. Layout-dependent stalls are
-   parked until the real console (ares's cache model is approximate; every
-   frame is on time).
+1. *Two regions.* Alex's console is PAL: 25 fps encodes for it, 30 for
+   NTSC. A study first (Nelson: "We have to study the problem and find the
+   best solution. I'm not opposed to using the best tool for the job, even
+   if it costs money"): dropped frames, blending, motion interpolation,
+   side by side on one clip, watched. Then a folder per region on each
+   card (`ntsc/`, `pal/`), and the 11 low-frame-rate clips. On the cart:
+   region switching isn't in the gateware yet (Nelson, 10-24: if the CIC
+   fails, it keeps failing, even across a reset).
+2. *Alex's card* (step 4): the 266 into `media/full/vines/` on Nelson's
+   Mac, then `make card-full`, which today stops at the first clip that
+   won't encode. Then `make emulate-full`.
+3. *The title:* its concept and art, and the cart's label.
+4. *Back in SF, after Nov 18:* the real cart (the parked list below); a
+   long soak test on it, to see whether anything ever crashes (the SD
+   controller has run for days and looks solid, Nelson says); and the
+   gateware, module by module, together (Nelson: the PI-to-internal-bus
+   bridge is "not my best work"; the mailbox's clock-domain crossing).
+5. *Smaller:* the stick too; a held button repeating at a capped rate; the
+   mixer's channel buffer made up front (the one 36 KB hole: the reopen
+   test); the decks taking the small allocations and the bitstream buffer;
+   what `vine_open`'s 0.39 ms and the first frame take's 2.25 ms are; a
+   second find re-reading the folder; a printf from the player's close that
+   never reached the log (debugf did); make waiting for ares on the Mac
+   (`open -W` can't with ares: a wait for its process instead).
+   Layout-dependent stalls are parked until the real console (ares's cache
+   model is approximate; every frame is on time).
 
-**Next, when we start again:** whichever pulls. The audio queue is the
-smallest step with a feel you can test at once; the two-region
-conversation needs no code to begin.
+**Next, when we start again:** whichever pulls. The region study needs no
+code to begin; Alex's card needs only the Vines copied over and a decision
+about the 11.
 
 ## Parked: hardware work for after Montreal (back Nov 18)
 
@@ -314,6 +318,37 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-24 (afternoon): ares and a 137 MB card; the PI, both sides (branch `emulate-full`)
+
+**Can ares hold the full card?** Alex's card will be about 135 MB, glued
+onto the ROM as the fake card. A stand-in: the test card's files behind a
+130 MB filler (`0-filler.bin`, which sorts first, so every real file sits
+past it), 143.7 MB of image, 280,640 sectors, in the front-door test ROM
+(144 MB). ares loaded it, and the test passed: five trips through the title
+and the Vines, the Vines returning 2,683 ms after they began, as on the
+test card; memory settled.
+
+But the first run printed nothing and timed out, and ares said why:
+"[PI::busWrite] attempt to write to ISViewer: ROM is too big so ISViewer
+is disabled." ISViewer is a window at the top of the ROM's first 64 MB;
+a bigger ROM covers it. libdragon's `debug_init_emulog` tries ares's
+emulator extensions first, which exist only in ares's homebrew mode, and
+ISViewer second. With `ARES_HOMEBREW=1` the whole log came through, ending
+`FRONT DOOR TEST PASSED`. So `make emulate-full` runs ares with
+`--setting General/HomebrewMode=true` (ares keeps it for the runs after:
+harmless, the log then goes out the other way). The full ROM, built with
+the stand-in card as `cards/full.img`, booted and read `feed.txt` from
+past the filler.
+
+**The PI, both sides.** Nelson asked whether DFS reads could collide with
+our I/O layer. On the N64's side, no: libdragon's PI queue (the fork) runs
+every DMA in turn (ours by ticket, DFS's `dma_read`, a sound streamed from
+ROM), and `io_read`/`io_write` wait for the queue to empty with interrupts
+off. On the cart's side, he explained, and the gateware agrees: the PI
+bridge is the only master in the 80 MHz domain; the SD buffer is
+dual-port block RAM written from the 40 MHz domain. DESIGN's constraints
+have it now.
 
 ## 2026-10-24 (after midnight): the cards by name, and the egg (branch `dev-card`)
 
