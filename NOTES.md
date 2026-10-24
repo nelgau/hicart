@@ -313,6 +313,23 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (near midnight): the feed, from the card's list (branch `feed-list`)
+
+DESIGN, "The feed: a list on the card", step 2 (0d88e6f). The pipeline
+writes `cards/test/feed.txt` (the 11 names, in name order) and checks
+each has its three files; boot reads it whole into one block of paths
+kept for good. On the front door ROM, by hand: a card listing three
+Vines plays and passes; one listing two stops at boot ("the feed: the
+list names 2 Vines; it needs three or more"); both lists with `\r\n`
+line ends and a blank line at the end.
+
+Verify full: all PASS but the stream test, whose totals count every
+sector the simulated card serves: boot now reads the list, 9 more
+one-sector reads (3227 to 3236 reads in all); its own lines unchanged.
+Re-recorded with Nelson's OK. playback-2014-ntsc LAYOUT: one frame shown
+a vblank late at the plain build, none padded. Peak memory +1 KB (the
+11 paths and their table).
+
 ## 2026-10-23 (late night): the layout, media/ in and cards/ out (branch `feed-list`)
 
 DESIGN, "The feed: a list on the card", step 1, the tidy. Nelson: "I
