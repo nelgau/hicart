@@ -8,4 +8,4 @@ shown late: 2:0 3+:0
 heard clock steps off: 0
 av median ms: +10.1
 av p95 ms: +19.1
-peak used KB: 2862
+peak used KB: 2852
