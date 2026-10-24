@@ -313,6 +313,30 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (night, late): the sound's own step (branch `vine-sound`)
+
+DESIGN, "What we do to Alex's Vines", step 1: the move. First, today's
+pipeline re-run here, unchanged: every `.m1v`, `.seek`, `.wav64` and the
+SD image the same bytes as committed (the manifest's libdragon line
+aside: the media were made at ce53a16, the submodule is at b0c5fee).
+29 s for the 11.
+
+Then `scripts/vine-sound.py`, doing what `videoconv64`'s audio bridge
+did (`vconv_audio.cpp`), stage by stage: ffmpeg decodes at 48 kHz stereo
+(`aresample=48000`), the seam pads or cuts in Python to
+`llround(frames / header fps x 48000)` samples, and `audioconv64`
+converts with `--wav-resample 32000 --wav-mono --wav-seek`, the seek
+file a timecode per I-frame. With `videoconv64 --no-audio`: every output
+the same bytes, on the first try. The seams it prints match the 20th's:
+2013 padded 52.0 ms, 2014 cut 22.2, 2015-01-10 cut 8.4, the rest padded
+2.9 to 23.8.
+
+Kept for byte-identity, and odd: the seek points' times are taken at the
+source's average frame rate (`avg_frame_rate`, as videoconv64's analysis
+reads it), not the picture's own: for 2013, 25.82 against the 25 it
+plays at. The player doesn't seek a sound (it starts each from its
+first sample), so it changes nothing today; noted in the script.
+
 ## 2026-10-23 (night, later): the loop's click
 
 Nelson: 2017-01-16.53EOTgtWJj0 sometimes seems to click when it loops;

@@ -32,14 +32,11 @@ SD_IMAGE="$ROOT/sdimg/sd.img"
 # rows, so 16 means "one slice per macroblock row" for any height up to
 # 256 px (14 slices at 224). See NOTES.md, 2026-10-14.
 #
-# --audio-match-video: each clip's audio is cut or padded with silence to
-# exactly its video's length (frames / fps), so it loops with its frames and
-# every pass starts at the first one's phase (DESIGN, "The seam"). The
-# sources' audio runs up to about 28 ms short of their pictures, and
-# ffmpeg's decode up to 22 ms past where it's meant to end (NOTES,
-# 2026-10-20 night).
+# --no-audio: videoconv64 makes the picture only. Each clip's sound is made
+# by our own step, scripts/vine-sound.py, where every change to Alex's sound
+# is written down (DESIGN, "What we do to Alex's Vines").
 VIDEOCONV_FLAGS=(--codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts "-threads 16"
-                 --audio-match-video)
+                 --no-audio)
 
 # --- Build the conversion tools from the submodule ------------------------
 
@@ -66,6 +63,8 @@ fi
 for src in "${sources[@]}"; do
     echo "[media] encoding $(basename "$src")"
     "$VIDEOCONV" -o "$OUT_DIR" "${VIDEOCONV_FLAGS[@]}" "$src"
+    m1v="$OUT_DIR/$(basename "$src" .mp4).m1v"
+    python3 -I "$ROOT/scripts/vine-sound.py" "$src" "$m1v" "$OUT_DIR"
 done
 
 # --- Each clip's audio as long as its video --------------------------------
@@ -108,6 +107,7 @@ PY
     echo "libdragon:  $(git -C "$LIBDRAGON" rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "platform:   $(uname -m), $(. /etc/os-release && echo "$NAME $VERSION_ID")"
     echo "flags:      ${VIDEOCONV_FLAGS[*]}"
+    echo "sound:      scripts/vine-sound.py $(sha256sum "$ROOT/scripts/vine-sound.py" | cut -c1-16)"
     echo "mtools:     $(mcopy --version | head -1)"
     echo "dosfstools: $(mkfs.fat --help 2>&1 | grep -m1 '^mkfs.fat [0-9]')"
     echo

@@ -2,9 +2,10 @@
 # To reproduce: make media (outputs should match these hashes).
 
 ffmpeg:     ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
-libdragon:  ce53a1631af6d1a67ff99bbed5c6b1275c7faf1b
+libdragon:  b0c5feea34e87324d9c476b54306bbf8281ab9c3
 platform:   x86_64, Ubuntu 24.04
-flags:      --codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts -threads 16 --audio-match-video
+flags:      --codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts -threads 16 --no-audio
+sound:      scripts/vine-sound.py 8353d722f0f59088
 mtools:     mcopy (GNU mtools) 4.0.43
 dosfstools: mkfs.fat 4.2 (2021-01-31)
 

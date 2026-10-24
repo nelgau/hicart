@@ -2846,10 +2846,10 @@ list is kept current: a step that isn't on it doesn't happen.
 | | Step | Where |
 |---|---|---|
 | picture | scaled to 224 wide, MPEG-1 (quality 70, quick), a seek point every 5 s, a slice per macroblock row | `videoconv64 --no-audio`, settings in `scripts/encode-media.sh` |
-| sound | decoded, 32 kHz mono (the sources: AAC, 44.1 kHz stereo) | ffmpeg, in `scripts/vine-sound.py` |
+| sound | decoded, resampled to 48 kHz, stereo (the sources: AAC, 44.1 kHz stereo) | ffmpeg, in `scripts/vine-sound.py` |
 | | the seam: cut or padded with silence to the picture's exact length (DESIGN, "The seam") | `scripts/vine-sound.py` |
 | | the fades: 5 ms in where the sound begins, 5 ms out where it ends | `scripts/vine-sound.py` |
-| | converted to `.wav64`, looping, VADPCM | `audioconv64`, called by `scripts/vine-sound.py` |
+| | converted to `.wav64`: resampled to 32 kHz, mixed to mono, VADPCM, a seek point at each of the picture's I-frames | `audioconv64`, called by `scripts/vine-sound.py` |
 | | kept as it is: the encoder's zeros before the sound | (a sync decision of its own, below) |
 
 **The sound's step**, `scripts/vine-sound.py`, one clip at a time, each
@@ -2876,7 +2876,9 @@ its start.
    made by our step with no fades: every `.wav64` the same bytes as
    now. That means doing exactly what `videoconv64` does today (its
    ffmpeg command, the loop, the seek table it hands `audioconv64`).
-   If a byte differs, why, before going on.
+   If a byte differs, why, before going on. *Built 2026-10-23: every
+   output the same bytes, the first time* (NOTES, "The sound's own
+   step").
 2. *The fades.* Only the `.wav64` files change: the lengths the same (the
    pipeline's check), the pictures the same (the frame hash), and the
    A/V facts with them; then Nelson listens in ares.
