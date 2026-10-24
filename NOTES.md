@@ -367,6 +367,18 @@ its own audio output on the Mac stuttering. Nelson can tell by ear:
 reset the console in ares after the logo; a clean blip the second time
 says warm-up. The real console settles it after Nov 18.
 
+Nelson, by ear: it crackles at every reset too, so not a first-run
+warm-up; a `wait_ms(100)` before the blip fixes it. Of the two changes
+tried, the screens mixing every frame (6717db6) doesn't fix it on its
+own; the beat of black before the blip (69332ba) does. Something about
+the console's first tenth of a second after power on or reset, in ares
+at least; still unexplained, and worth hearing on the real console with
+and without the beat.
+
+The front door test's memory check now asks for the heap settled, not
+the same (5d5d6bd): from the title's third coming up, at most one move,
+of at most 256 bytes. Tested both ways with temporary allocations.
+
 ## 2026-10-23 (evening): the screen directs, the player plays (branch `screen-directs`)
 
 Built in the steps of DESIGN's story of the same name, each talked
