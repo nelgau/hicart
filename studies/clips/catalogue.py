@@ -3,7 +3,7 @@
 The clip catalogue: one page, every Vine a row: its frames, what's in it,
 its numbers, its flags, and a first guess at how to make it 25 fps.
 
-    studies/clips/catalogue.py <clips-video.csv> <descriptions.csv> <strips> <out.html>
+    studies/clips/catalogue.py <clips-video.csv> <descriptions.csv> <strips> <tracks> <out.html>
 
 The guess is a rule written down to be checked by eye, clip by clip, not a
 decision (NOTES, 2026-10-24, "The clips, from the picture's side"):
@@ -11,16 +11,19 @@ decision (NOTES, 2026-10-24, "The clips, from the picture's side"):
   drop          the clip flashes (six or more brightness swings in a second),
                 cuts fast (four or more new shots in a second), its motion
                 can't be followed (forward and backward flow disagree on more
-                than FOLLOW of the frame), or it's stop motion (more than a
-                fifth of its frames repeat the one before): an interpolator
-                would invent, or smooth away a look made on purpose
+                than FOLLOW of the frame): an interpolator would invent. Or
+                it's stop motion, seen by eye (its description says so):
+                interpolating would smooth away a look made on purpose
   still         hardly anything moves: any method looks the same; drop
   interpolate   the rest: motion smooth enough to follow, where dropping a
                 frame shows as a hitch. A clip with uneven frame spacing needs
-                it done by each frame's own time
+                it done by each frame's own time; a clip whose frames come in
+                pairs or threes (a lower rate inside 30 fps) from its real
+                frames only
 """
 
 import base64, csv, html, os, sys
+import numpy as np
 
 FLASH = 6
 CUTS = 4
@@ -35,7 +38,7 @@ def f(x):
         return None
 
 
-def flags(r):
+def flags(r, track):
     out = []
     if f(r["flash_swings_1s"]) >= FLASH:
         out.append(("flashing", f'{r["flash_swings_1s"]} brightness swings in a second'))
@@ -45,15 +48,18 @@ def flags(r):
         out.append(("hard to follow", f'{float(r["disagree"]) * 100:.0f}% of the frame'))
     if f(r["uneven"]) > 0.05:
         out.append(("uneven rate", f'frame gaps vary {float(r["uneven"]) * 100:.0f}%'))
-    if stop_motion(r):
-        out.append(("stop motion", f'{r["holds"]} of {r["frames"]} frames repeat'))
+    pairs, share = doubled(track)
+    if pairs:
+        out.append(("doubled frames", f'{share * 100:.0f}% of frames repeat: really about '
+                                      f'{float(r["fps"]) * (1 - share):.0f} fps'))
     if f(r["luma"]) < 45:
         out.append(("dark", f'mean luma {r["luma"]}'))
     if f(r["blown"]) > 0.15:
         out.append(("blown", f'{float(r["blown"]) * 100:.0f}% white'))
-    if f(r["border_px"]) > 4:
-        out.append(("borders", f'{r["border_px"]} px'))
-    if f(r["black_start"]) > 3 or f(r["black_end"]) > 3:
+    # (Not flagged: borders. The edge measure finds dark scenes, a dark
+    # floor or sky, not letterboxing; by eye, none of the 266 has borders.)
+    mostly_dark = f(r["black_start"]) + f(r["black_end"]) > f(r["frames"]) / 2
+    if (f(r["black_start"]) > 3 or f(r["black_end"]) > 3) and not mostly_dark:
         out.append(("black ends", f'{r["black_start"]} frames at the start, {r["black_end"]} at the end'))
     if f(r["loop_jump"]) is not None and f(r["loop_jump"]) < 1.5:
         out.append(("loops", "the last frame runs into the first"))
@@ -62,13 +68,21 @@ def flags(r):
     return out
 
 
-def stop_motion(r):
-    return f(r["frames"]) and f(r["holds"]) / f(r["frames"]) > 0.2
+def doubled(track):
+    """Whether the clip's frames come in pairs or threes: a picture held,
+    then a jump, over and over; its real rate is lower than its file's.
+    (Not stop motion: Vine's stop motion records a short burst per tap,
+    which shows as uneven spacing and cuts, not as repeats.)"""
+    d = track["diff"]
+    hold = d < 0.6
+    jumps = sum(1 for i in range(1, len(d)) if hold[i - 1] and not hold[i] and d[i] > 8)
+    return hold.mean() > 0.2 and jumps >= 10, hold.mean()
 
 
-def guess(r):
-    if (f(r["flash_swings_1s"]) >= FLASH or f(r["cuts_max_1s"]) >= CUTS or f(r["disagree"]) >= FOLLOW
-            or stop_motion(r)):
+def guess(r, what=""):
+    if f(r["flash_swings_1s"]) >= FLASH or f(r["cuts_max_1s"]) >= CUTS or f(r["disagree"]) >= FOLLOW:
+        return "drop"
+    if "stop motion" in what:
         return "drop"
     if max(f(r["cam_p90"]), f(r["local_p90"])) < STILL:
         return "still"
@@ -76,15 +90,15 @@ def guess(r):
 
 
 def main():
-    rows_path, desc_path, strips, out = sys.argv[1:5]
+    rows_path, desc_path, strips, tracks, out = sys.argv[1:6]
     rows = list(csv.DictReader(open(rows_path)))
     what = {d["clip"]: d["what"] for d in csv.DictReader(open(desc_path))}
     counts = {"drop": 0, "still": 0, "interpolate": 0}
     flag_counts = {}
     items = []
     for k, r in enumerate(rows):
-        fl = flags(r)
-        g = guess(r)
+        fl = flags(r, np.load(os.path.join(tracks, r["clip"] + ".npz")))
+        g = guess(r, what.get(r["clip"], ""))
         counts[g] += 1
         for name, _ in fl:
             flag_counts[name] = flag_counts.get(name, 0) + 1
@@ -143,8 +157,9 @@ img {{ width:100%; height:auto; display:block; border-radius:4px; }}
 <h1>Alex's Vines, by picture</h1>
 <p class="lede">All {len(rows)}, measured at 224×224, the size the cart shows them. The guess
 (drop {counts["drop"]}, interpolate {counts["interpolate"]}, still {counts["still"]}) is a rule to check by eye,
-not a decision: drop where a clip flashes, cuts fast, can't be followed or is stop motion; interpolate where its
-motion is smooth (by each frame's own time, where the rate is uneven); still where nothing much moves.
+not a decision: drop where a clip flashes, cuts fast, can't be followed or is stop motion; interpolate where its motion is
+smooth (by each frame's own time where the rate is uneven, from its real frames where they're doubled); still
+where nothing much moves.
 Hover a flag for its number.</p>
 <div class="filters">{buttons}</div>
 {"".join(items)}

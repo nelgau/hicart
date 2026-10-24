@@ -319,6 +319,55 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-24 (afternoon, later still): the clips, from the picture's side (branch `region-study`)
+
+Nelson, after watching the region comparison on his phone: "we may have to
+choose a method that is specific to the content": dropping looks fine on
+the flickery, fast clips; interpolation is better on the gentle ones; RIFE
+tears at the frame's sides on flickery content ("that's probably not gonna
+fly"); ffmpeg's interpolation ghosts and warps. Judged at 224x224, where
+some artifacts vanish, but still the method with the fewest. Then: study
+the clips from the picture's side, while he walked.
+
+**All 266, measured at 224x224** (`studies/clips/`: `measure_video.py`,
+`clips-video.csv`; a line on what's in each, by eye, `descriptions.csv`;
+the catalogue page, `catalogue.py`, not committed: it carries every clip's
+frames):
+
+- *Shape:* 221 at 480x480, 45 at 720x720; none rotated; by eye, none
+  letterboxed (the edge measure found dark floors and skies, not borders).
+- *Timing:* 145 at a steady 30 fps; 119 uneven, 99 of them from 2013. Three
+  hold every frame twice or more, a lower rate inside 30
+  (2014-05-10.MgJh3b1M9Fx, 2016-12-31.59e5v7jP9Tq, 2017-01-16.533p0Zx6qm0).
+  Vine's stop motion (a short burst per tap) doesn't show as repeats; seven
+  clips are stop motion by eye.
+- *Cuts:* 21 with four or more new shots in a second.
+- *Flashing:* 12 with six or more swings of the whole frame's brightness in
+  a second, where the usual guidance for people sensitive to flashing
+  starts (a screening, not that guidance's test): 2013-05-02.bQiTDPXDdOA,
+  2013-05-30.bYpaIDwrBz6, 2013-06-01.b3B2LuAa1Pw, 2013-07-10.h7wUmdLYQqI,
+  2013-07-24.hKTgguxLPmA, 2013-12-06.hx03j5HwAtQ, 2014-04-26.MvOEbmHMZ6i,
+  2014-05-09.MgAb7hiH1BA, 2014-05-10.MgJh3b1M9Fx, 2014-07-15.MxVJWjMvDML,
+  2016-05-01.ixWOBgjwE76, 2016-09-19.5nnax6zLBMA. Checked by eye: flares,
+  white flashes, colour cycling, glitch noise, the strobing hearts.
+- *Motion that can't be followed* (forward and backward optical flow
+  disagreeing on 15% of the frame or more): 13: TV static, fire, flipping
+  pages, a propeller bent by the camera's rolling shutter, the hard clip.
+- *Light:* 19 dark (mean luma under 45: flashlights in abandoned rooms,
+  night streets); 12 with more than 15% blown to white.
+- *Loops:* 17 whose last frame runs into the first, the loop made on
+  purpose.
+- *Our encodes* (255): median 446 KB; the largest picture median 9.1 KB, at
+  most 24.9 KB (2013-10-30.hDjT2iniIPv), 18 above 16 KB: inside the 32 KB
+  buffer. The largest picture follows the frame's detail (SI, r = 0.62)
+  more than its motion (TI, 0.42).
+
+**A first rule, to check by eye** (the catalogue's "guess"): drop where a
+clip flashes, cuts fast, can't be followed, or is stop motion (42);
+interpolate where its motion is smooth (198), by each frame's own time where
+the rate is uneven, from its real frames where they're doubled; still,
+where nothing much moves and any method looks the same (26).
+
 ## 2026-10-24 (afternoon, later): the region study, a first look (branch `region-study`)
 
 Alex's console is PAL: 50 Hz. A first look at making the Vines 25 fps,
