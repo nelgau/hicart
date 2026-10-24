@@ -95,6 +95,25 @@ for m1v in sorted(glob.glob(os.path.join(sys.argv[1], "*.m1v"))):
 sys.exit(1 if bad else 0)
 PY
 
+# --- The feed: the card's list of its clips ---------------------------------
+
+# One name per line, in name order (their dates), every clip encoded above:
+# the cart reads it at boot (DESIGN, "The feed: a list on the card"). Each
+# name has its .m1v, .wav64 and .seek beside it, checked here, so the cart
+# needn't look.
+for src in "${sources[@]}"; do
+    basename "$src" .mp4
+done | sort > "$OUT_DIR/feed.txt"
+while IFS= read -r name; do
+    for ext in m1v wav64 seek; do
+        if [ ! -s "$OUT_DIR/$name.$ext" ]; then
+            echo "[media] the feed names $name, but $name.$ext is missing" >&2
+            exit 1
+        fi
+    done
+done < "$OUT_DIR/feed.txt"
+echo "[media] the feed: $(wc -l < "$OUT_DIR/feed.txt") clips"
+
 # --- Fake SD card image (emulator builds only) ----------------------------
 
 "$ROOT/scripts/make-sd-image.sh" "$OUT_DIR" "$SD_IMAGE"
@@ -117,7 +136,7 @@ PY
     (cd "$SRC_DIR" && sha256sum -- *.mp4)
     echo
     echo "## outputs"
-    (cd "$OUT_DIR" && sha256sum -- *.m1v *.wav64 *.seek)
+    (cd "$OUT_DIR" && sha256sum -- feed.txt *.m1v *.wav64 *.seek)
     echo
     echo "## fake SD image (scripts/make-sd-image.sh)"
     (cd "$ROOT" && sha256sum -- "${SD_IMAGE#$ROOT/}")

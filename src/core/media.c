@@ -1,19 +1,70 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <libdragon.h>
+
 #include "core/media.h"
 
-// See media.h. Every clip in cards/test/ (scripts/encode-media.sh), in name
-// order.
-const char *const hi_media_feed[] = {
-    HI_MEDIA_PREFIX "2013-06-21.huXPjbKqlra.m1v",
-    HI_MEDIA_PREFIX "2014-05-11.MgpLzxVK7WH.m1v",
-    HI_MEDIA_PREFIX "2015-01-10.OpUK2KHMMdA.m1v",
-    HI_MEDIA_PREFIX "2015-11-09.elexwJPJhqJ.m1v",
-    HI_MEDIA_PREFIX "2015-11-17.iuzDTwTeaQX.m1v",
-    HI_MEDIA_PREFIX "2015-11-23.izrBBVvWQb5.m1v",
-    HI_MEDIA_PREFIX "2015-11-25.izEMVOi7uPJ.m1v",
-    HI_MEDIA_PREFIX "2016-02-03.iJvmp96PD3z.m1v",
-    HI_MEDIA_PREFIX "2016-05-01.ixWOBgjwE76.m1v",
-    HI_MEDIA_PREFIX "2017-01-16.533p0Zx6qm0.m1v",
-    HI_MEDIA_PREFIX "2017-01-16.53EOTgtWJj0.m1v",
-};
+// See media.h.
 
-const int hi_media_feed_count = sizeof(hi_media_feed) / sizeof(hi_media_feed[0]);
+const char *const *hi_media_feed;
+int hi_media_feed_count;
+
+// The list, read whole, with a '\0' after it. Its size in *size.
+static char *read_list(long *size) {
+    FILE *f = fopen(HI_MEDIA_FEED_LIST, "rb");
+    assertf(f, "the feed: no list on the card (%s)", HI_MEDIA_FEED_LIST);
+    fseek(f, 0, SEEK_END);
+    *size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *text = malloc(*size + 1);
+    assertf(text, "the feed: no memory for the list (%ld bytes)", *size);
+    size_t got = fread(text, 1, *size, f);
+    assertf(got == (size_t)*size, "the feed: the list read short (%u of %ld bytes)", got, *size);
+    fclose(f);
+    text[*size] = '\0';
+    return text;
+}
+
+// Every name in the list becomes a path, card:/<name>.m1v, kept in one
+// block of memory with the table of them, for good. The list is split into
+// its lines first: every line's end (its '\n', and a '\r' before it)
+// becomes a '\0', so each line is a string of its own, and a blank line an
+// empty one, skipped. Then the lines are walked twice: counted, to size
+// the block, then written into it.
+void media_feed_load(void) {
+    long size;
+    char *list = read_list(&size);
+    for (long i = 0; i < size; i++) {
+        if (list[i] == '\n' || list[i] == '\r') {
+            list[i] = '\0';
+        }
+    }
+    char *end = list + size;
+
+    int count = 0;
+    size_t bytes = 0;
+    for (char *line = list; line < end; line += strlen(line) + 1) {
+        if (line[0] != '\0') {
+            count++;
+            bytes += strlen(HI_MEDIA_PREFIX) + strlen(line) + strlen(".m1v") + 1;
+        }
+    }
+    assertf(count >= 3, "the feed: the list names %d Vines; it needs three or more", count);
+
+    const char **paths = malloc(count * sizeof(paths[0]) + bytes);
+    assertf(paths, "the feed: no memory for %d paths", count);
+    char *write = (char *)(paths + count);
+    int i = 0;
+    for (char *line = list; line < end; line += strlen(line) + 1) {
+        if (line[0] != '\0') {
+            paths[i] = write;
+            write += sprintf(write, "%s%s.m1v", HI_MEDIA_PREFIX, line) + 1;
+            i++;
+        }
+    }
+    free(list);
+
+    hi_media_feed = paths;
+    hi_media_feed_count = count;
+}

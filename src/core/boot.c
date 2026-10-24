@@ -8,6 +8,7 @@
 #include <rdpq.h>
 
 #include "core/boot.h"
+#include "core/media.h"
 #include "io/card_disk.h"
 #include "logging/mem_probe.h"
 
@@ -35,6 +36,8 @@ void boot(void) {
     // The card is sealed in the cart: without it there's nothing to play.
     bool card_up = card_disk_mount();
     assertf(card_up, "boot: the SD card didn't come up");
+    // The feed, from the card's list (DESIGN, "The feed: a list on the card").
+    media_feed_load();
 
     rdpq_init();
     yuv_init();

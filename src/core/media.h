@@ -33,10 +33,19 @@
 // The clip's video; its audio is the .wav64 beside it.
 #define HI_CLIP_PATH HI_MEDIA_PREFIX HI_CLIP ".m1v"
 
-// The feed: every Vine on the card, in name order (their names start with
-// their dates), each its .m1v's path (media.c). For now; later, from a list
-// on the card (DESIGN, "The crash cut").
-extern const char *const hi_media_feed[];
-extern const int hi_media_feed_count;
+// The feed: the Vines the card's list names, in its order, each its .m1v's
+// path (DESIGN, "The feed: a list on the card"). Filled once, at boot, by
+// media_feed_load, and kept as long as the cart runs.
+extern const char *const *hi_media_feed;
+extern int hi_media_feed_count;
+
+// The card's list: a clip's name per line (its files' name without the
+// extension), written by the pipeline (scripts/encode-media.sh).
+#define HI_MEDIA_FEED_LIST HI_MEDIA_PREFIX "feed.txt"
+
+// Read the card's list into the feed. Once, at boot, after the card is
+// mounted. Asserts if there's no list, or it names fewer than three Vines
+// (the decks are a conveyor of three).
+void media_feed_load(void);
 
 #endif
