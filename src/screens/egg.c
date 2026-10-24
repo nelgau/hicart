@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <libdragon.h>
 
 #include "screens/egg.h"
@@ -18,8 +19,12 @@
 //
 // Changed from the page (Nelson, 10-24): the circle is stretched into a wide
 // oval, and the middle copy, which stood still on the page, bumps on every
-// beat of the song and sways a little side to side, once a bar. Both come in with
-// the orbit, after the song's first 4 s, so the start is still the page's.
+// beat of the song and sways a little side to side, once a bar. And the
+// oval is read as a ring tilted away from the TV: a copy along its bottom
+// is the nearest, drawn over the others and a little bigger; along its top
+// the farthest, behind the middle copy and a little smaller. All of it
+// comes in with the orbit, after the song's first 4 s, so the start is
+// still the page's.
 
 #define EGG_DIR             "card:/egg/"
 #define EGG_FRAMES          50      // the GIF's frames (scripts/egg-media.py checks them)
@@ -46,6 +51,16 @@
 #define BUMP                0.10f   // the middle copy, this much bigger on a beat
 #define BUMP_FALLS          6.0f    // and back, e^-BUMP_FALLS of it left by the next
 #define SWAY_PX             4.0f    // and side to side, this far each way
+#define DEPTH_SCALE         0.10f   // the nearest copy this much bigger, the farthest this much smaller
+
+// A copy to draw: its middle at (x, y), scale times its size, and how near
+// it is, from -1 (the far side of the ring) to 1 (the near side). The
+// middle copy is at the ring's middle, 0.
+typedef struct {
+    float x, y;
+    float scale;
+    float near;
+} copy_t;
 
 static sprite_t *frames[EGG_LOOP_FRAMES];
 static wav64_t *song;
@@ -54,6 +69,11 @@ static wav64_t *song;
 // moving smoothly, so Nelson can compare the two on one screen. Whichever
 // he keeps stays, and the other goes, with this switch.
 static bool smooth = true;
+
+// TRIAL (10-24): Z switches between the ring with depth and the page's one
+// flat layer (the three in turn, then the middle copy over them, all one
+// size), the same way.
+static bool depth = true;
 
 bool egg_here(void) {
     static int here = -1;
@@ -124,10 +144,17 @@ static void draw_copy(sprite_t *frame, float x, float y, float scale) {
     });
 }
 
+// For qsort: the farther copy first, so the nearer are drawn over it.
+static int farther_first(const void *a, const void *b) {
+    float near_a = ((const copy_t *)a)->near;
+    float near_b = ((const copy_t *)b)->near;
+    return (near_a > near_b) - (near_a < near_b);
+}
+
 // One frame of the egg: the three orbiting copies at t seconds since they
 // began to move (t 0 until then), the fourth in the middle, keeping the
-// song's beats (beats_seen), over the gradient, then black over it all for
-// the fade's alpha.
+// song's beats (beats_seen), drawn farthest first, over the gradient, then
+// black over it all for the fade's alpha.
 static void draw_egg(sprite_t *frame, float t, float beats, float alpha) {
     surface_t *fb = screen_framebuffer();
     rdpq_attach(fb, NULL);
@@ -139,18 +166,32 @@ static void draw_egg(sprite_t *frame, float t, float beats, float alpha) {
     rdpq_mode_filter(smooth ? FILTER_BILINEAR : FILTER_POINT);
     float out = ease(t, 0.0f, 2.0f);            // out from the middle, over 2 s
     float apart = ease(t, 4.0f, 3.0f);          // out of step, between 4 and 7 s of moving
+    copy_t copies[4];
     for (int i = 0; i < 3; i++) {
         float s = i * (2.0f * M_PI / 3.0f);
         float r = out * EGG_SCALE * (200.0f + 200.0f * 0.5f * (1.0f + sinf(0.15f * t + apart * s)));
-        draw_copy(frame, 160.0f + OVAL_WIDE * r * sinf(t + s + 0.5f),
-                         120.0f + OVAL_TALL * r * cosf(t + s + 0.5f), 1.0f);
+        float around = t + s + 0.5f;
+        float near = cosf(around);              // the ring's bottom, its near side
+        copies[i] = (copy_t){
+            .x = 160.0f + OVAL_WIDE * r * sinf(around),
+            .y = 120.0f + OVAL_TALL * r * cosf(around),
+            .scale = depth ? 1.0f + out * DEPTH_SCALE * near : 1.0f,
+            .near = near,
+        };
     }
     // The middle copy: at its biggest on a beat, back by the next (into_beat
     // runs 0 to 1 between them), and a sway that takes a bar there and back.
     float into_beat = beats - floorf(beats);
     float bump = 1.0f + out * BUMP * expf(-BUMP_FALLS * into_beat);
     float sway = out * SWAY_PX * sinf(2.0f * M_PI * beats / BEATS_A_BAR);
-    draw_copy(frame, 160.0f + sway, 120.0f, bump);
+    copies[3] = (copy_t){ .x = 160.0f + sway, .y = 120.0f, .scale = bump, .near = 0.0f };
+
+    if (depth) {
+        qsort(copies, 4, sizeof(copies[0]), farther_first);
+    }
+    for (int i = 0; i < 4; i++) {
+        draw_copy(frame, copies[i].x, copies[i].y, copies[i].scale);
+    }
     fade_cover(alpha);
     rdpq_detach_show();
 }
@@ -198,6 +239,9 @@ void egg_play(void) {
         joypad_buttons_t pressed = input_pressed();
         if (pressed.a) {
             smooth = !smooth;
+        }
+        if (pressed.z) {
+            depth = !depth;
         }
         if (!leaving && pressed.b) {
             out = fade_out(EGG_FADE_OUT_MS);
