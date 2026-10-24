@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <libdragon.h>
 
 #include "core/boot.h"
@@ -18,13 +19,18 @@
 // What shows that the front door works: every screen returns, and at the
 // press it should (the title at START, the Vines at B: each returns having
 // taken exactly its press, so none was lost or taken twice); every press of
-// the script is made; and the heap is the same every time the title comes
-// up from the third time on (DESIGN, rule 5: enter, leave, enter): three
-// trips' worth, so anything that grows with each trip shows three times.
-// Not before: the first trip leaves the mixer's channel buffers, made when
-// each channel first plays, and kept (NOTES, 2026-10-20, "the reopen
-// test"); and in some layouts the heap settles by a block's slack once in
-// the second (NOTES, 2026-10-23, "the front door test's 152 bytes").
+// the script is made; and the heap is settled every time the title comes
+// up from the third time on (DESIGN, rule 5: enter, leave, enter). Settled:
+// across those three trips it moves at most once, by at most a block's
+// slack (HEAP_SLACK_MAX). The allocator now and then hands a block a free
+// chunk a little bigger than asked for, whole, and the slack counts as
+// used: once, at a trip that moves with the code's layout, then steady
+// (NOTES, 2026-10-23, "The front door test's 152 bytes" and "The audio
+// queue"). Anything that grows with each trip moves it every time, so it
+// still shows; what it can't tell from slack is growth seen only once in
+// three trips (a long soak would). Not before the third: the first trip
+// leaves the mixer's channel buffers, made when each channel first plays,
+// and kept (NOTES, 2026-10-20, "the reopen test").
 // The "front door:" lines are the timings behind them,
 // not facts: how long each screen took, and from each press to its
 // screen's return (the fade out).
@@ -32,6 +38,7 @@
 
 #define TRIPS   5
 #define SETTLED 2   // at_title from here on is compared: the third time the title came up
+#define HEAP_SLACK_MAX  256     // bytes: the most a block's slack has been seen to be is 160
 
 int main(void)
 {
@@ -95,21 +102,27 @@ int main(void)
     failures += made != in_script;
 
     // The heap each time the title came up: every time, for the numbers;
-    // from the third time on (the last: after the last trip), against the
-    // third time's, for the fact.
-    bool same = true;
+    // from the third time on (the last: after the last trip), each against
+    // the time before, for the fact: settled if it moved at most once, by
+    // at most a block's slack.
     for (int i = 0; i <= TRIPS; i++) {
         printf("front door: memory as the title came up, time %d: used %d, free %d, fragmented %d bytes\n",
             i + 1, at_title[i].used, at_title[i].free, at_title[i].fragmented);
     }
+    int moves = 0;
+    int moved_by = 0;           // bytes used, the last move
     for (int i = SETTLED + 1; i <= TRIPS; i++) {
-        if (!mem_heap_same(&at_title[i], &at_title[SETTLED])) {
-            same = false;
+        if (!mem_heap_same(&at_title[i], &at_title[i - 1])) {
+            moves++;
+            moved_by = at_title[i].used - at_title[i - 1].used;
+            printf("front door: memory moved between the title's coming up %d and %d: %+d bytes used\n",
+                i, i + 1, moved_by);
         }
     }
+    bool settled = moves == 0 || (moves == 1 && abs(moved_by) <= HEAP_SLACK_MAX);
     printf("FRONT DOOR memory each time the title came up, from the third time on: %s\n",
-        same ? "the same" : "DIFFERENT");
-    failures += !same;
+        settled ? "settled" : "NOT SETTLED");
+    failures += !settled;
 
     printf("FRONT DOOR TEST %s\n", failures ? "FAILED" : "PASSED");
     printf("DONE\n");
