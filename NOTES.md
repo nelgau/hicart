@@ -313,6 +313,60 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (night): the audio queue (branch `audio-latency`)
+
+DESIGN, "The audio queue". `boot.c`'s `4` was a latency on libdragon's
+old scale, 160 ms: 10 buffers of 512 samples. A temporary probe in
+`speaker_mix` (e0b1da5, out again in ce85da0) measured the floor, at 160
+ms: the queue never fell below 8 of 10 (the hard clip PAL; 9 elsewhere),
+and the loop's longest between looks at the speaker was 22.9 ms. Its
+measure stays in the A/V log: the queue's lowest as a mix began, and the
+longest between mixes.
+
+(A `printf` from the player's close never reached the test log, though
+`debugf` from the same spot did. Not chased.)
+
+### 80 ms, measured (verify full at 635f3c1)
+
+| | 160 ms | 80 ms |
+|---|---|---|
+| a flip, press to frame 0 | 137 to 155 ms | 65 to 72 ms |
+| a flip in the burst | 234 ms | 166 ms |
+| a Vine's frame 0 drawn, after its open | 242 ms | 160 ms |
+| the queue at its lowest | 8 of 10 | 3 of 5 |
+| longest between mixes | 37 ms | 37.8 ms |
+
+Every playback, rewind, flip, reopen, stream and sync run passes, the
+A/V facts within tolerance, peak memory 10 KB lower (the buffers). The
+front door test failed on its memory: the heap 32 bytes higher once,
+between the title's 4th and 5th coming up, then steady. The same build
+with 12 trips: the heap identical all 13 times. So the slack of
+"The front door test's 152 bytes" (below), moved by the layout, not a
+leak; but the check trips whenever the layout moves it.
+
+### The blip's crackle (Nelson, in ares on his Mac; on main too)
+
+Only the blip, the first sound after boot. Measured in the front door
+test, with a temporary trace from the blip on:
+
+- The queue doesn't start dry: the first mix 0.4 ms after the blip, the
+  queue full by 0.9 ms.
+- The audio hardware's busy bit (AI status, read at every `speaker_mix`)
+  showed it idle once, for 0.3 ms before the first buffer, and never
+  again through the logo, the title and the Vines.
+- Odd, unexplained: in the screens (the logo, the title) a buffer came
+  free only every 32 to 96 ms at times by the CPU's clock (about 44
+  buffers' worth short in each 2 s), where in the Vines one came free
+  every 16 ms. The hardware busy throughout, so likely how ares keeps the
+  CPU's time and the audio's in step while the screens spin on
+  `display_try_get`, not a gap in the sound.
+
+So the console never ran out of sound in ares. Likeliest: ares itself
+warming up in its first moments (compiling the code it meets first) and
+its own audio output on the Mac stuttering. Nelson can tell by ear:
+reset the console in ares after the logo; a clean blip the second time
+says warm-up. The real console settles it after Nov 18.
+
 ## 2026-10-23 (evening): the screen directs, the player plays (branch `screen-directs`)
 
 Built in the steps of DESIGN's story of the same name, each talked
