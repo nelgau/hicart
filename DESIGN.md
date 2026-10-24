@@ -139,6 +139,24 @@ another ares on this machine (2026-10-20), so it gets 900.
 - **One PI DMA engine,** about 100 µs per 512 bytes from the cart. The CPU is
   free while it runs; every PI user (SD buffer, ROM/DFS, audio from ROM)
   takes turns.
+- **Nothing on the cart's side contends with the PI** (Nelson, 10-24; the
+  gateware in hicart, `gateware/src/hicart/`). The cart runs in two clock
+  domains. On the PI's side, at 80 MHz (`sync`): the PI bridge, the only
+  master there, and its decoder, which sends 0x10000000 up to the flash
+  (through a prefetcher), 0x1FF00000 to the mailbox's registers and
+  0x1FFF0000 to the SD buffer. On the other side, at 40 MHz (`cic`): the
+  CIC, the SD controller and the MCU. Two things cross between them
+  (`sys/crossing.py`): the mailbox, its doorbells through pulse
+  synchronizers, and the SD buffer, 64 sectors of dual-port block RAM, read
+  on the PI's side and written on the MCU's. So while the MCU fills the
+  buffer from the card, the PI reads the flash, the mailbox or the buffer
+  freely; the flash runs fast to feed the PI, which is why the crossing sits
+  where it does. On the N64's side, libdragon's PI queue makes every DMA
+  (ours, DFS's, a sound streamed from ROM) take its turn, and `io_read` /
+  `io_write` wait for it to empty, so a mailbox access never lands inside a
+  DMA. What's left is our own rule (`sd_card.c` asserts it): no SD read
+  starts while a DMA out of the buffer is running, since the read would
+  overwrite what's being copied.
 - **This clip:** 578 KB of video (about 88 KB/s, largest picture 10.7 KB) plus
   107 KB of mono 32 kHz VADPCM audio (about 18 KB/s).
 - **Several MPEG-1 decoders can take turns** (NOTES 2026-10-17
