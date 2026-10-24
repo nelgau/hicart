@@ -313,6 +313,44 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (night, last): the level built; all 266 through the pipeline
+
+**The level** (DESIGN, "The level", b8b4dd4): the 266 measured by
+ffmpeg's EBU R128 meter: median −21.3 LUFS, the middle 80% from −41 to
+−12, the quietest −62, the loudest −8.9. Ten across the range as a flip
+walk, as they are and leveled: Nelson, "The leveled one is much better".
+Three quiet ones at +12 dB and at the full lift: "we need the 12 dB cap
+... For now, 12 dB works." At −21 LUFS, 55 clips are held by the +12 cap
+and 35 by their peaks. The 11 here are mostly loud: gains from −11.6 to
++0.7 dB, 2015-01-10.OpUK2KHMMdA held by its peak at +9.2. Verify full:
+all PASS but the stream test (the card image's bytes), re-recorded with
+Nelson's OK.
+
+**All 266 through the pipeline** (`videoconv64 --no-audio`, then
+`vine-sound.py`; into the scratchpad, nothing committed), about 2 to 6 s
+a clip:
+
+- 255 clean. (One sound "failure" was the branch being switched under
+  the run; re-run, fine.)
+- **11 pictures fail**: early Vines (2013 to early 2014) with average
+  frame rates of 8.3 to 19.2 fps, likely tap-to-record stop motion.
+  `videoconv64` asks ffmpeg for the source's average rate
+  (`fps=13.929`); ffmpeg rounds it to the nearest rate in its table, 15,
+  and the MPEG-1 encoder refuses it ("MPEG-1/2 does not support 15/1
+  fps"). From about 19.5 fps up, the rounding lands on a legal rate and
+  the frames are dropped or repeated to it: two checked, their lengths
+  right (2013-03-30.bIzgWg35ODU, 27.4 fps, 165 frames at 25: 6.6 s;
+  2013-10-26.hpPTVxpBgqB, 19.5 fps, 156 at 23.976: 6.5 s).
+- The rates the rest got: 145 at 30, 40 at 23.976, 31 at 29.97, 30 at
+  25, 9 at 24. Pictures 50 to 576 KB, median 446. Seams: median 0; 39
+  beyond 50 ms, up to 423 ms cut (the source's sound runs that much past
+  its picture).
+
+Nelson: the plan was always an encode per region, 25 and 30 fps (DESIGN,
+"The frame budget, per region"), so no clip keeps a low or variable
+rate: the 11 go away with it. Left as they are until then: none of them
+is on the card yet.
+
 ## 2026-10-23 (night, later still): all 266, measured and heard
 
 Nelson connected the folder of Alex's Vines on his Mac mini (back in
