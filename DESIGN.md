@@ -3030,8 +3030,10 @@ cards/                 the cards the pipeline makes from them
   test/                the test card: feed.txt and the 11 encoded (committed)
   test.img             its image, for ares and the checks (committed)
   test.manifest        how it was made: tools, flags, hashes (committed)
+  dev/                 the dev card: the test card's 11, and egg/ (ignored)
+  dev.img              its image, for ares (ignored)
   full/                Alex's card: feed.txt, ntsc/, pal/, egg/ (ignored)
-  full.img             a preview's image for ares (ignored)
+  full.img             its image, for ares, if ares can hold it (ignored)
 build/                 everything else built (ignored)
   media-tools/         videoconv64 and audioconv64, built from the fork
 ```
@@ -3047,28 +3049,45 @@ two encodes of it. (`build/build/`, where the ELFs land, is libdragon's
 rule: a ROM at `build/X.z64` comes from `build/build/X.elf`. Renaming
 it means our own rule in its place; later, if it bothers us.)
 
-- *One script,* `scripts/encode-media.sh`, given the sources, the
-  card's folder, and for a preview, the names to take. Every card gets
-  its `feed.txt`, written from the clips it encoded. Nothing about the
-  stages differs between cards: the test card is made exactly as
-  Alex's is.
-- *The test card* stays what it is: the 11, their sources in the repo
-  (Nelson: Vines are fine there; the song never is), so the repo builds
-  and checks itself with nothing outside it. Where the easter egg needs
-  its song, the test card has a stand-in, made like the title's
-  placeholder sounds.
-- *Kept out by construction:* the script refuses to write a card built
-  from `media/full/` into `cards/test/`, and `cards/full/` is ignored.
-  A card holding the song can't end up in a commit by a slip.
-- *The preview* is for Nelson to flip through real Vines in ares before
-  there's a cart: a few dozen across the years. How big a card ares can
-  hold (its image rides in the ROM's address space) is to be measured;
-  the whole 266, both regions, is about 300 MB.
+**Three cards, each built from named sources, each played by a command
+with its name in it** (Nelson: "I won't remember how this stuff is built
+or what the condition is for it to read one image vs the other"; then,
+"There must be another way ... We need different ways to launch these").
+Nothing switches on its own: a card always holds exactly its row.
+
+| Card | Made from | Built by | Played by | In git |
+|---|---|---|---|---|
+| *test* | `media/test/vines` | `make card-test` | `make emulate`, and every check | yes |
+| *dev* | `media/test/vines`, `media/full/egg` | `make card-dev` | `make emulate-dev` | no |
+| *full* | `media/full/vines`, `media/full/egg` | `make card-full` | `make emulate-full`; `cards/full/` copied to the SD card | no |
+
+- *No conditions.* A card whose sources aren't there isn't built: the
+  build stops and says what to put where ("put egg.gif and egg.mp3 in
+  media/full/egg/"). It never substitutes something else.
+- *The test card* holds no egg, ever: the checks and their baselines
+  never see it. On a card without `egg/`, the egg screen isn't reached.
+- *The dev card* is the test card's 11 with the egg beside them: what's
+  needed to try the egg, or anything else that can't be committed,
+  without all 266 on the machine. The song streams from the card, as
+  it will on Alex's.
+- *The full card* is Alex's: every Vine and the egg. Its folder is what
+  goes on the SD card.
+- *One script,* `scripts/encode-media.sh`, makes every card: given its
+  sources and its folder. Every card gets its `feed.txt`, written from
+  the clips it encoded; the stages are the same for all three. It
+  refuses to write anything from `media/full/` into `cards/test/`, and
+  `cards/dev/` and `cards/full/` are ignored: the song can't end up in
+  a commit by a slip.
+- *One place to look:* this table, and the same table at the top of the
+  Makefile's media section.
 
 **The steps:** 1, *the tidy:* the folders moved into this layout, every
 path that names them updated, and nothing else: the card image and
-every ROM the same bytes. 2, *the list* on the test card. 3, *Alex's
-card,* from `media/full/`.
+every ROM the same bytes (done). 2, *the list* on the test card (done).
+3, *the cards by name:* the image script learns folders (the test
+card's image the same bytes), and the three cards' targets; the dev
+card first, for the egg. 4, *Alex's card,* when the 266 are on the
+machine building it.
 
 **The proof:** the card's files the same but for `feed.txt` added; the
 frame hash the same; the full checks pass with the feed read from the
