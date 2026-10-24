@@ -65,16 +65,6 @@ typedef struct {
 static sprite_t *frames[EGG_LOOP_FRAMES];
 static wav64_t *song;
 
-// TRIAL (10-24): A switches the copies between moving in whole pixels and
-// moving smoothly, so Nelson can compare the two on one screen. Whichever
-// he keeps stays, and the other goes, with this switch.
-static bool smooth = true;
-
-// TRIAL (10-24): Z switches between the ring with depth and the page's one
-// flat layer (the three in turn, then the middle copy over them, all one
-// size), the same way.
-static bool depth = true;
-
 bool egg_here(void) {
     static int here = -1;
     if (here < 0) {
@@ -127,20 +117,12 @@ static void draw_background(void) {
     }
 }
 
-// One copy of the GIF's current frame, its middle at (x, y), scale times
-// its size. Smooth: between pixels, the RDP blending the frame's
-// neighboring pixels (bilinear, set in draw_egg); the blit is told, so
-// where it splits a frame into pieces that fit the RDP's texture memory,
-// the seams don't show. Otherwise its middle on the nearest whole pixel.
+// One copy of the GIF's current frame, its middle on the whole pixel
+// nearest (x, y), scale times its size.
 static void draw_copy(sprite_t *frame, float x, float y, float scale) {
-    if (!smooth) {
-        x = roundf(x);
-        y = roundf(y);
-    }
-    rdpq_sprite_blit(frame, x, y, &(rdpq_blitparms_t){
+    rdpq_sprite_blit(frame, roundf(x), roundf(y), &(rdpq_blitparms_t){
         .cx = frame->width / 2, .cy = frame->height / 2,
         .scale_x = scale, .scale_y = scale,
-        .filtering = smooth,
     });
 }
 
@@ -162,8 +144,12 @@ static void draw_egg(sprite_t *frame, float t, float beats, float alpha) {
     // Standard mode, not copy: the display is 32-bit (boot.c), and the RDP
     // copies only onto 16-bit pictures; asked to copy onto a 32-bit one, it
     // hangs. The GIF has no see-through pixels, so the texture as it is.
+    // Its pixels sharp, each one the texel under it (point sampling), and
+    // the copies on whole pixels: Nelson tried them placed between pixels
+    // and blended (bilinear), 10-24, and found it too smooth; the GIF's
+    // detail is better.
     rdpq_set_mode_standard();
-    rdpq_mode_filter(smooth ? FILTER_BILINEAR : FILTER_POINT);
+    rdpq_mode_filter(FILTER_POINT);
     float out = ease(t, 0.0f, 2.0f);            // out from the middle, over 2 s
     float apart = ease(t, 4.0f, 3.0f);          // out of step, between 4 and 7 s of moving
     copy_t copies[4];
@@ -175,7 +161,7 @@ static void draw_egg(sprite_t *frame, float t, float beats, float alpha) {
         copies[i] = (copy_t){
             .x = 160.0f + OVAL_WIDE * r * sinf(around),
             .y = 120.0f + OVAL_TALL * r * cosf(around),
-            .scale = depth ? 1.0f + out * DEPTH_SCALE * near : 1.0f,
+            .scale = 1.0f + out * DEPTH_SCALE * near,
             .near = near,
         };
     }
@@ -186,9 +172,7 @@ static void draw_egg(sprite_t *frame, float t, float beats, float alpha) {
     float sway = out * SWAY_PX * sinf(2.0f * M_PI * beats / BEATS_A_BAR);
     copies[3] = (copy_t){ .x = 160.0f + sway, .y = 120.0f, .scale = bump, .near = 0.0f };
 
-    if (depth) {
-        qsort(copies, 4, sizeof(copies[0]), farther_first);
-    }
+    qsort(copies, 4, sizeof(copies[0]), farther_first);
     for (int i = 0; i < 4; i++) {
         draw_copy(frame, copies[i].x, copies[i].y, copies[i].scale);
     }
@@ -236,14 +220,7 @@ void egg_play(void) {
         float t = moving_since ? (now - moving_since) / 1000.0f : 0.0f;
         sprite_t *frame = frames[(now - began_at) / EGG_FRAME_MS % EGG_LOOP_FRAMES];
 
-        joypad_buttons_t pressed = input_pressed();
-        if (pressed.a) {
-            smooth = !smooth;
-        }
-        if (pressed.z) {
-            depth = !depth;
-        }
-        if (!leaving && pressed.b) {
+        if (!leaving && input_pressed().b) {
             out = fade_out(EGG_FADE_OUT_MS);
             mixer_ch_set_vol_ramp(SOUND_MUSIC_CH, 0.0f, 0.0f, output_samples(EGG_FADE_OUT_MS));
             leaving = true;
