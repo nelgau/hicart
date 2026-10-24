@@ -1,6 +1,5 @@
 #include <math.h>
 #include <stdio.h>
-#include <string.h>
 #include <libdragon.h>
 
 #include "screens/egg.h"
@@ -24,6 +23,11 @@
 
 #define EGG_DIR             "card:/egg/"
 #define EGG_FRAMES          50      // the GIF's frames (scripts/egg-media.py checks them)
+// The loop: the GIF's first 49. Its last frame is the same picture as the
+// one before it, and shown twice it reads as a stall just before the loop
+// jumps back to its start (Nelson saw it, 10-24). It stays on the card,
+// which keeps the GIF's frames one for one, and isn't shown.
+#define EGG_LOOP_FRAMES     49
 #define EGG_FRAME_MS        100     // each
 #define EGG_FADE_IN_MS      500
 #define EGG_FADE_OUT_MS     300     // after B: the picture and the song
@@ -43,8 +47,7 @@
 #define BUMP_FALLS          6.0f    // and back, e^-BUMP_FALLS of it left by the next
 #define SWAY_PX             4.0f    // and side to side, this far each way
 
-static sprite_t *frames[EGG_FRAMES];
-static int frame_count;             // the frames shown (egg_open)
+static sprite_t *frames[EGG_LOOP_FRAMES];
 static wav64_t *song;
 
 // TRIAL (10-24): A switches the copies between moving in whole pixels and
@@ -152,31 +155,12 @@ static void draw_egg(sprite_t *frame, float t, float beats, float alpha) {
     rdpq_detach_show();
 }
 
-// Whether two frames are the same picture, pixel for pixel.
-static bool same_picture(sprite_t *a, sprite_t *b) {
-    surface_t pa = sprite_get_pixels(a);
-    surface_t pb = sprite_get_pixels(b);
-    return pa.width == pb.width && pa.height == pb.height && pa.stride == pb.stride
-        && memcmp(pa.buffer, pb.buffer, pa.stride * pa.height) == 0;
-}
-
-// The frames from the card, each picture shown once: a frame the same as
-// the one before it is left out. The GIF's last frame repeats the one
-// before it, and shown twice it reads as a stall just before the loop
-// jumps back to its start (Nelson saw it, 10-24). Then the song, opened to
-// stream from the card.
+// The loop's frames from the card, and the song, opened to stream from it.
 static void egg_open(void) {
-    frame_count = 0;
-    for (int i = 0; i < EGG_FRAMES; i++) {
+    for (int i = 0; i < EGG_LOOP_FRAMES; i++) {
         char path[64];
         snprintf(path, sizeof(path), EGG_DIR "frame-%02d.sprite", i);
-        sprite_t *frame = sprite_load(path);
-        if (frame_count > 0 && same_picture(frames[frame_count - 1], frame)) {
-            sprite_free(frame);
-        } else {
-            frames[frame_count] = frame;
-            frame_count++;
-        }
+        frames[i] = sprite_load(path);
     }
     song = wav64_load(EGG_DIR "song.wav64", NULL);
 }
@@ -184,7 +168,7 @@ static void egg_open(void) {
 static void egg_close(void) {
     mixer_ch_stop(SOUND_MUSIC_CH);
     wav64_close(song);
-    for (int i = 0; i < frame_count; i++) {
+    for (int i = 0; i < EGG_LOOP_FRAMES; i++) {
         sprite_free(frames[i]);
     }
 }
@@ -209,7 +193,7 @@ void egg_play(void) {
             moving_since = now;
         }
         float t = moving_since ? (now - moving_since) / 1000.0f : 0.0f;
-        sprite_t *frame = frames[(now - began_at) / EGG_FRAME_MS % frame_count];
+        sprite_t *frame = frames[(now - began_at) / EGG_FRAME_MS % EGG_LOOP_FRAMES];
 
         joypad_buttons_t pressed = input_pressed();
         if (pressed.a) {
