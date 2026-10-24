@@ -3007,6 +3007,40 @@ list at the root serves both. Until there are two encodes there's
 nothing different to put in them, so this step keeps the card flat; the
 region step adds the folders and the prefix.
 
+**Two cards, one pipeline** (Nelson: "we need an image to run our
+tests ... and also a way to build the full directory for the sd card").
+The checks need a card that never changes but by our hand, its bytes
+tied to the baselines; the gift needs all of Alex's Vines, which can't
+be in the repo (too much, and the easter egg's song mustn't be: Nelson,
+"Committing an entire mp3 of a song is too far for me"). So the pipeline
+builds a card from a folder of sources into a folder of outputs, and is
+used three ways:
+
+| Card | Sources | Built into | Committed |
+|---|---|---|---|
+| *the test card* | `media/`, the 11 in the repo | `sdcard/`, its image `sdimg/sd.img`, `media/MANIFEST.txt` | yes: the checks run on it, anywhere |
+| *Alex's card* | the outside folder (the 266 on Nelson's Mac; the song, later) | `build-card/` (ignored by git) | never: this folder is what goes on the real SD card |
+| *a preview in ares* | the outside folder, the clips named in a list of a few dozen | `build-card/`, and its image | never |
+
+- *One script,* `scripts/encode-media.sh`, given the sources, the
+  outputs, and for a preview, the names to take. Every card gets its
+  `feed.txt`, written from the clips it encoded. Nothing about the
+  stages differs between cards: the test card is made exactly as
+  Alex's is.
+- *The test card* stays what it is: the 11, their sources in the repo
+  (Nelson: Vines are fine there; the song never is), so the repo builds
+  and checks itself with nothing outside it. Where the easter egg needs
+  its song, the test card has a stand-in, made like the title's
+  placeholder sounds.
+- *Kept out by construction:* the script refuses to write a card built
+  from outside sources into `sdcard/` or `sdimg/`, and `build-card/` is
+  ignored by git. A card holding the song can't end up in a commit by a
+  slip.
+- *The preview* is for Nelson to flip through real Vines in ares before
+  there's a cart: a few dozen across the years. How big a card ares can
+  hold (its image rides in the ROM's address space) is to be measured;
+  the whole 266, both regions, is about 300 MB.
+
 **The proof:** the card's files the same but for `feed.txt` added; the
 frame hash the same; the full checks pass with the feed read from the
 card (the flip test walks it; the front door plays it). Then a feed of

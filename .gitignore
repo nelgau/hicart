@@ -3,3 +3,4 @@
 /build-media
 /filesystem/*.wav64
 __pycache__/
+/build-card
