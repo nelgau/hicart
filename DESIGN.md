@@ -2982,7 +2982,7 @@ without the extension: `2016-05-01.ixWOBgjwE76`), in feed order, and
 nothing else. Plain text, so a person can read it on the card, and edit
 it if they had to (a `\r` before a line's end is ignored). Written by
 `scripts/encode-media.sh`, the clips it encoded in name order (their
-dates), into `sdcard/` with them, so the fake card has it too.
+dates), into the card's folder with them, so the test card has it too.
 
 **Read once, at boot.** `media_feed_load()`, after the card is mounted:
 the file read whole, its names kept in memory set aside once (266 names
@@ -3016,15 +3016,40 @@ be in the repo (too much, and the easter egg's song mustn't be: Nelson,
 builds a card from a folder of sources into a folder of outputs, and is
 used three ways:
 
-| Card | Sources | Built into | Committed |
-|---|---|---|---|
-| *the test card* | `media/`, the 11 in the repo | `sdcard/`, its image `sdimg/sd.img`, `media/MANIFEST.txt` | yes: the checks run on it, anywhere |
-| *Alex's card* | the outside folder (the 266 on Nelson's Mac; the song, later) | `build-card/` (ignored by git) | never: this folder is what goes on the real SD card |
-| *a preview in ares* | the outside folder, the clips named in a list of a few dozen | `build-card/`, and its image | never |
+**The layout** (Nelson: "I just really want to control the explosion of
+folders"; then, "what if media is read only"): `media/X` is what goes
+in, `cards/X` is what comes out, for the test card and for Alex's alike.
+
+```
+media/                 sources only: the build never writes here
+  test/vines/          the 11 test Vines (committed)
+  full/                ignored but for its own .gitignore:
+    vines/             Alex's 266
+    egg/               the 404 page's song and GIF
+cards/                 the cards the pipeline makes from them
+  test/                the test card: feed.txt and the 11 encoded (committed)
+  test.img             its image, for ares and the checks (committed)
+  test.manifest        how it was made: tools, flags, hashes (committed)
+  full/                Alex's card: feed.txt, ntsc/, pal/, egg/ (ignored)
+  full.img             a preview's image for ares (ignored)
+build/                 everything else built (ignored)
+  media-tools/         videoconv64 and audioconv64, built from the fork
+```
+
+The test card stays committed (Nelson: "I like being able to commit our
+derived stuff for testing"): the checks run from a clone, and a change
+to the media shows in the diff. The manifest sits beside the image,
+not in the card's folder: everything in a card's folder goes on the
+card. `media/full/` and `cards/full/` each hold one tracked file, a
+`.gitignore` that ignores everything else and says why. The regions are
+the cards' (`ntsc/`, `pal/`), not the sources': one `.mp4` per Vine,
+two encodes of it. (`build/build/`, where the ELFs land, is libdragon's
+rule: a ROM at `build/X.z64` comes from `build/build/X.elf`. Renaming
+it means our own rule in its place; later, if it bothers us.)
 
 - *One script,* `scripts/encode-media.sh`, given the sources, the
-  outputs, and for a preview, the names to take. Every card gets its
-  `feed.txt`, written from the clips it encoded. Nothing about the
+  card's folder, and for a preview, the names to take. Every card gets
+  its `feed.txt`, written from the clips it encoded. Nothing about the
   stages differs between cards: the test card is made exactly as
   Alex's is.
 - *The test card* stays what it is: the 11, their sources in the repo
@@ -3033,13 +3058,17 @@ used three ways:
   its song, the test card has a stand-in, made like the title's
   placeholder sounds.
 - *Kept out by construction:* the script refuses to write a card built
-  from outside sources into `sdcard/` or `sdimg/`, and `build-card/` is
-  ignored by git. A card holding the song can't end up in a commit by a
-  slip.
+  from `media/full/` into `cards/test/`, and `cards/full/` is ignored.
+  A card holding the song can't end up in a commit by a slip.
 - *The preview* is for Nelson to flip through real Vines in ares before
   there's a cart: a few dozen across the years. How big a card ares can
   hold (its image rides in the ROM's address space) is to be measured;
   the whole 266, both regions, is about 300 MB.
+
+**The steps:** 1, *the tidy:* the folders moved into this layout, every
+path that names them updated, and nothing else: the card image and
+every ROM the same bytes. 2, *the list* on the test card. 3, *Alex's
+card,* from `media/full/`.
 
 **The proof:** the card's files the same but for `feed.txt` added; the
 frame hash the same; the full checks pass with the feed read from the
