@@ -82,7 +82,10 @@ static void draw_egg(sprite_t *frame, float t, float alpha) {
     surface_t *fb = screen_framebuffer();
     rdpq_attach(fb, NULL);
     draw_background();
-    rdpq_set_mode_copy(false);
+    // Standard mode, not copy: the display is 32-bit (boot.c), and the RDP
+    // copies only onto 16-bit pictures; asked to copy onto a 32-bit one, it
+    // hangs. The GIF has no see-through pixels, so the texture as it is.
+    rdpq_set_mode_standard();
     float w = frame->width, h = frame->height;
     float cx = 160.0f - w / 2, cy = 120.0f - h / 2;
     float out = ease(t, 0.0f, 2.0f);            // out from the middle, over 2 s
