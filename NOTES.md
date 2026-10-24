@@ -319,6 +319,58 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-24 (afternoon, later): the region study, a first look (branch `region-study`)
+
+Alex's console is PAL: 50 Hz. A first look at making the Vines 25 fps,
+with no decisions taken: material to watch together. The scripts are in
+`studies/region/` (its README).
+
+**The sources are two populations.** Measured, all 266 (`studies/region/
+clips.csv`): 145 at a steady 30 fps (2014 onward), and 119 with uneven
+frame spacing, 99 of them from 2013 and 20 from 2014 (the gaps between
+frames spreading 14 to 54% of their mean; average rates from 8 to 29 fps).
+One clip is a steady 23.976, one a steady 20. So "30 to 25" covers a bit
+more than half; the rest need a conversion that goes by each frame's time.
+
+**Four clips, four ways each**, each shown as a 50 Hz TV shows it:
+a strobing portrait (2014-04-26.MvOEbmHMZ6i, the background flashing
+between hearts and dark), a moving handheld camera
+(2016-05-01.ixWOBgjwE76, the hard clip), shirts on a line in a breeze
+(2016-03-09.iHqapqzgrmb), and an uneven 2013 handheld garden
+(2013-06-12.blXO7wF0uLJ).
+
+- *Today,* unconverted: each 30 fps frame held 2, 2, 1 vblanks, a flutter
+  about 17 times a second.
+- *Drop to 25:* every picture crisp, but one frame in six skipped, a hitch
+  5 times a second.
+- *Blend* (ffmpeg's `framerate`): no hitch, but fast motion shows double
+  images (the handheld pan: two trees, two houses).
+- *Motion* (ffmpeg's `minterpolate`, motion-compensated): the smoothest on
+  the shirts, but it invents shapes where the picture flashes (the
+  hearts doubled and smeared) and ghosts on the fast pan.
+- *RIFE* (v4.6, open-source neural interpolation; `rife-ncnn-vulkan` on
+  the CPU through Mesa's software Vulkan driver, about 3 minutes for 6 s
+  of 360x360): on the three steady-30 clips, clearly cleaner than ffmpeg's
+  interpolation at the same moments: the pan crisp, the hearts single,
+  a faint mix only where the background itself flashes. It needs evenly
+  spaced input, so the 2013 clips weren't tried.
+
+A crude measure of evenness on the shirts (`speed.py`: the optical flow
+between new pictures over the vblanks between them; median change from
+one step to the next): today 49%, drop 17%, RIFE 11%, blend 9%, ffmpeg's
+interpolation 8%. It agrees with the eye on the patterns; it can't see
+artifacts, and it misreads blended frames.
+
+**To watch them fairly,** the screen should run at 50 Hz (a 60 or 120 Hz
+laptop adds its own judder to 50 fps video).
+
+**Next, if this direction holds:** RIFE for the steady 30s; for the
+uneven 2013 clips, RIFE by each frame's time (one in-between at a time at
+the right fraction) or a tool that does that itself; the paid tools
+(Topaz Video AI, DaVinci Resolve's optical flow) on the same four clips,
+to see if they beat RIFE; and the same question at 30 fps for NTSC, where
+the steady 30s need nothing.
+
 ## 2026-10-24 (afternoon): ares and a 137 MB card; the PI, both sides (branch `emulate-full`)
 
 **Can ares hold the full card?** Alex's card will be about 135 MB, glued
