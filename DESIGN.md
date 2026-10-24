@@ -2862,13 +2862,16 @@ its start.
   and only these 11 have been looked at; the step measures, it doesn't
   assume.
 - *Perfect loops:* a fade would spoil a clip whose end runs straight
-  into its start. None of the 11 does (most start far quieter than they
-  end; one, 2014, is loud at both ends, but the seam cuts it 22 ms short
-  of its end anyway). For the 267, the step flags any clip whose join
-  looks seamless, for Nelson to hear; one that truly loops goes on a
-  short list in the script, by name: no fades for it. Today, with the
-  encoder's zeros in every loop, no clip loops seamlessly on the cart
-  anyway; the question matters most if the zeros ever go.
+  into its start. All 266 of Alex's Vines were measured, and the nine
+  whose ends meet their starts most smoothly rendered as loops for
+  Nelson: "none of these sound like intentional loops". So every clip is
+  faded, and the step keeps no list of exceptions (NOTES, 2026-10-23,
+  "All 266, measured and heard").
+- *The fades' length:* 5 ms. Nelson heard 0, 1, 2, 5 and 10 ms on three
+  clips (quiet and smooth; stopping loud; ending loud and starting
+  quiet): "It has to be either 5ms or 10ms ... Both are good. Shorter
+  isn't better". 5, the shorter of the two: a fade also takes a little
+  of the sound itself.
 
 **Built in two commits,** so the first proves the move:
 
@@ -2881,7 +2884,10 @@ its start.
    step").
 2. *The fades.* Only the `.wav64` files change: the lengths the same (the
    pipeline's check), the pictures the same (the frame hash), and the
-   A/V facts with them; then Nelson listens in ares.
+   A/V facts with them; then Nelson listens in ares. *Built 2026-10-23:
+   verify full green but for the stream test, which reads the card
+   image's own bytes (re-recorded); Nelson: "can't hear the seam at
+   all".*
 
 The fork's `--audio-match-video` is then unused; it can stay, or go
 from the fork later.

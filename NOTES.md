@@ -313,6 +313,39 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (night, later still): all 266, measured and heard
+
+Nelson connected the folder of Alex's Vines on his Mac mini (back in
+SF): 267 posts' metadata, 266 videos (the one without: id
+927060056233623552, a numeric id, likely a later Twitter-era post). The
+videos copied here (only read; nothing on his Mac changed) and measured
+the way `scripts/vine-sound.py` sees them:
+
+- *The sources:* every one has sound, AAC at 44.1 kHz: 179 mono, 87
+  stereo. 221 at 480×480, 45 at 720×720. 145 at a steady 30 fps; the
+  early ones (2013) at irregular average rates (21.2, 27.3 ...).
+- *Where the sound begins:* 45 ms (the encoder's) on most, but 27 to 112
+  ms in all: the step measuring each clip, not assuming, matters.
+- *Levels:* median −24.6 dBFS (RMS of the sound); the middle 80% from −44
+  to −14; the quietest near silent (−62 to −67, four of them); 18 peak
+  at full scale (clipped in the source). Normalization (DESIGN, "Later")
+  has a real spread to decide on.
+- *Loops:* a first test (jump at the join no bigger than the clip's 99th
+  percentile step, ends within 3 dB) flagged 53, most of them near
+  silent, where it means nothing. With both ends louder than −40 dB and
+  the jump under a tenth of that step: 8, plus 2014-05-11 (whose end,
+  uncut, flows into its start; the seam cuts it 22 ms short). All nine
+  rendered end to start, three times each, the silence left out. Nelson:
+  "none of these sound like intentional loops, perhaps these are just a
+  little less harsh than the others." So every clip is faded; the step's
+  LISTEN flag and its no-fade list came out again.
+
+The fades' length, by ear: 0, 1, 2, 5 and 10 ms, three loops each, on
+2017-01-16.53EOTgtWJj0 (quiet, smooth), 2017-01-16.533p0Zx6qm0 (stops
+loud, the biggest jump of the 11) and 2015-11-23.izrBBVvWQb5 (ends loud,
+starts near silent). Nelson: "It has to be either 5ms or 10ms ... Both
+are good. Shorter isn't better though." Kept at 5.
+
 ## 2026-10-23 (night, late): the sound's own step (branch `vine-sound`)
 
 DESIGN, "What we do to Alex's Vines", step 1: the move. First, today's
