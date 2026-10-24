@@ -17,8 +17,11 @@
 // mixer resamples from each clip's own rate; Opus would need 48 kHz.
 #define AUDIO_HZ 32000.0f
 
-// Audio buffers in the audio interface's queue, mixed ahead of what's heard.
-#define AUDIO_BUFFERS 4
+// The audio queue: how far ahead of what's heard the mixer writes, and so
+// the wait for a Vine's first sound, and its first frame with it (DESIGN,
+// "The audio queue"). libdragon gives whole buffers of 512 samples, 16 ms
+// each: 80 ms is 5 of them.
+#define AUDIO_QUEUE_MS 80
 
 // Mixer channels; the player uses one (speaker.h).
 #define MIXER_CHANNELS 8
@@ -37,8 +40,15 @@ void boot(void) {
     yuv_init();
     joypad_init();
 
-    audio_init(AUDIO_HZ, AUDIO_BUFFERS);
+    audio_init(AUDIO_HZ, AUDIO_INIT_LATENCY_MS(AUDIO_QUEUE_MS));
     mixer_init(MIXER_CHANNELS);
+    // libdragon rounds the queue it's asked for to whole buffers, and the
+    // mixer reslices them (DESIGN, "The audio queue": asking for 64 ms gets
+    // 80). Checked here, so a rounding can't change it unseen.
+    int queue_samples = audio_get_num_buffers() * audio_get_buffer_length();
+    int queue_ms = (queue_samples * 1000 + audio_get_frequency() / 2) / audio_get_frequency();
+    assertf(queue_ms == AUDIO_QUEUE_MS, "boot: the audio queue is %d ms (%d buffers of %d samples), not %d",
+        queue_ms, audio_get_num_buffers(), audio_get_buffer_length(), AUDIO_QUEUE_MS);
 
     video_register_codec(&mpeg1_codec);
     video_register_codec(&h264_codec);
