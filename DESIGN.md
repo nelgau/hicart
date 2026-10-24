@@ -2781,6 +2781,41 @@ loop was smaller, it moved into the loop as the sound's section, set
 apart from the picture's by a blank line, the two outputs alike: the
 picture drawn if a frame is due, the speaker made to follow the Vine.
 
+## The audio queue (2026-10-23 evening, talked through)
+
+The audio queue is how far ahead of what's heard the mixer writes. It's
+the wait for a Vine's first sound, and so for its first frame (the
+picture waits for the sound), and most of a flip's: about 150 ms from the
+press to the new Vine's frame 0. Nelson: shorter, if the loop allows it.
+
+**What we had.** `boot.c` passed `audio_init` a 4, named as a count of
+buffers. In this libdragon the argument is a latency on an old scale (ms
+× 25 / 1000), and 4 is 160 ms, the default: 10 buffers of 512 samples.
+What a request becomes is lumpy: libdragon rounds it up to whole 20 ms
+buffers, then the mixer slices that into its own 512-sample ones (16 ms
+at 31,995 Hz, the rate on NTSC and PAL consoles alike). The queues to be
+had are 48, 80, 96, 112, 128 and 160 ms; asking for 64 gets 80, and
+asking for 40 or less silently gets 160.
+
+**The floor.** The queue must outlast the loop's longest stretch without
+mixing, or the speaker runs dry: a click. Measured in ares (a probe,
+NOTES, 2026-10-23, "The audio queue"): the queue never fell below 8 of
+its 10 buffers, and the loop's longest between two looks at the speaker
+was 22.9 ms (the hard clip, PAL). A Vine's open doesn't hold the loop
+up: its file is found and read a piece at a time, in spare time.
+
+**Decided.** 80 ms: half the queue, about 3.5 times the worst stretch
+seen. A flip and a Vine's start should each get about 80 ms quicker.
+`boot.c` asks for it in milliseconds (`AUDIO_INIT_LATENCY_MS`) and checks
+at boot that it got exactly that, so the rounding can't change it
+unseen. The A/V log keeps the probe's measure for good: the queue's
+lowest point, and the longest between two mixes.
+
+**Open, for the console (after Nov 18):** ares's timing is approximate,
+so the real floor is measured there, with the cart's own playback ROM.
+If it has room, 48 ms is the next step down; anything between steps
+(64, say) needs a change to libdragon's audio, worth it only then.
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
