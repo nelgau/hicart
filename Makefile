@@ -66,8 +66,21 @@ build-fake:
 # quits, but with ares it can't: open says "Unable to block on application"
 # and returns while ares runs on, so the prompt comes back in the middle of
 # the log (Nelson, 10-24: even plain `open -W -a ares` does it). Elsewhere
-# (Linux), the binary runs directly, as the tests run it. A second argument
-# goes to ares before the ROM: settings.
+# (Linux), the binary runs directly, as the tests run it.
+#
+# ares keeps every --setting it's given in its settings file, so a setting a
+# run leaves out is whatever the last run left there: a PAL test run once
+# left later "NTSC" runs booting as PAL. So every emulate run passes each
+# setting it depends on, as scripts/ares-test.sh does: a stock console, 4 MB
+# with no Expansion Pak (what the player must fit in); NTSC, or PAL with
+# ARES_REGION=PAL (Alex's console); paced in real time by its audio (the
+# tests run unpaced); and homebrew mode, so the log can always go out
+# through ares's emulator extensions (emulate-full needs it, below). The
+# settings file also holds the controller's mapping, so it's never cleared.
+ARES_REGION ?= NTSC
+ARES_SETTINGS = --setting Nintendo64/ExpansionPak=false --setting Boot/Prefer=$(ARES_REGION) \
+	--setting Audio/Blocking=true --setting General/HomebrewMode=true
+
 .PHONY: emulate
 emulate: build-fake
 	$(call ares_open,$(OUT_FAKE_Z64))
@@ -84,20 +97,20 @@ emulate-dev:
 # card first: `make card-full`. With the full card on it, the ROM is over
 # 64 MB, and ares then turns off ISViewer, the window in the ROM's address
 # space the log goes out through ("ROM is too big so ISViewer is
-# disabled"): the ROM plays, and the terminal shows nothing. So ares runs in
-# homebrew mode, where the log goes out through its emulator extensions
+# disabled"): the ROM plays, and the terminal shows nothing. In homebrew
+# mode (ARES_SETTINGS) the log goes out through ares's emulator extensions
 # instead (libdragon's debug_init_emulog takes either). Tried with a 137 MB
-# card, 10-24 (NOTES). ares keeps the setting for the runs after.
+# card, 10-24 (NOTES).
 .PHONY: emulate-full
 emulate-full:
 	@test -f cards/full.img || { echo "no cards/full.img: make card-full first" >&2; exit 1; }
 	$(LIBDRAGON_MAKE) full
-	$(call ares_open,$(OUT_FULL_Z64),--setting General/HomebrewMode=true)
+	$(call ares_open,$(OUT_FULL_Z64))
 
 ifeq ($(shell uname -s),Darwin)
-ares_open = open -n -W -a "$(ARES_APP)" --stdout "$$(tty)" --stderr "$$(tty)" --args $(2) "$(abspath $(1))"
+ares_open = open -n -W -a "$(ARES_APP)" --stdout "$$(tty)" --stderr "$$(tty)" --args $(ARES_SETTINGS) "$(abspath $(1))"
 else
-ares_open = $(ARES) $(2) $(1)
+ares_open = $(ARES) $(ARES_SETTINGS) $(1)
 endif
 
 # The playback test (tests/playback.c), on the simulated card: plays the clip
