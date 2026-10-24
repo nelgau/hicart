@@ -2848,6 +2848,7 @@ list is kept current: a step that isn't on it doesn't happen.
 | picture | scaled to 224 wide, MPEG-1 (quality 70, quick), a seek point every 5 s, a slice per macroblock row | `videoconv64 --no-audio`, settings in `scripts/encode-media.sh` |
 | sound | decoded, resampled to 48 kHz, stereo (the sources: AAC, 44.1 kHz stereo) | ffmpeg, in `scripts/vine-sound.py` |
 | | the seam: cut or padded with silence to the picture's exact length (DESIGN, "The seam") | `scripts/vine-sound.py` |
+| | the level: one gain per clip toward −21 LUFS, at most +12 dB, peaks under −1 dBFS (below, "The level"; *to build*) | `scripts/vine-sound.py` |
 | | the fades: 5 ms in where the sound begins, 5 ms out where it ends | `scripts/vine-sound.py` |
 | | converted to `.wav64`: resampled to 32 kHz, mixed to mono, VADPCM, a seek point at each of the picture's I-frames | `audioconv64`, called by `scripts/vine-sound.py` |
 | | kept as it is: the encoder's zeros before the sound | (a sync decision of its own, below) |
@@ -2895,9 +2896,8 @@ from the fork later.
 **Later, now possible** (Nelson):
 
 - *Levels:* "some kind of audio level normalization in the future. Not
-  sure about that". The clips run from about −14 to −28 dBFS. An ear's
-  decision, per clip or across the feed; a step on the list if it
-  happens.
+  sure about that". Heard, and decided: "The leveled one is much better"
+  (below, "The level").
 - *The picture, ours too:* the encoder's settings chosen by us, perhaps
   ffmpeg called directly, using the slack the player has (the hard
   clip decodes in about 18 ms of a 33 ms frame; the card has about 25
@@ -2907,6 +2907,46 @@ from the fork later.
 - *The encoder's zeros:* trimming them moves every clip's sound 48 ms
   earlier against its picture (NOTES, 2026-10-20, "the leading
   silence"): best judged on a Vine where a sound can be seen.
+
+### The level (2026-10-23 night, for review)
+
+All 266 measured by ffmpeg's EBU R128 meter (`ebur128`: loudness as it's
+heard, in LUFS, not just the size of the wave): median −21.3 LUFS, the
+middle 80% from −41 to −12, the quietest −62, the loudest −8.9. Between
+two neighbours in the feed, a jump of 30 dB or more is ordinary: the
+phones' recording, not Alex's choice. Ten Vines across the range, 4 s
+each with a flip's gap, quiet and loud alternating, rendered as they are
+and each moved toward their median loudness (at most +12 dB, peaks no
+higher than −1 dBFS). Nelson: "The leveled one is much better. I think
+it's an improvement. There's so much variation in the original clips."
+
+**The stage,** in `scripts/vine-sound.py`, after the seam, before the
+fades (gain and fades don't care which comes first):
+
+- *The measure:* the clip's integrated loudness, ffmpeg's `ebur128` on
+  the sound as decoded.
+- *The target:* a fixed number in the script, −21 LUFS: the 266's
+  median, rounded. Each clip's sound depends only on itself; a typical
+  Vine barely moves (the median gain is +0.3 dB).
+- *Gain only:* one number per clip, applied to every sample. No
+  compressor, no limiter: each Vine's own dynamics stay as recorded.
+- *Two caps:* at most +12 dB up, so a near-silent recording doesn't
+  become hiss; and no higher than −1 dBFS at its peak (the true peak,
+  between samples too), so nothing clips, with room for the resampling
+  and VADPCM after.
+- *The line per clip:* its loudness, the gain it got, and the cap that
+  held it, if one did.
+
+**What the caps hold, across the 266:** 55 clips are more than 12 dB
+under the target (quieter than −33 LUFS), so they stay quieter than the
+rest, by up to 29 dB; 35 have peaks that won't let them reach it. A
+question for Nelson's ear, with those clips in hand: is +12 the right
+limit, or do the quiet ones want more (and does the hiss that comes up
+with them matter)?
+
+**The proof,** as with the fades: only the `.wav64` files change (the
+lengths the same, the pictures the same), then the full checks, and
+Nelson listens to a flip walk on the cart in ares.
 
 ## Decided (2026-10-16)
 
