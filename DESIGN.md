@@ -2506,8 +2506,8 @@ And: "that kind of simple experience that's common to a lot of games."
    B is the N64's usual back): the Vine's sound and picture fade out, and
    the title fades back in with its music.
 
-The easter egg (the 404 page) will be reached from the title too; how is
-for another time.
+The easter egg (the 404 page) is reached from the title too: L and R held
+together ("The easter egg", below; built 10-24).
 
 **Who owns the order: `main`.** (Nelson: "It feels like something else
 should be responsible for calling both, in sequence.") Not the title
@@ -2534,8 +2534,7 @@ int main(void)
 }
 ```
 
-The easter egg is one more case later (`TITLE_EASTER_EGG`), not in the
-code until it's built.
+The easter egg is one more case (`TITLE_EGG`: `egg_play`), built 10-24.
 
 **Between screens, one rule: a screen returns on black, and the only
 thing that carries over is a sound's tail.** Each screen fades itself in
@@ -2673,6 +2672,41 @@ next section.
 Step 4 built 2026-10-23: the front door test (`tests/front_door.c`),
 the screens asking `screens/input.h` what was pressed. Merged to main
 (74936fd) with steps 1 to 3.
+
+## The easter egg (built 2026-10-24)
+
+The 404 page Nelson made for Alex's site in 2018, on the cart: four
+copies of one GIF over a dark gradient, a song playing; once the song
+passes 4 s, three of the copies ease out from the middle and orbit it.
+Hold L and R on the title to reach it; B leaves, back to the title, the
+picture and the song fading out together. `src/screens/egg.c`.
+
+**It lives on the card, in `card:/egg/`**, made from `media/full/egg/`
+(egg.gif and egg.mp3) by `scripts/egg-media.py`: the GIF's 50 frames at a
+third of their size, and the song, looping. Only the dev and full cards
+have it, and neither is in git: the song mustn't be (Nelson: "Committing
+an entire mp3 of a song is too far for me"). The title asks the card
+whether the egg is there; on the test card it isn't, and L+R does
+nothing.
+
+**The page, and what changed** (Nelson's picks, 10-24, after trying
+them): the page's math for the orbit, its sizes a third; the gradient a
+little darker (#262626 for #333333); the circle stretched into a wide
+oval, read as a ring tilted away, so the copies are drawn farthest first
+and sized by how near they are (10% either way); the middle copy, which
+stood still on the page, bumping on each beat of the song and swaying a
+little, once a bar. All of it comes in with the orbit, so the first 4 s are the page's.
+The copies sit on whole pixels, their pixels sharp (smooth motion was
+tried: too smooth, the GIF's detail lost). The loop is the GIF's first 49
+frames: its 50th repeats the 49th, which showed as a stall.
+
+**The beat is the song's own clock:** the mixer's position, less the audio
+not yet heard, plus the wait until the frame is up (as a Vine's frames
+are timed), against the song's tempo measured from egg.mp3 (125.76 bpm,
+its first beat at 0.1 s). So it can't drift from the song; the band's own
+push and pull around the grid measured within about 30 ms (NOTES,
+2026-10-24). If the bump is ever seen slipping, the next step is a beat
+map on the card.
 
 ## The screen directs, the player plays: the story (2026-10-23 evening, for review)
 

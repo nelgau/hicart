@@ -34,9 +34,11 @@ with Nelson's OK.
 **How we work** (Nelson's, standing): the story in DESIGN first, talked
 through; refactors proven unchanged (the frame hash, BASE bytes); new
 baselines only with his OK; merge only on his word, fast-forward, the fork
-first; commit messages say why; simple and clear over clever (no side
-effects in conditions, no clever loop conditions, names that say what
-happens).
+first; commit messages say why; simple and clear over clever, names that
+say what happens. (Corrected 10-24: this line used to add "no side effects
+in conditions, no clever loop conditions" as his. He never said it; I did.
+His words, 10-23: "Sometimes that's okay." A call in a condition is judged
+by how it reads, like anything else.)
 
 **Where we were headed** (talked through 2026-10-21, 1 a.m.), roughly in
 order. Nelson: "the experience is kind of pulling at me."
@@ -312,6 +314,78 @@ Resolved (2026-10-17 morning, see that entry):
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
+
+## 2026-10-24 (after midnight): the cards by name, and the egg (branch `dev-card`)
+
+**Three cards, each by name** (DESIGN, "The feed: a list on the card"),
+after Nelson turned down a card chosen by a hidden condition: "I won't
+remember how this stuff is built or what the condition is." `make
+card-test`, `card-dev`, `card-full`; `make emulate` plays the test card,
+`make emulate-dev` the dev card. The test card is in git; the dev and full
+cards never are, because they carry the egg's song (Nelson: "Committing an
+entire mp3 of a song is too far for me"; the Vines and the GIF are fine).
+The dev card is 16.6 MB (32,448 sectors), the song 7.5 MB of it.
+`make-sd-image.sh` learned folders; mtools stamps a folder it makes with
+the clock unless `SOURCE_DATE_EPOCH` is set, so the script sets it.
+
+**The egg:** Nelson's 2018 404 page for Alex's site, on the cart: hold L+R
+on the title, B leaves. A rigged ROM (into the egg on its own, out at 9 s)
+ran headless: 50 frames of 92x68, the song at 32 kHz stereo, moving at
+4.02 s of song, closed cleanly.
+
+**The copy mode crash.** The first build drew the copies in copy mode; the
+display is 32-bit, and the RDP copies only onto 16-bit pictures. Nelson's
+ares (paraLLEl-RDP) said so at once: "[unusual] [RDP] software triggered a
+hardware bug; RDP crashed and will stop responding. Reason: Attempted to
+use Copy mode on 32bpp surface." The ares here draws nothing and said
+nothing; the rigged run passed. So: anything that draws is checked by
+Nelson's eyes (or an ares that draws), never by a headless pass alone.
+
+**The held frame.** Nelson saw a stall at the loop. The GIF's frames are
+all 100 ms; its last two (48 and 49) are the same picture, pixel for
+pixel, so frame 48 stayed up 200 ms, just before the jump back to frame 0
+(the biggest change in the loop). The loop is now the first 49, named
+(`EGG_LOOP_FRAMES`); I first had the screen compare frames and drop
+repeats, and Nelson called it hacky, rightly. The card keeps all 50.
+
+**The song** is 229.7 s and starts and ends in silence, so its loop (the
+wav64's own) joins without a click; the orbit carries on through it, as
+on the page.
+
+**Nelson's picks**, from a preview of orbit ideas drawn as boxes in the
+chat: the gradient a little darker (#262626 for #333333); the circle a
+wide oval (1.25 times as wide, 0.72 as tall); the middle copy bumping on
+the beat (10% bigger, falling by e^-6 by the next beat) and swaying 4
+pixels each way once a bar; the oval as a ring with depth (the four drawn
+farthest first, the near side up to 10% bigger, the far side 10%
+smaller). All of it comes in with the orbit, so the first 4 s are still
+the page's. Tried on A and Z switches and dropped: smooth motion (between
+pixels, bilinear). Nelson: too smooth; he prefers the GIF's detail.
+Whole pixels, point sampled.
+
+**The beat:** 125.76 bpm, its first beat at 0.100 s, read from the song's
+own clock (the mixer's position, less the audio latency, plus the display
+latency, as the player times a Vine), so it can't drift from the song.
+Nelson asked the better question: what if the band isn't on a grid?
+Measured beat by beat: 299 of the grid's 481 beats have a clear hit near
+them; the band sits up to 25 to 30 ms off the grid for stretches (1:00 to
+1:20 about 25 ms behind it, 2:00 to 2:20 about 30 ms ahead), and comes
+back; over the song, +0.8 ms a minute. The last minute scatters more (the
+music, or the measure). Within what people notice (about 45 ms with the
+sound first, more with the picture first). If it's seen slipping: a beat
+map, every beat's time measured when the card is made, on the card.
+
+**Checks:** the full checks passed on the branch three times (434 s,
+480 s, and the last on the final egg), each with the one known layout
+result (playback-2014-ntsc, one picture 2 vblanks late; both padded
+builds pass).
+
+**Open:** `emulate-full`: the full card would be about 135 MB glued onto
+the ROM, and we don't know that ares loads one that big. On Nelson's Mac
+`make emulate-dev` printed "Unable to block on application" from `open -W`
+and returned while ares ran on: the same command `make emulate` always
+used; not yet known whether that does it too. The egg on the real console
+waits for the cart, after Nov 18.
 
 ## 2026-10-23 (near midnight): the feed, from the card's list (branch `feed-list`)
 
