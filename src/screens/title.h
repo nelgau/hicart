@@ -8,6 +8,7 @@
 
 typedef enum {
     TITLE_START,        // START: into the Vines
+    TITLE_EGG,          // L and R held together, on a card with the egg (screens/egg.h)
 } title_choice_t;
 
 title_choice_t title_play(void);

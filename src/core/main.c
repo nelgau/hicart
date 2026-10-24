@@ -5,6 +5,7 @@
 #include "screens/logo.h"
 #include "screens/title.h"
 #include "screens/vines.h"
+#include "screens/egg.h"
 
 // Home Invader: bring the console up, then the screens in order (DESIGN,
 // "The front door: the shape"): the logo once, then the title, and from it
@@ -24,6 +25,9 @@ int main(void)
         switch (choice) {
         case TITLE_START:
             vines_play();
+            break;
+        case TITLE_EGG:
+            egg_play();
             break;
         }
     }

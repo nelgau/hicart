@@ -11,4 +11,8 @@
 // (tests/front_door_input.c), the way a ROM picks its SD card at link time.
 joypad_buttons_t input_pressed(void);
 
+// The buttons held down now, as of the last input_pressed (which polls):
+// for what's done by holding, like L and R together on the title.
+joypad_buttons_t input_held(void);
+
 #endif

@@ -70,3 +70,8 @@ int front_door_presses_in_script(void) {
 uint64_t front_door_pressed_at(int i) {
     return pressed_at[i];
 }
+
+// The script only presses; nothing is ever held.
+joypad_buttons_t input_held(void) {
+    return (joypad_buttons_t){0};
+}

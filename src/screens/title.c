@@ -1,6 +1,7 @@
 #include <libdragon.h>
 
 #include "screens/title.h"
+#include "screens/egg.h"
 #include "screens/screen.h"
 #include "screens/sound.h"
 #include "screens/input.h"
@@ -38,25 +39,35 @@ static void draw_title(float alpha, bool lit) {
     rdpq_detach_show();
 }
 
-// Fades in with its music, then waits for START; then the chime, and the
-// picture (PRESS START lit, no longer blinking) and the music fade out
-// together, one last frame of black, and
-// the music closed: a screen returns on black, and only the chime's tail
-// carries over (DESIGN, "The front door: the shape").
+// Fades in with its music, then waits for START, or L and R held together
+// on a card with the egg; then, for START, the chime; and the picture
+// (PRESS START lit, no longer blinking) and the music fade out together,
+// one last frame of black, and the music closed: a screen returns on
+// black, and only the chime's tail carries over (DESIGN, "The front door:
+// the shape").
 title_choice_t title_play(void) {
     uint64_t came_up_at = get_ticks_ms();
     fade_t in = fade_in(TITLE_FADE_IN_MS);
     sound_music_fade_in(TITLE_FADE_IN_MS);
+    title_choice_t choice;
     for (;;) {
         joypad_buttons_t pressed = input_pressed();
+        joypad_buttons_t held = input_held();
         if (pressed.start) {
+            choice = TITLE_START;
+            break;
+        }
+        if (held.l && held.r && egg_here()) {
+            choice = TITLE_EGG;
             break;
         }
         draw_title(fade_alpha(&in), press_start_lit(came_up_at));
     }
-    // From START on, PRESS START stays lit: still blinking, it could flash
+    // From here on, PRESS START stays lit: still blinking, it could flash
     // off and on again as it faded (Nelson).
-    sound_chime();
+    if (choice == TITLE_START) {
+        sound_chime();
+    }
     fade_t out = fade_out(TITLE_FADE_OUT_MS);
     sound_music_fade_out(TITLE_FADE_OUT_MS);
     while (!fade_done(&out)) {
@@ -64,5 +75,5 @@ title_choice_t title_play(void) {
     }
     draw_title(0.0f, false);
     sound_music_close();
-    return TITLE_START;
+    return choice;
 }
