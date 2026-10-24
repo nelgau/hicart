@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the SD image for the stream-test ROM: sdimg/sd.img plus frag.bin, a
+# Build the SD image for the stream-test ROM: cards/test.img plus frag.bin, a
 # file deliberately split into several pieces on the card, so the stream's
 # cluster map (src/stream/hi_stream.c) is tested on a fragmented file and not just
 # on our (contiguous) media.
@@ -17,7 +17,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IN="${1:-$ROOT/sdimg/sd.img}"
+IN="${1:-$ROOT/cards/test.img}"
 OUT="${2:-$ROOT/build/stream-test.img}"
 
 export TZ=UTC LC_ALL=C

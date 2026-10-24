@@ -50,7 +50,7 @@ build-roms:
 	$(LIBDRAGON_MAKE) roms
 
 # The product for ares: it streams from a simulated SD card
-# (src/sd/sd_fake.c, sdimg/sd.img) through the real FatFs + SD card driver,
+# (src/sd/sd_fake.c, cards/test.img) through the real FatFs + SD card driver,
 # since ares has no cart MCU. `emulate` opens it in ares, to play with.
 .PHONY: build-fake
 build-fake:
@@ -246,8 +246,8 @@ run: program
 	curl -sS "http://${IBOOT_N64}/?s=1" > /dev/null
 
 # Media encoding runs in its own image (Dockerfile.media), not the libdragon
-# toolchain image. Outputs land in sdcard/, sdimg/sd.img and media/MANIFEST.txt;
-# commit all three.
+# toolchain image. Outputs land in cards/test/, cards/test.img and
+# cards/test.manifest; commit all three.
 MEDIA_IMAGE = hi-player-media
 DOCKER ?= docker
 

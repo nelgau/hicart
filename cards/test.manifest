@@ -58,4 +58,4 @@ ec8d3f704f9a64e08c7b813db4c0b1d7f448562feb375b27eeba22fd820ab1c0  2015-11-25.izE
 0c54364066aa77b1fcc3137f7fc0c783c6aeb8223e7b7609f127a4f6fda604aa  2017-01-16.53EOTgtWJj0.seek
 
 ## fake SD image (scripts/make-sd-image.sh)
-c53c5a4422a7aebb6ab5e4e742856960ae5f50cdefbe33f3bcf45e7564a35769  sdimg/sd.img
+c53c5a4422a7aebb6ab5e4e742856960ae5f50cdefbe33f3bcf45e7564a35769  cards/test.img

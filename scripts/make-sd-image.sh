@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
 # Build the fake SD card for emulator builds: a FAT32 image holding every
-# file in sdcard/, written to sdimg/sd.img. Byte-identical on every
+# file in cards/test/, written to cards/test.img. Byte-identical on every
 # machine (fixed volume ID, fixed timestamps, fixed file order).
 #
 # Called by scripts/encode-media.sh (`make media`), which records its hash in
-# media/MANIFEST.txt. Needs mtools and dosfstools. Can also be run alone.
+# cards/test.manifest. Needs mtools and dosfstools. Can also be run alone.
 #
 # Only the ares ROMs (Makefile.libdragon) append the image; on the cart, the
 # same files are on the real card.
@@ -21,8 +21,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC_DIR="${1:-$ROOT/sdcard}"
-OUT="${2:-$ROOT/sdimg/sd.img}"
+SRC_DIR="${1:-$ROOT/cards/test}"
+OUT="${2:-$ROOT/cards/test.img}"
 
 # Fixed inputs: recorded here so they never depend on the machine or clock.
 VOLUME_ID=48494341                  # "HICA"
@@ -47,7 +47,7 @@ while IFS= read -r f; do
 done < <(cd "$SRC_DIR" && find . -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort)
 
 if [ ${#files[@]} -eq 0 ]; then
-    echo "[sdimg] no files in $SRC_DIR" >&2
+    echo "[card image] no files in $SRC_DIR" >&2
     exit 1
 fi
 
@@ -77,4 +77,4 @@ truncate -s $((end_sector * 512)) "$img"
 
 mkdir -p "$(dirname "$OUT")"
 mv "$img" "$OUT"
-echo "[sdimg] wrote $OUT ($((end_sector * 512)) bytes, ${#files[@]} files, clusters 2..$last_cluster)"
+echo "[card image] wrote $OUT ($((end_sector * 512)) bytes, ${#files[@]} files, clusters 2..$last_cluster)"

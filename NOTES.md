@@ -313,6 +313,23 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (late night): the layout, media/ in and cards/ out (branch `feed-list`)
+
+DESIGN, "The feed: a list on the card", step 1, the tidy. Nelson: "I
+just really want to control the explosion of folders"; media read-only.
+Moved, nothing else: `media/*.mp4` to `media/test/vines/`, `sdcard/` to
+`cards/test/`, `sdimg/sd.img` to `cards/test.img`, `media/MANIFEST.txt`
+to `cards/test.manifest`, `build-media/` to `build/media-tools/`; new,
+`media/full/` and `cards/full/`, each holding only a `.gitignore` that
+ignores the rest. Every path that named them updated (the Makefiles,
+the scripts, three comments in src/).
+
+**Proof:** the pipeline re-run in the new layout: every file of the test
+card, and its image, the same bytes (the manifest's one changed line is
+the image's path); `make verify BASE=main`: all 11 ROMs' code the same
+bytes. Top level now: assets, build, cards, filesystem, fpga, libdragon,
+media, scripts, src, tests.
+
 ## 2026-10-23 (night, last): the level built; all 266 through the pipeline
 
 **The level** (DESIGN, "The level", b8b4dd4): the 266 measured by

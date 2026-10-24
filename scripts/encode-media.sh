@@ -1,26 +1,28 @@
 #!/usr/bin/env bash
 #
-# Encode every video in media/ into sdcard/ (the files that go on the SD
-# card), build the fake SD card image (sdimg/sd.img) from them, and record how
-# it was done.
+# Encode every video in media/test/vines/ into cards/test/ (the files that go
+# on the test card), build its image for the emulator (cards/test.img), and
+# record how it was done (cards/test.manifest). DESIGN, "The feed: a list on
+# the card": media/ is what goes in, cards/ is what comes out.
 #
 # Normally run inside the media image via `make media`. It builds videoconv64
 # and audioconv64 from the libdragon submodule (so the encoder always matches
-# the libdragon commit we're on), encodes, and writes media/MANIFEST.txt.
+# the libdragon commit we're on), encodes, and writes cards/test.manifest.
 #
 # The Vines live only on the card: filesystem/ is the ROM's own assets (title
 # screens and the like), and everything there is packed into the ROM. The
-# manifest lives in media/, next to the sources.
+# manifest sits beside the card's image, not in its folder: everything in
+# the folder goes on the card.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LIBDRAGON="${LIBDRAGON:-$ROOT/libdragon}"
-SRC_DIR="$ROOT/media"
-OUT_DIR="$ROOT/sdcard"
-TOOLS_DIR="$ROOT/build-media"
-MANIFEST="$SRC_DIR/MANIFEST.txt"
-SD_IMAGE="$ROOT/sdimg/sd.img"
+SRC_DIR="$ROOT/media/test/vines"
+OUT_DIR="$ROOT/cards/test"
+TOOLS_DIR="$ROOT/build/media-tools"
+MANIFEST="$ROOT/cards/test.manifest"
+SD_IMAGE="$ROOT/cards/test.img"
 
 # Encoder settings: keep in one place, they are recorded in the manifest.
 #

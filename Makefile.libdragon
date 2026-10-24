@@ -57,7 +57,7 @@ CFLAGS += -MP
 
 # filesystem/ is the ROM's own assets (title screens and the like), packed
 # into every ROM, and made by the build from assets/ (so it isn't kept in
-# git). The Vines are not in it: they live on the SD card (sdcard/, encoded
+# git). The Vines are not in it: they live on the SD card (cards/test/, encoded
 # by `make media`, see scripts/encode-media.sh), and every build reads them
 # from card:/.
 #
@@ -82,8 +82,8 @@ ELF_DIR = $(BUILD_DIR)/$(ROM_DIR)
 
 # The simulated card's contents, appended to every ares ROM as its own file,
 # 4 KiB aligned like the real SD buffer (DFS would only align it to 2 bytes):
-# sdimg/sd.img, or a test's own image built from it.
-SD_IMAGE = sdimg/sd.img
+# cards/test.img, or a test's own image built from it.
+SD_IMAGE = cards/test.img
 STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
 TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
 
@@ -194,7 +194,7 @@ clean:
 # option rebuilds exactly them.
 .PHONY: FORCE
 
-# HI_CLIP: the clip to play (src/core/media.h), a name in sdcard/ without
+# HI_CLIP: the clip to play (src/core/media.h), a name in cards/test/ without
 # the extension. Empty means media.h's default, the hardest 30 fps clip
 # (2016-05-01), which the baselines are for.
 HI_CLIP ?=

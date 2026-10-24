@@ -1,6 +1,6 @@
 #include "core/media.h"
 
-// See media.h. Every clip in sdcard/ (scripts/encode-media.sh), in name
+// See media.h. Every clip in cards/test/ (scripts/encode-media.sh), in name
 // order.
 const char *const hi_media_feed[] = {
     HI_MEDIA_PREFIX "2013-06-21.huXPjbKqlra.m1v",

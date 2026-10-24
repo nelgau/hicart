@@ -21,7 +21,7 @@
 #define HI_MEDIA_HEIGHT         224
 #define HI_MEDIA_COLORSPACE     YUV_BT601_TV
 
-// The clip to play, by name in sdcard/ (without the extension). A build can
+// The clip to play, by name in cards/test/ (without the extension). A build can
 // pick another: make -f Makefile.libdragon playback HI_CLIP=<name>. The
 // default is the hardest 30 fps clip, the benchmark: at 30 fps every frame
 // should be held exactly 2 vblanks, so a frame held 3 is a late frame. The
