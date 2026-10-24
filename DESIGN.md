@@ -2951,6 +2951,68 @@ I'm flipping through them. For now, 12 dB works."
 lengths the same, the pictures the same), then the full checks, and
 Nelson listens to a flip walk on the cart in ares.
 
+## The feed: a list on the card (2026-10-23 night, for review)
+
+The feed is compiled in today: `src/core/media.c` names the 11 clips on
+the card. For the gift it's all of Alex's Vines, and the card is built
+from a source outside the repo (NOTES, where we are, item 2), so the
+cart has to learn its feed from the card. The plan since the 21st: a
+list file on the card, written by the pipeline. Nelson: "isn't that the
+same as just listing the directory?" Close, but not the same:
+
+- *Strays:* a Mac writing to a FAT32 card leaves a `._name` beside every
+  file it copies, and `.DS_Store`, `.Spotlight-V100`, `.Trashes`. A
+  listing must know to skip them; a list names only what the pipeline
+  made.
+- *Order:* the feed's order is a decision (by date, as now; perhaps
+  shuffled at START, later). FAT32 keeps a directory's entries in the
+  order they were written: the cart would sort 266 names at boot. A list
+  is in order already.
+- *Cost:* on the real card, a listing of several hundred entries (three
+  slots each, for the long names) is a few hundred sectors read at boot;
+  a list is a few. (Measured on the console after Nov 18.)
+- *A statement:* the list says what the pipeline put on the card. The
+  build checks every name in it has its files; the cart trusts it.
+
+The list can drift from the files only if someone copies one without the
+other; the pipeline writes both, together.
+
+**The list.** `card:/feed.txt`: a clip's name per line (its files' names
+without the extension: `2016-05-01.ixWOBgjwE76`), in feed order, and
+nothing else. Plain text, so a person can read it on the card, and edit
+it if they had to (a `\r` before a line's end is ignored). Written by
+`scripts/encode-media.sh`, the clips it encoded in name order (their
+dates), into `sdcard/` with them, so the fake card has it too.
+
+**Read once, at boot.** `media_feed_load()`, after the card is mounted:
+the file read whole, its names kept in memory set aside once (266 names
+of about 30 bytes: under 10 KB) for as long as the cart runs, each
+already a path (`card:/<name>.m1v`), as the player takes them now. The
+feed asserts at boot if the list is missing, or names fewer than three
+(the conveyor needs three: DESIGN, "The crash cut"). The cart doesn't
+check each name's files at boot: a find each, 266 of them, is seconds
+on the real card; the pipeline checked them, and a Vine that can't open
+its clip asserts as it does now.
+
+**Who changes:** `media.c` loses its names and gains the loading;
+`hi_media_feed` and `hi_media_feed_count` stay, filled at boot, so the
+Vines screen and the tests don't change but for calling the load (the
+tests boot the same way). The playback tests' `HI_CLIP` stays: a name
+the feed must hold.
+
+**A folder per region,** with the encodes per region (DESIGN, "The frame
+budget, per region"), not before: `card:/ntsc/` and `card:/pal/`, the
+same names in each, the folder chosen at boot by `get_tv_type()`. One
+list at the root serves both. Until there are two encodes there's
+nothing different to put in them, so this step keeps the card flat; the
+region step adds the folders and the prefix.
+
+**The proof:** the card's files the same but for `feed.txt` added; the
+frame hash the same; the full checks pass with the feed read from the
+card (the flip test walks it; the front door plays it). Then a feed of
+other lengths, by hand: a list of three, and one of two (which must
+assert).
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the
