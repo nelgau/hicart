@@ -4,8 +4,9 @@
 # file in cards/test/, written to cards/test.img. Byte-identical on every
 # machine (fixed volume ID, fixed timestamps, fixed file order).
 #
-# Called by scripts/encode-media.sh (`make media`), which records its hash in
-# cards/test.manifest. Needs mtools and dosfstools. Can also be run alone.
+# Called by scripts/encode-media.sh (`make card-<name>`), which records its
+# hash in the card's manifest. Needs mtools and dosfstools. Can also be run
+# alone.
 #
 # Only the ares ROMs (Makefile.libdragon) append the image; on the cart, the
 # same files are on the real card.

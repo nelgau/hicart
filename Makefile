@@ -25,6 +25,7 @@ BITSTREAM = fpga/top.bit
 # build/hicart.z64 is the one for the cart.
 OUT_Z64 = build/hicart.z64
 OUT_FAKE_Z64 = build/hicart-fake.z64
+OUT_DEV_Z64 = build/hicart-dev.z64
 OUT_PLAYBACK_Z64 = build/hicart-playback.z64
 OUT_STREAM_TEST_Z64 = build/hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
@@ -65,10 +66,20 @@ build-fake:
 # the tests run it.
 .PHONY: emulate
 emulate: build-fake
+	$(call ares_open,$(OUT_FAKE_Z64))
+
+# The product on the dev card: the test card's Vines and the egg (DESIGN,
+# "The feed: a list on the card"). Make the card first: `make card-dev`.
+.PHONY: emulate-dev
+emulate-dev:
+	@test -f cards/dev.img || { echo "no cards/dev.img: make card-dev first" >&2; exit 1; }
+	$(LIBDRAGON_MAKE) dev
+	$(call ares_open,$(OUT_DEV_Z64))
+
 ifeq ($(shell uname -s),Darwin)
-	open -n -W -a "$(ARES_APP)" --stdout "$$(tty)" --stderr "$$(tty)" --args "$(abspath $(OUT_FAKE_Z64))"
+ares_open = open -n -W -a "$(ARES_APP)" --stdout "$$(tty)" --stderr "$$(tty)" --args "$(abspath $(1))"
 else
-	$(ARES) $(OUT_FAKE_Z64)
+ares_open = $(ARES) $(1)
 endif
 
 # The playback test (tests/playback.c), on the simulated card: plays the clip
@@ -245,9 +256,19 @@ run: program
 	curl -sS "http://${IBOOT_N64}/?s=0" > /dev/null
 	curl -sS "http://${IBOOT_N64}/?s=1" > /dev/null
 
-# Media encoding runs in its own image (Dockerfile.media), not the libdragon
-# toolchain image. Outputs land in cards/test/, cards/test.img and
-# cards/test.manifest; commit all three.
+# The cards (DESIGN, "The feed: a list on the card"): each made from its
+# named sources, played by a command with its name in it. Nothing switches
+# on its own; a card whose sources aren't there isn't made.
+#
+#   card       made from                            played by            in git
+#   test       media/test/vines                     make emulate, checks  yes
+#   dev        media/test/vines, media/full/egg     make emulate-dev      no
+#   full       media/full/vines, media/full/egg     (the SD card)         no
+#
+# `make card-<name>` makes cards/<name>/, cards/<name>.img and
+# cards/<name>.manifest. Media encoding runs in its own image
+# (Dockerfile.media), not the libdragon toolchain image. Commit the test
+# card's three; the others are ignored.
 MEDIA_IMAGE = hi-player-media
 DOCKER ?= docker
 
@@ -255,10 +276,10 @@ DOCKER ?= docker
 media-image:
 	$(DOCKER) build --platform linux/amd64 -t $(MEDIA_IMAGE) - < Dockerfile.media
 
-.PHONY: media
-media: media-image
+.PHONY: card-test card-dev card-full
+card-test card-dev card-full: card-%: media-image
 	$(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
-		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) scripts/encode-media.sh
+		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) scripts/encode-media.sh $*
 
 .PHONY: libdragon-install
 libdragon-install:

@@ -1,5 +1,5 @@
 # Media manifest: written by scripts/encode-media.sh, do not edit.
-# To reproduce: make media (outputs should match these hashes).
+# The test card. To reproduce: make card-test (outputs should match these hashes).
 
 ffmpeg:     ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
 libdragon:  b0c5feea34e87324d9c476b54306bbf8281ab9c3

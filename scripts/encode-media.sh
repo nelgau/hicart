@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 #
-# Encode every video in media/test/vines/ into cards/test/ (the files that go
-# on the test card), build its image for the emulator (cards/test.img), and
-# record how it was done (cards/test.manifest). DESIGN, "The feed: a list on
-# the card": media/ is what goes in, cards/ is what comes out.
+# Make a card: scripts/encode-media.sh test|dev|full. Its Vines are encoded
+# into cards/<card>/ (the files that go on the card), with its feed.txt and,
+# for dev and full, the egg's egg/; its image for the emulator is built
+# (cards/<card>.img), and how it was done recorded (cards/<card>.manifest).
+# DESIGN, "The feed: a list on the card": media/ is what goes in, cards/ is
+# what comes out, and each card is made from its named sources, nothing else:
 #
-# Normally run inside the media image via `make media`. It builds videoconv64
+#   test   media/test/vines                     committed: the checks use it
+#   dev    media/test/vines, media/full/egg     ignored
+#   full   media/full/vines, media/full/egg     ignored: what goes on the SD card
+#
+# A card whose sources aren't there isn't made: the script says what to put
+# where.
+#
+# Normally run inside the media image via `make card-<name>`. It builds videoconv64
 # and audioconv64 from the libdragon submodule (so the encoder always matches
 # the libdragon commit we're on), encodes, and writes cards/test.manifest.
 #
@@ -18,11 +27,28 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LIBDRAGON="${LIBDRAGON:-$ROOT/libdragon}"
-SRC_DIR="$ROOT/media/test/vines"
-OUT_DIR="$ROOT/cards/test"
 TOOLS_DIR="$ROOT/build/media-tools"
-MANIFEST="$ROOT/cards/test.manifest"
-SD_IMAGE="$ROOT/cards/test.img"
+
+CARD="${1:-}"
+case "$CARD" in
+    test) SRC_DIR="$ROOT/media/test/vines"; EGG_DIR="" ;;
+    dev)  SRC_DIR="$ROOT/media/test/vines"; EGG_DIR="$ROOT/media/full/egg" ;;
+    full) SRC_DIR="$ROOT/media/full/vines"; EGG_DIR="$ROOT/media/full/egg" ;;
+    *)    echo "usage: scripts/encode-media.sh test|dev|full" >&2; exit 2 ;;
+esac
+OUT_DIR="$ROOT/cards/$CARD"
+SD_IMAGE="$ROOT/cards/$CARD.img"
+MANIFEST="$ROOT/cards/$CARD.manifest"
+
+# The card's sources must all be there.
+if [ -n "$EGG_DIR" ] && { [ ! -f "$EGG_DIR/egg.gif" ] || [ ! -f "$EGG_DIR/egg.mp3" ]; }; then
+    echo "[media] the $CARD card has the egg: put egg.gif and egg.mp3 in media/full/egg/" >&2
+    exit 1
+fi
+if ! compgen -G "$SRC_DIR/*.mp4" > /dev/null; then
+    echo "[media] the $CARD card's Vines: put their .mp4 files in ${SRC_DIR#$ROOT/}/" >&2
+    exit 1
+fi
 
 # Encoder settings: keep in one place, they are recorded in the manifest.
 #
@@ -42,19 +68,23 @@ VIDEOCONV_FLAGS=(--codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opt
 
 # --- Build the conversion tools from the submodule ------------------------
 
-echo "[media] building videoconv64 + audioconv64 from $LIBDRAGON"
-make -C "$LIBDRAGON/tools" -j"$(nproc)" audioconv64 videoconv64 >/dev/null
+echo "[media] building videoconv64, audioconv64 and mksprite from $LIBDRAGON"
+make -C "$LIBDRAGON/tools" -j"$(nproc)" audioconv64 videoconv64 mksprite >/dev/null
 
 # videoconv64 finds audioconv64 at $N64_INST/bin, so give it a private prefix.
 mkdir -p "$TOOLS_DIR/bin"
 cp "$LIBDRAGON/tools/audioconv64/audioconv64" "$TOOLS_DIR/bin/"
 cp "$LIBDRAGON/tools/videoconv64/videoconv64" "$TOOLS_DIR/bin/"
+cp "$LIBDRAGON/tools/mksprite/mksprite" "$TOOLS_DIR/bin/"
 export N64_INST="$TOOLS_DIR"
 VIDEOCONV="$TOOLS_DIR/bin/videoconv64"
 
 # --- Encode ---------------------------------------------------------------
 
+# The card's folder emptied first (its .gitignore kept), so nothing from an
+# earlier make stays on it.
 mkdir -p "$OUT_DIR"
+find "$OUT_DIR" -mindepth 1 ! -name .gitignore -delete
 shopt -s nullglob
 sources=("$SRC_DIR"/*.mp4)
 if [ ${#sources[@]} -eq 0 ]; then
@@ -114,6 +144,12 @@ while IFS= read -r name; do
 done < "$OUT_DIR/feed.txt"
 echo "[media] the feed: $(wc -l < "$OUT_DIR/feed.txt") clips"
 
+# --- The egg (the dev and full cards) ----------------------------------------
+
+if [ -n "$EGG_DIR" ]; then
+    python3 -I "$ROOT/scripts/egg-media.py" "$EGG_DIR" "$OUT_DIR/egg"
+fi
+
 # --- Fake SD card image (emulator builds only) ----------------------------
 
 "$ROOT/scripts/make-sd-image.sh" "$OUT_DIR" "$SD_IMAGE"
@@ -122,7 +158,7 @@ echo "[media] the feed: $(wc -l < "$OUT_DIR/feed.txt") clips"
 
 {
     echo "# Media manifest: written by scripts/encode-media.sh, do not edit."
-    echo "# To reproduce: make media (outputs should match these hashes)."
+    echo "# The $CARD card. To reproduce: make card-$CARD (outputs should match these hashes)."
     echo
     echo "ffmpeg:     $(ffmpeg -version | head -1)"
     echo "libdragon:  $(git -C "$LIBDRAGON" rev-parse HEAD 2>/dev/null || echo unknown)"
@@ -137,6 +173,12 @@ echo "[media] the feed: $(wc -l < "$OUT_DIR/feed.txt") clips"
     echo
     echo "## outputs"
     (cd "$OUT_DIR" && sha256sum -- feed.txt *.m1v *.wav64 *.seek)
+    if [ -n "$EGG_DIR" ]; then
+        echo
+        echo "## the egg"
+        (cd "$EGG_DIR" && sha256sum -- egg.gif egg.mp3)
+        (cd "$OUT_DIR" && sha256sum -- egg/*)
+    fi
     echo
     echo "## fake SD image (scripts/make-sd-image.sh)"
     (cd "$ROOT" && sha256sum -- "${SD_IMAGE#$ROOT/}")
