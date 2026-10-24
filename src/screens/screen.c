@@ -17,10 +17,10 @@ void screens_init(void) {
 }
 
 surface_t *screen_framebuffer(void) {
-    surface_t *fb = display_try_get();
-    while (fb == NULL) {
+    surface_t *fb;
+    do {
         speaker_mix();
         fb = display_try_get();
-    }
+    } while (fb == NULL);
     return fb;
 }

@@ -20,9 +20,10 @@ extern const rdpq_textparms_t screen_centered;
 // Once, after boot_display.
 void screens_init(void);
 
-// A free framebuffer, the mixer kept fed while it waits: every screen's
-// loop keeps the mixer fed, so a sound's tail plays out under whichever
-// screen is running.
+// A free framebuffer, the mixer fed first, and kept fed while it waits:
+// every frame of every screen feeds the mixer, as every turn of the
+// player's loop does, so a sound's tail plays out under whichever screen
+// is running.
 surface_t *screen_framebuffer(void);
 
 #endif
