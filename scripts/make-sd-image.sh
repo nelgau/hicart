@@ -32,19 +32,25 @@ SECTORS_PER_CLUSTER=64              # 32 KiB clusters
 EPOCH="${SOURCE_DATE_EPOCH:-1371772800}"   # 2013-06-21 00:00:00 UTC
 
 export TZ=UTC LC_ALL=C
+# mtools stamps a folder it makes with this time, not the clock's.
+export SOURCE_DATE_EPOCH="$EPOCH"
 export MTOOLS_SKIP_CHECK=1 MTOOLS_LOWER_CASE=0
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Stage the files with fixed timestamps (FAT stores local time; TZ is UTC).
+# Stage the files with fixed timestamps (FAT stores local time; TZ is UTC):
+# every file under the card's folder, folders too (egg/, and later ntsc/
+# and pal/), by its path within it, in sorted order. Hidden files and
+# folders are left out.
 mkdir "$work/files"
 files=()
 while IFS= read -r f; do
+    mkdir -p "$work/files/$(dirname "$f")"
     cp "$SRC_DIR/$f" "$work/files/$f"
     touch -d "@$EPOCH" "$work/files/$f"
     files+=("$f")
-done < <(cd "$SRC_DIR" && find . -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort)
+done < <(cd "$SRC_DIR" && find . -type f ! -path '*/.*' -printf '%P\n' | sort)
 
 if [ ${#files[@]} -eq 0 ]; then
     echo "[card image] no files in $SRC_DIR" >&2
@@ -57,7 +63,14 @@ mkfs.fat --invariant -F 32 -s "$SECTORS_PER_CLUSTER" -S 512 -i "$VOLUME_ID" -n "
     -C "$img" "$VOLUME_KIB" >/dev/null
 
 # Copy in sorted order, so allocation (and therefore every byte) is fixed.
+# A folder is made on the card just before its first file.
+made_dirs=()
 for f in "${files[@]}"; do
+    dir="$(dirname "$f")"
+    if [ "$dir" != "." ] && [[ ! " ${made_dirs[*]} " == *" $dir "* ]]; then
+        mmd -i "$img" -D s "::$dir"
+        made_dirs+=("$dir")
+    fi
     mcopy -i "$img" -m "$work/files/$f" "::$f"
 done
 
