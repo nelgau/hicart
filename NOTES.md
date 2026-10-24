@@ -313,6 +313,45 @@ Resolved (2026-10-17 morning, see that entry):
   the stream needn't know about the transfer is written where it's true
   (the run can't move under a transfer: 6342c9e).
 
+## 2026-10-23 (night, later): the loop's click
+
+Nelson: 2017-01-16.53EOTgtWJj0 sometimes seems to click when it loops;
+maybe in the original. Measured at 32 kHz mono, ffmpeg's decode, as the
+cart's sound is made:
+
+- The clip is quiet and smooth: about −27 dBFS, its biggest usual step
+  between samples (p99) only 400. It stops mid-sound, at −1,439, and
+  every pass begins with the encoder's 45 ms of zeros (1,439 samples),
+  after the seam's 2.8 ms of padding: each loop drops straight into
+  48 ms of silence and comes back out of it. The drop is several times
+  any step in the sound itself: the click. On loud, busy clips the same
+  drop hides.
+- Five loops rendered as the cart plays it, and with a 5 ms fade where
+  the sound stops and where it begins (in the scratchpad, not the repo).
+  Nelson: the fades version "sounds so much better".
+
+Do any of the 11 loop seamlessly, end into start (the encoder's zeros
+left out)?
+
+| clip | its last 10 ms | its first 10 ms | the jump | p99 step |
+|---|---|---|---|---|
+| 2013-06-21.huXPjbKqlra | −27.8 dB | −52.8 dB | 1,044 | 5,587 |
+| 2014-05-11.MgpLzxVK7WH | −14.6 | −16.7 | 2,698 | 11,952 |
+| 2015-01-10.OpUK2KHMMdA | −36.3 | −26.3 | 198 | 251 |
+| 2015-11-09.elexwJPJhqJ | −20.6 | −26.9 | 5,482 | 6,304 |
+| 2015-11-17.iuzDTwTeaQX | −8.5 | −23.1 | 372 | 9,636 |
+| 2015-11-23.izrBBVvWQb5 | −10.9 | −47.1 | 7,445 | 7,613 |
+| 2015-11-25.izEMVOi7uPJ | −25.7 | −23.5 | 2,087 | 365 |
+| 2016-02-03.iJvmp96PD3z | −20.2 | −43.4 | 3,109 | 3,587 |
+| 2016-05-01.ixWOBgjwE76 | −19.6 | −29.5 | 1,108 | 9,809 |
+| 2017-01-16.533p0Zx6qm0 | −15.9 | −22.3 | 21,498 | 10,354 |
+| 2017-01-16.53EOTgtWJj0 | −29.4 | −31.8 | 1,424 | 400 |
+
+Most start far quieter than they end; only 2014 is close at both ends
+with a small jump, and the seam cuts it 22 ms short of its end. Nelson's
+view: none of them was made to loop. But these are 11 of the 267: the
+sound's step measures every clip (DESIGN, "What we do to Alex's Vines").
+
 ## 2026-10-23 (night): the audio queue (branch `audio-latency`)
 
 DESIGN, "The audio queue". `boot.c`'s `4` was a latency on libdragon's

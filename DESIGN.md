@@ -2805,8 +2805,8 @@ was 22.9 ms (the hard clip, PAL). A Vine's open doesn't hold the loop
 up: its file is found and read a piece at a time, in spare time.
 
 **Decided.** 80 ms: half the queue. The most it ever drained between
-two mixes was 2 buffers (32 ms), so 80 is 2.5 times that. A flip and a Vine's start should each get about 80 ms quicker.
-`boot.c` asks for it in milliseconds (`AUDIO_INIT_LATENCY_MS`) and checks
+two mixes was 2 buffers (32 ms), so 80 is 2.5 times that. A flip and a
+Vine's start should each get about 80 ms quicker. `boot.c` asks for it in milliseconds (`AUDIO_INIT_LATENCY_MS`) and checks
 at boot that it got exactly that, so the rounding can't change it
 unseen. The A/V log keeps the probe's measure for good: the queue's
 lowest point, and the longest between two mixes.
@@ -2815,6 +2815,90 @@ lowest point, and the longest between two mixes.
 so the real floor is measured there, with the cart's own playback ROM.
 If it has room, 48 ms is the next step down; anything between steps
 (64, say) needs a change to libdragon's audio, worth it only then.
+
+## What we do to Alex's Vines: the story (2026-10-23 night, for review)
+
+Nelson heard a click where 2017-01-16.53EOTgtWJj0 loops. Measured
+(NOTES, 2026-10-23, "The loop's click"): the clip is quiet and smooth,
+its sound stops mid-sound, and every clip starts with the AAC encoder's
+45 ms of zeros, so each loop drops straight from the sound into silence
+and comes back out of it. Rendered both ways, five loops each, he
+listened: with a 5 ms fade where the sound stops and where it starts
+again, it "sounds so much better". The pause stays: it's the clip's own
+timing against its picture.
+
+Where the fade is made was the real question. The first idea was a flag
+on our fork's `videoconv64`, beside `--audio-match-video`. Nelson: "it
+will be very unclear what does what. It's easy to lose sight of where
+this transformation occurs or that it does at all." And the seam's flag
+already is just that: a change to Alex's sound, hidden in a general
+tool.
+
+**The principle.** Every decision about Alex's Vines is ours, made in our
+repo, in steps with names. libdragon's tools convert to the console's
+formats and decide nothing: `audioconv64` turns a WAV into a `.wav64`
+(VADPCM, the format the mixer plays). The picture's encoding stays in
+`videoconv64` for now (below, "Later").
+
+**What we do to them,** from Alex's `.mp4` to the card, in order. This
+list is kept current: a step that isn't on it doesn't happen.
+
+| | Step | Where |
+|---|---|---|
+| picture | scaled to 224 wide, MPEG-1 (quality 70, quick), a seek point every 5 s, a slice per macroblock row | `videoconv64 --no-audio`, settings in `scripts/encode-media.sh` |
+| sound | decoded, 32 kHz mono (the sources: AAC, 44.1 kHz stereo) | ffmpeg, in `scripts/vine-sound.py` |
+| | the seam: cut or padded with silence to the picture's exact length (DESIGN, "The seam") | `scripts/vine-sound.py` |
+| | the fades: 5 ms in where the sound begins, 5 ms out where it ends | `scripts/vine-sound.py` |
+| | converted to `.wav64`, looping, VADPCM | `audioconv64`, called by `scripts/vine-sound.py` |
+| | kept as it is: the encoder's zeros before the sound | (a sync decision of its own, below) |
+
+**The sound's step**, `scripts/vine-sound.py`, one clip at a time, each
+stage a function named for what it does, and a line printed for every
+clip: its length, where its sound begins and ends, how its end meets
+its start.
+
+- *Where the sound begins:* the first sample that isn't silence,
+  measured in each clip. 45 ms on all 11 here, but we have 267 Vines,
+  and only these 11 have been looked at; the step measures, it doesn't
+  assume.
+- *Perfect loops:* a fade would spoil a clip whose end runs straight
+  into its start. None of the 11 does (most start far quieter than they
+  end; one, 2014, is loud at both ends, but the seam cuts it 22 ms short
+  of its end anyway). For the 267, the step flags any clip whose join
+  looks seamless, for Nelson to hear; one that truly loops goes on a
+  short list in the script, by name: no fades for it. Today, with the
+  encoder's zeros in every loop, no clip loops seamlessly on the cart
+  anyway; the question matters most if the zeros ever go.
+
+**Built in two commits,** so the first proves the move:
+
+1. *The move.* `videoconv64 --no-audio` for the picture, and the sound
+   made by our step with no fades: every `.wav64` the same bytes as
+   now. That means doing exactly what `videoconv64` does today (its
+   ffmpeg command, the loop, the seek table it hands `audioconv64`).
+   If a byte differs, why, before going on.
+2. *The fades.* Only the `.wav64` files change: the lengths the same (the
+   pipeline's check), the pictures the same (the frame hash), and the
+   A/V facts with them; then Nelson listens in ares.
+
+The fork's `--audio-match-video` is then unused; it can stay, or go
+from the fork later.
+
+**Later, now possible** (Nelson):
+
+- *Levels:* "some kind of audio level normalization in the future. Not
+  sure about that". The clips run from about −14 to −28 dBFS. An ear's
+  decision, per clip or across the feed; a step on the list if it
+  happens.
+- *The picture, ours too:* the encoder's settings chosen by us, perhaps
+  ffmpeg called directly, using the slack the player has (the hard
+  clip decodes in about 18 ms of a 33 ms frame; the card has about 25
+  times the bandwidth one Vine needs): better pictures at the same
+  smoothness. `videoconv64` would keep only what is format (the seek
+  table), if that.
+- *The encoder's zeros:* trimming them moves every clip's sound 48 ms
+  earlier against its picture (NOTES, 2026-10-20, "the leading
+  silence"): best judged on a Vine where a sound can be seen.
 
 ## Decided (2026-10-16)
 
