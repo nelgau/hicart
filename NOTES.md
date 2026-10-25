@@ -368,6 +368,30 @@ interpolate where its motion is smooth (198), by each frame's own time where
 the rate is uneven, from its real frames where they're doubled; still,
 where nothing much moves and any method looks the same (26).
 
+**Not the answer yet** (Nelson, 10-25, through the catalogue). The
+measures and the rule are a first pass, a starting point to evolve; we're
+still looking for the measures that decide a clip's treatment. What his
+eye found that the numbers missed:
+
+- *"Still" clips that move.* The motion within the frame is an average over
+  the whole frame, and it hides motion in part of it: laundry in a breeze
+  by a red house, snow falling like particles over a static scene, a
+  helicopter crossing a still sky. To try: the motion's spread or its
+  fastest part (a high percentile of each pixel's flow, or the busiest
+  tile), not its mean.
+- *Staccato motion.* The spider around the glass dish moves in jerks, and
+  the rule says interpolate; Nelson thinks drop. To try: how much the speed
+  changes from one frame to the next, as a measure of its own.
+- *A third treatment: blending,* for clips where motion interpolation
+  warps or tears but dropping would hitch.
+
+And the work ahead is long: hundreds of clips, each needing a choice per
+region (the steady 30s need none for NTSC). How to spend the attention is
+its own question: let the measures sort out the confident cases, and look
+by eye only where they're unsure, with each choice written into the
+treatment file the mastering step reads (the factoring of 10-25: masters
+apart from the cart's encode).
+
 ## 2026-10-24 (afternoon, later): the region study, a first look (branch `region-study`)
 
 Alex's console is PAL: 50 Hz. A first look at making the Vines 25 fps,

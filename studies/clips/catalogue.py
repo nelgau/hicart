@@ -160,7 +160,9 @@ img {{ width:100%; height:auto; display:block; border-radius:4px; }}
 not a decision: drop where a clip flashes, cuts fast, can't be followed or is stop motion; interpolate where its motion is
 smooth (by each frame's own time where the rate is uneven, from its real frames where they're doubled); still
 where nothing much moves.
-Hover a flag for its number.</p>
+<b>A first pass, not the answer:</b> the measures and the rule are provisional, and some guesses are already
+known wrong (clips marked still that move in part of the frame; staccato motion marked interpolate). See
+NOTES, 2026-10-24, "the clips, from the picture's side". Hover a flag for its number.</p>
 <div class="filters">{buttons}</div>
 {"".join(items)}
 </main><script>
