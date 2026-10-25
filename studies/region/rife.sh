@@ -4,10 +4,10 @@
 # side-by-side of ffmpeg's motion interpolation and RIFE's.
 set -euo pipefail
 clip=$1
-R=/tmp/claude-0/-home-claude/6c60360c-2ea2-57b7-a392-2aef6eaeebf5/scratchpad/rife-dl/rife-ncnn-vulkan-20221029-ubuntu
-here=/tmp/claude-0/-home-claude/6c60360c-2ea2-57b7-a392-2aef6eaeebf5/scratchpad/region
+R=${RIFE_DIR:?set RIFE_DIR to the unpacked rife-ncnn-vulkan release}
+here=$PWD     # the work folder: convert.sh's out/ is here
 W=$here/rife/$clip
-src=/mnt/user-data/uploads/alex-vines/source/output/video/high/$clip.mp4
+src=${VINES:?set VINES to the folder of the source .mp4s}/$clip.mp4
 font=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 if [ ! -d "$W/out" ] || [ -z "$(ls -A "$W/out" 2>/dev/null)" ]; then
     rm -rf "$W"; mkdir -p "$W/in" "$W/out"

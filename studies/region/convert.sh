@@ -7,7 +7,7 @@
 #   blend   25 fps by blending the two nearest frames (ffmpeg framerate)
 #   motion  25 fps by motion-compensated interpolation (ffmpeg minterpolate)
 set -euo pipefail
-clip=$1; src=/mnt/user-data/uploads/alex-vines/source/output/video/high/$clip.mp4
+clip=$1; src=${VINES:?set VINES to the folder of the source .mp4s}/$clip.mp4
 out=${2:-out}; mkdir -p "$out"
 font=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 label() { echo "drawtext=fontfile=$font:text='$1':x=10:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6"; }

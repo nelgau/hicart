@@ -3,10 +3,11 @@
 A study, not part of the build (NOTES, 2026-10-24, "The region study, a
 first look"). Alex's console is PAL, at 50 Hz; most Vines were shot at 30
 fps, many at uneven rates. These are the scripts behind the first look,
-kept so it can be repeated or taken further. Their paths are this
-workspace's: the 266 sources were at
-`/mnt/user-data/uploads/alex-vines/source/output/video/high/`, the work in
-the session's scratchpad.
+kept so it can be repeated or taken further. Run them in a work folder
+of your own (they write `out/` and `look/` there), with `VINES` set to the
+folder of the source .mp4s, and for `rife.sh`, `RIFE_DIR` set to an
+unpacked `rife-ncnn-vulkan` release (20221029 here; on Linux without a GPU,
+Mesa's software Vulkan driver, `mesa-vulkan-drivers`, runs it on the CPU).
 
 - `measure.py out.csv`: every source clip's average frame rate, how
   unevenly its frames are spaced (`dur_jitter`: the spread of the gaps

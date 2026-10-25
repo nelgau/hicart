@@ -3,7 +3,7 @@
 # (motion and flicker), from a small grey copy.
 import csv, json, os, subprocess, sys
 import numpy as np
-SRC = "/mnt/user-data/uploads/alex-vines/source/output/video/high"
+SRC = os.environ["VINES"]   # the folder of the source .mp4s
 out = csv.writer(open(sys.argv[1], "w"))
 out.writerow(["clip", "fps", "frames", "dur_jitter", "motion_mean", "motion_p90", "motion_cv"])
 for name in sorted(os.listdir(SRC)):
