@@ -3371,7 +3371,28 @@ company: Nelson, "I'll just need company for this", and he'll have it.
   makes frames only where the phone dropped some, and PAL starts from a
   clean 30. Measured: 28 of the 119 uneven clips are on one 30 fps grid
   from their first frame to their last (every frame within 4 ms); others
-  shift theirs at a hiccup, as this one does. To design with fresh eyes.
+  shift theirs at a hiccup, as this one does.
+
+  *Talked through (10-28, past midnight).* The slips: in its own units
+  (1/600 s; a 30 fps frame is 20), 2013-06-21's gaps are 20 (152 of
+  them), 40, 60, 80 (frames dropped: holes, the grid kept), and four of
+  41, 61, 101: a unit longer than whole frames, each moving every later
+  frame 1.67 ms later. The camera's clock a hair slow, caught up a unit at
+  a time. Nelson: it's clock jitter; snapping to the grid is right, and
+  it's what Vine showed: "there's no way that Vine was somehow ...
+  synthesizing a new frame 80% of the way between two frames". His one
+  question: is the grid known, or guessed? *Read from each clip:* the
+  commonest gap is the period, and every gap must be a whole number of
+  periods, within 2 ms. Measured on the uneven clips: 109 explained, 80
+  on 30 fps, **24 on 24 fps, 5 on 20 fps** (assuming 30 would have been
+  wrong for 29); the drift by a clip's end at most 6.7 ms, short of the
+  half frame that would skip a slot. 11 explained by no one grid, their
+  worst miss half a frame (a rate changing mid-clip?): they keep going by
+  each frame's own time until looked at. So: the grid found, each frame
+  put in its slot, the schedule working from real frames in true slots
+  and the holes where frames were dropped. And what fills a hole is a
+  treatment's choice: held, as Vine did and as Nelson has watched for
+  weeks, or made. To build.
 - *The card's sound at 44.1 kHz instead of 32* (Nelson, 10-28): the
   sources are 44.1 kHz stereo; 32 drops what's above 16 kHz, for about
   38% less sound on the card and less work for the mixer. A listening
