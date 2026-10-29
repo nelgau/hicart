@@ -3311,7 +3311,10 @@ company: Nelson, "I'll just need company for this", and he'll have it.
    stages are in two places for now, and step 6 leaves it only the
    conversion.
 5. *Then:* the treatment file seeded from the catalogue's guesses; the
-   review page; EMA-VFI.
+   review page; EMA-VFI. *Seeded 10-28* (`master seed`, appending, so
+   the file's notes stay): all 266; PAL 68 drop and 198 interpolated
+   (the study's 42 drop and 26 still, 198 interpolate), NTSC 145 pass and
+   121 rife-4.25 (until the grid, "Open").
 6. *The cart's encode reads the masters,* picture and sound, and the card
    gets its folders per region (below, "The feed").
 

@@ -5,13 +5,17 @@
 
 builds the masters, for every clip in treatments.yaml or the ones named,
 that are missing or out of date, and prints what it made.
+
+    master seed [--card full|test]
+
+adds a first guess to treatments.yaml for each source clip it doesn't have.
 """
 
 import argparse
 import json
 from pathlib import Path
 
-from . import treatments
+from . import seed, treatments
 from .build import RATES, build
 from .interpolate import device
 
@@ -32,7 +36,15 @@ def main():
     b.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"],
                    help="where a network runs (default: a GPU if there is one)")
     b.add_argument("--force", action="store_true", help="make them even if up to date")
+    s = commands.add_parser("seed", help="add a first guess for each source clip the treatment file doesn't have")
+    s.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
+    s.add_argument("--treatments", default=str(REPO / "treatments.yaml"))
     args = parser.parse_args()
+
+    if args.command == "seed":
+        seed.seed(args.treatments, treatments.load(args.treatments),
+                  REPO / "media" / args.card / "vines", REPO / "studies" / "clips")
+        return
 
     if args.working != "source" and not args.working.isdigit():
         raise SystemExit(f"--working: source, or a side in pixels (got {args.working})")
