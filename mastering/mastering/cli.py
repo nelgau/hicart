@@ -49,7 +49,9 @@ def main():
     if args.working != "source" and not args.working.isdigit():
         raise SystemExit(f"--working: source, or a side in pixels (got {args.working})")
     entries = treatments.load(args.treatments)
-    clips = args.clips or list(entries)
+    sources = REPO / "media" / args.card / "vines"
+    # Unnamed, the clips are the entries whose source is on this card.
+    clips = args.clips or [c for c in entries if (sources / f"{c}.mp4").exists()]
     for clip in clips:
         if clip not in entries:
             raise SystemExit(f"{clip}: not in {args.treatments}")
@@ -61,7 +63,7 @@ def main():
         for region in regions:
             if region in entries[clip]:
                 build(clip, region, entries[clip][region],
-                      sources=REPO / "media" / args.card / "vines",
+                      sources=sources,
                       out_dir=REPO / "masters" / args.card,
                       models_dir=REPO / "build" / "models",
                       working=args.working, on=on, force=args.force)
