@@ -187,12 +187,21 @@ class Review:
 
     # The page's changes.
 
-    def use(self, clip, region, method):
+    def use(self, clip, region, method, shot=None):
+        """A method for the region: the whole clip, or one shot (its first and
+        last source frames), the rest of the rule as it was."""
         if region not in RATES or method not in COMPARED:
             raise ValueError(f"{region} {method}")
         with self.writing:
-            treatments.change(self.treatments, clip, **{region: method})
-        self.queue(clip, [region], f"{region}: {method}")
+            rule = method
+            if shot:
+                entry = treatments.load(self.treatments)[clip]
+                frames = len(self.read(source.probe, self.sources / f"{clip}.mp4").times)
+                rule = treatments.with_shot(entry[region], frames, int(shot[0]), int(shot[1]), method,
+                                            f"{clip}: {region}")
+            treatments.change(self.treatments, clip, **{region: rule})
+        what = f"frames {shot[0]}-{shot[1]}: {method}" if shot else method
+        self.queue(clip, [region], f"{region}: {what}")
 
     def accept(self, clip, accepted):
         with self.writing:
@@ -401,7 +410,7 @@ def handler(review, key):
                 clip = self.clip_name(body.get("clip", ""))
                 path = urlparse(self.path).path
                 if path == "/api/use":
-                    review.use(clip, body["region"], body["method"])
+                    review.use(clip, body["region"], body["method"], body.get("shot"))
                 elif path == "/api/accept":
                     review.accept(clip, bool(body["accepted"]))
                 elif path == "/api/crossing":

@@ -3270,6 +3270,10 @@ Instead:
     the cut between this tick's source frame and the next tick's, since 30
     to 25 never shows some source frames). Only
     that clip's lines are written again; the clip is made again.
+  - *A method for one shot* (10-29): on a tile, `…for this shot` (`U`)
+    gives that tile's method to the shot shown (its frames from the cuts),
+    the rest of the rule as it was, written as segments in the file's
+    style; a rule all one method again is written as just its name.
   - *The cuts pass* (10-29, Nelson: the cuts first, golden, committed,
     then the treatments against them). A `Cuts` mode beside `Treatments`:
     every clip in date order, those still to check first, each opening in

@@ -151,3 +151,20 @@ def test_a_clips_cuts_checked(tmp_path):
     assert cuts.load(path)["b"] == [] and [i for i, _ in cuts.notes(path)["a"]] == [73, 106]
     cuts.change(path, "b", checked=False)
     assert cuts.checked(path) == {"a"}
+
+
+def test_a_method_for_one_shot(tmp_path):
+    path = tmp_path / "treatments.yaml"
+    path.write_text(ENTRIES)
+    rule = treatments.with_shot("rife-4.25", 100, 40, 69, "nearest", "test")
+    treatments.change(path, "a", pal=rule)
+    assert '  pal:\n    - {frames: 0-39, method: rife-4.25}\n    - {frames: 40-69, method: nearest}\n' \
+           '    - {frames: 70-, method: rife-4.25}\n  ntsc: pass\n' in path.read_text()
+    entry = treatments.load(path)["a"]
+    assert treatments.segments(entry["pal"], 100, "test") == [(0, 39, "rife-4.25"), (40, 69, "nearest"),
+                                                               (70, 99, "rife-4.25")]
+    # The shot given back: one method again.
+    assert treatments.with_shot(entry["pal"], 100, 40, 69, "rife-4.25", "test") == "rife-4.25"
+    # The last shot: to the end.
+    assert [dict(s) for s in treatments.with_shot("blend", 100, 80, 99, "nearest", "test")] == \
+        [{"frames": "0-79", "method": "blend"}, {"frames": "80-", "method": "nearest"}]

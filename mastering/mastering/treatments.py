@@ -11,6 +11,7 @@ import os
 
 import yaml
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from .methods import METHODS
@@ -151,3 +152,29 @@ def replace(path, clip, text, frames):
     with open(tmp, "w") as f:
         f.write(out)
     os.replace(tmp, path)
+
+
+def with_shot(rule, n, first, last, method, where):
+    """A rule with source frames first to last (a shot) given to method: the
+    rule's segments, frame by frame, that shot's frames changed, and the
+    runs written as segments again, in the file's style. One run is just the
+    method's name."""
+    if not 0 <= first <= last < n:
+        raise SystemExit(f"{where}: frames {first}-{last} aren't in the clip (0 to {n - 1})")
+    per = []
+    for a, b, m in segments(rule, n, where):
+        per += [m] * (b - a + 1)
+    per[first:last + 1] = [method] * (last - first + 1)
+    runs, start = [], 0
+    for i in range(1, n + 1):
+        if i == n or per[i] != per[start]:
+            runs.append((start, i - 1, per[start]))
+            start = i
+    if len(runs) == 1:
+        return runs[0][2]
+    out = CommentedSeq()
+    for a, b, m in runs:
+        seg = CommentedMap([("frames", f"{a}-{b}" if b < n - 1 else f"{a}-"), ("method", m)])
+        seg.fa.set_flow_style()
+        out.append(seg)
+    return out

@@ -93,7 +93,7 @@ details summary { cursor: pointer; color: var(--dim); }
 #drawer { display: none; }
 /* The cuts pass: the treatment's buttons stand aside. */
 body:not(.cuts-mode) #cuts-ok { display: none; }
-body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #views, body.cuts-mode #regions,
+body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #use-shot, body.cuts-mode #views, body.cuts-mode #regions,
 body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important; }
 #regions { display: inline-flex; gap: 6px; align-items: center; }
 
@@ -165,6 +165,7 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
         <button id="accept" class="go">Accept<kbd>a</kbd></button>
         <button id="cuts-ok" class="go">Cuts look right: next<kbd>enter</kbd></button>
         <button id="use" hidden>Use this tile<kbd>u</kbd></button>
+        <button id="use-shot" hidden>…for this shot<kbd>U</kbd></button>
         <button id="rebuild" hidden>Make it again</button>
         <span id="jobs"></span>
       </div>
@@ -182,7 +183,7 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
       <details><summary>Keys</summary><div class="keys">
         space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>0 &nbsp;compare: the four at once<br>1 2 3 4 &nbsp;one of them<br>o &nbsp;the original<br>
         r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;this frame starts a new shot, or not<br>
-        enter &nbsp;in the cuts pass: they look right, next<br>a &nbsp;accept<br>u &nbsp;use this tile<br>j k, &darr; &uarr; &nbsp;next, previous clip
+        enter &nbsp;in the cuts pass: they look right, next<br>a &nbsp;accept<br>u &nbsp;use this tile<br>U &nbsp;use this tile for this shot<br>j k, &darr; &uarr; &nbsp;next, previous clip
       </div></details>
     </div>
   </main>
@@ -448,6 +449,17 @@ function showTransport() {
   $("mute").classList.toggle("on", !S.muted); $("mute").innerHTML = (S.muted ? "Muted" : "Sound") + "<kbd>m</kbd>";
 }
 
+// The shown tile for just the shot shown: only when there's more than one
+// shot. The shot follows the frame, so this runs as the clip plays.
+function showShotButton() {
+  if (!S.clip) return;
+  const tile = typeof S.view === "number" && S.view > 0 && compare() ? TILES[S.view] : null;
+  const shot = tile && S.clip.cuts.length ? shotHere() : null;
+  $("use-shot").hidden = !shot;
+  const label = shot ? `…for this shot (${pad(shot[0])}–${pad(shot[1])})<kbd>U</kbd>` : "";
+  if (shot && $("use-shot").dataset.label !== label) { $("use-shot").dataset.label = label; $("use-shot").innerHTML = label; }
+}
+
 function showDecide() {
   if (!S.clip) return;
   const accepted = S.clip.by === "nelson";
@@ -465,6 +477,7 @@ function showDecide() {
     if (region().rule === tile) use.innerHTML = `${NAMES[tile]} is the entry`;
     use.dataset.segs = segs ? "1" : "";
   }
+  showShotButton();
   $("cuts-ok").classList.toggle("on", !!S.clip.cuts_checked);
   $("cuts-ok").innerHTML = S.clip.cuts_checked ? "Cuts checked<kbd>enter</kbd>" : "Cuts look right: next<kbd>enter</kbd>";
     const stale = Object.values(S.clip.regions).some(r => !r.current);
@@ -549,6 +562,16 @@ function cutHere() {
   return c ? c.after : null;
 }
 
+// The shot the frame shown is in: its first and last source frames, from the cuts.
+function shotHere() {
+  const at = here(); if (at == null) return null;
+  const n = S.clip.source.times.length;
+  const starts = [0, ...S.clip.cuts.map(c => c.after + 1)].filter(f => f < n);
+  const first = Math.max(...starts.filter(f => f <= at));
+  const next = starts.filter(f => f > at);
+  return [first, next.length ? Math.min(...next) - 1 : n - 1];
+}
+
 function here() {
   // The source frame shown now: the original's own, or the tick's first frame.
   if (!S.clip) return null;
@@ -578,6 +601,7 @@ function readout() {
   const state = at == null ? "" : at === 0 ? "000 starts the clip" :
     cut != null ? `${pad(cut + 1)} starts a new shot` : `${pad(at)} continues the shot`;
   if ($("cut-state").textContent !== state) $("cut-state").textContent = state;
+  showShotButton();
 }
 
 function draw() {
@@ -698,6 +722,11 @@ $("use").onclick = () => {
   S.confirmUse = false;
   change("/api/use", {region: S.region, method: tile}, `${S.region.toUpperCase()} is ${NAMES[tile]} now: making it again`);
 };
+$("use-shot").onclick = () => {
+  const tile = TILES[S.view], shot = shotHere(); if (!shot) return;
+  change("/api/use", {region: S.region, method: tile, shot},
+    `${S.region.toUpperCase()} frames ${pad(shot[0])}–${pad(shot[1])} are ${NAMES[tile]} now: making it again`);
+};
 $("rebuild").onclick = () => change("/api/rebuild", {}, "Making both regions again");
 $("save-note").onclick = async () => {
   try { S.clip = await api("/api/note", {clip: S.clip.clip, note: $("note").value}); $("note-state").textContent = "saved"; }
@@ -807,10 +836,11 @@ addEventListener("keydown", e => {
     c: () => nextCut(1), C: () => nextCut(-1), x: () => $("add-cut").onclick(),
     a: () => { if (S.mode !== "cuts") $("accept").onclick(); },
     Enter: () => { if (S.mode === "cuts") $("cuts-ok").onclick(); }, u: () => { if (!$("use").hidden && !$("use").disabled) $("use").onclick(); },
+    U: () => { if (!$("use-shot").hidden) $("use-shot").onclick(); },
     j: () => openClip(S.index + 1), ArrowDown: () => openClip(S.index + 1),
     k: () => openClip(S.index - 1), ArrowUp: () => openClip(S.index - 1),
   }[k];
-  const viewKeys = ["g", "0", "1", "2", "3", "4", "o", "r", "Escape", "u", "a"];
+  const viewKeys = ["g", "0", "1", "2", "3", "4", "o", "r", "Escape", "u", "U", "a"];
   if (act && S.mode === "cuts" && viewKeys.includes(k)) { e.preventDefault(); return; }
   if (act) { e.preventDefault(); act(); }
 });
