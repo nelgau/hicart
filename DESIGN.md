@@ -3003,6 +3003,207 @@ I'm flipping through them. For now, 12 dB works."
 lengths the same, the pictures the same), then the full checks, and
 Nelson listens to a flip walk on the cart in ares.
 
+## Mastering: the story (2026-10-28 evening, talked through; for review)
+
+**Why.** Alex's console is PAL, and the cart must play on NTSC too: an
+encode per region, 25 fps and 30 fps, every frame 2 vblanks (above, "The
+frame budget, per region"). Getting there is a choice per clip: drop,
+blend, interpolate, or something a clip needs of its own (NOTES,
+2026-10-24, the region study and "the clips, from the picture's side").
+The factoring of 10-25 (Nelson: "I like this factoring"): those choices
+are made in a step of their own, **mastering**, apart from the cart's
+encode. It's "What we do to Alex's Vines" again: every decision ours, in
+our repo, in a step with a name. When it's built it joins that table, as
+the picture's first step.
+
+**What a master is.** For each Vine, two: `pal` at 25 fps and `ntsc` at
+30. The picture only.
+
+- *Made from the originals,* by the treatment file, and nothing else, so
+  every master can be made again.
+- *224x224:* the size the cart shows, so alternatives are compared as
+  Alex will see them (Nelson: "the proof is kind of in the pudding").
+- *ProRes 422 HQ:* as good as lossless here (the MPEG-1 after it can't
+  show the difference), and it opens on the Mac, where QuickTime steps
+  through it a frame at a time.
+- *The rate exactly 25/1 or 30/1, never 30000/1001.* MPEG-1 has exact 25
+  and 30. The sync times each frame by the audio's clock (frame n at n /
+  fps: "The Vine: the story"), so a clip lasts its frames over its rate
+  on either console; the consoles' 49.920 and 59.826 Hz only decide which
+  vblank a frame lands on. So the seam, cut or padded to frames / fps
+  (above, "The seam"), is exact if the rate is.
+- *The sound isn't mastered.* No treatment changes a clip's length, so the
+  sound's step reads the original as it does now, and the seam fits it to
+  the master's picture.
+- *Only the master is kept,* with its schedule beside it (below).
+  Anything in between is temporary, unless it's kept to find a problem.
+
+**Working resolution, apart from the master's.** Where the interpolating
+happens is a parameter, by default the source's (480 or 720 square), and
+the picture is scaled to 224 last. More detail for the motion to be found
+in, and a small mistake at 720 is a fraction of a pixel at 224. Against
+it: at full size the model sees the compression's blocks and noise, which
+224 averages away. Not decided: a few hard clips, both ways, side by side.
+
+**The schedule.** One model for every treatment:
+
+1. *Decode the source's frames with their own times:* each frame's
+   timestamp, in the stream's time base, an exact fraction; seconds from
+   the first frame. No frame rate is assumed: 119 of the 266 have uneven
+   spacing.
+2. *For each tick of the output's clock* (k / 25 or k / 30), the rule for
+   that moment says which source frames make it, and how: the nearest
+   frame (drop), two frames mixed by where the tick falls between them
+   (blend), or two frames and the fraction between them handed to a
+   method that makes the frame in between (interpolate).
+3. *Write the frames, encode the master.*
+
+Everything awkward is a case of it: an uneven rate is just real times; a
+clip whose frames come in pairs keeps only its real frames, at their
+times, before the ticks are counted; a segment is a different rule for a
+span of time; PAL and NTSC are two clocks over the same frames.
+
+**The schedule, written down.** Beside each master, one row per output
+frame: its tick, the method, the source frames it came from, the
+fraction between them. Small, and exactly what happened. And an option
+(Nelson: "a burn-in or something like that") draws that row in a corner
+of each frame: `72` for a source frame shown as it is, `72→73 .40` for
+one made 40% of the way from 72 to 73. So a bad frame says at once
+whether it was made or real. For review masters only: the card's never
+have it.
+
+**The treatment file.** YAML, in the repo (the decisions are ours; the
+originals and the masters stay outside it, like the sources now). One
+entry per clip:
+
+```yaml
+"2016-05-01.ixWOBgjwE76":
+  pal: rife-4.25
+  ntsc: pass
+  by: guess
+```
+
+and a clip that needs segments, the same keys with a list (the frames
+here made up):
+
+```yaml
+"2014-04-26.MvOEbmHMZ6i":
+  pal:
+    - {frames: 0-71, method: rife-4.25}
+    - {frames: 72-93, method: drop}
+    - {frames: 94-, method: rife-4.25}
+  ntsc: pass
+  by: nelson
+  note: the background strobes in the middle
+```
+
+- *Every clip has an entry; there's no default.* A default that changed
+  would quietly change every clip leaning on it. The first entries are the
+  measures' guesses, `by: guess`; a clip Nelson has looked at is `by:
+  nelson`, so what's still unchecked is always visible.
+- *Methods are named with their version.* `rife-4.25` is one model with
+  one set of settings; a change is a new name, so a decision keeps meaning
+  what it meant when it was made (Nelson: extended "without disturbing
+  some of the stuff that our prior decisions might rely on").
+- *A method's parameters go beside it,* in the same mapping.
+- *Segments are source frame numbers,* from 0 in decode order (Nelson:
+  "very helpful"): what the review shows, and the same for steady and
+  uneven clips. A tick between two frames of different segments goes by
+  the earlier frame's.
+- *Start per clip;* segments only where a clip needs them.
+- *Clip names quoted:* YAML likes to turn things that look like dates into
+  dates.
+
+**Methods.** Two kinds, behind one interface each, so a new method is a
+new adapter and nothing else changes (Nelson: "easily extended without a
+major rewrite"):
+
+- *Pair methods:* two frames and a fraction in, the frame between out.
+  Drop and blend, and the neural interpolators, which all take an
+  arbitrary moment between two frames.
+- *Whole-clip methods:* a tool that only retimes a whole clip (ffmpeg's
+  `minterpolate`, or anything in another program); the schedule takes its
+  frames at its ticks.
+
+The survey (2026-10-28, open source only, Nelson's preference):
+
+- *Round one:* drop, blend, `minterpolate` as baselines; **RIFE 4.25**
+  (Practical-RIFE, PyTorch, MIT; its author's default; the study used
+  4.6); **EMA-VFI** (its arbitrary-time model, PyTorch, Apache 2.0).
+- *If staccato motion still looks wrong:* **BiM-VFI** (CVPR 2025), made
+  for motion that speeds up, slows down and turns. Its CUDA kernels need
+  plain PyTorch versions; its license is research and education, fine
+  for a gift. GIMM-VFI is the same case.
+- *In reserve:* Apple's frame-rate conversion (VideoToolbox, macOS
+  15.4+), Mac-only, through a small Swift tool, if it's ever the only
+  thing that fixes a clip.
+- *Not:* the generative models (they make up plausible detail: for Alex's
+  own pictures, the failure we're trying to avoid); classic optical flow
+  (overtaken).
+
+**Where they run: portable by default, not at any cost** (Nelson: "It
+might be premature to want portability"). Plain PyTorch, one setting for
+the device (`mps` on the Mac, `cuda` on a rented GPU, `cpu`), costs
+nothing to keep; porting kernels, MLX, Apple's API: only when a clip
+needs them. A method that runs on one platform says so. And
+bit-for-bit across machines isn't on offer anyway (a network's numbers
+differ a little between GPU and CPU), so the standard is: **every master
+says exactly what made it, and every master is kept.**
+
+**Building them: `master.py`.** Make almost fits, but the decisions live
+in one file, and a change to one clip's entry would remake all 266.
+Instead:
+
+- *A fingerprint per master:* a hash of its source file, its treatment
+  entry, the versions of the methods it used, its settings and the
+  platform it ran on, kept in its schedule.
+- `master.py build` makes the masters whose fingerprints changed;
+  `master.py build <clip>` makes one; a region option.
+- *In parallel,* but a GPU method one clip at a time.
+- *A line per master,* as the sound's step prints: its method, its frames
+  in and out, how many were made rather than shown.
+
+**Reviewing.**
+
+- *On the Mac: the artifacts.* Warps, ghosts, tears are in single frames,
+  and stepping through them frame by frame at 224 shows them on any
+  screen (Nelson's plan).
+- *On a CRT: the cadence.* The Mac's 120 Hz isn't a multiple of 25, so
+  it can't show 25 fps motion honestly. A CRT draws at the signal's own
+  rate: a PAL N64 into a multi-standard Sony PVM shows exactly what
+  Alex's TV will, with the cart itself as the review tool. In SF (Nelson:
+  "finishing this and doing it properly is more important than anything
+  else").
+- *Later, the review page:* the candidates side by side for a clip, and
+  a button that writes the choice into the treatment file.
+
+**The order of work.**
+
+1. This story.
+2. *A walking skeleton:* `master.py`, the schedule, drop and blend only:
+   one clip from source to ProRes master, with its schedule and the
+   burn-in.
+3. *Timing:* RIFE 4.25 on a test set of 8 to 10 hard clips (the spider,
+   a strobe, the handheld pan, an uneven 2013 clip, a still one that
+   moves), at 224 and at the source's size, on the Mac's GPU and its CPU.
+   It says where the full runs happen (overnight, or a rented GPU), and
+   gives the working resolution its first answer. Iteration goes by the
+   test set, not the 266.
+4. *Then:* the treatment file seeded from the catalogue's guesses; EMA-VFI;
+   the review page.
+5. *The cart's encode reads the masters,* and the card gets its folders
+   per region (below, "The feed").
+
+**Open.**
+
+- *A clip's length at its end:* the last frame's time plus how long it's
+  shown, and how the count of ticks rounds.
+- *Where the masters live,* beside the originals.
+- *Doubled frames:* found by the measure, or said in the treatment.
+- *NTSC for clips under 30 fps:* repeat frames (the plan of the frame
+  budget) or interpolate up: a treatment like any other.
+- *The test set:* which clips.
+
 ## The feed: a list on the card (2026-10-23 night, for review)
 
 The feed is compiled in today: `src/core/media.c` names the 11 clips on
