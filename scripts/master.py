@@ -42,7 +42,17 @@ A master whose fingerprint matches is left alone. The platform and the
 tools' versions are written down beside it, but not hashed: the same build
 on another machine isn't a different decision.
 
-Needs ffmpeg and ffprobe, and Python with numpy and PyYAML.
+Methods so far: pass, drop, blend, and rife-4.25 (RIFE 4.25, a network:
+scripts/rife_4_25.py; its weights downloaded once into build/models).
+
+    --working source|<side>   the size the frames are made at, scaled to 224
+                              last (default: the source's own)
+    --device auto|cpu|mps|cuda   where a network runs (default: a GPU if
+                              there is one); recorded, not part of the
+                              fingerprint
+
+Needs ffmpeg and ffprobe, and Python with numpy and PyYAML; PyTorch too for
+a network.
 """
 
 import argparse
@@ -110,10 +120,12 @@ def passthrough(a, b, f):
     return a, a, Fraction(0)
 
 
+# name: (version, which frames, how a frame between two is made)
 METHODS = {
-    "drop": (1, drop),
-    "blend": (1, blend),
-    "pass": (1, passthrough),
+    "drop": (1, drop, None),
+    "blend": (1, blend, "mix"),
+    "pass": (1, passthrough, None),
+    "rife-4.25": (1, blend, "rife-4.25"),
 }
 
 
@@ -196,9 +208,10 @@ def probe(src):
 
 
 def decode(src, w, h, n):
-    """Every frame, in presentation order, Y'CbCr 4:4:4: (n, 3, h, w) uint8."""
+    """Every frame, in presentation order, Y'CbCr 4:4:4, at w x h (scaled by
+    area if that isn't the source's size): (n, 3, h, w) uint8."""
     raw = run(["ffmpeg", "-v", "error", "-i", src, "-an", "-fps_mode", "passthrough",
-               "-pix_fmt", "yuv444p", "-f", "rawvideo", "-"]).stdout
+               "-vf", f"scale={w}:{h}:flags=area", "-pix_fmt", "yuv444p", "-f", "rawvideo", "-"]).stdout
     frames = np.frombuffer(raw, np.uint8).reshape(-1, 3, h, w)
     if len(frames) != n:
         raise SystemExit(f"{src}: decoded {len(frames)} frames, its times say {n}")
@@ -235,15 +248,120 @@ def schedule(times, segs, rate, where):
     return rows
 
 
-def render(frames, rows):
-    """The frames the schedule asks for: a source frame as it is, or two
-    mixed (blend), in Y'CbCr as decoded."""
-    for _, _, a, b, f in rows:
+def render(frames, rows, made_by):
+    """The frames the schedule asks for: a source frame as it is, two mixed
+    (blend), or one made between two by an interpolator (made_by: its
+    name -> a function (a, b, fraction) -> frame), in Y'CbCr as decoded."""
+    for _, name, a, b, f in rows:
         if a == b:
             yield frames[a]
-        else:
+        elif METHODS[name][2] == "mix":
             mix = frames[a].astype(np.float32) * float(1 - f) + frames[b].astype(np.float32) * float(f)
             yield np.rint(mix).astype(np.uint8)
+        else:
+            yield made_by[METHODS[name][2]](a, b, f)
+
+
+# --- Interpolators --------------------------------------------------------------
+#
+# A network works in R'G'B' from 0 to 1; the frames here are Y'CbCr as
+# decoded, video range. So each frame in goes through the source's own
+# matrix (BT.709, or BT.601 for smpte170m and bt470bg), and the frame out
+# comes back through it.
+
+MATRICES = {"bt709": (0.2126, 0.0722), "smpte170m": (0.299, 0.114), "bt470bg": (0.299, 0.114)}
+
+
+def matrix(colour):
+    return MATRICES.get(colour["color_space"], MATRICES["bt709"])
+
+
+def to_rgb(frame, kr_kb):
+    kr, kb = kr_kb
+    kg = 1 - kr - kb
+    y = (frame[0].astype(np.float32) - 16) / 219
+    pb = (frame[1].astype(np.float32) - 128) / 224
+    pr = (frame[2].astype(np.float32) - 128) / 224
+    r = y + 2 * (1 - kr) * pr
+    b = y + 2 * (1 - kb) * pb
+    g = (y - kr * r - kb * b) / kg
+    return np.stack([r, g, b])
+
+
+def from_rgb(rgb, kr_kb):
+    kr, kb = kr_kb
+    kg = 1 - kr - kb
+    r, g, b = rgb
+    y = kr * r + kg * g + kb * b
+    pb = (b - y) / (2 * (1 - kb))
+    pr = (r - y) / (2 * (1 - kr))
+    out = np.stack([16 + 219 * y, 128 + 224 * pb, 128 + 224 * pr])
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
+MODELS = os.path.join(REPO, "build", "models")
+
+
+def weights(module):
+    """The network's weights, downloaded once into build/models (ignored),
+    their hash checked."""
+    import urllib.request
+    path = os.path.join(MODELS, os.path.basename(module.URL))
+    if not os.path.exists(path) or sha256_file(path) != module.SHA256:
+        os.makedirs(MODELS, exist_ok=True)
+        print(f"[master] downloading {module.URL}", flush=True)
+        try:
+            urllib.request.urlretrieve(module.URL, path + ".partial")
+        except Exception as e:
+            raise SystemExit(f"couldn't download {module.URL} ({e}): put it at {path} by hand")
+        os.replace(path + ".partial", path)
+        if sha256_file(path) != module.SHA256:
+            raise SystemExit(f"{path}: not the expected file (sha256 differs)")
+    return path
+
+
+def pick_device(asked):
+    import torch
+    if asked != "auto":
+        return asked
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+class Timed:
+    """An interpolator's calls, counted and timed, for the line per master."""
+
+    def __init__(self, fn):
+        self.fn, self.count, self.seconds = fn, 0, 0.0
+
+    def __call__(self, *args):
+        import time
+        start = time.perf_counter()
+        out = self.fn(*args)
+        self.seconds += time.perf_counter() - start
+        self.count += 1
+        return out
+
+
+def interpolators(rows, frames, colour, device):
+    """The interpolators this master's rows need, by name."""
+    needed = {METHODS[name][2] for _, name, a, b, _ in rows if a != b} - {None, "mix"}
+    out = {}
+    if "rife-4.25" in needed:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import rife_4_25
+        _, _, h, w = frames.shape
+        net = rife_4_25.Interpolator(weights(rife_4_25), device, w, h)
+        kr_kb = matrix(colour)
+
+        def rife(a, b, f):
+            rgb = net.between(a, to_rgb(frames[a], kr_kb), b, to_rgb(frames[b], kr_kb), f)
+            return from_rgb(rgb, kr_kb)
+        out["rife-4.25"] = Timed(rife)
+    return out
 
 
 # --- Encoding -----------------------------------------------------------------
@@ -351,7 +469,7 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def fingerprint(source_hash, region, rule, segs):
+def fingerprint(source_hash, region, rule, segs, working):
     what = {
         "pipeline": PIPELINE,
         "source": source_hash,
@@ -359,7 +477,7 @@ def fingerprint(source_hash, region, rule, segs):
         "rate": RATES[region],
         "rule": rule,
         "methods": {name: METHODS[name][0] for _, _, name, _ in segs},
-        "master": {"size": MASTER_SIZE, "codec": PRORES, "working": "source", "scale": "area"},
+        "master": {"size": MASTER_SIZE, "codec": PRORES, "working": working, "scale": "area"},
     }
     return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
 
@@ -381,7 +499,7 @@ def tool_version(tool):
     return run([tool, "-version"]).stdout.decode().splitlines()[0]
 
 
-def build(clip, region, entry, sources, out_dir, force):
+def build(clip, region, entry, sources, out_dir, force, working, device):
     src = os.path.join(sources, clip + ".mp4")
     clean_dir = os.path.join(out_dir, f"{region}-clean")
     review_dir = os.path.join(out_dir, f"{region}-review")
@@ -395,7 +513,7 @@ def build(clip, region, entry, sources, out_dir, force):
     rule = entry.get(region)
     segs = segments(clip, region, rule, len(times))
     source_hash = sha256_file(src)
-    fp = fingerprint(source_hash, region, rule, segs)
+    fp = fingerprint(source_hash, region, rule, segs, working)
     if (not force and recorded_fingerprint(csv) == fp
             and os.path.exists(master) and os.path.exists(copy)):
         print(f"[master] {region} {clip}: up to date")
@@ -403,7 +521,9 @@ def build(clip, region, entry, sources, out_dir, force):
 
     rate = RATES[region]
     rows = schedule(times, segs, rate, f"{clip}: {region}")
-    frames = decode(src, w, h, len(times))
+    ww, wh = (w, h) if working == "source" else (int(working), int(working))
+    frames = decode(src, ww, wh, len(times))
+    made_by = interpolators(rows, frames, colour, device)
     os.makedirs(clean_dir, exist_ok=True)
     os.makedirs(review_dir, exist_ok=True)
     # Made under temporary names and moved into place, the schedule last: an
@@ -412,13 +532,14 @@ def build(clip, region, entry, sources, out_dir, force):
         t_master = os.path.join(tmp, "master.mov")
         t_copy = os.path.join(tmp, "review.mov")
         t_csv = os.path.join(tmp, "schedule.csv")
-        encode(render(frames, rows), w, h, "yuv444p", rate, colour, t_master)
+        encode(render(frames, rows, made_by), ww, wh, "yuv444p", rate, colour, t_master)
         review(t_master, rows, rate, colour, t_copy)
         with open(t_csv, "w") as f:
             f.write(f"# fingerprint: {fp}\n")
             f.write(f"# clip: {clip}\n# region: {region}, {rate} fps\n")
             f.write(f"# rule: {json.dumps(rule)}\n")
             f.write(f"# source: {source_hash}, {len(times)} frames, {w}x{h}, {float(length(times)):.4f} s\n")
+            f.write(f"# working size: {ww}x{wh}\n")
             f.write(f"# made with: {tool_version('ffmpeg')}; numpy {np.__version__}; "
                     f"Python {platform.python_version()}; {platform.platform()}\n")
             f.write("out,time,method,a,b,fraction\n")
@@ -433,6 +554,10 @@ def build(clip, region, entry, sources, out_dir, force):
     methods = ", ".join(dict.fromkeys(name for _, name, *_ in rows))
     print(f"[master] {region} {clip}: {methods}; {len(times)} frames in, {len(rows)} out "
           f"({len(rows) / rate:.3f} s), {made} made, {shown} source frames shown")
+    for name, t in made_by.items():
+        if t.count:
+            print(f"[master]   {name}: {t.count} frames at {ww}x{wh} on {device} in {t.seconds:.1f} s, "
+                  f"{t.seconds / t.count * 1000:.0f} ms a frame")
 
 
 def main():
@@ -445,18 +570,27 @@ def main():
     b.add_argument("--region", choices=REGIONS, help="only this region (default: both)")
     b.add_argument("--treatments", default=TREATMENTS)
     b.add_argument("--force", action="store_true", help="make them even if up to date")
+    b.add_argument("--working", default="source",
+                   help="the size the frames are made at: source (default), or a side in pixels, e.g. 224")
+    b.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"],
+                   help="where a network runs (default: the GPU if there is one)")
     args = ap.parse_args()
 
     treatments = load_treatments(args.treatments)
     sources = os.path.join(REPO, "media", args.card, "vines")
     out_dir = os.path.join(REPO, "masters", args.card)
     clips = args.clips or list(treatments)
+    if args.working != "source" and not args.working.isdigit():
+        raise SystemExit(f"--working: source, or a side in pixels (got {args.working})")
+    needs_net = any(isinstance(e.get(r), (str, dict, list)) and "rife" in json.dumps(e.get(r))
+                    for c, e in treatments.items() if c in clips for r in REGIONS)
+    device = pick_device(args.device) if needs_net else "none"
     for clip in clips:
         if clip not in treatments:
             raise SystemExit(f"{clip}: not in {args.treatments}")
         for region in ([args.region] if args.region else REGIONS):
             if region in treatments[clip]:
-                build(clip, region, treatments[clip], sources, out_dir, args.force)
+                build(clip, region, treatments[clip], sources, out_dir, args.force, args.working, device)
 
 
 if __name__ == "__main__":

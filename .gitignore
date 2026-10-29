@@ -6,3 +6,6 @@ __pycache__/
 /cards/dev.manifest
 /cards/full.img
 /cards/full.manifest
+
+# A Python environment for scripts/master.py (DESIGN, "Mastering")
+/.venv

@@ -9,7 +9,8 @@
 #
 # Methods so far: pass (the source as it is, only if it's already at the
 # region's rate), drop (the nearest source frame), blend (the two around
-# the tick, mixed by where it falls).
+# the tick, mixed by where it falls), rife-4.25 (a frame made between the
+# two around the tick, at the moment it falls, by RIFE 4.25).
 #
 # For now, three of the test card's Vines, to build the first masters with:
 # stand-ins, not decisions.
@@ -21,15 +22,15 @@
   note: the spider around the glass dish; staccato (Nelson, 10-25, thinks drop)
 
 "2016-05-01.ixWOBgjwE76":
-  pal: blend
+  pal: rife-4.25
   ntsc: pass
   by: guess
   note: the handheld pan, the hard clip
 
 "2013-06-21.huXPjbKqlra":
   pal:
-    - {frames: 0-83, method: blend}
-    - {frames: 84-, method: drop}
-  ntsc: blend
+    - {frames: 0-83, method: rife-4.25}
+    - {frames: 84-, method: blend}
+  ntsc: rife-4.25
   by: guess
-  note: uneven 2013; the segments only to try them
+  note: uneven 2013, made by each frame's own time; the segments only to try them
