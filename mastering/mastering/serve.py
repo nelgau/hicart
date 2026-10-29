@@ -1,0 +1,466 @@
+"""The review page (DESIGN, "Reviewing"): a small server on the Mac, the
+page in Safari, which plays ProRes.
+
+    master review [--card full|test] [--port 8064] [--lan]
+
+prints the page's address. The page asks this server for the clips, in
+the order to look at them (`triage`), and for each clip its entry, its
+cuts and the masters' schedules; it plays the comparison copies, the
+review copies and the originals from here. Its buttons ask the server to
+change treatments.yaml or cuts.yaml, which it does (treatments.change,
+cuts.change: only those lines), and to make that clip's masters again,
+one at a time, in the background.
+
+The address carries a key, so another computer on the same network (an
+Airbnb's Wi-Fi) can't change the files: the page keeps it in a cookie.
+`--lan` listens on the network, for the phone; without it, only this
+computer can open the page.
+
+A browser that can't play ProRes (a phone, perhaps) is sent a copy it
+can, H.264 or VP9, made when first asked for and kept in build/review/.
+"""
+
+import csv
+import json
+import mimetypes
+import os
+import queue
+import re
+import secrets
+import socket
+import subprocess
+import threading
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from . import cuts, seed, source, timing, treatments
+from .build import COMPARED, RATES, compared, conformed
+from .interpolate import device
+
+PAGE = Path(__file__).with_name("page.html")
+KINDS = ("clean", "review", "compare")
+CLIP_NAME = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[A-Za-z0-9]+$")
+PROXIES = {     # for a browser without ProRes: what it's sent instead
+    "mp4": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"],
+    "webm": ["-c:v", "libvpx-vp9", "-crf", "16", "-b:v", "0", "-deadline", "realtime", "-cpu-used", "8",
+             "-pix_fmt", "yuv420p", "-c:a", "libopus", "-b:a", "160k"],
+}
+
+
+class Review:
+    """What the page reads and changes: the files, and the build queue."""
+
+    def __init__(self, project, repo, card, working, device_name):
+        self.project, self.repo, self.card = project, repo, card
+        self.working, self.device_name, self.on = working, device_name, None
+        self.treatments = project / "treatments.yaml"
+        self.timing = project / "timing.yaml"
+        self.cuts = project / "cuts.yaml"
+        self.sources = repo / "media" / card / "vines"
+        self.masters = repo / "masters" / card
+        self.proxies = repo / "build" / "review" / card
+        study = repo / "studies" / "clips"
+        self.measures = {r["clip"]: r for r in csv.DictReader(open(study / "clips-video.csv"))}
+        self.what = {r["clip"]: r["what"] for r in csv.DictReader(open(study / "descriptions.csv"))}
+        self.writing = threading.Lock()     # one change to the files at a time
+        self.jobs = queue.Queue()
+        self.running, self.waiting, self.done = None, [], []
+        self.proxy_locks = {}
+        threading.Thread(target=self.work, daemon=True).start()
+
+    # What's on the card, and in what order to look.
+
+    def clips(self):
+        entries = treatments.load(self.treatments)
+        times = timing.load(self.timing)
+        noted = cuts.notes(self.cuts)
+        out = []
+        for clip, entry in entries.items():
+            if not (self.sources / f"{clip}.mp4").exists():
+                continue
+            found = noted.get(clip, [])
+            flags = self.flags(clip, times.get(clip))
+            borderline = sum("borderline" in note for _, note in found)
+            out.append({
+                "clip": clip, "what": self.what.get(clip, ""), "flags": flags,
+                "pal": entry.get("pal"), "ntsc": entry.get("ntsc"), "by": entry.get("by", "guess"),
+                "cuts": len(found), "borderline": borderline,
+                "group": triage(entry, flags, len(found), borderline),
+            })
+        out.sort(key=lambda c: (GROUPS.index(c["group"]), c["clip"]))
+        return {"card": self.card, "groups": GROUPS, "clips": out}
+
+    def flags(self, clip, clip_timing):
+        """Why a clip may be hard: the clip study's measures, as `seed` reads
+        them, and its timing."""
+        out = []
+        m = self.measures.get(clip)
+        if m:
+            if float(m["flash_swings_1s"]) >= seed.FLASH:
+                out.append("flashes")
+            if float(m["cuts_max_1s"]) >= seed.CUTS:
+                out.append("cuts fast")
+            if float(m["disagree"]) >= seed.FOLLOW:
+                out.append("hard to follow")
+            if "stop motion" in self.what.get(clip, ""):
+                out.append("stop motion")
+        if clip_timing:
+            rates = sorted({run["fps"] for run in clip_timing}, reverse=True)
+            if len(clip_timing) > 1:
+                out.append("runs at " + " and ".join(map(str, rates)))
+            elif rates[0] != 30:
+                out.append(f"{rates[0]} fps")
+        return out
+
+    # One clip: everything the page shows of it.
+
+    def clip(self, clip):
+        entries = treatments.load(self.treatments)
+        if clip not in entries:
+            raise LookupError(clip)
+        entry = entries[clip]
+        src = self.sources / f"{clip}.mp4"
+        probed = source.probe(str(src)).times
+        clip_timing = timing.load(self.timing).get(clip)
+        times, _ = conformed(probed, clip_timing, clip)
+        crossing = entry.get("cuts", "nearest")
+        found = cuts.load(self.cuts).get(clip, [])
+        regions = {}
+        for region, rate in RATES.items():
+            if region not in entry:
+                continue
+            head, rows = read_schedule(self.masters / f"{region}-review" / f"{clip}.csv")
+            # The other tiles' rows, as the build makes them: each method over
+            # the whole clip, from the timing and the cuts as they are now.
+            tiles = {"entry": rows}
+            for method, their in compared(times, entry[region], rate, clip, found, crossing):
+                tiles[method] = [[r.a, r.b, float(r.fraction), r.method] for r in their]
+            regions[region] = {
+                "rate": rate, "rule": entry[region], "tiles": tiles,
+                # The masters on disk may be from before the entry or the cuts
+                # changed (the schedule's head says what they were made by):
+                # the page says so.
+                "current": bool(rows) and head.get("rule") == json.dumps(entry[region]) and
+                           head.get("cuts") == (f"after frames {found}, crossed by {crossing}" if found else "none"),
+                "videos": {kind: self.url(region, kind, clip) for kind in KINDS},
+            }
+        return {
+            "clip": clip, "what": self.what.get(clip, ""), "entry": entry,
+            "by": entry.get("by", "guess"), "note": entry.get("note", ""),
+            "crossing": crossing,
+            "cuts": [{"after": i, "note": note} for i, note in cuts.notes(self.cuts).get(clip, [])],
+            "timing": clip_timing,
+            "flags": self.flags(clip, clip_timing),
+            # The original plays by its own timestamps.
+            "source": {"url": f"/source/{clip}.mp4?v={int(src.stat().st_mtime)}",
+                       "times": [float(t) for t in probed]},
+            "regions": regions,
+            "compared": ["entry"] + COMPARED,
+        }
+
+    def url(self, region, kind, clip):
+        path = self.masters / f"{region}-{kind}" / f"{clip}.mov"
+        if not path.exists():
+            return None
+        return f"/masters/{region}-{kind}/{clip}.mov?v={int(path.stat().st_mtime)}"
+
+    # The page's changes.
+
+    def use(self, clip, region, method):
+        if region not in RATES or method not in COMPARED:
+            raise ValueError(f"{region} {method}")
+        with self.writing:
+            treatments.change(self.treatments, clip, **{region: method})
+        self.queue(clip, [region], f"{region}: {method}")
+
+    def accept(self, clip, accepted):
+        with self.writing:
+            treatments.change(self.treatments, clip, by="nelson" if accepted else "guess")
+
+    def crossing(self, clip, how):
+        if how not in treatments.CROSSINGS:
+            raise ValueError(how)
+        with self.writing:
+            treatments.change(self.treatments, clip, cuts=None if how == "nearest" else how)
+        self.queue(clip, list(RATES), f"cuts crossed by {how}")
+
+    def note(self, clip, text):
+        with self.writing:
+            treatments.change(self.treatments, clip, note=text.strip() or None)
+
+    def cut(self, clip, verdict, after):
+        with self.writing:
+            cuts.change(self.cuts, clip, **{verdict: [after]})
+        if verdict != "confirm":        # a cut taken out or added changes the masters
+            self.queue(clip, list(RATES), f"cut after {after}: {verdict}")
+
+    def rebuild(self, clip):
+        self.queue(clip, list(RATES), "made again")
+
+    # The build queue: one clip at a time, the network on the GPU.
+
+    def queue(self, clip, regions, why):
+        job = {"clip": clip, "regions": regions, "why": why, "asked": time.time()}
+        if any(w["clip"] == clip and set(regions) <= set(w["regions"]) for w in self.waiting):
+            return      # already waiting: it reads the files when it starts, so it'll make the latest
+        self.waiting.append(job)
+        self.jobs.put(job)
+
+    def work(self):
+        from .cli import make
+        while True:
+            job = self.jobs.get()
+            self.waiting.remove(job)
+            self.running = job
+            try:
+                entries = treatments.load(self.treatments)
+                entry = entries[job["clip"]]
+                # Any rule but pass has a comparison copy, and RIFE is one of its tiles.
+                if any(entry.get(r, "pass") != "pass" for r in job["regions"]) and self.on is None:
+                    self.on = device(self.device_name)
+                make(job["clip"], entry, job["regions"], timing.load(self.timing),
+                     cuts.load(self.cuts), self.card, self.working, self.on or "cpu")
+                job["ok"], job["message"] = True, "made"
+            except SystemExit as e:
+                job["ok"], job["message"] = False, str(e)
+            except Exception as e:      # the page says so; the server keeps going
+                traceback.print_exc()
+                job["ok"], job["message"] = False, f"{type(e).__name__}: {e}"
+            job["finished"] = time.time()
+            self.running = None
+            self.done = (self.done + [job])[-20:]
+
+    def status(self):
+        return {"running": self.running, "waiting": list(self.waiting), "done": self.done}
+
+    # Videos, and copies for a browser without ProRes.
+
+    def video(self, path, proxy):
+        if not proxy:
+            return path
+        out = self.proxies / path.parent.name / f"{path.stem}.{proxy}"
+        lock = self.proxy_locks.setdefault(str(out), threading.Lock())
+        with lock:
+            if not out.exists() or out.stat().st_mtime < path.stat().st_mtime:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                tmp = out.with_suffix(f".tmp.{proxy}")
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), *PROXIES[proxy], str(tmp)],
+                               check=True)
+                os.replace(tmp, out)
+        return out
+
+
+GROUPS = ["borderline cuts", "unsure", "cuts", "the rest", "accepted"]
+
+
+def triage(entry, flags, n_cuts, borderline):
+    """The unsure first (DESIGN, "The workflow", 3): a cut that may not be one,
+    then what the measures flag, then the clips with cuts; the steady and
+    smooth last, and what Nelson has accepted after everything."""
+    if entry.get("by") == "nelson":
+        return "accepted"
+    if borderline:
+        return "borderline cuts"
+    if flags:
+        return "unsure"
+    if n_cuts:
+        return "cuts"
+    return "the rest"
+
+
+def read_schedule(path):
+    """A schedule's head ({"rule": ..., ...}) and its rows [[a, b, fraction,
+    method]], or ({}, []) if there's none yet."""
+    head, rows = {}, []
+    try:
+        with open(path) as f:
+            for line in f:
+                if line.startswith("# "):
+                    key, _, value = line[2:].partition(": ")
+                    head[key] = value.strip()
+                elif not line.startswith("out,"):
+                    out, _, method, a, b, fraction = line.strip().split(",")
+                    rows.append([int(a), int(b), float(fraction), method])
+    except FileNotFoundError:
+        pass
+    return head, rows
+
+
+def handler(review, key):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            if not self.path.startswith(("/api/status", "/masters/", "/source/")):
+                super().log_message(fmt, *args)
+
+        def allowed(self):
+            cookie = self.headers.get("Cookie", "")
+            return f"key={key}" in [c.strip() for c in cookie.split(";")]
+
+        def do_HEAD(self):
+            self.do_GET(head=True)
+
+        def do_GET(self, head=False):
+            url = urlparse(self.path)
+            q = parse_qs(url.query)
+            if url.path == "/" and q.get("k") == [key]:
+                # The key, from the printed address, into a cookie; then the
+                # address without it.
+                self.send_response(303)
+                self.send_header("Set-Cookie", f"key={key}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            if not self.allowed():
+                return self.send_text(403, "Open the address `master review` printed (it has the key).\n")
+            try:
+                if url.path == "/":
+                    return self.send_bytes(200, PAGE.read_bytes(), "text/html; charset=utf-8", head)
+                if url.path == "/api/clips":
+                    return self.send_json(review.clips())
+                if url.path == "/api/clip":
+                    return self.send_json(review.clip(self.clip_name(q.get("c", [""])[0])))
+                if url.path == "/api/status":
+                    return self.send_json(review.status())
+                m = re.match(r"^/masters/(pal|ntsc)-(clean|review|compare)/([^/]+)\.mov$", url.path)
+                if m:
+                    path = review.masters / f"{m[1]}-{m[2]}" / f"{self.clip_name(m[3])}.mov"
+                    return self.send_file(path, q.get("as", [None])[0], head)
+                m = re.match(r"^/source/([^/]+)\.mp4$", url.path)
+                if m:
+                    path = review.sources / f"{self.clip_name(m[1])}.mp4"
+                    return self.send_file(path, q.get("as", [None])[0], head)
+                self.send_text(404, "not here\n")
+            except LookupError as e:
+                self.send_text(404, f"no {e}\n")
+
+        def do_POST(self):
+            if not self.allowed():
+                return self.send_text(403, "no key\n")
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                clip = self.clip_name(body.get("clip", ""))
+                path = urlparse(self.path).path
+                if path == "/api/use":
+                    review.use(clip, body["region"], body["method"])
+                elif path == "/api/accept":
+                    review.accept(clip, bool(body["accepted"]))
+                elif path == "/api/crossing":
+                    review.crossing(clip, body["cuts"])
+                elif path == "/api/note":
+                    review.note(clip, str(body["note"]))
+                elif path == "/api/cut":
+                    if body["verdict"] not in ("remove", "confirm", "add"):
+                        raise ValueError(body["verdict"])
+                    review.cut(clip, body["verdict"], int(body["after"]))
+                elif path == "/api/rebuild":
+                    review.rebuild(clip)
+                else:
+                    return self.send_text(404, "not here\n")
+                self.send_json(review.clip(clip))
+            except (SystemExit, ValueError, KeyError, LookupError) as e:
+                self.send_json({"error": str(e)}, 400)
+
+        def clip_name(self, name):
+            if not CLIP_NAME.match(name):
+                raise LookupError(name)
+            return name
+
+        def send_text(self, code, text):
+            self.send_bytes(code, text.encode(), "text/plain; charset=utf-8")
+
+        def send_json(self, doc, code=200):
+            self.send_bytes(code, json.dumps(doc).encode(), "application/json")
+
+        def send_bytes(self, code, data, kind, head=False):
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            if not head:
+                self.wfile.write(data)
+
+        def send_file(self, path, proxy, head):
+            """A video, in byte ranges as Safari asks for them."""
+            if proxy not in (None, *PROXIES):
+                raise LookupError(proxy)
+            if not path.exists():
+                raise LookupError(path.name)
+            try:
+                path = review.video(path, proxy)
+            except subprocess.CalledProcessError:
+                return self.send_text(500, f"couldn't make a {proxy} copy of {path.name}\n")
+            size = path.stat().st_size
+            start, end = 0, size - 1
+            ranged = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range", ""))
+            if ranged and (ranged[1] or ranged[2]):
+                if ranged[1]:
+                    start = int(ranged[1])
+                    end = min(int(ranged[2]), size - 1) if ranged[2] else size - 1
+                else:
+                    start = max(0, size - int(ranged[2]))
+                if start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return
+                self.send_response(206)
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            else:
+                self.send_response(200)
+            kind = {".mov": "video/quicktime", ".mp4": "video/mp4", ".webm": "video/webm"}.get(
+                path.suffix, mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+            self.send_header("Content-Type", kind)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            if head:
+                return
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = end - start + 1
+                try:
+                    while left:
+                        chunk = f.read(min(left, 1 << 16))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        left -= len(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass        # Safari asks for a range, then hangs up when it has enough
+
+    return Handler
+
+
+def serve(project, repo, card, port, lan, working, device_name):
+    review = Review(project, repo, card, working, device_name)
+    key_file = repo / "build" / "review-key"
+    key_file.parent.mkdir(parents=True, exist_ok=True)
+    if not key_file.exists():
+        key_file.write_text(secrets.token_hex(3) + "\n")    # short, to type on a phone; kept, so its cookie lasts
+    key = key_file.read_text().strip()
+    host = "0.0.0.0" if lan else "127.0.0.1"
+    server = ThreadingHTTPServer((host, port), handler(review, key))
+    print(f"[review] {len(review.clips()['clips'])} clips on the {card} card")
+    print(f"[review] open in Safari: http://localhost:{port}/?k={key}")
+    if lan:
+        print(f"[review] on the phone:   http://{address()}:{port}/?k={key}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+
+
+def address():
+    """This computer's address on the network (no packet is sent)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 1))
+            return s.getsockname()[0]
+        except OSError:
+            return "this-computer"

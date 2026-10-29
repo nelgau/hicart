@@ -17,6 +17,10 @@ measures each source clip timing.yaml doesn't have, and adds its runs.
     master cuts [--card full|test]
 
 finds the cuts in each source clip cuts.yaml doesn't have, and adds them.
+
+    master review [--card full|test] [--port 8064] [--lan]
+
+serves the review page (serve.py), and prints its address.
 """
 
 import argparse
@@ -52,11 +56,23 @@ def main():
     t.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
     c = commands.add_parser("cuts", help="find the cuts in the source clips cuts.yaml doesn't have, and add them")
     c.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
+    r = commands.add_parser("review", help="serve the review page")
+    r.add_argument("--card", default="full", choices=["full", "test"],
+                   help="the sources in media/<card>/vines, their masters in masters/<card>")
+    r.add_argument("--port", type=int, default=8064)
+    r.add_argument("--lan", action="store_true", help="listen on the network too, for the phone")
+    r.add_argument("--working", default="source", help="as for build, when a clip is made again")
+    r.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"])
     for p in (b, t):
         p.add_argument("--timing", default=str(PROJECT / "timing.yaml"))
     for p in (b, c):
         p.add_argument("--cuts", default=str(PROJECT / "cuts.yaml"))
     args = parser.parse_args()
+
+    if args.command == "review":
+        from .serve import serve
+        serve(PROJECT, REPO, args.card, args.port, args.lan, args.working, args.device)
+        return
 
     if args.command == "cuts":
         find_cuts(args.cuts, REPO / "media" / args.card / "vines")
@@ -87,14 +103,20 @@ def main():
     on = device(args.device) if needs_network else "cpu"
 
     for clip in clips:
-        for region in regions:
-            if region in entries[clip]:
-                build(clip, region, entries[clip][region], timings.get(clip), found.get(clip, []),
-                      entries[clip].get("cuts", "nearest"),
-                      sources=sources,
-                      out_dir=REPO / "masters" / args.card,
-                      models_dir=REPO / "build" / "models",
-                      working=args.working, on=on, force=args.force)
+        make(clip, entries[clip], regions, timings, found, args.card, args.working, on, args.force)
+
+
+def make(clip, entry, regions, timings, found, card, working, on, force=False):
+    """One clip's masters, for the regions its entry has (the review page
+    calls this too)."""
+    for region in regions:
+        if region in entry:
+            build(clip, region, entry[region], timings.get(clip), found.get(clip, []),
+                  entry.get("cuts", "nearest"),
+                  sources=REPO / "media" / card / "vines",
+                  out_dir=REPO / "masters" / card,
+                  models_dir=REPO / "build" / "models",
+                  working=working, on=on, force=force)
 
 
 def measure(timing_path, sources):

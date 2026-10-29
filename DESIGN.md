@@ -3237,6 +3237,47 @@ Instead:
   (keeping its notes and comments as they are: ruamel.yaml, not PyYAML)
   and makes the clip again.
 
+  *Built 10-29, overnight, while Nelson slept* (`master review`,
+  `mastering/mastering/serve.py` and `page.html`). What it does:
+
+  - *The list* in the order to look: clips with a borderline cut first,
+    then the flagged (flashes, cuts fast, hard to follow, stop motion,
+    runs at two rates, a 24 or 20 fps grid: Nelson saw 24 to 30 is the
+    weaker conversion), then the clips with cuts, then the rest; what
+    he's accepted last. Each with the clip study's description of it.
+  - *The clip,* big: the comparison copy, the four at once; a key (1 to
+    4) shows one tile, by cropping the same video, so a flip never moves
+    the frame; `o` the original, at the same moment, by its own
+    timestamps. Frame steps, half speed, PAL and NTSC (`r`). Under the
+    picture, the tick and the source frames it's made of, big, for the
+    tile shown, and a timeline: each tick shown as it is (grey) or made
+    (blue RIFE, amber blend), each cut a red line; a click seeks.
+  - *Deciding:* `Accept` writes `by: nelson` for the entry, both regions
+    (it means "looked at, and right", so a tile picked isn't accepted by
+    itself). `Use this tile` makes that method the region's rule (asking
+    first if it replaces segments) and makes the clip again; when it's
+    made, the page shows it. The crossing (`nearest`, `blend`), when the
+    clip has cuts. A note.
+  - *The cuts,* each with its measures: `Go` (the frame before it,
+    paused: one step crosses it), `It is a cut` for a borderline one (its
+    mark in `cuts.yaml` becomes "looked at"), `Not a cut` (taken out),
+    and `A cut after this frame` (`x`) for one the detector missed. Only
+    that clip's lines are written again; the clip is made again.
+  - *Making again:* one clip at a time, in the background; the page says
+    what's being made, and an error if one stops. A master made before
+    its entry or its cuts changed is marked, with a button to make it
+    again.
+  - *The phone:* `master review --lan` prints a second address. The list
+    folds away above the picture. A browser that can't play ProRes (an
+    iPhone, maybe) is sent H.264, or VP9, made the first time it's asked
+    for and kept in `build/review/`.
+  - *The key:* the address has a short key, kept in `build/review-key`,
+    so another computer on the same Wi-Fi can't change the files; the
+    page keeps it in a cookie. Without `--lan`, only the Mac can open it.
+
+  Checked in this workspace's Chromium (which has no ProRes, so on VP9
+  copies), on the test card. Not yet in Safari, or on the phone.
+
 **The comparison copy** (talked through 10-28). Nelson can't hold a
 picture in his mind's eye, so a comparison from memory (watch one, then
 the other) doesn't work for him: the candidates have to be on screen at
@@ -3315,7 +3356,8 @@ company: Nelson, "I'll just need company for this", and he'll have it.
    review page; EMA-VFI. *Seeded 10-28* (`master seed`, appending, so
    the file's notes stay): all 266; PAL 68 drop and 198 interpolated
    (the study's 42 drop and 26 still, 198 interpolate), NTSC 145 pass and
-   121 rife-4.25 (until the grid, "Open").
+   121 rife-4.25 (until the grid, "Open"). *The review page built 10-29*
+   ("Reviewing").
 6. *The cart's encode reads the masters,* picture and sound, and the card
    gets its folders per region (below, "The feed").
 

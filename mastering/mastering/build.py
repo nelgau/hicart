@@ -71,6 +71,27 @@ def recorded(csv):
     return first.split(": ", 1)[1].strip() if first.startswith("# fingerprint: ") else None
 
 
+def conformed(times, clip_timing, where):
+    """The source's times, put in their slots if the timing file has the
+    clip (timing.py), and a line saying so."""
+    if not clip_timing:
+        return times, "its own timestamps"
+    times_, moved = timing.conform(times, timing.runs(clip_timing, len(times), where), where)
+    worst = max(range(len(moved)), key=lambda i: abs(moved[i]))
+    return times_, (f"{json.dumps(clip_timing)}; the most a frame moved: "
+                    f"{float(abs(moved[worst])) * 1000:.1f} ms (frame {worst})")
+
+
+def compared(times, rule, rate, where, clip_cuts, crossing):
+    """The comparison copy's other tiles: [(method, rows)], each method over
+    the whole clip. None for `pass`: a source already at the region's rate
+    gives the same frames whatever the method, so there's nothing to
+    compare."""
+    if rule == "pass":
+        return []
+    return [(m, schedule(times, [(0, len(times) - 1, m)], rate, where, clip_cuts, crossing)) for m in COMPARED]
+
+
 def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir, models_dir,
           working="source", on="cpu", force=False):
     where = f"{clip}: {region}"
@@ -83,12 +104,7 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir
     compare = os.path.join(out_dir, f"{region}-compare", clip + ".mov")
 
     s = source.probe(src)
-    times, timing_line = s.times, "its own timestamps"
-    if clip_timing:
-        times, moved = timing.conform(s.times, timing.runs(clip_timing, len(s.times), where), where)
-        worst = max(range(len(moved)), key=lambda i: abs(moved[i]))
-        timing_line = (f"{json.dumps(clip_timing)}; the most a frame moved: "
-                       f"{float(abs(moved[worst])) * 1000:.1f} ms (frame {worst})")
+    times, timing_line = conformed(s.times, clip_timing, where)
     segs = segments(rule, len(times), where)
     source_hash = sha256(src)
     fp = fingerprint(source_hash, clip_timing, clip_cuts, crossing, region, rule, segs, working)
@@ -98,11 +114,7 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir
 
     rate = RATES[region]
     rows = schedule(times, segs, rate, where, clip_cuts, crossing)
-    # A source already at the region's rate gives the same frames whatever
-    # the method: nothing to compare.
-    whole_clip = [(0, len(s.times) - 1, m) for m in COMPARED]
-    others = [] if rule == "pass" else [(m, schedule(times, [seg], rate, where, clip_cuts, crossing)) for seg, m in
-                                        zip(whole_clip, COMPARED)]
+    others = compared(times, rule, rate, where, clip_cuts, crossing)
     width, height = (s.width, s.height) if working == "source" else (int(working), int(working))
     frames = source.frames(src, width, height, len(s.times))
     made_by = networks(rows + [r for _, rs in others for r in rs], frames, s.colour, on, models_dir)
