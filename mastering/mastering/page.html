@@ -52,7 +52,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100%;
   border-radius: 10px; color: var(--dim); margin: 4px 4px 0 0; }
 .chip.accepted { color: var(--ok); border-color: var(--ok); }
 
-#wrap { flex: 1 0 auto; height: calc(100vh - 345px); min-height: 300px; display: flex; align-items: center; justify-content: center; padding: 0 18px; }
+#wrap { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0 18px; }
 #stage { position: relative; overflow: hidden; background: #000; }
 #stage video { position: absolute; display: block; object-fit: fill; }
 #stage .missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -286,6 +286,7 @@ function loadVideos(keepTime, newClip) {
     master.dataset.url = url;
     master.src = url;
     master.onloadedmetadata = () => {
+      if (!master.videoWidth) return cantPlay(master);
       master.currentTime = Math.min(t, master.duration || t);
       fit(); applyPlaying();
     };
@@ -294,21 +295,25 @@ function loadVideos(keepTime, newClip) {
     // The original is H.264 already: only a browser without that needs a copy.
     const o = S.proxy === "webm" ? videoUrl(S.clip.source.url) : S.clip.source.url;
     orig.dataset.url = o; orig.src = o;
-    orig.onloadedmetadata = () => { fit(); if (S.view === "orig") { orig.currentTime = 0; applyPlaying(); } };
+    orig.onloadedmetadata = () => { if (!orig.videoWidth) return cantPlay(orig); fit(); if (S.view === "orig") { orig.currentTime = 0; applyPlaying(); } };
   }
   applyView();
 }
 
-// A browser that can't play ProRes gets H.264, and failing that VP9.
-master.onerror = orig.onerror = function () {
-  if (!this.dataset.url) return;
+// A browser that can't play ProRes gets H.264, and failing that VP9. Some
+// say so with an error; Chrome plays the sound and shows no picture, so a
+// video with no width counts too.
+function cantPlay(video) {
+  if (!video.dataset.url) return;
   const next = {null: "mp4", mp4: "webm"}[String(S.proxy)];
   if (!next) { toast("This browser can't play these videos.", true); return; }
   S.proxy = next; store("proxy", next);
-  toast(`This browser can't play ${this === orig ? "the original" : "ProRes"}: asking for ${next} copies (made once, then kept).`);
+  toast(`This browser can't play ${video === orig ? "the original" : "ProRes"}: asking for ${next} copies (made once, then kept).`);
   master.dataset.url = ""; orig.dataset.url = "";
   loadVideos(true, true);
-};
+}
+master.onerror = () => cantPlay(master);
+orig.onerror = () => cantPlay(orig);
 
 function activeVideo() { return S.view === "orig" ? orig : master; }
 
@@ -360,7 +365,9 @@ function fit() {
   const phone = matchMedia("(max-width: 820px)").matches;
   const box = wrap.getBoundingClientRect();
   const maxW = box.width - (phone ? 16 : 36);
-  const maxH = phone ? window.innerHeight * 0.62 : Math.max(240, box.height - 8);
+  // The picture as big as fits with the title and the controls on screen too.
+  const maxH = phone ? window.innerHeight * 0.62 :
+    Math.max(240, window.innerHeight - $("title").offsetHeight - $("below").offsetHeight - 12);
   let w = maxW, h = w / aspect();
   if (h > maxH) { h = maxH; w = h * aspect(); }
   stage.style.width = Math.floor(w) + "px"; stage.style.height = Math.floor(h) + "px";
