@@ -32,7 +32,8 @@ The stages, in order:
   render     the frames the schedule asks for
   encode     scaled to 224 last, ProRes (ffmpeg)
   review     the master's frames again, with a strip under each: the output
-             frame, the source frames it came from, the fraction between
+             frame, the source frames it came from, the fraction between;
+             and the source's sound, cut or padded to the master's length
   record     the schedule, with the fingerprint at its head, written last:
              a master is done when its schedule is there
 
@@ -83,7 +84,7 @@ REGIONS = list(RATES)
 
 # Bumped by hand when the pipeline's output changes for the same decisions
 # (a stage changed, not a method): every master's fingerprint changes.
-PIPELINE = 1
+PIPELINE = 2    # 2: the review copy has the clip's sound
 
 # How a master is encoded: part of the fingerprint.
 PRORES = ["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le"]
@@ -379,13 +380,32 @@ def colour_args(colour):
     return args
 
 
-def encode(frames, w, h, pix_fmt, rate, colour, out, scale=True):
+REVIEW_SOUND_RATE = 48000
+
+
+def has_sound(src):
+    out = run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+               "-of", "csv=p=0", src]).stdout.strip()
+    return bool(out)
+
+
+def encode(frames, w, h, pix_fmt, rate, colour, out, scale=True, sound=None):
     """Raw frames to ProRes at exactly `rate` frames a second; scaled to the
-    master's size last, by area, if asked."""
+    master's size last, by area, if asked. `sound`: (source, samples): the
+    source's sound beside it, cut or padded with silence to exactly that
+    many samples at REVIEW_SOUND_RATE, as the seam does for the card
+    (DESIGN, "The seam"); uncompressed, so nothing moves it."""
     vf = ["-vf", f"scale={MASTER_SIZE}:{MASTER_SIZE}:flags=area"] if scale else []
+    audio_in, audio_out = [], ["-an"]
+    if sound:
+        src, samples = sound
+        audio_in = ["-i", src]
+        audio_out = ["-map", "0:v", "-map", "1:a:0",
+                     "-af", f"aresample={REVIEW_SOUND_RATE},apad=whole_len={samples},atrim=end_sample={samples}",
+                     "-c:a", "pcm_s16le"]
     cmd = (["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", pix_fmt, "-s", f"{w}x{h}",
-            "-framerate", str(rate)] + colour_args(colour) + ["-i", "-"] + vf + PRORES +
-           colour_args(colour) + ["-an", "-y", out])
+            "-framerate", str(rate)] + colour_args(colour) + ["-i", "-"] + audio_in + vf + PRORES +
+           colour_args(colour) + audio_out + ["-y", out])
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     count = 0
     for fr in frames:
@@ -452,15 +472,19 @@ def strip(k, a, b, f):
     return s
 
 
-def review(master, rows, rate, colour, out):
-    """The master's own frames, read back, each with its strip under it."""
+def review(master, rows, rate, colour, out, src):
+    """The master's own frames, read back, each with its strip under it; and
+    the source's sound, fitted to the master's length (Nelson: so the
+    picture can be judged against it: a clip's jerks may be on the beat)."""
     raw = run(["ffmpeg", "-v", "error", "-i", master, "-f", "rawvideo", "-pix_fmt", "yuv444p16le", "-"]).stdout
     frames = np.frombuffer(raw, "<u2").reshape(-1, 3, MASTER_SIZE, MASTER_SIZE)
     if len(frames) != len(rows):
         raise SystemExit(f"{master}: {len(frames)} frames read back, the schedule has {len(rows)}")
     tall = (np.concatenate([fr, strip(k, a, b, f)], axis=1)
             for fr, (k, _, a, b, f) in zip(frames, rows))
-    encode(tall, MASTER_SIZE, MASTER_SIZE + STRIP, "yuv444p16le", rate, colour, out, scale=False)
+    samples = len(rows) * REVIEW_SOUND_RATE // rate
+    sound = (src, samples) if has_sound(src) else None
+    encode(tall, MASTER_SIZE, MASTER_SIZE + STRIP, "yuv444p16le", rate, colour, out, scale=False, sound=sound)
 
 
 # --- Building -----------------------------------------------------------------
@@ -537,13 +561,16 @@ def build(clip, region, entry, sources, out_dir, force, working, device):
         t_copy = os.path.join(tmp, "review.mov")
         t_csv = os.path.join(tmp, "schedule.csv")
         encode(render(frames, rows, made_by), ww, wh, "yuv444p", rate, colour, t_master)
-        review(t_master, rows, rate, colour, t_copy)
+        review(t_master, rows, rate, colour, t_copy, src)
         with open(t_csv, "w") as f:
             f.write(f"# fingerprint: {fp}\n")
             f.write(f"# clip: {clip}\n# region: {region}, {rate} fps\n")
             f.write(f"# rule: {json.dumps(rule)}\n")
             f.write(f"# source: {source_hash}, {len(times)} frames, {w}x{h}, {float(length(times)):.4f} s\n")
             f.write(f"# working size: {ww}x{wh}\n")
+            f.write(f"# review copy's sound: the source's, cut or padded to "
+                    f"{len(rows) * REVIEW_SOUND_RATE // rate} samples at {REVIEW_SOUND_RATE} Hz\n"
+                    if has_sound(src) else "# review copy's sound: none (the source has none)\n")
             f.write(f"# made with: {tool_version('ffmpeg')}; numpy {np.__version__}; "
                     f"Python {platform.python_version()}; {platform.platform()}\n")
             f.write("out,time,method,a,b,fraction\n")
