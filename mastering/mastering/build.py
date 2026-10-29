@@ -3,6 +3,8 @@
     masters/<card>/<region>-clean/<clip>.mov    the master: picture and sound
     masters/<card>/<region>-review/<clip>.mov   the review copy
     masters/<card>/<region>-review/<clip>.csv   the schedule, the fingerprint at its head
+    masters/<card>/<region>-compare/<clip>.mov  the comparison copy: the entry beside
+                                                COMPARED, each over the whole clip
 
 The fingerprint is a hash of what decides the master: the source's bytes,
 the clip's rule for the region, the methods' versions, the settings. A
@@ -29,6 +31,7 @@ from .schedule import length, schedule
 from .treatments import segments
 
 RATES = {"pal": 25, "ntsc": 30}     # exact: 25/1 and 30/1, never 30000/1001
+COMPARED = ["drop", "blend", "rife-4.25"]   # beside the entry, in the comparison copy
 
 # Bumped by hand when the output changes for the same decisions.
 PIPELINE = 3    # 2: the review copy's sound; 3: the master's sound
@@ -44,6 +47,7 @@ def fingerprint(source_hash, region, rule, segs, working):
         "methods": {m: METHODS[m].version for _, _, m in segs},
         "picture": {"size": picture.SIZE, "codec": picture.PRORES, "working": working, "scale": "area"},
         "sound": sound.SETTINGS,
+        "compared": COMPARED,
     }
     return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
 
@@ -66,6 +70,7 @@ def build(clip, region, rule, sources, out_dir, models_dir, working="source", on
     clean = os.path.join(out_dir, f"{region}-clean", clip + ".mov")
     copy = os.path.join(out_dir, f"{region}-review", clip + ".mov")
     csv = os.path.join(out_dir, f"{region}-review", clip + ".csv")
+    compare = os.path.join(out_dir, f"{region}-compare", clip + ".mov")
 
     s = source.probe(src)
     segs = segments(rule, len(s.times), where)
@@ -77,13 +82,18 @@ def build(clip, region, rule, sources, out_dir, models_dir, working="source", on
 
     rate = RATES[region]
     rows = schedule(s.times, segs, rate, where)
+    # A source already at the region's rate gives the same frames whatever
+    # the method: nothing to compare.
+    whole_clip = [(0, len(s.times) - 1, m) for m in COMPARED]
+    others = [] if rule == "pass" else [(m, schedule(s.times, [seg], rate, where)) for seg, m in
+                                        zip(whole_clip, COMPARED)]
     width, height = (s.width, s.height) if working == "source" else (int(working), int(working))
     frames = source.frames(src, width, height, len(s.times))
-    made_by = networks(rows, frames, s.colour, on, models_dir)
+    made_by = networks(rows + [r for _, rs in others for r in rs], frames, s.colour, on, models_dir)
     master_sound, sound_line = sound.master(src, len(rows), rate)
 
-    os.makedirs(os.path.dirname(clean), exist_ok=True)
-    os.makedirs(os.path.dirname(copy), exist_ok=True)
+    for path in (clean, copy) + ((compare,) if others else ()):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
     # Made under temporary names, then moved into place, the schedule last:
     # an interrupted build never looks done.
     with tempfile.TemporaryDirectory(dir=out_dir) as tmp:
@@ -95,9 +105,24 @@ def build(clip, region, rule, sources, out_dir, models_dir, working="source", on
         picture.encode(picture.render(frames, rows, made_by), width, height, "yuv444p", rate, s.colour,
                        t_clean, sound=t_sound)
         review.copy(t_clean, rows, rate, s.colour, t_copy)
+        if others:
+            tiles = [("entry", t_clean, rows)]
+            for name, their_rows in others:
+                path = t_clean
+                if rule != name:
+                    path = os.path.join(tmp, f"{name}.mov")
+                    picture.encode(picture.render(frames, their_rows, made_by), width, height, "yuv444p", rate,
+                                   s.colour, path)
+                tiles.append((name, path, their_rows))
+            t_compare = os.path.join(tmp, "compare.mov")
+            review.grid(tiles, rate, s.colour, t_clean, t_compare)
         write_schedule(t_csv, fp, clip, region, rule, src, source_hash, s, width, height, sound_line, rows)
         os.replace(t_clean, clean)
         os.replace(t_copy, copy)
+        if others:
+            os.replace(t_compare, compare)
+        elif os.path.exists(compare):
+            os.remove(compare)      # an entry now `pass`: an old comparison would mislead
         os.replace(t_csv, csv)
 
     made = sum(r.made for r in rows)

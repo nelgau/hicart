@@ -3236,6 +3236,25 @@ Instead:
   (keeping its notes and comments as they are: ruamel.yaml, not PyYAML)
   and makes the clip again.
 
+**The comparison copy** (talked through 10-28). Nelson can't hold a
+picture in his mind's eye, so a comparison from memory (watch one, then
+the other) doesn't work for him: the candidates have to be on screen at
+once, in step, so the eyes compare, not the memory. One video per clip
+and region, beside the review copy (`<region>-compare/`), a 2x2 grid:
+the clip's entry, as the treatment file has it, segments and all; and
+drop, blend and RIFE 4.25, each over the whole clip. Each tile has its
+strip, and its name in it. One sound under all four, the master's.
+
+- *In step by construction:* one video, so the tiles can't drift, and
+  frame 61 is frame 61 in all four, in QuickTime and on the page.
+- *Each tile made as a master would be,* so the one chosen, made again
+  as the master, is the frames that were seen.
+- *Big:* full screen, or one tile at a time (the page crops the same
+  video to one tile and flips between them on the same frame: a
+  comparison that needs no memory either).
+- *Not for `pass`:* a source already at the region's rate gives the same
+  frames whatever the method, so there's nothing to compare.
+
 **The workflow** (talked through 10-28): many decisions, each made
 lightly.
 
@@ -3245,13 +3264,16 @@ lightly.
 3. *Triage:* the page puts the unsure first (the flags: still clips that
    move in part, staccato, flashes, uneven rates); the steady, smooth
    ones are near-certain.
-4. *One question a clip: does it look right?* The review copy loops, with
-   its sound. Yes: accept, and it's `by: nelson`.
-5. *Only when it doesn't:* the clip's other methods made as candidates,
-   side by side, in step; pick one, and that's its entry. A problem in
-   part of it: the strip's frame numbers are the segment.
-6. *The original,* on request: is a stutter Alex's, or ours?
-7. *Cadence:* a sample of each method on the PVM, in SF.
+4. *One look a clip, at the comparison copy:* the entry beside the
+   other methods, looping, with its sound. The entry's right: accept,
+   and it's `by: nelson`. Another tile's better: pick it, and that's the
+   entry. A problem in part of it: the strip's frame numbers are the
+   segment.
+5. *The original,* on request: is a stutter Alex's, or ours?
+6. *Cadence:* a sample of each method on the PVM, in SF.
+
+Comparing is how Nelson decides, so it's the main view, not the
+fallback.
 
 What keeps it light: nothing is final (a master is made again in
 seconds, so accepting means good for now); fewer decisions than clips

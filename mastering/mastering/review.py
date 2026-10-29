@@ -8,7 +8,8 @@ monitor (Nelson: not "boiling" in the corner):
     062  073 > ---  ---     source frame 73, as it is
 
 and a mark before it, filled for a frame made, an outline for one shown as
-it is. The glyphs are drawn here, 5x7, so the copy is the same anywhere.
+it is; in the comparison copy, the tile's name at its right. The glyphs are
+drawn here, 5x7, so a copy is the same anywhere.
 """
 
 import subprocess
@@ -32,6 +33,20 @@ GLYPHS = {
     "-": ["     ", "     ", "     ", "#####", "     ", "     ", "     "],
     ">": ["     ", " #   ", " ##  ", " ### ", " ##  ", " #   ", "     "],
     " ": ["     "] * 7,
+    "A": [" ### ", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"],
+    "B": ["#### ", "#   #", "#   #", "#### ", "#   #", "#   #", "#### "],
+    "D": ["#### ", "#   #", "#   #", "#   #", "#   #", "#   #", "#### "],
+    "E": ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#####"],
+    "F": ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#    "],
+    "I": [" ### ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### "],
+    "L": ["#    ", "#    ", "#    ", "#    ", "#    ", "#    ", "#####"],
+    "N": ["#   #", "##  #", "# # #", "#  ##", "#   #", "#   #", "#   #"],
+    "O": [" ### ", "#   #", "#   #", "#   #", "#   #", "#   #", " ### "],
+    "P": ["#### ", "#   #", "#   #", "#### ", "#    ", "#    ", "#    "],
+    "R": ["#### ", "#   #", "#   #", "#### ", "# #  ", "#  # ", "#   #"],
+    "S": [" ####", "#    ", "#    ", " ### ", "    #", "    #", "#### "],
+    "T": ["#####", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  "],
+    "Y": ["#   #", "#   #", " # # ", "  #  ", "  #  ", "  #  ", "  #  "],
 }
 STRIP = 12                  # the strip's height
 PITCH = 6                   # a glyph and a column of space
@@ -45,29 +60,51 @@ def label(row):
     return f"{row.tick:03d}  {row.a:03d} > {row.b:03d}  .{min(99, round(row.fraction * 100)):02d}"
 
 
-def strip(row):
+def text(y, x, string):
+    for i, ch in enumerate(string):
+        for r, line in enumerate(GLYPHS[ch]):
+            for c, px in enumerate(line):
+                if px == "#":
+                    y[TEXT_Y + r, x + i * PITCH + c] = TEXT << 8
+
+
+def strip(row, name=None):
     """(3, STRIP, SIZE) uint16: Y'CbCr at 16 bits, the chroma neutral."""
     s = np.zeros((3, STRIP, SIZE), np.uint16)
     s[0] = BLACK << 8
     s[1:] = 128 << 8
     y = s[0]
-    for i, ch in enumerate(label(row)):
-        for r, line in enumerate(GLYPHS[ch]):
-            for c, px in enumerate(line):
-                if px == "#":
-                    y[TEXT_Y + r, TEXT_X + i * PITCH + c] = TEXT << 8
+    text(y, TEXT_X, label(row))
+    if name:
+        text(y, SIZE - 3 - len(name) * PITCH, name.upper())
     y[TEXT_Y:TEXT_Y + 7, 3:10] = MARK << 8
     if not row.made:
         y[TEXT_Y + 1:TEXT_Y + 6, 4:9] = BLACK << 8
     return s
 
 
-def copy(master, rows, rate, colour, out):
-    """The master read back, a strip under each frame, its sound beside."""
+def read_back(master, rows):
+    """A master's frames, Y'CbCr 4:4:4 at 16 bits."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", master, "-f", "rawvideo", "-pix_fmt", "yuv444p16le", "-"],
                          check=True, capture_output=True).stdout
     frames = np.frombuffer(raw, "<u2").reshape(-1, 3, SIZE, SIZE)
     if len(frames) != len(rows):
         raise SystemExit(f"{master}: {len(frames)} frames read back; the schedule has {len(rows)}")
+    return frames
+
+
+def copy(master, rows, rate, colour, out):
+    """The master read back, a strip under each frame, its sound beside."""
+    frames = read_back(master, rows)
     tall = (np.concatenate([frame, strip(row)], axis=1) for frame, row in zip(frames, rows))
     encode(tall, SIZE, SIZE + STRIP, "yuv444p16le", rate, colour, out, scale=False, sound=master)
+
+
+def grid(tiles, rate, colour, sound_from, out):
+    """The comparison copy: tiles [(name, master, rows)], four of them, two
+    by two, each with its strip and name; the sound of sound_from."""
+    tall = [[np.concatenate([frame, strip(row, name)], axis=1)
+             for frame, row in zip(read_back(master, rows), rows)] for name, master, rows in tiles]
+    frames = (np.concatenate([np.concatenate([a, b], axis=2), np.concatenate([c, d], axis=2)], axis=1)
+              for a, b, c, d in zip(*tall))
+    encode(frames, 2 * SIZE, 2 * (SIZE + STRIP), "yuv444p16le", rate, colour, out, scale=False, sound=sound_from)
