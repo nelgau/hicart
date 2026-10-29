@@ -62,7 +62,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100%;
 
 #below { padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
 #timeline { width: 100%; height: 26px; display: block; cursor: pointer; border-radius: 4px; background: var(--panel); }
-#readout { font: 15px var(--mono); display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; }
+#readout { font: 15px var(--mono); min-height: 30px; display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; }
 #readout .big { font-size: 20px; }
 #readout .dim { color: var(--dim); }
 .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -169,7 +169,7 @@ details summary { cursor: pointer; color: var(--dim); }
         <div class="panel"><h3>Note</h3><textarea id="note" placeholder="Anything about this clip"></textarea>
           <div class="bar" style="margin-top:6px"><button id="save-note">Save note</button><span id="note-state" class="stale"></span></div></div>
       <details><summary>Keys</summary><div class="keys">
-        space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>g &nbsp;the grid<br>1 2 3 4 &nbsp;a tile<br>o &nbsp;the original<br>
+        space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>0 &nbsp;compare: the four at once<br>1 2 3 4 &nbsp;one of them<br>o &nbsp;the original<br>
         r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;a cut after this frame<br>
         a &nbsp;accept<br>u &nbsp;use this tile<br>j k, &darr; &uarr; &nbsp;next, previous clip
       </div></details>
@@ -360,9 +360,9 @@ function applyView() {
   });
   Object.assign(orig.style, {width: "100%", height: "100%", left: "0", top: "0"});
   $("which").textContent = orig_ ? "ORIGINAL, as Alex posted it" :
-    S.view === "grid" ? `${S.region.toUpperCase()} · the four` :
+    S.view === "grid" ? `${S.region.toUpperCase()} · compare` :
     `${S.region.toUpperCase()} · ${compare() ? NAMES[TILES[S.view]] : "the master (pass)"}`;
-  fit(); showViews(); showDecide(); draw();
+  showViews(); showDecide(); fit(); draw();      // fit last: the controls decide the room left
 }
 
 function aspect() {
@@ -408,7 +408,7 @@ function showViews() {
     bar.append(b);
   };
   const cmp = !!compare();
-  add("The four", "g", "grid", cmp);
+  add("Compare", "0", "grid", cmp);
   TILES.forEach((t, i) => add(cmp ? NAMES[t] + (i === 0 ? ` (${short(region().rule)})` : "") : (i === 0 ? "The master" : NAMES[t]),
                               String(i + 1), i, cmp || i === 0));
   add("Original", "o", "orig", true);
