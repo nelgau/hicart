@@ -3392,7 +3392,36 @@ company: Nelson, "I'll just need company for this", and he'll have it.
   put in its slot, the schedule working from real frames in true slots
   and the holes where frames were dropped. And what fills a hole is a
   treatment's choice: held, as Vine did and as Nelson has watched for
-  weeks, or made. To build.
+  weeks, or made.
+
+  *Then (Nelson, 10-29, 12:30-ish): not in the treatment file.* "Treatment
+  is not a description of the file": the grid is a claim about the source,
+  when its frames were captured, so it has a file of its own,
+  **`timing.yaml`**, beside `treatments.yaml`: decisions in one, the
+  sources' account in the other, each revisable without the other. And
+  his guess about the 11 that no one grid explains, that Vine's editor
+  joined streams of different grids: **all 11 are runs of 30 and 24 fps
+  taking turns**, 2 to 7 of them (5 clips of 2 runs, 3 of 3, one each of
+  4, 5, 7), no frame left unexplained. Vine was tap-to-record; each tap a
+  piece, its rate the phone's for the light.
+
+  Within a run its own frames' phase stands: a 30 fps run that sits a
+  fraction off the master's clock is shown as it is by `drop`, which is
+  the nearest real frame at each tick: the slide Nelson wanted, every
+  real frame shown once, done by a decision in the treatment file rather
+  than by a dishonest grid in the timing file.
+
+  *Built 10-29 (while Nelson was in the shower):* `mastering/timing.py`
+  and `master timing`, which measured all 266 and wrote `timing.yaml`:
+  120 entries (one grid: 80 at 30, 24 at 24, 5 at 20; several: the 11),
+  146 steady, no entry. A run's frames are put in their slots by
+  counting each gap's whole slots, so a slow camera clock's slips can't
+  move a frame into the wrong slot; the most any frame moved, 6.7 ms.
+  Every build checks the claim (a gap that isn't a whole number of slots
+  stops it), puts the frames in their slots before the schedule, records
+  the timing in the schedule's head, and the timing entry is in the
+  fingerprint. On 2013-06-21, NTSC with `rife-4.25`: all 168 real frames
+  shown, 27 made, only in the holes (it made 195 of 195 before).
 - *The card's sound at 44.1 kHz instead of 32* (Nelson, 10-28): the
   sources are 44.1 kHz stereo; 32 drops what's above 16 kHz, for about
   38% less sound on the card and less work for the mixer. A listening

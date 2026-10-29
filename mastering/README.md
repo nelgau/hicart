@@ -8,6 +8,7 @@ region (PAL 25 fps, NTSC 30), picture and sound, by the decisions in
     cd mastering
     uv run master build --card test          # the test card's clips
     uv run master build                      # Alex's, from media/full/vines
+    uv run master timing                     # measure the sources' grids into ../timing.yaml
     uv run pytest                            # the schedule's arithmetic
 
 Masters go to `../masters/<card>/<region>-clean/`, their review copies and

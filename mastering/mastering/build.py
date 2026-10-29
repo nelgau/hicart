@@ -6,8 +6,12 @@
     masters/<card>/<region>-compare/<clip>.mov  the comparison copy: the entry beside
                                                 COMPARED, each over the whole clip
 
+The source's frames go in their slots first, if the timing file says it
+has them on a grid (timing.py), then the schedule works from those times.
+
 The fingerprint is a hash of what decides the master: the source's bytes,
-the clip's rule for the region, the methods' versions, the settings. A
+its timing, the clip's rule for the region, the methods' versions, the
+settings. A
 master whose fingerprint matches is left alone. Where it was made (the
 machine, the tools' versions) is written down beside it, not hashed: the
 same decisions elsewhere aren't new decisions (DESIGN, "A fingerprint per
@@ -24,7 +28,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from . import picture, review, sound, source
+from . import picture, review, sound, source, timing
 from .interpolate import networks, sha256
 from .methods import METHODS
 from .schedule import length, schedule
@@ -37,10 +41,11 @@ COMPARED = ["drop", "blend", "rife-4.25"]   # beside the entry, in the compariso
 PIPELINE = 3    # 2: the review copy's sound; 3: the master's sound
 
 
-def fingerprint(source_hash, region, rule, segs, working):
+def fingerprint(source_hash, clip_timing, region, rule, segs, working):
     what = {
         "pipeline": PIPELINE,
         "source": source_hash,
+        "timing": clip_timing,
         "region": region,
         "rate": RATES[region],
         "rule": rule,
@@ -62,7 +67,7 @@ def recorded(csv):
     return first.split(": ", 1)[1].strip() if first.startswith("# fingerprint: ") else None
 
 
-def build(clip, region, rule, sources, out_dir, models_dir, working="source", on="cpu", force=False):
+def build(clip, region, rule, clip_timing, sources, out_dir, models_dir, working="source", on="cpu", force=False):
     where = f"{clip}: {region}"
     src = os.path.join(sources, clip + ".mp4")
     if not os.path.exists(src):
@@ -73,19 +78,25 @@ def build(clip, region, rule, sources, out_dir, models_dir, working="source", on
     compare = os.path.join(out_dir, f"{region}-compare", clip + ".mov")
 
     s = source.probe(src)
-    segs = segments(rule, len(s.times), where)
+    times, timing_line = s.times, "its own timestamps"
+    if clip_timing:
+        times, moved = timing.conform(s.times, timing.runs(clip_timing, len(s.times), where), where)
+        worst = max(range(len(moved)), key=lambda i: abs(moved[i]))
+        timing_line = (f"{json.dumps(clip_timing)}; the most a frame moved: "
+                       f"{float(abs(moved[worst])) * 1000:.1f} ms (frame {worst})")
+    segs = segments(rule, len(times), where)
     source_hash = sha256(src)
-    fp = fingerprint(source_hash, region, rule, segs, working)
+    fp = fingerprint(source_hash, clip_timing, region, rule, segs, working)
     if not force and recorded(csv) == fp and os.path.exists(clean) and os.path.exists(copy):
         print(f"[master] {region} {clip}: up to date")
         return
 
     rate = RATES[region]
-    rows = schedule(s.times, segs, rate, where)
+    rows = schedule(times, segs, rate, where)
     # A source already at the region's rate gives the same frames whatever
     # the method: nothing to compare.
     whole_clip = [(0, len(s.times) - 1, m) for m in COMPARED]
-    others = [] if rule == "pass" else [(m, schedule(s.times, [seg], rate, where)) for seg, m in
+    others = [] if rule == "pass" else [(m, schedule(times, [seg], rate, where)) for seg, m in
                                         zip(whole_clip, COMPARED)]
     width, height = (s.width, s.height) if working == "source" else (int(working), int(working))
     frames = source.frames(src, width, height, len(s.times))
@@ -116,7 +127,7 @@ def build(clip, region, rule, sources, out_dir, models_dir, working="source", on
                 tiles.append((name, path, their_rows))
             t_compare = os.path.join(tmp, "compare.mov")
             review.grid(tiles, rate, s.colour, t_clean, t_compare)
-        write_schedule(t_csv, fp, clip, region, rule, src, source_hash, s, width, height, sound_line, rows)
+        write_schedule(t_csv, fp, clip, region, rule, timing_line, source_hash, s, width, height, sound_line, rows)
         os.replace(t_clean, clean)
         os.replace(t_copy, copy)
         if others:
@@ -137,7 +148,7 @@ def build(clip, region, rule, sources, out_dir, models_dir, working="source", on
     print(f"[master]   sound: {sound_line}")
 
 
-def write_schedule(path, fp, clip, region, rule, src, source_hash, s, width, height, sound_line, rows):
+def write_schedule(path, fp, clip, region, rule, timing_line, source_hash, s, width, height, sound_line, rows):
     rate = RATES[region]
     ffmpeg = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0]
     with open(path, "w") as f:
@@ -146,6 +157,7 @@ def write_schedule(path, fp, clip, region, rule, src, source_hash, s, width, hei
         f.write(f"# rule: {json.dumps(rule)}\n")
         f.write(f"# source: {source_hash}, {len(s.times)} frames, {s.width}x{s.height}, "
                 f"{float(length(s.times)):.4f} s\n")
+        f.write(f"# timing: {timing_line}\n")
         f.write(f"# working size: {width}x{height}\n")
         f.write(f"# sound: {sound_line}\n")
         f.write(f"# made with: {ffmpeg}; numpy {np.__version__}; Python {platform.python_version()}; "
