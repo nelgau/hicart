@@ -1,6 +1,6 @@
 """
-RIFE 4.25's network, for scripts/master.py's `rife-4.25` method (DESIGN,
-"Mastering: the story", the methods).
+RIFE 4.25's network, for the `rife-4.25` method (DESIGN, "Mastering: the
+story", the methods).
 
 RIFE is Huang, Zhang, Heng, Shi and Zhou's real-time intermediate flow
 estimation (ECCV 2022); 4.25 is a model from hzwer's Practical-RIFE

@@ -1,0 +1,16 @@
+# Mastering
+
+Alex's Vines conformed to the cart's formats: for each clip, a master per
+region (PAL 25 fps, NTSC 30), picture and sound, by the decisions in
+`../treatments.yaml`. The story, and the reasons, are in DESIGN.md,
+"Mastering: the story".
+
+    cd mastering
+    uv run master build --card test          # the test card's clips
+    uv run master build                      # Alex's, from media/full/vines
+    uv run pytest                            # the schedule's arithmetic
+
+Masters go to `../masters/<card>/<region>-clean/`, their review copies and
+schedules to `../masters/<card>/<region>-review/`. A master is made again
+only when its fingerprint changes. RIFE's weights are downloaded once into
+`../build/models/`.

@@ -3201,7 +3201,7 @@ gateware's Amaranth is another). Where the top-level folders go
 (`masters/`, `mastering/`, the rest), and the build that ties them
 together, wait for that move, and a cleanup pass over everything.
 
-**Building them: `master.py`.** Make almost fits, but the decisions live
+**Building them: `master build`.** Make almost fits, but the decisions live
 in one file, and a change to one clip's entry would remake all 266.
 Instead:
 
@@ -3212,8 +3212,8 @@ Instead:
   be pretty consistent no matter where it's run"): another machine isn't
   another decision, and a reviewed master isn't thrown away for it. If
   platforms turn out to differ a lot, the platform joins the hash.
-- `master.py build` makes the masters whose fingerprints changed;
-  `master.py build <clip>` makes one; a region option.
+- `master build` makes the masters whose fingerprints changed;
+  `master build <clip>` makes one; a region option.
 - *In parallel,* but a GPU method one clip at a time.
 - *A line per master,* as the sound's step prints: its method, its frames
   in and out, how many were made rather than shown.
@@ -3279,7 +3279,15 @@ company: Nelson, "I'll just need company for this", and he'll have it.
    source's size: minutes on the Mac, a night on a small CPU. No rented
    GPU, and the working size isn't a question of speed.
 4. *`mastering/`:* the skeleton moved into its own project, and the sound
-   moved in with it (the `.wav64` bytes proving the move).
+   moved in with it (the `.wav64` bytes proving the move). *Built 10-28:*
+   a module for each part, `uv run master build` (README there), tests
+   for the schedule's arithmetic (`uv run pytest`). The sound's stages
+   moved from `scripts/vine-sound.py` word for word; on the ten steady-30
+   test clips, each NTSC master's sound, converted as `vine-sound.py`
+   converts, is the test card's `.wav64`, byte for byte, the first time.
+   Until step 6 the card's sound still comes from `vine-sound.py`: the
+   stages are in two places for now, and step 6 leaves it only the
+   conversion.
 5. *Then:* the treatment file seeded from the catalogue's guesses; the
    review page; EMA-VFI.
 6. *The cart's encode reads the masters,* picture and sound, and the card

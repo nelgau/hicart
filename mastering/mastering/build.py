@@ -1,0 +1,130 @@
+"""One clip, one region: its master, its review copy and its schedule.
+
+    masters/<card>/<region>-clean/<clip>.mov    the master: picture and sound
+    masters/<card>/<region>-review/<clip>.mov   the review copy
+    masters/<card>/<region>-review/<clip>.csv   the schedule, the fingerprint at its head
+
+The fingerprint is a hash of what decides the master: the source's bytes,
+the clip's rule for the region, the methods' versions, the settings. A
+master whose fingerprint matches is left alone. Where it was made (the
+machine, the tools' versions) is written down beside it, not hashed: the
+same decisions elsewhere aren't new decisions (DESIGN, "A fingerprint per
+master").
+"""
+
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import tempfile
+from fractions import Fraction
+
+import numpy as np
+
+from . import picture, review, sound, source
+from .interpolate import networks, sha256
+from .methods import METHODS
+from .schedule import length, schedule
+from .treatments import segments
+
+RATES = {"pal": 25, "ntsc": 30}     # exact: 25/1 and 30/1, never 30000/1001
+
+# Bumped by hand when the output changes for the same decisions.
+PIPELINE = 3    # 2: the review copy's sound; 3: the master's sound
+
+
+def fingerprint(source_hash, region, rule, segs, working):
+    what = {
+        "pipeline": PIPELINE,
+        "source": source_hash,
+        "region": region,
+        "rate": RATES[region],
+        "rule": rule,
+        "methods": {m: METHODS[m].version for _, _, m in segs},
+        "picture": {"size": picture.SIZE, "codec": picture.PRORES, "working": working, "scale": "area"},
+        "sound": sound.SETTINGS,
+    }
+    return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
+
+
+def recorded(csv):
+    """The fingerprint at the head of a schedule, if there is one."""
+    try:
+        with open(csv) as f:
+            first = f.readline()
+    except FileNotFoundError:
+        return None
+    return first.split(": ", 1)[1].strip() if first.startswith("# fingerprint: ") else None
+
+
+def build(clip, region, rule, sources, out_dir, models_dir, working="source", on="cpu", force=False):
+    where = f"{clip}: {region}"
+    src = os.path.join(sources, clip + ".mp4")
+    if not os.path.exists(src):
+        raise SystemExit(f"{where}: no source at {src}")
+    clean = os.path.join(out_dir, f"{region}-clean", clip + ".mov")
+    copy = os.path.join(out_dir, f"{region}-review", clip + ".mov")
+    csv = os.path.join(out_dir, f"{region}-review", clip + ".csv")
+
+    s = source.probe(src)
+    segs = segments(rule, len(s.times), where)
+    source_hash = sha256(src)
+    fp = fingerprint(source_hash, region, rule, segs, working)
+    if not force and recorded(csv) == fp and os.path.exists(clean) and os.path.exists(copy):
+        print(f"[master] {region} {clip}: up to date")
+        return
+
+    rate = RATES[region]
+    rows = schedule(s.times, segs, rate, where)
+    width, height = (s.width, s.height) if working == "source" else (int(working), int(working))
+    frames = source.frames(src, width, height, len(s.times))
+    made_by = networks(rows, frames, s.colour, on, models_dir)
+    master_sound, sound_line = sound.master(src, len(rows), rate)
+
+    os.makedirs(os.path.dirname(clean), exist_ok=True)
+    os.makedirs(os.path.dirname(copy), exist_ok=True)
+    # Made under temporary names, then moved into place, the schedule last:
+    # an interrupted build never looks done.
+    with tempfile.TemporaryDirectory(dir=out_dir) as tmp:
+        t_sound = os.path.join(tmp, "sound.wav")
+        t_clean = os.path.join(tmp, "clean.mov")
+        t_copy = os.path.join(tmp, "review.mov")
+        t_csv = os.path.join(tmp, "schedule.csv")
+        sound.write_wav(master_sound, t_sound)
+        picture.encode(picture.render(frames, rows, made_by), width, height, "yuv444p", rate, s.colour,
+                       t_clean, sound=t_sound)
+        review.copy(t_clean, rows, rate, s.colour, t_copy)
+        write_schedule(t_csv, fp, clip, region, rule, src, source_hash, s, width, height, sound_line, rows)
+        os.replace(t_clean, clean)
+        os.replace(t_copy, copy)
+        os.replace(t_csv, csv)
+
+    made = sum(r.made for r in rows)
+    shown = len({r.a for r in rows if not r.made})
+    methods = ", ".join(dict.fromkeys(r.method for r in rows))
+    print(f"[master] {region} {clip}: {methods}; {len(s.times)} frames in, {len(rows)} out "
+          f"({len(rows) / rate:.3f} s), {made} made, {shown} source frames shown")
+    for name, net in made_by.items():
+        if net.count:
+            print(f"[master]   {name}: {net.count} frames at {width}x{height} on {on} in {net.seconds:.1f} s, "
+                  f"{net.seconds / net.count * 1000:.0f} ms a frame")
+    print(f"[master]   sound: {sound_line}")
+
+
+def write_schedule(path, fp, clip, region, rule, src, source_hash, s, width, height, sound_line, rows):
+    rate = RATES[region]
+    ffmpeg = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0]
+    with open(path, "w") as f:
+        f.write(f"# fingerprint: {fp}\n")
+        f.write(f"# clip: {clip}\n# region: {region}, {rate} fps\n")
+        f.write(f"# rule: {json.dumps(rule)}\n")
+        f.write(f"# source: {source_hash}, {len(s.times)} frames, {s.width}x{s.height}, "
+                f"{float(length(s.times)):.4f} s\n")
+        f.write(f"# working size: {width}x{height}\n")
+        f.write(f"# sound: {sound_line}\n")
+        f.write(f"# made with: {ffmpeg}; numpy {np.__version__}; Python {platform.python_version()}; "
+                f"{platform.platform()}\n")
+        f.write("out,time,method,a,b,fraction\n")
+        for r in rows:
+            f.write(f"{r.tick},{float(Fraction(r.tick, rate)):.6f},{r.method},{r.a},{r.b},{float(r.fraction):.6f}\n")

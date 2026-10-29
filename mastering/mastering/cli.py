@@ -1,0 +1,55 @@
+"""The command.
+
+    master build [clip ...] [--card full|test] [--region pal|ntsc]
+                 [--working source|<side>] [--device auto|cpu|mps|cuda] [--force]
+
+builds the masters, for every clip in treatments.yaml or the ones named,
+that are missing or out of date, and prints what it made.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+from . import treatments
+from .build import RATES, build
+from .interpolate import device
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="master", description="Alex's Vines, mastered (DESIGN, \"Mastering\").")
+    commands = parser.add_subparsers(dest="command", required=True)
+    b = commands.add_parser("build", help="make the masters that are missing or out of date")
+    b.add_argument("clips", nargs="*", help="only these (default: every clip in the treatment file)")
+    b.add_argument("--card", default="full", choices=["full", "test"],
+                   help="sources from media/<card>/vines, masters into masters/<card>")
+    b.add_argument("--region", choices=list(RATES), help="only this region (default: both)")
+    b.add_argument("--treatments", default=str(REPO / "treatments.yaml"))
+    b.add_argument("--working", default="source",
+                   help="the size frames are made at: source (default) or a side in pixels, e.g. 224")
+    b.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"],
+                   help="where a network runs (default: a GPU if there is one)")
+    b.add_argument("--force", action="store_true", help="make them even if up to date")
+    args = parser.parse_args()
+
+    if args.working != "source" and not args.working.isdigit():
+        raise SystemExit(f"--working: source, or a side in pixels (got {args.working})")
+    entries = treatments.load(args.treatments)
+    clips = args.clips or list(entries)
+    for clip in clips:
+        if clip not in entries:
+            raise SystemExit(f"{clip}: not in {args.treatments}")
+    regions = [args.region] if args.region else list(RATES)
+    needs_network = any("rife" in json.dumps(entries[c].get(r)) for c in clips for r in regions)
+    on = device(args.device) if needs_network else "cpu"
+
+    for clip in clips:
+        for region in regions:
+            if region in entries[clip]:
+                build(clip, region, entries[clip][region],
+                      sources=REPO / "media" / args.card / "vines",
+                      out_dir=REPO / "masters" / args.card,
+                      models_dir=REPO / "build" / "models",
+                      working=args.working, on=on, force=args.force)

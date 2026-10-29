@@ -7,5 +7,5 @@ __pycache__/
 /cards/full.img
 /cards/full.manifest
 
-# A Python environment for scripts/master.py (DESIGN, "Mastering")
-/.venv
+# Python environments made by uv (mastering/.venv)
+.venv/

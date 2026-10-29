@@ -1,5 +1,5 @@
 # Mastering's decisions: how each Vine gets from its own times to 25 fps
-# (pal) and 30 fps (ntsc). Read by scripts/master.py (DESIGN, "Mastering:
+# (pal) and 30 fps (ntsc). Read by mastering/ (DESIGN, "Mastering:
 # the story", "The treatment file").
 #
 # One entry per clip, its name quoted. For each region a rule: a method's
