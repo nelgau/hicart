@@ -91,6 +91,17 @@ details summary { cursor: pointer; color: var(--dim); }
 .keys { font: 12px var(--mono); color: var(--dim); columns: 2; margin-top: 6px; }
 #drawer { display: none; }
 
+/* Wide: everything on one screen. The list and the cuts scroll in their
+   own boxes, so the entry and the note stay in view. */
+@media (min-width: 1251px) {
+  html, body { overflow: hidden; }
+  #app { height: 100vh; }
+  #side { height: 100vh; overflow: hidden; }
+  #side > * { flex: 0 0 auto; }
+  #side > #cuts-panel { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+  #cuts { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  #list { height: 100vh; }
+}
 /* Narrower: the panels go under the picture. */
 @media (max-width: 1250px) {
   main { display: block; overflow-y: auto; }
