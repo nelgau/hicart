@@ -5,7 +5,7 @@ a master per region, the picture only, by the decisions in treatments.yaml.
 The cart's encode is a later step; this one decides how each clip gets from
 its own times to 25 or 30 frames a second.
 
-    scripts/master.py build [--card full|test] [--region pal|ntsc] [clip ...]
+    uv run scripts/master.py build [--card full|test] [--region pal|ntsc] [clip ...]
 
 builds every clip in the treatment file (or the ones named) whose master is
 missing or out of date, and prints a line for each. For a clip and a region:
@@ -51,8 +51,12 @@ scripts/rife_4_25.py; its weights downloaded once into build/models).
                               there is one); recorded, not part of the
                               fingerprint
 
-Needs ffmpeg and ffprobe, and Python with numpy and PyYAML; PyTorch too for
-a network.
+Needs ffmpeg and ffprobe. Its Python packages (numpy, PyYAML, PyTorch) are
+in pyproject.toml, pinned by uv.lock, so run it as
+
+    uv run scripts/master.py build ...
+
+and uv makes and keeps the environment (.venv) to match.
 """
 
 import argparse

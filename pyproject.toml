@@ -1,0 +1,22 @@
+# The Python the repo's scripts need: mastering (scripts/master.py, DESIGN,
+# "Mastering: the story") and the studies. Not a package: just an
+# environment, the same everywhere, pinned by uv.lock.
+#
+#     uv run scripts/master.py build --card test
+#
+# uv makes .venv (ignored) and keeps it matching uv.lock. The scripts
+# that need no packages (vine-sound.py, the media pipeline's) run with
+# plain python3 as before.
+
+[project]
+name = "hi-player-scripts"
+version = "0"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "pyyaml>=6.0",
+    "torch>=2.5",       # the networks (rife-4.25): mps on a Mac, cuda, or cpu
+]
+
+[tool.uv]
+package = false
