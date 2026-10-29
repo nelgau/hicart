@@ -1,0 +1,1185 @@
+# Where each Vine's shots change: like timing.yaml, a claim about the source,
+# not a decision about it (DESIGN, "Mastering", the cuts; mastering/cuts.py).
+#
+# For each clip, the frames a cut comes after: "- 74" is a cut between frames
+# 74 and 75. An empty list: measured, no cuts. Beside each, the detector's
+# evidence: how much the two frames' coarse layouts correlate (a new shot
+# hardly does; the camera moving keeps it), and how much the picture changed.
+# "borderline": near a threshold, worth a look. Add or take out any by hand.
+#
+# No frame is made across a cut; how one is crossed is the treatment's
+# `cuts:` (nearest unless it says blend).
+#
+# Measured 10-29 by `master cuts`, with the clip study's detector.
+
+
+"2013-03-23.bDO3hZYHvwz":
+  - 37      # layouts -0.11, change 82.6
+  - 73      # layouts +0.16, change 75.6
+  - 106     # layouts +0.27, change 65.7
+  - 147     # layouts +0.07, change 84.4
+
+"2013-03-23.bDeuBr9VXI5":
+  - 21      # layouts +0.21, change 66.8
+  - 45      # layouts +0.21, change 77.5
+  - 69      # layouts -0.36, change 99.9
+  - 97      # layouts -0.48, change 107.8
+  - 126     # layouts -0.39, change 104.0
+
+"2013-03-23.bDv90B0aada":
+  - 101     # layouts +0.35, change 54.5
+
+"2013-03-23.bDvQWtWdvxq": []
+
+"2013-03-24.bDXwZelbAYp":
+  - 36      # layouts +0.30, change 22.3
+  - 38      # layouts -0.07, change 54.5
+  - 54      # layouts -0.10, change 63.9
+  - 67      # layouts +0.21, change 51.4
+  - 85      # layouts +0.15, change 51.2
+
+"2013-03-24.bDjOdaIY1x7":
+  - 78      # layouts -0.12, change 78.7
+
+"2013-03-30.bIzQallXW67": []
+
+"2013-03-30.bIzgWg35ODU":
+  - 23      # layouts +0.17, change 75.4
+  - 33      # layouts +0.11, change 72.4
+  - 49      # layouts -0.16, change 91.8
+  - 77      # layouts +0.08, change 65.8
+  - 92      # layouts +0.44, change 53.3
+
+"2013-03-31.bIhO6MFF2bO":
+  - 50      # layouts -0.17, change 78.8
+  - 81      # layouts +0.08, change 49.7
+
+"2013-03-31.bIhVVZ3i7u6":
+  - 57      # layouts +0.09, change 55.8
+  - 93      # layouts +0.25, change 45.9
+
+"2013-04-07.bTPID2UQb1l":
+  - 32      # layouts -0.25, change 50.4
+  - 44      # layouts +0.48, change 24.3, borderline
+  - 46      # layouts +0.40, change 13.6
+  - 47      # layouts +0.42, change 14.6
+  - 49      # layouts +0.26, change 58.2
+  - 71      # layouts +0.22, change 78.9
+  - 73      # layouts +0.44, change 54.7
+  - 74      # layouts +0.07, change 69.6
+  - 75      # layouts +0.26, change 54.8
+  - 76      # layouts +0.36, change 47.9
+  - 77      # layouts +0.39, change 48.6
+  - 78      # layouts +0.49, change 45.5, borderline
+  - 94      # layouts +0.19, change 63.0
+  - 118     # layouts +0.21, change 70.7
+
+"2013-04-09.bthU0JiBYLh":
+  - 44      # layouts +0.26, change 79.0
+  - 69      # layouts -0.12, change 95.2
+  - 84      # layouts +0.17, change 79.3
+  - 103     # layouts -0.04, change 80.8
+  - 112     # layouts +0.31, change 32.4
+  - 119     # layouts -0.28, change 92.4
+  - 129     # layouts +0.04, change 91.1
+
+"2013-04-09.bthU3VhMEgD":
+  - 19      # layouts +0.10, change 58.9
+  - 55      # layouts -0.25, change 70.9
+
+"2013-04-13.bFBFLjjnDg2":
+  - 71      # layouts -0.02, change 41.9
+  - 98      # layouts +0.15, change 68.3
+
+"2013-04-13.bFZ12mMFKOW":
+  - 8       # layouts -0.01, change 79.2
+  - 23      # layouts +0.07, change 90.3
+  - 84      # layouts -0.25, change 100.2
+  - 108     # layouts +0.23, change 73.0
+  - 135     # layouts +0.50, change 34.6, borderline
+  - 145     # layouts -0.37, change 106.7
+  - 162     # layouts -0.27, change 77.0
+
+"2013-04-16.bF2iQw1p2z3":
+  - 18      # layouts +0.24, change 13.8
+  - 34      # layouts -0.27, change 49.6
+  - 56      # layouts -0.02, change 56.7
+  - 85      # layouts +0.34, change 35.1
+  - 107     # layouts -0.25, change 40.7
+
+"2013-04-16.bFjp5t5v30x": []
+
+"2013-04-16.bFjxn0Xq6iZ":
+  - 37      # layouts -0.10, change 50.8
+  - 69      # layouts +0.08, change 46.9
+  - 107     # layouts +0.12, change 62.3
+
+"2013-04-21.bULKY7u7OAw": []
+
+"2013-04-21.bUVdmnXLlj6":
+  - 0       # layouts +0.42, change 27.7
+  - 1       # layouts +0.09, change 53.7
+  - 20      # layouts -0.07, change 52.0
+
+"2013-04-21.bUVt35xDBe5":
+  - 19      # layouts +0.42, change 54.6
+  - 41      # layouts -0.15, change 68.5
+  - 61      # layouts +0.06, change 58.5
+
+"2013-04-30.bxYPD3TJ37b": []
+
+"2013-05-01.bxLp6BlXhmB": []
+
+"2013-05-02.bQiTDPXDdOA":
+  - 40      # layouts +0.15, change 45.9
+  - 41      # layouts +0.22, change 48.3
+  - 60      # layouts +0.36, change 14.1
+  - 85      # layouts +0.38, change 32.1
+  - 115     # layouts +0.39, change 24.4
+  - 126     # layouts +0.28, change 21.3
+  - 130     # layouts +0.06, change 14.6
+  - 131     # layouts +0.32, change 22.7
+
+"2013-05-02.bQiUQY7eQ6n": []
+
+"2013-05-02.bQqEuK6TdFq": []
+
+"2013-05-05.b2aU5VluY5H": []
+
+"2013-05-11.b05lW9wL1U9": []
+
+"2013-05-11.b0JvlF67hzK": []
+
+"2013-05-14.bEuazrzlUKu": []
+
+"2013-05-15.bEhgr7tbPbj":
+  - 26      # layouts +0.46, change 61.4, borderline
+  - 46      # layouts +0.08, change 78.4
+  - 70      # layouts +0.11, change 68.0
+  - 92      # layouts -0.05, change 81.3
+
+"2013-05-16.bEg9nFjOzqg": []
+
+"2013-05-16.bEi6e7HQKpq": []
+
+"2013-05-22.b9I0WdVhDrv":
+  - 82      # layouts -0.21, change 52.9
+
+"2013-05-22.b9jtiLrX66M":
+  - 43      # layouts +0.43, change 46.2
+  - 69      # layouts +0.43, change 46.5
+  - 71      # layouts +0.42, change 47.1
+  - 123     # layouts +0.46, change 44.7, borderline
+  - 137     # layouts +0.44, change 45.4
+  - 151     # layouts +0.43, change 46.2
+
+"2013-05-25.bVrwrUlQxDF": []
+
+"2013-05-29.bYAx6BZe6qh": []
+
+"2013-05-30.bYpaIDwrBz6":
+  - 38      # layouts +0.20, change 128.6
+  - 39      # layouts +0.43, change 21.2
+  - 45      # layouts +0.07, change 123.5
+  - 57      # layouts -0.40, change 26.8
+  - 58      # layouts +0.05, change 97.8
+  - 59      # layouts -0.09, change 24.5
+  - 64      # layouts +0.14, change 139.5
+  - 72      # layouts -0.04, change 150.7
+  - 74      # layouts +0.11, change 31.4
+  - 81      # layouts +0.14, change 161.0
+  - 86      # layouts -0.04, change 119.8
+  - 93      # layouts +0.05, change 129.3
+  - 95      # layouts -0.01, change 82.0
+  - 99      # layouts -0.58, change 61.8
+  - 100     # layouts -0.18, change 74.9
+  - 104     # layouts +0.09, change 103.4
+  - 105     # layouts +0.00, change 103.1
+  - 106     # layouts +0.00, change 95.5
+  - 111     # layouts +0.09, change 138.0
+  - 112     # layouts -0.44, change 26.2
+  - 115     # layouts -0.71, change 29.0
+  - 116     # layouts -0.85, change 103.5
+  - 122     # layouts +0.42, change 173.0
+  - 132     # layouts -0.00, change 162.8
+  - 139     # layouts +0.31, change 98.5
+  - 142     # layouts +0.39, change 122.5
+  - 155     # layouts +0.08, change 130.0
+
+"2013-06-01.b3B2LuAa1Pw":
+  - 89      # layouts +0.03, change 134.5
+  - 138     # layouts +0.17, change 15.8
+  - 142     # layouts +0.39, change 11.9, borderline
+  - 143     # layouts +0.44, change 10.8, borderline
+  - 147     # layouts +0.30, change 22.4
+
+"2013-06-01.bY9Ir0OELXO":
+  - 42      # layouts +0.31, change 15.4
+  - 95      # layouts +0.41, change 11.6, borderline
+  - 125     # layouts +0.41, change 12.7
+
+"2013-06-02.b37YV7idEzV": []
+
+"2013-06-02.b3WL7WHLOaT":
+  - 29      # layouts -0.01, change 20.5
+  - 87      # layouts +0.29, change 81.2
+
+"2013-06-05.b33d7ILwtHt": []
+
+"2013-06-08.bL6Or5e2TJi":
+  - 2       # layouts +0.28, change 20.7
+  - 8       # layouts +0.27, change 27.2
+  - 13      # layouts +0.23, change 22.7
+  - 15      # layouts +0.24, change 30.5
+  - 20      # layouts +0.46, change 10.7, borderline
+  - 27      # layouts +0.32, change 20.4
+  - 37      # layouts +0.25, change 32.7
+  - 43      # layouts +0.00, change 30.9
+  - 47      # layouts -0.15, change 44.6
+  - 51      # layouts +0.21, change 11.5, borderline
+  - 57      # layouts +0.22, change 25.9
+  - 62      # layouts +0.12, change 27.0
+  - 72      # layouts +0.01, change 14.3
+  - 78      # layouts +0.08, change 36.9
+  - 84      # layouts +0.31, change 39.6
+  - 89      # layouts +0.34, change 37.5
+  - 94      # layouts +0.18, change 27.2
+  - 100     # layouts +0.36, change 19.3
+  - 104     # layouts +0.02, change 23.0
+  - 109     # layouts +0.09, change 35.2
+  - 115     # layouts +0.22, change 21.4
+  - 121     # layouts +0.36, change 17.6
+  - 132     # layouts +0.35, change 30.6
+  - 138     # layouts +0.09, change 23.5
+  - 144     # layouts +0.07, change 29.7
+
+"2013-06-08.bLdE1xzjmdF": []
+
+"2013-06-12.blXO7wF0uLJ":
+  - 0       # layouts +0.40, change 44.1
+  - 1       # layouts +0.48, change 41.5, borderline
+  - 17      # layouts +0.45, change 42.5, borderline
+  - 19      # layouts -0.11, change 70.8
+  - 51      # layouts +0.37, change 50.6
+  - 64      # layouts -0.03, change 68.0
+  - 105     # layouts +0.43, change 61.8
+  - 146     # layouts +0.23, change 54.6
+  - 148     # layouts +0.34, change 39.6
+  - 158     # layouts +0.25, change 49.9
+
+"2013-06-21.huXPjbKqlra":
+  - 70      # layouts +0.45, change 50.2
+  - 103     # layouts +0.39, change 76.4
+  - 124     # layouts -0.00, change 50.4
+  - 147     # layouts +0.44, change 35.9
+  - 148     # layouts +0.43, change 31.1
+  - 149     # layouts +0.20, change 46.7
+
+"2013-06-24.hzBhIr6Lvm3":
+  - 27      # layouts +0.14, change 47.9
+  - 63      # layouts -0.02, change 55.2
+
+"2013-06-29.ha7VQrar5eE": []
+
+"2013-07-01.haPWJYzT9bl": []
+
+"2013-07-06.hW2eTaeQ6tr": []
+
+"2013-07-07.h7W1KBL6KxV":
+  - 33      # layouts -0.24, change 99.9
+  - 52      # layouts -0.03, change 67.4
+  - 91      # layouts +0.08, change 55.7
+  - 92      # layouts +0.49, change 42.5, borderline
+  - 131     # layouts -0.02, change 48.8
+  - 159     # layouts +0.45, change 48.1, borderline
+  - 160     # layouts +0.48, change 48.6, borderline
+
+"2013-07-09.h76PKTPv3hr": []
+
+"2013-07-10.h7wUmdLYQqI": []
+
+"2013-07-14.hZD3v7npZ5l":
+  - 41      # layouts +0.35, change 44.0
+  - 65      # layouts +0.38, change 46.7
+  - 109     # layouts +0.02, change 13.3
+  - 122     # layouts -0.07, change 23.9
+
+"2013-07-14.hZI7UKp0vrV":
+  - 0       # layouts +0.39, change 24.0
+  - 19      # layouts +0.35, change 36.1
+  - 26      # layouts +0.37, change 20.4
+  - 48      # layouts +0.03, change 13.6
+  - 49      # layouts -0.19, change 13.9
+  - 50      # layouts -0.11, change 18.9
+  - 51      # layouts -0.02, change 22.0
+  - 52      # layouts +0.44, change 22.5
+  - 71      # layouts +0.36, change 37.5
+  - 80      # layouts +0.20, change 33.7
+  - 103     # layouts +0.34, change 21.3
+  - 104     # layouts +0.27, change 14.8
+  - 105     # layouts +0.19, change 18.8
+  - 106     # layouts +0.09, change 18.3
+  - 107     # layouts -0.01, change 16.5
+
+"2013-07-14.hZIAwaguBuY":
+  - 20      # layouts +0.39, change 61.2
+  - 42      # layouts -0.39, change 80.4
+  - 70      # layouts +0.06, change 66.4
+  - 104     # layouts -0.09, change 47.2
+  - 125     # layouts -0.04, change 39.2
+
+"2013-07-14.hZjXYWav7ig": []
+
+"2013-07-14.hZjXiI0mu5n": []
+
+"2013-07-15.hZIx6Xajpn7":
+  - 60      # layouts +0.28, change 25.5
+  - 113     # layouts +0.07, change 26.1
+
+"2013-07-15.hZIxvbWOAFq": []
+
+"2013-07-17.hmOta6aKZgH": []
+
+"2013-07-19.hmFxhjzTTQO": []
+
+"2013-07-20.hmxHhTdFVUT": []
+
+"2013-07-21.hKBe1BdEFJj":
+  - 73      # layouts -0.02, change 75.4
+
+"2013-07-21.hKBe91EDQxq":
+  - 30      # layouts +0.24, change 104.8
+  - 49      # layouts +0.02, change 85.2
+  - 74      # layouts +0.27, change 75.2
+  - 132     # layouts -0.28, change 107.4
+
+"2013-07-21.hKBedwV6uKq":
+  - 0       # layouts +0.30, change 49.4
+  - 2       # layouts +0.40, change 47.0
+  - 3       # layouts +0.36, change 51.5
+  - 84      # layouts -0.27, change 76.4
+  - 123     # layouts +0.25, change 60.1
+
+"2013-07-21.hKBetBVIm2l": []
+
+"2013-07-21.hKBiK6EmadM":
+  - 1       # layouts +0.49, change 46.0, borderline
+  - 6       # layouts +0.40, change 40.0
+  - 8       # layouts +0.47, change 32.6, borderline
+  - 24      # layouts -0.02, change 67.8
+  - 38      # layouts +0.49, change 51.6, borderline
+  - 63      # layouts -0.12, change 83.9
+  - 114     # layouts +0.01, change 80.9
+  - 126     # layouts +0.49, change 50.6, borderline
+  - 127     # layouts +0.09, change 82.0
+  - 145     # layouts -0.07, change 72.6
+
+"2013-07-22.hKiwMMzMh33":
+  - 93      # layouts +0.26, change 54.4
+  - 148     # layouts +0.13, change 48.8
+
+"2013-07-24.hKTgguxLPmA":
+  - 41      # layouts +0.39, change 10.3, borderline
+  - 46      # layouts -0.10, change 59.7
+  - 47      # layouts -0.31, change 77.2
+  - 69      # layouts +0.33, change 69.1
+  - 114     # layouts +0.39, change 52.3
+
+"2013-07-28.hAtFmaQngz6": []
+
+"2013-08-04.hbmWe6ZWmLK": []
+
+"2013-08-05.hbibwDtqTFv": []
+
+"2013-08-06.hbUlpaXFMdB": []
+
+"2013-08-06.hbduex2llZA":
+  - 76      # layouts +0.39, change 34.7
+  - 77      # layouts +0.50, change 53.3, borderline
+
+"2013-08-07.hbVHmFinT2h": []
+
+"2013-08-08.hh7EM01wv6X":
+  - 121     # layouts -0.05, change 72.4
+
+"2013-08-13.hMe0AvHBwb5": []
+
+"2013-08-13.hMe2YtTm25l": []
+
+"2013-08-15.hMwdpjmFzum": []
+
+"2013-08-17.hOA5BdKM5MY": []
+
+"2013-08-17.hOA5OKFIlFI": []
+
+"2013-08-18.hOn9jMeIAqX": []
+
+"2013-08-21.heutKUbQllU": []
+
+"2013-08-25.he0K5ewbOgg": []
+
+"2013-08-25.he0ODDj5K3h": []
+
+"2013-09-17.hnVi6vbttZ1": []
+
+"2013-09-17.hnViJqH3rMY": []
+
+"2013-09-23.hrnd9btbxbq":
+  - 7       # layouts +0.42, change 33.0
+  - 12      # layouts +0.41, change 35.5
+  - 13      # layouts +0.22, change 40.0
+
+"2013-10-05.hg3hKh0aPXU": []
+
+"2013-10-22.hdV1Qpa3iiU": []
+
+"2013-10-26.hpPTVxpBgqB": []
+
+"2013-10-29.hDrDiquDxtu":
+  - 67      # layouts +0.15, change 86.0
+
+"2013-10-30.hDjT2iniIPv": []
+
+"2013-11-16.htOmQYDp322": []
+
+"2013-11-29.hPevpiipL69": []
+
+"2013-12-01.hPpvXZbxbaL": []
+
+"2013-12-06.hx03j5HwAtQ":
+  - 1       # layouts +0.29, change 49.9
+  - 2       # layouts +0.45, change 74.7
+  - 9       # layouts +0.17, change 70.6
+  - 10      # layouts -0.01, change 43.4
+  - 11      # layouts +0.16, change 58.6
+  - 12      # layouts +0.31, change 69.2
+  - 19      # layouts +0.36, change 73.7
+  - 20      # layouts +0.19, change 35.8
+  - 21      # layouts +0.20, change 86.6
+  - 28      # layouts -0.07, change 62.4
+  - 29      # layouts +0.07, change 53.4
+  - 30      # layouts +0.20, change 45.0
+  - 37      # layouts +0.34, change 15.6
+  - 38      # layouts +0.34, change 64.7
+  - 39      # layouts -0.01, change 52.3
+  - 40      # layouts -0.34, change 85.2
+  - 54      # layouts +0.50, change 22.7, borderline
+  - 55      # layouts +0.26, change 61.1
+  - 56      # layouts +0.32, change 38.8
+  - 57      # layouts +0.30, change 85.8
+  - 64      # layouts -0.17, change 72.5
+  - 65      # layouts +0.07, change 44.5
+  - 66      # layouts +0.27, change 58.2
+  - 67      # layouts -0.15, change 70.4
+  - 73      # layouts +0.17, change 79.8
+  - 74      # layouts +0.18, change 30.2
+  - 75      # layouts -0.01, change 87.1
+  - 81      # layouts -0.09, change 56.6
+  - 82      # layouts +0.07, change 55.8
+  - 83      # layouts +0.19, change 44.0
+  - 89      # layouts +0.49, change 20.1, borderline
+  - 90      # layouts +0.34, change 19.1
+  - 91      # layouts +0.36, change 69.3
+  - 92      # layouts +0.24, change 67.3
+  - 100     # layouts +0.42, change 65.9
+  - 101     # layouts +0.20, change 47.3
+  - 102     # layouts +0.24, change 82.6
+  - 109     # layouts +0.09, change 64.2
+  - 110     # layouts +0.13, change 39.6
+  - 111     # layouts +0.22, change 80.1
+  - 118     # layouts +0.03, change 55.2
+  - 119     # layouts -0.00, change 46.5
+  - 120     # layouts +0.43, change 43.8
+  - 121     # layouts -0.27, change 80.9
+  - 127     # layouts -0.12, change 89.5
+  - 128     # layouts -0.20, change 86.8
+  - 135     # layouts +0.04, change 49.7
+  - 136     # layouts +0.07, change 62.0
+  - 137     # layouts +0.20, change 42.6
+  - 138     # layouts +0.45, change 93.4
+
+"2013-12-19.h0xL5j7H3Fr":
+  - 7       # layouts +0.10, change 52.5
+  - 15      # layouts +0.28, change 39.5
+  - 18      # layouts +0.03, change 45.6
+  - 25      # layouts -0.11, change 45.2
+  - 39      # layouts -0.23, change 65.5
+  - 49      # layouts +0.00, change 86.1
+  - 60      # layouts -0.20, change 97.7
+
+"2013-12-24.hEVQjl3YTBh": []
+
+"2014-01-06.hYPiFUwuLJO": []
+
+"2014-01-26.MubpEVIXEi5": []
+
+"2014-01-31.MzqdFtZTIzM": []
+
+"2014-02-07.MaxBYmxxnIr": []
+
+"2014-02-09.MWJ9K1PbMZW": []
+
+"2014-02-13.M7b3rVLUrMp":
+  - 4       # layouts +0.25, change 50.6
+  - 48      # layouts +0.38, change 44.8
+  - 56      # layouts +0.44, change 45.0
+  - 60      # layouts +0.19, change 54.6
+
+"2014-02-15.M7TX7lb7D5B":
+  - 15      # layouts +0.14, change 137.0
+
+"2014-02-23.Mme1Q0n1QD3": []
+
+"2014-02-25.MmP1IFTawlz": []
+
+"2014-03-02.MAz7jQhIt0x": []
+
+"2014-03-16.Mhmnnh90K0m": []
+
+"2014-03-20.MMuATab0Izt": []
+
+"2014-03-20.MhL9qdhL6nT": []
+
+"2014-03-26.MO5pwPjdAE0": []
+
+"2014-04-05.Mipe5graV93": []
+
+"2014-04-05.Mipm25KWTFZ":
+  - 33      # layouts +0.38, change 89.3
+  - 86      # layouts +0.32, change 67.2
+
+"2014-04-06.Mi2vePU5TtE": []
+
+"2014-04-13.MJJFeIPvUm2": []
+
+"2014-04-15.MJIQhmVv9vx": []
+
+"2014-04-22.MnewxHJPFVe": []
+
+"2014-04-26.MvOEbmHMZ6i":
+  - 1       # layouts -0.00, change 98.0
+  - 2       # layouts -0.07, change 105.5
+  - 4       # layouts +0.12, change 91.6
+  - 6       # layouts -0.08, change 106.6
+  - 9       # layouts +0.06, change 86.2
+  - 10      # layouts -0.07, change 103.2
+  - 12      # layouts +0.13, change 91.6
+  - 14      # layouts -0.10, change 106.3
+  - 16      # layouts +0.12, change 90.4
+  - 18      # layouts -0.10, change 106.8
+  - 20      # layouts +0.13, change 89.6
+  - 22      # layouts -0.10, change 107.1
+  - 24      # layouts +0.13, change 89.3
+  - 26      # layouts -0.10, change 107.7
+  - 28      # layouts +0.14, change 89.4
+  - 30      # layouts +0.34, change 66.3
+  - 32      # layouts +0.15, change 87.6
+  - 34      # layouts -0.04, change 101.0
+  - 36      # layouts +0.15, change 88.3
+  - 38      # layouts +0.50, change 55.5, borderline
+  - 39      # layouts +0.50, change 60.3, borderline
+  - 41      # layouts +0.46, change 56.3, borderline
+  - 42      # layouts -0.03, change 100.7
+  - 44      # layouts +0.17, change 87.1
+  - 46      # layouts -0.02, change 100.8
+  - 48      # layouts +0.19, change 87.2
+  - 50      # layouts -0.01, change 100.8
+  - 52      # layouts +0.19, change 87.1
+  - 54      # layouts -0.01, change 99.9
+  - 56      # layouts +0.19, change 85.2
+  - 58      # layouts -0.10, change 109.3
+  - 61      # layouts -0.00, change 99.6
+  - 62      # layouts +0.46, change 55.5, borderline
+  - 63      # layouts +0.47, change 57.5, borderline
+  - 64      # layouts +0.21, change 80.7
+  - 66      # layouts -0.10, change 107.9
+  - 69      # layouts -0.03, change 99.4
+  - 70      # layouts -0.07, change 103.6
+  - 72      # layouts +0.24, change 80.3
+  - 74      # layouts -0.09, change 107.2
+  - 76      # layouts +0.24, change 80.3
+  - 78      # layouts -0.09, change 106.2
+  - 80      # layouts +0.25, change 78.5
+  - 82      # layouts -0.09, change 106.2
+  - 84      # layouts +0.26, change 78.6
+  - 86      # layouts -0.08, change 105.3
+  - 88      # layouts +0.28, change 77.1
+  - 90      # layouts -0.08, change 105.1
+  - 92      # layouts +0.29, change 75.5
+  - 94      # layouts -0.08, change 105.0
+  - 96      # layouts +0.30, change 76.2
+  - 99      # layouts +0.35, change 68.0
+  - 100     # layouts +0.32, change 71.2
+  - 102     # layouts -0.08, change 104.9
+  - 104     # layouts +0.33, change 73.9
+  - 106     # layouts -0.06, change 103.8
+  - 108     # layouts +0.34, change 73.0
+  - 110     # layouts -0.06, change 102.9
+  - 112     # layouts +0.36, change 70.8
+  - 114     # layouts -0.05, change 101.8
+  - 116     # layouts +0.38, change 69.1
+  - 118     # layouts -0.04, change 101.3
+  - 120     # layouts +0.39, change 68.9
+  - 122     # layouts -0.04, change 100.6
+  - 124     # layouts +0.41, change 66.7
+  - 126     # layouts -0.03, change 99.9
+  - 129     # layouts -0.06, change 103.4
+  - 131     # layouts -0.01, change 98.0
+  - 134     # layouts +0.45, change 65.0
+  - 135     # layouts +0.50, change 48.9, borderline
+  - 137     # layouts +0.26, change 77.6
+  - 138     # layouts +0.46, change 60.1, borderline
+  - 139     # layouts +0.46, change 51.7, borderline
+  - 140     # layouts -0.04, change 99.6
+  - 142     # layouts +0.48, change 61.9, borderline
+  - 143     # layouts +0.46, change 52.9, borderline
+  - 145     # layouts -0.01, change 98.8
+  - 149     # layouts +0.46, change 55.7, borderline
+  - 152     # layouts +0.23, change 84.5
+  - 155     # layouts -0.07, change 106.5
+  - 156     # layouts +0.01, change 94.3
+  - 159     # layouts -0.06, change 104.6
+  - 160     # layouts +0.02, change 90.3
+  - 163     # layouts +0.43, change 56.4
+  - 164     # layouts +0.03, change 92.8
+  - 167     # layouts -0.06, change 102.9
+  - 168     # layouts +0.04, change 86.5
+  - 171     # layouts +0.41, change 56.5
+  - 173     # layouts +0.04, change 90.8
+  - 177     # layouts +0.38, change 60.2
+  - 178     # layouts +0.05, change 91.6
+  - 181     # layouts +0.38, change 61.2
+  - 182     # layouts +0.06, change 89.4
+
+"2014-04-29.MvYehJzL5p7": []
+
+"2014-05-09.MgAb7hiH1BA":
+  - 3       # layouts -0.06, change 49.2
+  - 9       # layouts +0.44, change 45.3
+  - 16      # layouts +0.39, change 36.5
+  - 18      # layouts -0.44, change 49.2
+  - 30      # layouts -0.07, change 46.6
+  - 39      # layouts +0.25, change 36.9
+  - 45      # layouts -0.43, change 47.4
+  - 57      # layouts +0.19, change 30.2
+  - 64      # layouts +0.41, change 17.8
+  - 66      # layouts +0.35, change 31.8
+  - 72      # layouts -0.35, change 46.8
+  - 84      # layouts -0.00, change 42.4
+  - 91      # layouts +0.29, change 22.5
+  - 93      # layouts +0.44, change 27.3
+  - 94      # layouts +0.46, change 38.4, borderline
+  - 99      # layouts -0.22, change 43.1
+  - 111     # layouts +0.06, change 37.9
+
+"2014-05-10.Mg1nOMQjrOe": []
+
+"2014-05-10.MgJh3b1M9Fx":
+  - 5       # layouts +0.45, change 57.6
+  - 8       # layouts +0.34, change 43.1
+  - 26      # layouts +0.46, change 42.4, borderline
+  - 31      # layouts +0.13, change 67.4
+  - 34      # layouts +0.21, change 62.2
+  - 53      # layouts +0.40, change 45.4
+  - 59      # layouts +0.31, change 64.6
+  - 62      # layouts +0.22, change 50.8
+  - 80      # layouts +0.35, change 48.9
+  - 86      # layouts +0.24, change 70.4
+  - 88      # layouts +0.36, change 57.3
+  - 103     # layouts +0.18, change 45.7
+  - 107     # layouts +0.32, change 51.0
+  - 113     # layouts +0.19, change 68.9
+  - 115     # layouts +0.43, change 52.0
+
+"2014-05-11.Mgd9t9xadxV":
+  - 112     # layouts +0.48, change 32.6, borderline
+
+"2014-05-11.MgpLzxVK7WH":
+  - 42      # layouts +0.46, change 33.4, borderline
+  - 54      # layouts +0.42, change 37.1
+  - 72      # layouts +0.37, change 35.4
+  - 84      # layouts +0.31, change 40.6
+  - 96      # layouts +0.47, change 31.9, borderline
+  - 99      # layouts +0.48, change 30.7, borderline
+  - 102     # layouts +0.28, change 38.2
+  - 105     # layouts +0.48, change 29.6, borderline
+  - 114     # layouts +0.21, change 42.5
+  - 126     # layouts +0.43, change 33.8
+  - 129     # layouts +0.39, change 34.0
+  - 132     # layouts +0.19, change 41.8
+  - 135     # layouts +0.41, change 30.9
+  - 144     # layouts +0.13, change 45.7
+  - 156     # layouts +0.39, change 34.5
+  - 159     # layouts +0.36, change 34.5
+  - 162     # layouts +0.15, change 42.3
+  - 165     # layouts +0.36, change 32.5
+
+"2014-05-14.MXWQ9nU5Ubh": []
+
+"2014-05-15.MXX5Ft5rriD":
+  - 13      # layouts +0.41, change 58.3
+  - 16      # layouts +0.37, change 55.6
+  - 25      # layouts +0.23, change 57.0
+  - 28      # layouts +0.27, change 55.7
+  - 43      # layouts +0.41, change 59.2
+  - 46      # layouts +0.37, change 54.1
+  - 55      # layouts +0.27, change 53.2
+  - 58      # layouts +0.29, change 54.3
+  - 73      # layouts +0.46, change 57.8, borderline
+  - 76      # layouts +0.39, change 52.1
+  - 85      # layouts +0.32, change 51.2
+  - 88      # layouts +0.35, change 51.9
+  - 106     # layouts +0.44, change 50.9
+  - 115     # layouts +0.45, change 45.7
+  - 118     # layouts +0.41, change 46.7
+  - 133     # layouts +0.50, change 48.9, borderline
+  - 136     # layouts +0.48, change 48.7, borderline
+  - 145     # layouts +0.36, change 49.2
+  - 148     # layouts +0.35, change 48.6
+  - 163     # layouts +0.45, change 52.9, borderline
+  - 166     # layouts +0.41, change 51.5
+
+"2014-05-17.MXQz2IK7Wrt": []
+
+"2014-05-19.MHJBBvp5VgB": []
+
+"2014-05-24.MwXt5AnJ3ZA": []
+
+"2014-05-25.MwFXOM3MhaQ": []
+
+"2014-05-25.MwFXztXETj7": []
+
+"2014-06-08.MD0mQaIZDlm": []
+
+"2014-06-25.Mtj3awQHMqD":
+  - 74      # layouts -0.30, change 109.1
+
+"2014-07-01.MFVQEOVawPr":
+  - 18      # layouts +0.49, change 27.9, borderline
+  - 23      # layouts +0.42, change 30.1
+  - 28      # layouts +0.46, change 27.8, borderline
+  - 36      # layouts +0.40, change 32.0
+
+"2014-07-06.MPzp0gTwK16":
+  - 76      # layouts -0.26, change 74.2
+
+"2014-07-06.MPzp3EMjd5D": []
+
+"2014-07-15.MxVJWjMvDML": []
+
+"2014-07-30.MEn9z3hibLW": []
+
+"2014-07-31.MEwwOn7t5ZF": []
+
+"2014-08-02.M9zYmXiJ2gQ": []
+
+"2014-08-06.M9YgDnPj1lq": []
+
+"2014-08-15.MYLZEbVKaIP": []
+
+"2014-08-16.M3Aj92MKUbx": []
+
+"2014-08-16.M3Ap35WJaWa":
+  - 94      # layouts +0.50, change 45.1, borderline
+  - 190     # layouts +0.46, change 47.1, borderline
+  - 191     # layouts +0.42, change 47.0
+  - 192     # layouts +0.30, change 46.3
+
+"2014-08-16.M3qZJAdhxOO":
+  - 0       # layouts +0.43, change 32.2
+  - 68      # layouts +0.10, change 53.8
+
+"2014-09-03.OuuaEQhOFIe":
+  - 0       # layouts +0.43, change 31.8
+  - 18      # layouts +0.42, change 35.9
+  - 19      # layouts +0.43, change 31.7
+  - 32      # layouts +0.46, change 34.6, borderline
+  - 33      # layouts +0.44, change 31.2
+  - 49      # layouts +0.44, change 35.3
+  - 50      # layouts +0.43, change 31.6
+  - 64      # layouts +0.10, change 43.0
+  - 78      # layouts +0.44, change 34.7
+  - 79      # layouts +0.44, change 30.8
+  - 86      # layouts +0.42, change 34.7
+  - 87      # layouts +0.44, change 31.2
+  - 94      # layouts +0.42, change 34.8
+  - 95      # layouts +0.44, change 31.3
+  - 105     # layouts +0.44, change 31.1
+  - 114     # layouts +0.44, change 31.2
+  - 124     # layouts +0.44, change 31.2
+  - 133     # layouts +0.44, change 31.2
+  - 143     # layouts +0.44, change 31.1
+  - 153     # layouts -0.07, change 57.1
+
+"2014-09-08.Ozi2VxP56nv":
+  - 7       # layouts +0.39, change 38.3
+  - 64      # layouts +0.47, change 34.4, borderline
+  - 104     # layouts +0.50, change 30.2, borderline
+  - 105     # layouts +0.34, change 38.6
+  - 130     # layouts +0.49, change 43.9, borderline
+  - 136     # layouts +0.40, change 32.6
+  - 146     # layouts +0.43, change 41.3
+  - 172     # layouts +0.45, change 37.6
+  - 177     # layouts +0.44, change 37.0
+  - 182     # layouts +0.49, change 31.8, borderline
+  - 187     # layouts +0.50, change 35.9, borderline
+
+"2014-09-09.Oz5hIUWVPqi": []
+
+"2014-10-07.OKtH3hmHvYu": []
+
+"2014-11-09.OiWQO9ieXnt": []
+
+"2014-11-11.Oi1ZIWXqKFm":
+  - 81      # layouts +0.09, change 44.9
+
+"2015-01-03.OdivU5ZTBFJ":
+  - 5       # layouts +0.49, change 12.3, borderline
+  - 19      # layouts +0.45, change 13.7, borderline
+  - 35      # layouts +0.48, change 12.7, borderline
+  - 57      # layouts +0.47, change 20.6, borderline
+  - 65      # layouts +0.50, change 13.4, borderline
+  - 79      # layouts +0.46, change 14.3, borderline
+  - 87      # layouts +0.49, change 20.0, borderline
+  - 95      # layouts +0.47, change 13.6, borderline
+
+"2015-01-10.OpUK2KHMMdA":
+  - 3       # layouts +0.32, change 24.6
+  - 18      # layouts +0.16, change 59.1
+  - 74      # layouts -0.08, change 54.2
+
+"2015-01-10.OpVUzI5TAAe": []
+
+"2015-01-10.OpVtjHpIMlU": []
+
+"2015-01-13.ODnIABHbUiO": []
+
+"2015-01-31.Otvw0KZMEhx":
+  - 76      # layouts -0.35, change 60.0
+  - 145     # layouts +0.17, change 66.2
+
+"2015-02-01.OtP0960FA9B":
+  - 79      # layouts +0.10, change 64.5
+
+"2015-02-05.OFT7BFKJMvE":
+  - 99      # layouts +0.21, change 13.2
+
+"2015-03-03.O01dbXwBXLF": []
+
+"2015-03-11.O9hFOJ3gEUW": []
+
+"2015-03-12.O9v9wlFiFme": []
+
+"2015-03-15.OVmeg3wrZV6": []
+
+"2015-04-10.eB9xMPLDXOq": []
+
+"2015-04-20.eamwtlvr9d2": []
+
+"2015-04-29.e7zz1n3Dwz2":
+  - 113     # layouts +0.40, change 37.9
+  - 114     # layouts +0.38, change 37.9
+  - 122     # layouts +0.48, change 36.6, borderline
+  - 147     # layouts +0.48, change 32.3, borderline
+
+"2015-05-03.e7Lbl2WhVDI":
+  - 78      # layouts +0.46, change 60.7, borderline
+
+"2015-05-03.eZz0g393eiJ":
+  - 79      # layouts +0.48, change 60.0, borderline
+  - 80      # layouts +0.19, change 32.8
+  - 82      # layouts +0.05, change 13.7
+  - 83      # layouts -0.02, change 14.0
+  - 84      # layouts +0.30, change 10.1, borderline
+  - 94      # layouts +0.42, change 21.5
+  - 95      # layouts +0.39, change 42.3
+  - 96      # layouts +0.37, change 51.3
+  - 97      # layouts +0.42, change 39.6
+  - 99      # layouts +0.06, change 11.6, borderline
+  - 126     # layouts +0.00, change 12.4
+  - 127     # layouts +0.27, change 42.7
+
+"2015-05-05.eZ6ZtaHUe95": []
+
+"2015-05-22.eqhLdFPw33u":
+  - 104     # layouts -0.17, change 54.6
+
+"2015-06-06.eMDXFIFjgHx": []
+
+"2015-06-11.eOPHYbDUqhW": []
+
+"2015-07-28.eXm57atLzPi": []
+
+"2015-08-24.ejKQUW0wpzK": []
+
+"2015-09-29.eQb73BdOY1J": []
+
+"2015-11-09.elexwJPJhqJ":
+  - 60      # layouts +0.45, change 16.7, borderline
+  - 61      # layouts +0.40, change 15.3
+
+"2015-11-12.elLK0JWYqUB": []
+
+"2015-11-13.iBhvEZaDuJw": []
+
+"2015-11-13.iBqhg7TMe5j": []
+
+"2015-11-14.iBnmWuxhUP7": []
+
+"2015-11-15.iBIjv3hJItD": []
+
+"2015-11-15.iBX5uXqlwx5": []
+
+"2015-11-16.iBEK9nMiaeB": []
+
+"2015-11-16.iBEMg9gjJpi": []
+
+"2015-11-17.iuzDTwTeaQX": []
+
+"2015-11-18.iuOWuZUHueK": []
+
+"2015-11-23.iz1239OEFuD": []
+
+"2015-11-23.izrBBVvWQb5": []
+
+"2015-11-25.izEMVOi7uPJ": []
+
+"2015-12-08.i7Ur5pTQ6iU": []
+
+"2015-12-09.i73p31Xm6Ae": []
+
+"2015-12-13.iZ9u3Fnu9q1": []
+
+"2015-12-15.imJgP6OxEUT": []
+
+"2015-12-19.iKhvhAPUgTB": []
+
+"2015-12-20.iK1Wr6Lbwbn": []
+
+"2015-12-29.iqMwjvA6W3K": []
+
+"2015-12-30.iqgxbaE7gvO": []
+
+"2016-01-05.ihzXMxJKXO7":
+  - 84      # layouts -0.01, change 21.3
+  - 102     # layouts +0.50, change 11.2, borderline
+
+"2016-01-07.ihMVDEhQjA2": []
+
+"2016-01-12.iM1hK5w3w3X": []
+
+"2016-01-14.iOBgz2Pl7Wz": []
+
+"2016-01-15.iOqnEDapKzt": []
+
+"2016-01-17.iOIKLgwgQZ1": []
+
+"2016-01-23.iiuUzdPKAVw": []
+
+"2016-01-28.i57Q0UBUp2p": []
+
+"2016-02-03.iJvmp96PD3z":
+  - 1       # layouts +0.42, change 30.4
+  - 3       # layouts -0.00, change 42.8
+  - 4       # layouts +0.16, change 41.0
+  - 8       # layouts -0.02, change 47.2
+  - 10      # layouts +0.27, change 34.6
+  - 17      # layouts +0.30, change 40.1
+  - 22      # layouts +0.38, change 34.2
+  - 34      # layouts +0.14, change 41.5
+  - 35      # layouts +0.24, change 36.9
+  - 57      # layouts +0.41, change 30.4
+  - 59      # layouts -0.01, change 44.0
+  - 60      # layouts +0.16, change 41.2
+  - 64      # layouts -0.02, change 47.4
+  - 66      # layouts +0.27, change 34.5
+  - 73      # layouts +0.30, change 40.2
+  - 78      # layouts +0.39, change 34.2
+  - 90      # layouts +0.14, change 41.5
+  - 91      # layouts +0.25, change 37.0
+  - 113     # layouts +0.41, change 30.2
+  - 115     # layouts -0.01, change 43.0
+  - 116     # layouts +0.16, change 41.1
+  - 120     # layouts -0.02, change 47.3
+  - 122     # layouts +0.27, change 34.5
+  - 129     # layouts +0.30, change 40.2
+  - 134     # layouts +0.38, change 34.2
+  - 146     # layouts +0.14, change 41.7
+  - 147     # layouts +0.24, change 37.0
+
+"2016-03-08.iHBm37Q0WjA": []
+
+"2016-03-09.iHbEPMwXurW": []
+
+"2016-03-09.iHhu33DaeTh":
+  - 10      # layouts +0.49, change 29.2, borderline
+  - 16      # layouts +0.39, change 33.7
+  - 35      # layouts +0.45, change 32.3, borderline
+  - 48      # layouts +0.46, change 36.0, borderline
+  - 62      # layouts +0.37, change 36.2
+  - 77      # layouts +0.34, change 37.3
+  - 94      # layouts +0.34, change 37.2
+  - 109     # layouts +0.37, change 36.2
+  - 123     # layouts +0.46, change 35.9, borderline
+  - 136     # layouts +0.45, change 32.2, borderline
+  - 155     # layouts +0.39, change 33.8
+  - 161     # layouts +0.49, change 29.2, borderline
+
+"2016-03-09.iHqapqzgrmb": []
+
+"2016-03-13.iwW9PX20zZe": []
+
+"2016-03-14.iwiB6gFHpdl": []
+
+"2016-03-24.ipHAYAZL0n2": []
+
+"2016-04-03.ij21YU9gppg": []
+
+"2016-04-13.itaKXQZmhdO": []
+
+"2016-04-21.iFP96IQIiFd": []
+
+"2016-04-26.iU9IHxFYw75": []
+
+"2016-04-27.iPZQQ9rVlYY": []
+
+"2016-05-01.ixWOBgjwE76":
+  - 3       # layouts +0.48, change 39.4, borderline
+  - 16      # layouts +0.31, change 59.0
+  - 17      # layouts +0.42, change 61.5
+  - 75      # layouts +0.42, change 61.5
+  - 76      # layouts +0.31, change 59.0
+  - 89      # layouts +0.49, change 39.5, borderline
+
+"2016-05-06.iQW9ti6VLAp": []
+
+"2016-05-22.iETYw62iEY2": []
+
+"2016-05-27.i9QWEE7VQ07": []
+
+"2016-06-01.iV3rVUW0WHv": []
+
+"2016-06-12.iLM6zbO93pd": []
+
+"2016-06-22.5BH2Wmwi1au": []
+
+"2016-06-24.5uBgUFMPj1b": []
+
+"2016-06-24.5uunH3V6j3T": []
+
+"2016-07-02.5zxITrAjqI3": []
+
+"2016-08-13.5hqLgmzi2mH": []
+
+"2016-08-22.5OqtaK0q06Q": []
+
+"2016-08-23.5Onnh1Y6VUZ":
+  - 116     # layouts +0.49, change 34.1, borderline
+  - 123     # layouts +0.35, change 42.3
+  - 146     # layouts +0.44, change 39.4
+
+"2016-08-26.5eBXTIBKUPP": []
+
+"2016-09-09.5JmLXxxKHlB": []
+
+"2016-09-18.5nAEr9bPrVv": []
+
+"2016-09-19.5nnax6zLBMA": []
+
+"2016-09-21.5n9Dv2KaY0n": []
+
+"2016-09-24.5vwFVuHXMtM": []
+
+"2016-10-05.563atYUmKBP": []
+
+"2016-10-06.5gZLhYFzZF9": []
+
+"2016-10-14.5Xlm7V2ax7g":
+  - 99      # layouts +0.31, change 76.9
+
+"2016-10-17.5HDhYiaLeYI": []
+
+"2016-11-04.5Dp93DwLWx0": []
+
+"2016-11-06.5j7XA5waa3A": []
+
+"2016-11-20.5tbzwhp7iDX": []
+
+"2016-11-28.5FLzUWDxU9I": []
+
+"2016-11-28.5Uzin0LQjQl":
+  - 35      # layouts +0.45, change 50.6, borderline
+  - 104     # layouts -0.09, change 66.7
+  - 160     # layouts +0.08, change 59.1
+
+"2016-12-03.5PZ07qMpVMA": []
+
+"2016-12-08.5xhaJe10Azz": []
+
+"2016-12-11.5xYYwLzEnbE": []
+
+"2016-12-14.5QdzhKq5gnL": []
+
+"2016-12-16.5QL6PqdbnUU": []
+
+"2016-12-20.522H1ve0H5E": []
+
+"2016-12-24.50UEK3w6uBL": []
+
+"2016-12-30.59aaxmjdijQ": []
+
+"2016-12-31.59e5v7jP9Tq":
+  - 0       # layouts -0.00, change 28.3
+  - 6       # layouts +0.40, change 30.9
+  - 8       # layouts +0.40, change 29.2
+  - 15      # layouts +0.40, change 30.8
+  - 17      # layouts +0.40, change 29.1
+  - 23      # layouts +0.40, change 30.9
+  - 27      # layouts +0.40, change 29.3
+  - 32      # layouts +0.40, change 30.8
+  - 36      # layouts +0.40, change 29.3
+  - 42      # layouts +0.40, change 30.9
+  - 45      # layouts +0.40, change 29.2
+  - 51      # layouts +0.40, change 30.9
+  - 53      # layouts +0.40, change 29.2
+  - 60      # layouts +0.40, change 30.9
+  - 62      # layouts +0.40, change 29.1
+  - 68      # layouts +0.40, change 30.9
+  - 72      # layouts +0.40, change 29.2
+  - 77      # layouts +0.40, change 30.8
+  - 81      # layouts +0.40, change 29.2
+  - 88      # layouts +0.40, change 29.1
+  - 92      # layouts +0.40, change 30.9
+  - 97      # layouts +0.40, change 29.2
+  - 101     # layouts +0.40, change 31.0
+  - 107     # layouts +0.40, change 29.3
+  - 109     # layouts +0.40, change 30.9
+  - 116     # layouts +0.40, change 29.3
+  - 118     # layouts +0.40, change 30.9
+  - 124     # layouts +0.40, change 29.2
+  - 127     # layouts +0.40, change 30.8
+  - 133     # layouts +0.40, change 29.3
+  - 137     # layouts +0.40, change 30.9
+  - 142     # layouts +0.40, change 29.3
+  - 146     # layouts +0.40, change 30.9
+  - 152     # layouts +0.40, change 29.3
+  - 154     # layouts +0.40, change 30.8
+  - 161     # layouts +0.40, change 29.4
+  - 163     # layouts +0.40, change 30.9
+  - 169     # layouts +0.40, change 29.1
+  - 172     # layouts +0.40, change 30.9
+
+"2017-01-02.59QXgeFWZQ0": []
+
+"2017-01-08.5VLVtmvOQm3":
+  - 164     # layouts +0.01, change 124.6
+
+"2017-01-10.5YwHYxzXZph": []
+
+"2017-01-13.53qj55jPPDj": []
+
+"2017-01-16.533p0Zx6qm0": []
+
+"2017-01-16.53EOTgtWJj0": []
+
+"2017-01-16.53VXJzJzPle": []

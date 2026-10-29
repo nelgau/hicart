@@ -6,7 +6,8 @@ import yaml
 
 from .methods import METHODS
 
-ENTRY_KEYS = {"pal", "ntsc", "by", "note"}
+ENTRY_KEYS = {"pal", "ntsc", "cuts", "by", "note"}
+CROSSINGS = ("nearest", "blend")    # how a cut is crossed (DESIGN, "the cuts"); nearest unless said
 
 
 def load(path):
@@ -22,6 +23,8 @@ def load(path):
         unknown = set(entry) - ENTRY_KEYS
         if unknown:
             raise SystemExit(f"{path}: {clip}: unknown keys {sorted(unknown)}")
+        if entry.get("cuts", "nearest") not in CROSSINGS:
+            raise SystemExit(f"{path}: {clip}: cuts: {' or '.join(CROSSINGS)}")
     return doc
 
 

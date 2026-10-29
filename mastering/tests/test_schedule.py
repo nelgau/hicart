@@ -67,3 +67,17 @@ def test_segments_must_cover_every_frame_once():
                 [{"frames": "0-", "method": "smear"}]):
         with pytest.raises(SystemExit):
             segments(bad, 10, "test")
+
+
+def test_no_frame_is_made_across_a_cut():
+    # A cut after frame 2: the tick between 2 and 3 takes the nearest frame.
+    rows = schedule(steady(6, 30), [(0, 5, "rife-4.25")], 25, "test", cuts=[2])
+    assert picks(rows)[2] == (2, 2, 0)                  # tick 2: 0.08 s, frame 2.4: nearest is 2
+    assert rows[2].method == "nearest"
+    assert picks(rows)[3] == (3, 4, Fraction(3, 5))     # past the cut, made as asked
+    assert rows[3].method == "rife-4.25"
+
+
+def test_a_cut_can_be_crossed_by_blending():
+    rows = schedule(steady(6, 30), [(0, 5, "rife-4.25")], 25, "test", cuts=[2], crossing="blend")
+    assert picks(rows)[2] == (2, 3, Fraction(2, 5)) and rows[2].method == "blend"

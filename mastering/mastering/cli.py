@@ -13,13 +13,17 @@ adds a first guess to treatments.yaml for each source clip it doesn't have.
     master timing [--card full|test]
 
 measures each source clip timing.yaml doesn't have, and adds its runs.
+
+    master cuts [--card full|test]
+
+finds the cuts in each source clip cuts.yaml doesn't have, and adds them.
 """
 
 import argparse
 import json
 from pathlib import Path
 
-from . import seed, source, timing, treatments
+from . import cuts, seed, source, timing, treatments
 from .build import RATES, build
 from .interpolate import device
 
@@ -46,9 +50,17 @@ def main():
     s.add_argument("--treatments", default=str(PROJECT / "treatments.yaml"))
     t = commands.add_parser("timing", help="measure the source clips timing.yaml doesn't have, and add them")
     t.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
+    c = commands.add_parser("cuts", help="find the cuts in the source clips cuts.yaml doesn't have, and add them")
+    c.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
     for p in (b, t):
         p.add_argument("--timing", default=str(PROJECT / "timing.yaml"))
+    for p in (b, c):
+        p.add_argument("--cuts", default=str(PROJECT / "cuts.yaml"))
     args = parser.parse_args()
+
+    if args.command == "cuts":
+        find_cuts(args.cuts, REPO / "media" / args.card / "vines")
+        return
 
     if args.command == "timing":
         measure(args.timing, REPO / "media" / args.card / "vines")
@@ -63,6 +75,7 @@ def main():
         raise SystemExit(f"--working: source, or a side in pixels (got {args.working})")
     entries = treatments.load(args.treatments)
     timings = timing.load(args.timing)
+    found = cuts.load(args.cuts)
     sources = REPO / "media" / args.card / "vines"
     # Unnamed, the clips are the entries whose source is on this card.
     clips = args.clips or [c for c in entries if (sources / f"{c}.mp4").exists()]
@@ -76,7 +89,8 @@ def main():
     for clip in clips:
         for region in regions:
             if region in entries[clip]:
-                build(clip, region, entries[clip][region], timings.get(clip),
+                build(clip, region, entries[clip][region], timings.get(clip), found.get(clip, []),
+                      entries[clip].get("cuts", "nearest"),
                       sources=sources,
                       out_dir=REPO / "masters" / args.card,
                       models_dir=REPO / "build" / "models",
@@ -99,3 +113,18 @@ def measure(timing_path, sources):
         print(f"[timing] {path.stem}: " + ", ".join(f"{first}-{last} at {fps}" for first, last, fps in runs))
     timing.write(timing_path, measured)
     print(f"[timing] {len(measured)} added, {steady} steady (no entry needed), {len(have)} already there")
+
+
+def find_cuts(cuts_path, sources):
+    have = cuts.load(cuts_path)
+    measured = {}
+    for path in sorted(Path(sources).glob("*.mp4")):
+        if path.stem in have:
+            continue
+        measured[path.stem] = cuts.detect(cuts.lumas(str(path)))
+        if measured[path.stem]:
+            print(f"[cuts] {path.stem}: after " + ", ".join(str(i) for i, _, _ in measured[path.stem]))
+    cuts.write(cuts_path, measured)
+    found = sum(len(v) for v in measured.values())
+    print(f"[cuts] {len(measured)} measured, {found} cuts in {sum(1 for v in measured.values() if v)} clips; "
+          f"{len(have)} already there")

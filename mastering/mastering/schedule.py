@@ -33,10 +33,13 @@ def ticks(times, rate):
     return math.floor(length(times) * rate + Fraction(1, 2))
 
 
-def schedule(times, segments, rate, where):
+def schedule(times, segments, rate, where, cuts=(), crossing="nearest"):
     """A Row per tick. times: each source frame's, exact, from the first;
     segments: [(first, last, method)] covering every source frame. The
-    earlier frame's segment decides a tick between two."""
+    earlier frame's segment decides a tick between two. cuts: the frames a
+    cut comes after; no frame is made across one, but by `crossing`
+    (nearest or blend), and the row says so."""
+    cuts = set(cuts)
     rows = []
     for k in range(ticks(times, rate)):
         t = Fraction(k, rate)
@@ -48,6 +51,9 @@ def schedule(times, segments, rate, where):
             ra, rb, rf = METHODS[name].pick(a, b, f)
         except ValueError as e:
             raise SystemExit(f"{where}: tick {k}: {e}")
+        if ra != rb and ra in cuts and METHODS[name].make != METHODS[crossing].make:
+            name = crossing
+            ra, rb, rf = METHODS[name].pick(a, b, f)
         rows.append(Row(k, name, ra, rb, rf))
     if any(r.method == "pass" for r in rows) and len(rows) != len(times):
         raise SystemExit(f"{where}: pass: the source has {len(times)} frames, the region's "

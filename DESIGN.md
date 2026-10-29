@@ -3429,6 +3429,38 @@ company: Nelson, "I'll just need company for this", and he'll have it.
   the timing in the schedule's head, and the timing entry is in the
   fingerprint. On 2013-06-21, NTSC with `rife-4.25`: all 168 real frames
   shown, 27 made, only in the holes (it made 195 of 195 before).
+- *The cuts* (Nelson, 10-29, after the first build of all 266 on his
+  Mac: "there ends up being motion interpolation where there should be a
+  cut"; on 2014-06-25.Mtj3awQHMqD, Alex's face jumps sides at a cut, and
+  RIFE draws it sliding). Measured: 82 clips have cuts, and 385 frames
+  were made across one (160 PAL, 225 NTSC; more in NTSC because in Vine a
+  new tap is often a cut and a hole at once). Decided: a cut is a claim
+  about the source, so it has a file of its own (Nelson: "it feels good
+  that our grids are frozen now"), **`cuts.yaml`**, beside `timing.yaml`;
+  **no method makes a frame across a cut**, a rule of the schedule, so it
+  holds for every method to come; and how one is crossed is the
+  treatment's choice, `cuts: nearest` (the default: Alex's hard cut as he
+  cut it) or `cuts: blend` (Nelson: where nearest would hold a frame and
+  look worse, a quick blend may look better). The comparison copy obeys
+  the clip's cuts in every tile.
+
+  *Built 10-29, past 2 (while Nelson showered):* `mastering/cuts.py` and
+  `master cuts`, with the clip study's detector (two frames at 224 whose
+  28x28 layouts correlate under 0.5, the picture changing more than 10 of
+  255): 639 cuts in 82 clips, the same cuts as the study found in all 266
+  clips; 82 marked borderline (within a tenth of a threshold), to be
+  looked at. A flashing clip shows as many "cuts" (2016-12-31.59e5v7jP9Tq,
+  39): crossing them by nearest is what the study wanted for flashes
+  anyway. Frames made across a cut now: 0 (385 before); the 385 ticks are
+  crossed by nearest, and the schedule's rows say so. Checked on
+  2014-06-25.Mtj3awQHMqD: at the cut, all four tiles show frame 75 itself.
+  The cuts are in the fingerprint, and in each schedule's head.
+
+  Judging cuts, and treatments, needs the clip as Alex posted it
+  (Nelson: otherwise "I'm just not going to know what has happened"): the
+  review page shows **the original, playing as he made it**, one flip
+  away from the master and the comparison, as a view of its own, not an
+  extra.
 - *The card's sound at 44.1 kHz instead of 32* (Nelson, 10-28): the
   sources are 44.1 kHz stereo; 32 drops what's above 16 kHz, for about
   38% less sound on the card and less work for the mixer. A listening
