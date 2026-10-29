@@ -1,18 +1,30 @@
 """The treatment file (DESIGN, "The treatment file"): an entry per clip; for
 each region a rule: a method's name, or segments, each the source frames
-it covers and its method."""
+it covers and its method.
+
+Read with PyYAML; changed (by the review page) with ruamel.yaml, which
+writes back what it read as it was, comments, quotes and blank lines: the
+file goes through it byte for byte, and only the lines changed differ."""
+
+import io
+import os
 
 import yaml
+from ruamel.yaml import YAML
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from .methods import METHODS
 
-ENTRY_KEYS = {"pal", "ntsc", "cuts", "by", "note"}
+ENTRY_KEYS = ("pal", "ntsc", "cuts", "by", "note")     # in the order an entry has them
 CROSSINGS = ("nearest", "blend")    # how a cut is crossed (DESIGN, "the cuts"); nearest unless said
 
 
 def load(path):
     with open(path) as f:
-        doc = yaml.safe_load(f) or {}
+        return check(yaml.safe_load(f) or {}, path)
+
+
+def check(doc, path):
     if not isinstance(doc, dict):
         raise SystemExit(f"{path}: expected an entry for each clip")
     for clip, entry in doc.items():
@@ -20,12 +32,52 @@ def load(path):
             raise SystemExit(f"{path}: {clip!r}: quote the clip's name")
         if not isinstance(entry, dict):
             raise SystemExit(f"{path}: {clip}: expected pal, ntsc, by")
-        unknown = set(entry) - ENTRY_KEYS
+        unknown = set(entry) - set(ENTRY_KEYS)
         if unknown:
             raise SystemExit(f"{path}: {clip}: unknown keys {sorted(unknown)}")
         if entry.get("cuts", "nearest") not in CROSSINGS:
             raise SystemExit(f"{path}: {clip}: cuts: {' or '.join(CROSSINGS)}")
     return doc
+
+
+def round_trip():
+    y = YAML()
+    y.preserve_quotes = True
+    y.width = 4096                                  # a long note stays on its line
+    y.indent(mapping=2, sequence=4, offset=2)       # the file's own indents
+    return y
+
+
+def change(path, clip, **values):
+    """Sets keys of a clip's entry (None takes one out), keeping the rest of
+    the file as it is. A note is written in double quotes, as `seed` writes
+    them. The file is checked as `load` checks it before it's replaced."""
+    y = round_trip()
+    with open(path) as f:
+        doc = y.load(f)
+    if clip not in doc:
+        raise SystemExit(f"{path}: no entry for {clip}")
+    entry = doc[clip]
+    for key, value in values.items():
+        if key not in ENTRY_KEYS:
+            raise SystemExit(f"{path}: {clip}: unknown key {key}")
+        if value is None:
+            entry.pop(key, None)
+            continue
+        if key == "note":
+            value = DoubleQuotedScalarString(value)
+        if key in entry:
+            entry[key] = value
+        else:
+            after = [k for k in ENTRY_KEYS[:ENTRY_KEYS.index(key)] if k in entry]
+            entry.insert(list(entry).index(after[-1]) + 1 if after else 0, key, value)
+    out = io.StringIO()
+    y.dump(doc, out)
+    check(yaml.safe_load(out.getvalue()), path)
+    tmp = f"{path}.tmp"
+    with open(tmp, "w") as f:
+        f.write(out.getvalue())
+    os.replace(tmp, path)
 
 
 def segments(rule, n, where):

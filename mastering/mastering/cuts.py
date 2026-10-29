@@ -18,6 +18,8 @@ Every cut can be added or taken out by hand.
 """
 
 import json
+import os
+import re
 import subprocess
 
 import numpy as np
@@ -31,9 +33,13 @@ DIFF = 10.0         # ... and a mean change of luma (of 255) more than this: a c
 def load(path):
     try:
         with open(path) as f:
-            doc = yaml.safe_load(f) or {}
+            return load_text(f.read(), path)
     except FileNotFoundError:
         return {}
+
+
+def load_text(text, path):
+    doc = yaml.safe_load(text) or {}
     if not isinstance(doc, dict) or not all(isinstance(c, str) and isinstance(v, list) and
                                             all(isinstance(i, int) for i in v) for c, v in doc.items()):
         raise SystemExit(f"{path}: expected, for each clip (its name quoted), a list of frame numbers")
@@ -70,16 +76,82 @@ def borderline(corr, diff):
 def write(path, measured):
     """Adds entries for the clips measured: {clip: [(i, corr, diff)]}. What
     the file has stays."""
-    lines = []
+    blocks = []
     for clip, found in measured.items():
-        if not found:
-            lines.append(f"\n{json.dumps(clip)}: []\n")
-            continue
-        lines.append(f"\n{json.dumps(clip)}:\n")
-        for i, corr, diff in found:
-            note = f"layouts {corr:+.2f}, change {diff:.1f}" + (", borderline" if borderline(corr, diff) else "")
-            lines.append(f"  - {i}".ljust(12) + f"# {note}\n")
-    text = "".join(lines)
+        items = [(i, f"layouts {corr:+.2f}, change {diff:.1f}" + (", borderline" if borderline(corr, diff) else ""))
+                 for i, corr, diff in found]
+        blocks.append("\n" + block(clip, items))
+    text = "".join(blocks)
     yaml.safe_load(text)        # it reads back, before it's written
     with open(path, "a") as f:
         f.write(text)
+
+
+def block(clip, items):
+    """A clip's entry as the file has it: [(i, note)] -> its lines."""
+    if not items:
+        return f"{json.dumps(clip)}: []\n"
+    return f"{json.dumps(clip)}:\n" + "".join(f"  - {i}".ljust(12) + f"# {note}\n" for i, note in items)
+
+
+ITEM = re.compile(r"  - (\d+)\s*(?:# (.*))?$")
+HEAD = re.compile(r'^(".+"):( \[\])?\s*(?:#.*)?$')
+
+
+def notes(path):
+    """{clip: [(i, note)]}: the cuts with what the file says of each (its
+    measures, "borderline", "looked at"), for the review page."""
+    out, clip = {}, None
+    try:
+        with open(path) as f:
+            lines = f.read().split("\n")
+    except FileNotFoundError:
+        return {}
+    for line in lines:
+        head = HEAD.match(line)
+        if head:
+            clip = json.loads(head[1])
+            out[clip] = []
+        elif clip and (m := ITEM.match(line)):
+            out[clip].append((int(m[1]), m[2] or ""))
+        elif not line.startswith("  "):
+            clip = None
+    return out
+
+
+def change(path, clip, remove=(), confirm=(), add=()):
+    """The review page's changes to one clip's cuts: some taken out, some
+    looked at (a borderline one's mark becomes "looked at"), some added (a
+    cut the detector missed). Only that clip's lines are written again; the
+    rest of the file stays as it is."""
+    with open(path) as f:
+        lines = f.read().split("\n")
+    head = json.dumps(clip) + ":"
+    start = next((n for n, line in enumerate(lines) if line.split(" #")[0].rstrip() in (head, head + " []")), None)
+    items, end = [], None
+    if start is not None:
+        end = start + 1
+        if lines[start].split(" #")[0].rstrip() == head:
+            while end < len(lines) and lines[end].startswith("  - "):
+                m = ITEM.match(lines[end])
+                if not m:
+                    raise SystemExit(f"{path}: {clip}: can't read {lines[end]!r}; change it by hand")
+                items.append((int(m[1]), m[2] or ""))
+                end += 1
+    have = {i for i, _ in items}
+    for i in add:
+        if i in have:
+            raise SystemExit(f"{clip}: already a cut after frame {i}")
+    for i in list(remove) + list(confirm):
+        if i not in have:
+            raise SystemExit(f"{clip}: no cut after frame {i}")
+    items = [(i, note.replace(", borderline", ", looked at") if i in confirm else note)
+             for i, note in items if i not in remove]
+    items = sorted(items + [(i, "added on the review page") for i in add])
+    new = block(clip, items).rstrip("\n").split("\n")
+    lines = lines[:start] + new + lines[end:] if start is not None else lines + new + [""]
+    text = "\n".join(lines)
+    load_text(text, path)
+    with open(f"{path}.tmp", "w") as f:
+        f.write(text)
+    os.replace(f"{path}.tmp", path)

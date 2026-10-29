@@ -1,0 +1,119 @@
+"""The review page's writes: only the lines changed differ."""
+
+import difflib
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+
+from mastering import cuts, treatments
+
+PROJECT = Path(__file__).resolve().parents[1]
+
+ENTRIES = '''# a comment that stays
+
+"a":
+  pal: rife-4.25
+  ntsc: pass
+  by: guess
+  note: "seeded"
+
+"b":
+  pal:
+    - {frames: 0-83, method: rife-4.25}   # a comment in a rule
+    - {frames: 84-, method: blend}
+  ntsc: rife-4.25
+  by: guess
+
+"c":
+  pal: nearest
+  ntsc: pass
+  by: guess
+'''
+
+
+def changed(before, after):
+    return [line for line in difflib.ndiff(before.splitlines(), after.splitlines()) if line[:1] in "+-"]
+
+
+def test_a_rule_and_its_author_change_and_nothing_else(tmp_path):
+    path = tmp_path / "treatments.yaml"
+    path.write_text(ENTRIES)
+    treatments.change(path, "b", pal="nearest")
+    treatments.change(path, "a", by="nelson", cuts="blend")
+    treatments.change(path, "c", note="looked at: the hold at 40 is Alex's")
+    assert path.read_text() == ENTRIES.replace(
+        "  by: guess\n  note: \"seeded\"", "  cuts: blend\n  by: nelson\n  note: \"seeded\"").replace(
+        "  pal:\n    - {frames: 0-83, method: rife-4.25}   # a comment in a rule\n    - {frames: 84-, method: blend}\n",
+        "  pal: nearest\n") + '  note: "looked at: the hold at 40 is Alex\'s"\n'
+    treatments.change(path, "a", cuts=None)
+    assert yaml.safe_load(path.read_text())["a"] == {"pal": "rife-4.25", "ntsc": "pass", "by": "nelson",
+                                                     "note": "seeded"}
+
+
+def test_a_bad_change_leaves_the_file(tmp_path):
+    path = tmp_path / "treatments.yaml"
+    path.write_text(ENTRIES)
+    for bad in ({"cuts": "smear"}, {"colour": "red"}):
+        with pytest.raises(SystemExit):
+            treatments.change(path, "a", **bad)
+    assert path.read_text() == ENTRIES
+
+
+def test_the_real_file_goes_through_untouched_but_for_the_change(tmp_path):
+    path = tmp_path / "treatments.yaml"
+    shutil.copy(PROJECT / "treatments.yaml", path)
+    before = path.read_text()
+    clip = next(iter(treatments.load(path)))
+    treatments.change(path, clip, by="nelson")
+    assert changed(before, path.read_text()) == ["-   by: guess", "+   by: nelson"]
+
+
+CUTS = '''# the cuts
+
+"a":
+  - 37      # layouts -0.11, change 82.6
+  - 73      # layouts +0.47, change 75.6, borderline
+  - 106     # layouts +0.27, change 65.7
+
+"b": []
+
+"c":
+  - 5       # layouts +0.10, change 30.0
+'''
+
+
+def test_cuts_taken_out_looked_at_and_added(tmp_path):
+    path = tmp_path / "cuts.yaml"
+    path.write_text(CUTS)
+    cuts.change(path, "a", remove=[37], confirm=[73], add=[90])
+    cuts.change(path, "b", add=[12])
+    cuts.change(path, "c", remove=[5])
+    assert path.read_text() == '''# the cuts
+
+"a":
+  - 73      # layouts +0.47, change 75.6, looked at
+  - 90      # added on the review page
+  - 106     # layouts +0.27, change 65.7
+
+"b":
+  - 12      # added on the review page
+
+"c": []
+'''
+    assert cuts.notes(path)["a"][0] == (73, "layouts +0.47, change 75.6, looked at")
+    with pytest.raises(SystemExit):
+        cuts.change(path, "a", remove=[1])
+
+
+def test_the_real_cuts_file_goes_through_untouched_but_for_the_change(tmp_path):
+    path = tmp_path / "cuts.yaml"
+    shutil.copy(PROJECT / "cuts.yaml", path)
+    before = path.read_text()
+    found = cuts.load(path)
+    clip = next(c for c, v in found.items() if v)
+    cuts.change(path, clip, remove=[found[clip][0]])
+    assert len(changed(before, path.read_text())) == 1
+    assert cuts.load(path)[clip] == found[clip][1:]
+    assert {c: [i for i, _ in v] for c, v in cuts.notes(path).items()} == cuts.load(path)
