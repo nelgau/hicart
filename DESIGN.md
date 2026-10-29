@@ -3014,10 +3014,15 @@ The factoring of 10-25 (Nelson: "I like this factoring"): those choices
 are made in a step of their own, **mastering**, apart from the cart's
 encode. It's "What we do to Alex's Vines" again: every decision ours, in
 our repo, in a step with a name. When it's built it joins that table, as
-the picture's first step.
+the first step of the picture and of the sound.
+
+What mastering is, in Nelson's words (10-28): **conforming our source
+media to our target formats.** Every decision about a clip's picture and
+sound is made here; what comes after only converts to the console's
+formats.
 
 **What a master is.** For each Vine, two: `pal` at 25 fps and `ntsc` at
-30. The picture only.
+30. Its picture and its sound.
 
 - *Made from the originals,* by the treatment file, and nothing else, so
   every master can be made again.
@@ -3032,9 +3037,17 @@ the picture's first step.
   on either console; the consoles' 49.920 and 59.826 Hz only decide which
   vblank a frame lands on. So the seam, cut or padded to frames / fps
   (above, "The seam"), is exact if the rate is.
-- *The sound isn't mastered.* No treatment changes a clip's length, so the
-  sound's step reads the original as it does now, and the seam fits it to
-  the master's picture.
+- *The sound is mastered too* (talked through 10-28; Nelson: "why isn't
+  sound part of the mastering step? It feels very likely it should be").
+  It wasn't only because the sound's step (`scripts/vine-sound.py`, 10-23)
+  came first, and had to fit itself to the encoded picture. What it
+  decides, the seam, the level, the fades ("What we do to Alex's Vines"),
+  are decisions about Alex's Vines, so they move here, and are made per
+  region (the two lengths differ by up to half a frame). The master's
+  sound is kept at 48 kHz, stereo; the card's 32 kHz mono VADPCM is
+  conversion (`audioconv64`), as MPEG-1 is (`videoconv64`). *The move
+  proves itself:* where the picture doesn't change (the steady 30s'
+  `ntsc: pass`), every `.wav64` comes out the same bytes as now.
 - *Only the master is kept,* with its schedule beside it (below).
   Anything in between is temporary, unless it's kept to find a problem.
 
@@ -3171,6 +3184,23 @@ bit-for-bit across machines isn't on offer anyway (a network's numbers
 differ a little between GPU and CPU), so the standard is: **every master
 says exactly what made it, and every master is kept.**
 
+**A project of its own: `mastering/`** (talked through 10-28). The
+skeleton, `scripts/master.py`, outgrew a script once sound and the review
+page joined it. A folder at the top of the repo with its own
+`pyproject.toml` and `uv.lock`, one command with subcommands (`build`,
+`review`), a module for each part (the treatment file, the schedule, the
+methods, the picture, the sound, the review copy), and tests for the parts
+that are only arithmetic, like the schedule. `treatments.yaml` stays at
+the top: it's decisions, not code.
+
+Written to be read (Nelson: "clear. Not verbose, not abstraction heavy,
+just clear"; "I value when things are there for a reason"): as the
+player's C is, so it can be reviewed with confidence. It joins the hicart
+repo one day, as one of several small Python projects there (the
+gateware's Amaranth is another). Where the top-level folders go
+(`masters/`, `mastering/`, the rest), and the build that ties them
+together, wait for that move, and a cleanup pass over everything.
+
 **Building them: `master.py`.** Make almost fits, but the decisions live
 in one file, and a change to one clip's entry would remake all 266.
 Instead:
@@ -3199,8 +3229,35 @@ Instead:
   Alex's TV will, with the cart itself as the review tool. In SF (Nelson:
   "finishing this and doing it properly is more important than anything
   else").
-- *Later, the review page:* the candidates side by side for a clip, and
-  a button that writes the choice into the treatment file.
+- *The review page* (talked through 10-28). A small server on the Mac
+  (`review`), and the page in Safari, which plays ProRes; a phone on the
+  same network can open it too, to review while walking (Nelson paces as
+  he thinks). Its buttons ask the server, which writes `treatments.yaml`
+  (keeping its notes and comments as they are: ruamel.yaml, not PyYAML)
+  and makes the clip again.
+
+**The workflow** (talked through 10-28): many decisions, each made
+lightly.
+
+1. *Seed:* the clip study's measures write a first guess for every clip,
+   `by: guess`.
+2. *Build them all:* minutes on the Mac.
+3. *Triage:* the page puts the unsure first (the flags: still clips that
+   move in part, staccato, flashes, uneven rates); the steady, smooth
+   ones are near-certain.
+4. *One question a clip: does it look right?* The review copy loops, with
+   its sound. Yes: accept, and it's `by: nelson`.
+5. *Only when it doesn't:* the clip's other methods made as candidates,
+   side by side, in step; pick one, and that's its entry. A problem in
+   part of it: the strip's frame numbers are the segment.
+6. *The original,* on request: is a stutter Alex's, or ours?
+7. *Cadence:* a sample of each method on the PVM, in SF.
+
+What keeps it light: nothing is final (a master is made again in
+seconds, so accepting means good for now); fewer decisions than clips
+(the 145 steady 30s pass on NTSC); and a rule for second thoughts: if
+ten seconds of looping shows no difference, it doesn't matter. And
+company: Nelson, "I'll just need company for this", and he'll have it.
 
 **The order of work.**
 
@@ -3216,11 +3273,17 @@ Instead:
    moves), at 224 and at the source's size, on the Mac's GPU and its CPU.
    It says where the full runs happen (overnight, or a rented GPU), and
    gives the working resolution its first answer. Iteration goes by the
-   test set, not the 266.
-4. *Then:* the treatment file seeded from the catalogue's guesses; EMA-VFI;
-   the review page.
-5. *The cart's encode reads the masters,* and the card gets its folders
-   per region (below, "The feed").
+   test set, not the 266. *Measured 10-28, on three test clips:* the
+   Mac's GPU (MPS), 11 ms a made frame at 480, 7 ms at 224; this
+   workspace's 2 CPU cores, 210 and 63 ms. All 266 for PAL at the
+   source's size: minutes on the Mac, a night on a small CPU. No rented
+   GPU, and the working size isn't a question of speed.
+4. *`mastering/`:* the skeleton moved into its own project, and the sound
+   moved in with it (the `.wav64` bytes proving the move).
+5. *Then:* the treatment file seeded from the catalogue's guesses; the
+   review page; EMA-VFI.
+6. *The cart's encode reads the masters,* picture and sound, and the card
+   gets its folders per region (below, "The feed").
 
 **Open.**
 
@@ -3260,6 +3323,10 @@ Instead:
 - *NTSC for clips under 30 fps:* repeat frames (the plan of the frame
   budget) or interpolate up: a treatment like any other.
 - *The test set:* which clips.
+- *The card's sound at 44.1 kHz instead of 32* (Nelson, 10-28): the
+  sources are 44.1 kHz stereo; 32 drops what's above 16 kHz, for about
+  38% less sound on the card and less work for the mixer. A listening
+  test on the cart, some other night. Conversion, not mastering.
 
 ## The feed: a list on the card (2026-10-23 night, for review)
 
