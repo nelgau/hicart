@@ -1,0 +1,35 @@
+# Mastering's decisions: how each Vine gets from its own times to 25 fps
+# (pal) and 30 fps (ntsc). Read by scripts/master.py (DESIGN, "Mastering:
+# the story", "The treatment file").
+#
+# One entry per clip, its name quoted. For each region a rule: a method's
+# name; or a list of segments, each the source frames it covers (from 0, in
+# decode order; "94-" runs to the end) and its method. `by`: guess (the
+# measures', or a stand-in) or nelson (looked at). `note`: anything.
+#
+# Methods so far: pass (the source as it is, only if it's already at the
+# region's rate), drop (the nearest source frame), blend (the two around
+# the tick, mixed by where it falls).
+#
+# For now, three of the test card's Vines, to build the first masters with:
+# stand-ins, not decisions.
+
+"2015-11-09.elexwJPJhqJ":
+  pal: drop
+  ntsc: pass
+  by: guess
+  note: the spider around the glass dish; staccato (Nelson, 10-25, thinks drop)
+
+"2016-05-01.ixWOBgjwE76":
+  pal: blend
+  ntsc: pass
+  by: guess
+  note: the handheld pan, the hard clip
+
+"2013-06-21.huXPjbKqlra":
+  pal:
+    - {frames: 0-83, method: blend}
+    - {frames: 84-, method: drop}
+  ntsc: blend
+  by: guess
+  note: uneven 2013; the segments only to try them
