@@ -91,6 +91,7 @@ class Review:
         entries = self.read(treatments.load, self.treatments)
         times = self.read(timing.load, self.timing)
         noted = self.read(cuts.notes, self.cuts)
+        checked = self.read(cuts.checked, self.cuts)
         out = []
         for clip, entry in entries.items():
             if not (self.sources / f"{clip}.mp4").exists():
@@ -101,7 +102,7 @@ class Review:
             out.append({
                 "clip": clip, "what": self.what.get(clip, ""), "flags": flags,
                 "pal": entry.get("pal"), "ntsc": entry.get("ntsc"), "by": entry.get("by", "guess"),
-                "cuts": len(found), "borderline": borderline,
+                "cuts": len(found), "borderline": borderline, "checked": clip in checked,
                 "group": triage(entry, flags, len(found), borderline),
             })
         out.sort(key=lambda c: (GROUPS.index(c["group"]), c["clip"]))
@@ -166,6 +167,8 @@ class Review:
             "by": entry.get("by", "guess"), "note": entry.get("note", ""),
             "entry_text": treatments.entry_text(self.treatments, clip),
             "crossing": crossing,
+            "cuts_checked": clip in self.read(cuts.checked, self.cuts),
+            "reviewed": reviewed(entry),
             "cuts": [{"after": i, "note": note} for i, note in self.read(cuts.notes, self.cuts).get(clip, [])],
             "timing": clip_timing,
             "flags": self.flags(clip, clip_timing),
@@ -214,11 +217,37 @@ class Review:
         with self.writing:
             treatments.change(self.treatments, clip, note=text.strip() or None)
 
-    def cut(self, clip, verdict, after):
+    def cut(self, clip, verdict, after, rebuild=True):
         with self.writing:
             cuts.change(self.cuts, clip, **{verdict: [after]})
-        if verdict != "confirm":        # a cut taken out or added changes the masters
+            if verdict != "confirm":
+                self.expire(clip)
+        # A cut taken out or added changes the masters; in the cuts pass they're
+        # made once at the end instead (`master build`).
+        if verdict != "confirm" and rebuild:
             self.queue(clip, list(RATES), f"cut after {after}: {verdict}")
+
+    def expire(self, clip):
+        """A cut changed under a treatment Nelson reviewed (accepted, or cut
+        into segments, drawn against the old cuts): back to a guess, one
+        method a region (the one that covered the most frames), and a note
+        saying why (Nelson, 10-29: "to keep us honest")."""
+        entry = treatments.load(self.treatments)[clip]
+        if not reviewed(entry):
+            return
+        frames = len(self.read(source.probe, self.sources / f"{clip}.mp4").times)
+        values = {"by": "guess"}
+        for region in RATES:
+            if isinstance(entry.get(region), list):
+                spans = treatments.segments(entry[region], frames, clip)
+                values[region] = max(spans, key=lambda s: s[1] - s[0])[2]
+        why = f"cuts changed {time.strftime('%m-%d')}; the treatment expired"
+        values["note"] = f"{entry['note']}; {why}" if entry.get("note") else why
+        treatments.change(self.treatments, clip, **values)
+
+    def check_cuts(self, clip, checked):
+        with self.writing:
+            cuts.change(self.cuts, clip, checked=checked)
 
     def rebuild(self, clip):
         self.queue(clip, list(RATES), "made again")
@@ -277,6 +306,11 @@ class Review:
 
 
 GROUPS = ["borderline cuts", "unsure", "cuts", "the rest", "accepted"]
+
+
+def reviewed(entry):
+    """Nelson has looked at it: accepted, or segments (only he draws those)."""
+    return entry.get("by") == "nelson" or any(isinstance(entry.get(r), list) for r in RATES)
 
 
 def triage(entry, flags, n_cuts, borderline):
@@ -379,7 +413,9 @@ def handler(review, key):
                 elif path == "/api/cut":
                     if body["verdict"] not in ("remove", "confirm", "add"):
                         raise ValueError(body["verdict"])
-                    review.cut(clip, body["verdict"], int(body["after"]))
+                    review.cut(clip, body["verdict"], int(body["after"]), bool(body.get("rebuild", True)))
+                elif path == "/api/cuts-checked":
+                    review.check_cuts(clip, bool(body["checked"]))
                 elif path == "/api/rebuild":
                     review.rebuild(clip)
                 else:

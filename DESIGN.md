@@ -3270,6 +3270,17 @@ Instead:
     the cut between this tick's source frame and the next tick's, since 30
     to 25 never shows some source frames). Only
     that clip's lines are written again; the clip is made again.
+  - *The cuts pass* (10-29, Nelson: the cuts first, golden, committed,
+    then the treatments against them). A `Cuts` mode beside `Treatments`:
+    every clip in date order, those still to check first, each opening in
+    the original; `x` toggles a cut, `enter` marks the clip's cuts right
+    (`# checked` on its line in `cuts.yaml`) and goes on to the next; the
+    count of clips checked at the top. No clip is made again during the
+    pass (`master build` once at the end). Committed every 30 clips or so.
+  - *A cut changed under a reviewed treatment* (accepted, or in segments)
+    asks first, then sends the treatment back to a guess (Nelson: "to keep
+    us honest"): `by: guess`, segments down to the method that covered the
+    most frames, and a note saying why. The methods stay as a first guess.
   - *Making again:* one clip at a time, in the background; the page says
     what's being made, and an error if one stops. A master made before
     its entry or its cuts changed is marked, with a button to make it

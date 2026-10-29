@@ -87,15 +87,29 @@ def write(path, measured):
         f.write(text)
 
 
-def block(clip, items):
+CHECKED = "  # checked"      # on a clip's first line: Nelson has looked at its cuts, and they're right
+
+
+def block(clip, items, checked=False):
     """A clip's entry as the file has it: [(i, note)] -> its lines."""
+    mark = CHECKED if checked else ""
     if not items:
-        return f"{json.dumps(clip)}: []\n"
-    return f"{json.dumps(clip)}:\n" + "".join(f"  - {i}".ljust(12) + f"# {note}\n" for i, note in items)
+        return f"{json.dumps(clip)}: []{mark}\n"
+    return f"{json.dumps(clip)}:{mark}\n" + "".join(f"  - {i}".ljust(12) + f"# {note}\n" for i, note in items)
 
 
 ITEM = re.compile(r"  - (\d+)\s*(?:# (.*))?$")
 HEAD = re.compile(r'^(".+"):( \[\])?\s*(?:#.*)?$')
+
+
+def checked(path):
+    """The clips whose cuts Nelson has checked (CHECKED on their first line)."""
+    try:
+        with open(path) as f:
+            lines = f.read().split("\n")
+    except FileNotFoundError:
+        return set()
+    return {json.loads(m[1]) for line in lines if (m := HEAD.match(line)) and line.endswith(CHECKED)}
 
 
 def notes(path):
@@ -119,16 +133,19 @@ def notes(path):
     return out
 
 
-def change(path, clip, remove=(), confirm=(), add=()):
+def change(path, clip, remove=(), confirm=(), add=(), checked=None):
     """The review page's changes to one clip's cuts: some taken out, some
     looked at (a borderline one's mark becomes "looked at"), some added (a
-    cut the detector missed). Only that clip's lines are written again; the
-    rest of the file stays as it is."""
+    cut the detector missed); the clip marked checked, or not (None: as it
+    was). Only that clip's lines are written again; the rest of the file
+    stays as it is."""
     with open(path) as f:
         lines = f.read().split("\n")
     head = json.dumps(clip) + ":"
     start = next((n for n, line in enumerate(lines) if line.split(" #")[0].rstrip() in (head, head + " []")), None)
     items, end = [], None
+    if checked is None:
+        checked = start is not None and lines[start].endswith(CHECKED)
     if start is not None:
         end = start + 1
         if lines[start].split(" #")[0].rstrip() == head:
@@ -148,7 +165,7 @@ def change(path, clip, remove=(), confirm=(), add=()):
     items = [(i, note.replace(", borderline", ", looked at") if i in confirm else note)
              for i, note in items if i not in remove]
     items = sorted(items + [(i, "added on the review page") for i in add])
-    new = block(clip, items).rstrip("\n").split("\n")
+    new = block(clip, items, checked).rstrip("\n").split("\n")
     lines = lines[:start] + new + lines[end:] if start is not None else lines + new + [""]
     text = "\n".join(lines)
     load_text(text, path)

@@ -137,3 +137,17 @@ def test_an_entry_edited_as_text(tmp_path):
         with pytest.raises(SystemExit):
             treatments.replace(path, "b", bad, 100)
     assert path.read_text() == ENTRIES.replace(b, edited)
+
+
+def test_a_clips_cuts_checked(tmp_path):
+    path = tmp_path / "cuts.yaml"
+    path.write_text(CUTS)
+    cuts.change(path, "a", checked=True)
+    cuts.change(path, "b", checked=True)
+    assert cuts.checked(path) == {"a", "b"}
+    cuts.change(path, "a", remove=[37])            # the mark stays through a change
+    assert cuts.checked(path) == {"a", "b"}
+    assert '"a":  # checked\n  - 73 ' in path.read_text() and '"b": []  # checked\n' in path.read_text()
+    assert cuts.load(path)["b"] == [] and [i for i, _ in cuts.notes(path)["a"]] == [73, 106]
+    cuts.change(path, "b", checked=False)
+    assert cuts.checked(path) == {"a"}

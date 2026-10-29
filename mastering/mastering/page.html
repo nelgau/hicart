@@ -91,6 +91,9 @@ textarea { width: 100%; min-height: 56px; font: 13px var(--sans); color: var(--i
 details summary { cursor: pointer; color: var(--dim); }
 .keys { font: 12px var(--mono); color: var(--dim); columns: 2; margin-top: 6px; }
 #drawer { display: none; }
+/* The cuts pass: the treatment's buttons stand aside. */
+body:not(.cuts-mode) #cuts-ok { display: none; }
+body.cuts-mode #accept, body.cuts-mode #use { display: none; }
 
 /* Wide: everything on one screen. The list and the cuts scroll in their
    own boxes, so the entry and the note stay in view. */
@@ -132,7 +135,8 @@ details summary { cursor: pointer; color: var(--dim); }
     <button id="show-list">Clips</button>
     <button id="next-clip">Next &darr;</button>
   </div>
-  <aside id="list"><header><h1>Alex&rsquo;s Vines</h1><div class="counts" id="counts"></div></header><div id="groups"></div></aside>
+  <aside id="list"><header><h1>Alex&rsquo;s Vines</h1><div class="counts" id="counts"></div>
+    <div class="bar" style="margin-top:8px"><button id="mode-cuts">Cuts</button><button id="mode-treatments">Treatments</button></div></header><div id="groups"></div></aside>
   <main>
     <div id="watch">
     <div id="title"><div class="name" id="clip-name">&nbsp;</div><div class="what" id="clip-what"></div><div id="chips"></div></div>
@@ -157,6 +161,7 @@ details summary { cursor: pointer; color: var(--dim); }
       </div>
       <div class="bar">
         <button id="accept" class="go">Accept<kbd>a</kbd></button>
+        <button id="cuts-ok" class="go">Cuts look right: next<kbd>enter</kbd></button>
         <button id="use" hidden>Use this tile<kbd>u</kbd></button>
         <button id="rebuild" hidden>Make it again</button>
         <span id="jobs"></span>
@@ -175,7 +180,7 @@ details summary { cursor: pointer; color: var(--dim); }
       <details><summary>Keys</summary><div class="keys">
         space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>0 &nbsp;compare: the four at once<br>1 2 3 4 &nbsp;one of them<br>o &nbsp;the original<br>
         r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;a cut after this frame, or not<br>
-        a &nbsp;accept<br>u &nbsp;use this tile<br>j k, &darr; &uarr; &nbsp;next, previous clip
+        enter &nbsp;in the cuts pass: they look right, next<br>a &nbsp;accept<br>u &nbsp;use this tile<br>j k, &darr; &uarr; &nbsp;next, previous clip
       </div></details>
     </div>
   </main>
@@ -201,6 +206,8 @@ const S = {
   view: "grid",                       // grid, 0-3 (a tile), orig
   playing: true, slow: false, muted: false,
   proxy: stored("proxy"),             // null (ProRes), mp4 or webm, for a browser without ProRes
+  mode: stored("mode") || "treatments",  // cuts (the pass) or treatments
+  confirmCut: null,
   seenJobs: null, confirmUse: false,  // the last job finished when the page opened, then since
 };
 
@@ -226,13 +233,24 @@ function toast(text, bad) {
 
 async function loadList(keep) {
   const doc = await api("/api/clips");
+  const cutsPass = S.mode === "cuts";
   S.list = doc.clips;
+  let order = doc.groups;
+  if (cutsPass) {
+    // The cuts pass: every clip in date order, those still to check first.
+    for (const c of S.list) c.group = c.checked ? "cuts checked" : "cuts to check";
+    S.list.sort((a, b) => (a.checked - b.checked) || a.clip.localeCompare(b.clip));
+    order = ["cuts to check", "cuts checked"];
+  }
+  document.body.classList.toggle("cuts-mode", cutsPass);
+  $("mode-cuts").classList.toggle("on", cutsPass); $("mode-treatments").classList.toggle("on", !cutsPass);
   const counts = {};
   for (const c of S.list) counts[c.group] = (counts[c.group] || 0) + 1;
-  const accepted = counts.accepted || 0;
-  $("counts").textContent = `${doc.card} card · ${S.list.length} clips · ${accepted} accepted`;
+  $("counts").textContent = cutsPass
+    ? `${doc.card} card · cuts checked ${counts["cuts checked"] || 0} of ${S.list.length}`
+    : `${doc.card} card · ${S.list.length} clips · ${counts.accepted || 0} accepted`;
   const groups = $("groups"); groups.innerHTML = "";
-  for (const g of doc.groups) {
+  for (const g of order) {
     if (!counts[g]) continue;
     const h = document.createElement("h2"); h.textContent = `${g} · ${counts[g]}`; groups.append(h);
     S.list.forEach((c, i) => {
@@ -241,7 +259,8 @@ async function loadList(keep) {
       b.className = "row"; b.dataset.i = i;
       const tags = [`pal ${short(c.pal)}`, `ntsc ${short(c.ntsc)}`];
       if (c.cuts) tags.push(`${c.cuts} cut${c.cuts > 1 ? "s" : ""}`);
-      b.innerHTML = `<div class="name">${c.by === "nelson" ? '<span class="done">&#10003;</span> ' : ""}${esc(c.clip)}</div>` +
+      const done = cutsPass ? c.checked : c.by === "nelson";
+      b.innerHTML = `<div class="name">${done ? '<span class="done">&#10003;</span> ' : ""}${esc(c.clip)}</div>` +
         `<div class="what">${esc(c.what)}</div>` +
         `<div class="tags">${tags.join(" · ")}${c.borderline ? ` · <span class="warn">${c.borderline} borderline</span>` : ""}` +
         `${c.flags.length ? " · " + esc(c.flags.join(", ")) : ""}</div>`;
@@ -278,8 +297,9 @@ async function openClip(i) {
   try { history.replaceState(null, "", "#" + name); } catch (e) {}
   S.clip = await api("/api/clip?c=" + encodeURIComponent(name));
   if (!S.clip.regions[S.region]) S.region = Object.keys(S.clip.regions)[0];
-  S.confirmUse = false;
-  if (S.view !== "orig" && !compare()) S.view = 0;
+  S.confirmUse = false; S.confirmCut = null;
+  if (S.mode === "cuts") S.view = "orig";
+  else if (S.view !== "orig" && !compare()) S.view = 0;
   else if (S.view !== "orig") S.view = "grid";
   showClip();
   loadVideos(false, true);
@@ -443,7 +463,9 @@ function showDecide() {
     if (region().rule === tile) use.innerHTML = `${NAMES[tile]} is the entry`;
     use.dataset.segs = segs ? "1" : "";
   }
-  const stale = Object.values(S.clip.regions).some(r => !r.current);
+  $("cuts-ok").classList.toggle("on", !!S.clip.cuts_checked);
+  $("cuts-ok").innerHTML = S.clip.cuts_checked ? "Cuts checked<kbd>enter</kbd>" : "Cuts look right: next<kbd>enter</kbd>";
+    const stale = Object.values(S.clip.regions).some(r => !r.current);
   $("rebuild").hidden = !stale;
 }
 
@@ -481,8 +503,7 @@ function showCuts() {
   for (const b of box.querySelectorAll("[data-go]")) b.onclick = () => goToCut(Number(b.dataset.go));
   for (const b of box.querySelectorAll("[data-confirm]")) b.onclick = () =>
     change("/api/cut", {verdict: "confirm", after: Number(b.dataset.confirm)}, "Marked: looked at, a cut");
-  for (const b of box.querySelectorAll("[data-remove]")) b.onclick = () =>
-    change("/api/cut", {verdict: "remove", after: Number(b.dataset.remove)}, "Taken out: making both regions again");
+  for (const b of box.querySelectorAll("[data-remove]")) b.onclick = () => cutChange("remove", Number(b.dataset.remove));
 }
 
 function pad(n) { return String(n).padStart(3, "0"); }
@@ -656,7 +677,7 @@ async function change(path, body, said) {
   try {
     S.clip = await api(path, Object.assign({clip: S.clip.clip}, body));
     toast(said); showClip(); applyView(); pollSoon();
-    loadList(S.clip.clip);
+    await loadList(S.clip.clip);
     return true;
   } catch (e) { toast(e.message, true); return false; }
 }
@@ -686,10 +707,44 @@ $("save-entry").onclick = async () => {
 $("revert-entry").onclick = () => { delete $("entry-text").dataset.dirty; showRules(); };
 $("add-cut").onclick = () => {
   const at = here(), cut = cutHere(); if (at == null) return;
-  if (cut != null)
-    change("/api/cut", {verdict: "remove", after: cut}, `Not a cut after ${pad(cut)}: making both regions again`);
-  else change("/api/cut", {verdict: "add", after: at}, `A cut after ${pad(at)}: making both regions again`);
+  cutChange(cut != null ? "remove" : "add", cut != null ? cut : at);
 };
+
+// A cut added or taken out. If the clip's treatment was reviewed, that
+// treatment goes back to a guess (it was drawn against the old cuts), so the
+// first press asks, and the second does it. In the cuts pass the clip isn't
+// made again each time: once, at the end.
+function cutChange(verdict, after) {
+  const key = `${verdict}:${after}`;
+  if (S.clip.reviewed && S.confirmCut !== key) {
+    S.confirmCut = key;
+    toast(`This clip's treatment was reviewed. Changing a cut sends it back to be looked at again: press again to go ahead.`, true);
+    return;
+  }
+  S.confirmCut = null;
+  const pass = S.mode === "cuts";
+  const said = verdict === "add" ? `A cut after ${pad(after)}` : `Not a cut after ${pad(after)}`;
+  change("/api/cut", {verdict, after, rebuild: !pass}, said + (pass ? "" : ": making both regions again"));
+}
+
+$("cuts-ok").onclick = async () => {
+  const checked = !S.clip.cuts_checked;
+  const ok = await change("/api/cuts-checked", {checked}, checked ? "Cuts checked" : "Cuts back to check");
+  if (ok && checked) {
+    // On to the next clip still to check, in date order.
+    const after = S.list.findIndex(c => !c.checked && c.clip > S.clip.clip);
+    const next = after >= 0 ? after : S.list.findIndex(c => !c.checked);
+    if (next >= 0) openClip(next); else toast("Every clip's cuts are checked.");
+  }
+};
+
+function setMode(mode) {
+  S.mode = mode; store("mode", mode);
+  const name = S.clip && S.clip.clip;
+  loadList(name).then(() => { if (S.index >= 0) openClip(S.index); });
+}
+$("mode-cuts").onclick = () => setMode("cuts");
+$("mode-treatments").onclick = () => setMode("treatments");
 
 // ---- The build queue: when this clip's masters are made again, show them.
 
@@ -742,7 +797,8 @@ addEventListener("keydown", e => {
     r: () => setRegion(S.region === "pal" ? "ntsc" : "pal"),
     s: () => $("slow").onclick(), m: () => $("mute").onclick(),
     c: () => nextCut(1), C: () => nextCut(-1), x: () => $("add-cut").onclick(),
-    a: () => $("accept").onclick(), u: () => { if (!$("use").hidden && !$("use").disabled) $("use").onclick(); },
+    a: () => { if (S.mode !== "cuts") $("accept").onclick(); },
+    Enter: () => { if (S.mode === "cuts") $("cuts-ok").onclick(); }, u: () => { if (!$("use").hidden && !$("use").disabled) $("use").onclick(); },
     j: () => openClip(S.index + 1), ArrowDown: () => openClip(S.index + 1),
     k: () => openClip(S.index - 1), ArrowUp: () => openClip(S.index - 1),
   }[k];
