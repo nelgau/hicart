@@ -164,6 +164,7 @@ class Review:
         return {
             "clip": clip, "what": self.what.get(clip, ""), "entry": entry,
             "by": entry.get("by", "guess"), "note": entry.get("note", ""),
+            "entry_text": treatments.entry_text(self.treatments, clip),
             "crossing": crossing,
             "cuts": [{"after": i, "note": note} for i, note in self.read(cuts.notes, self.cuts).get(clip, [])],
             "timing": clip_timing,
@@ -200,6 +201,14 @@ class Review:
         with self.writing:
             treatments.change(self.treatments, clip, cuts=None if how == "nearest" else how)
         self.queue(clip, list(RATES), f"cuts crossed by {how}")
+
+    def edit(self, clip, text):
+        """The entry, edited as text on the page; made again (the build skips
+        a region whose fingerprint didn't change)."""
+        frames = len(self.read(source.probe, self.sources / f"{clip}.mp4").times)
+        with self.writing:
+            treatments.replace(self.treatments, clip, text, frames)
+        self.queue(clip, list(RATES), "the entry edited")
 
     def note(self, clip, text):
         with self.writing:
@@ -363,6 +372,8 @@ def handler(review, key):
                     review.accept(clip, bool(body["accepted"]))
                 elif path == "/api/crossing":
                     review.crossing(clip, body["cuts"])
+                elif path == "/api/entry":
+                    review.edit(clip, str(body["text"]))
                 elif path == "/api/note":
                     review.note(clip, str(body["note"]))
                 elif path == "/api/cut":

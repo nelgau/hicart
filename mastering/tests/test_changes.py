@@ -117,3 +117,23 @@ def test_the_real_cuts_file_goes_through_untouched_but_for_the_change(tmp_path):
     assert len(changed(before, path.read_text())) == 1
     assert cuts.load(path)[clip] == found[clip][1:]
     assert {c: [i for i, _ in v] for c, v in cuts.notes(path).items()} == cuts.load(path)
+
+
+def test_an_entry_edited_as_text(tmp_path):
+    path = tmp_path / "treatments.yaml"
+    path.write_text(ENTRIES)
+    b = ('"b":\n  pal:\n    - {frames: 0-83, method: rife-4.25}   # a comment in a rule\n'
+         '    - {frames: 84-, method: blend}\n  ntsc: rife-4.25\n  by: guess\n')
+    assert treatments.entry_text(path, "b") == b
+    edited = ('"b":\n  pal:\n    - {frames: 0-49, method: nearest}   # the hold is Alex\'s\n'
+              '    - {frames: 50-, method: rife-4.25}\n  ntsc: pass\n  by: nelson\n')
+    treatments.replace(path, "b", edited, 100)
+    assert path.read_text() == ENTRIES.replace(b, edited)
+    for bad in ('"a":\n  pal: nearest\n',                               # another clip
+                '"b":\n  pal: smear\n',                                 # no such method
+                '"b": [',                                                # not YAML
+                '"b":\n  pal:\n    - {frames: 0-10, method: nearest}\n',  # frames 11 to 99 left out
+                '"b":\n  colour: red\n'):
+        with pytest.raises(SystemExit):
+            treatments.replace(path, "b", bad, 100)
+    assert path.read_text() == ENTRIES.replace(b, edited)

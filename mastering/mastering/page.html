@@ -78,6 +78,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100%;
 .cut .acts { grid-column: 2; display: flex; gap: 6px; }
 .cut .note.borderline { color: var(--accent); }
 .cut button { padding: 3px 8px; font-size: 12px; }
+textarea.code { font: 12px/1.45 var(--mono); min-height: 96px; white-space: pre; overflow-x: auto; }
 textarea { width: 100%; min-height: 56px; font: 13px var(--sans); color: var(--ink); background: #1d1d1f;
   border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 #jobs { font: 12px var(--mono); color: var(--dim); min-height: 16px; }
@@ -163,7 +164,10 @@ details summary { cursor: pointer; color: var(--dim); }
     </div>
     </div>
     <div id="side">
-        <div class="panel" id="rules-panel"><h3>The entry</h3><div id="rules"></div></div>
+        <div class="panel" id="rules-panel"><h3>The entry</h3>
+          <textarea id="entry-text" class="code" spellcheck="false"></textarea>
+          <div class="bar" style="margin-top:6px"><button id="save-entry">Save the entry</button><button id="revert-entry">As it was</button><span id="entry-state" class="stale"></span></div>
+          <div id="rules"></div></div>
         <div class="panel" id="cuts-panel"><h3>Cuts</h3><div id="cuts"></div>
           <div class="bar" style="margin-top:6px"><button id="add-cut">A cut after this frame<kbd>x</kbd></button></div></div>
         <div class="panel"><h3>Note</h3><textarea id="note" placeholder="Anything about this clip"></textarea>
@@ -267,6 +271,8 @@ function markHere() {
 
 async function openClip(i) {
   if (i < 0 || i >= S.list.length) return;
+  if ($("entry-text").dataset.dirty) toast("The entry's edit wasn't saved: left as it was.", true);
+  delete $("entry-text").dataset.dirty;
   S.index = i; markHere();
   const name = S.list[i].clip;
   try { history.replaceState(null, "", "#" + name); } catch (e) {}
@@ -442,12 +448,15 @@ function showDecide() {
 }
 
 function showRules() {
-  const c = S.clip, out = [];
-  for (const [name, r] of Object.entries(c.regions)) {
-    let rule = Array.isArray(r.rule) ? r.rule.map(s => `${s.frames} ${s.method}`).join(", ") : r.rule;
-    out.push(`<div class="rule">${name.toUpperCase()}: ${esc(rule)}</div>` +
-      (r.current ? "" : `<div class="stale">The ${name.toUpperCase()} masters are from before the entry or the cuts changed.</div>`));
+  const c = S.clip, out = [], box = $("entry-text");
+  // The entry as the file has it. An edit not saved yet stays, even when the
+  // clip is read again (a build finishing, a note saved).
+  if (!box.dataset.dirty || box.dataset.clip !== c.clip) {
+    box.value = c.entry_text; box.dataset.clip = c.clip; delete box.dataset.dirty; $("entry-state").textContent = "";
+    box.rows = Math.min(14, c.entry_text.split("\n").length);
   }
+  for (const [name, r] of Object.entries(c.regions))
+    if (!r.current) out.push(`<div class="stale">The ${name.toUpperCase()} masters are from before the entry or the cuts changed.</div>`);
   if (c.cuts.length) {
     out.push(`<div class="bar" style="margin-top:8px"><span class="dim">A cut is crossed by</span>` +
       ["nearest", "blend"].map(h => `<button data-cross="${h}" class="${c.crossing === h ? "on" : ""}">${h}</button>`).join("") + "</div>");
@@ -498,6 +507,19 @@ function sourceFrame() {
   return i;
 }
 
+// The cut that belongs to the frame shown: in the original, the one after
+// that frame; in a master, one between this tick's source frame and the next
+// tick's (from 30 to 25 some source frames are never shown, and a cut after
+// one of them belongs to the tick that skips it).
+function cutHere() {
+  if (!S.clip || !S.clip.cuts.length) return null;
+  const at = here(); if (at == null) return null;
+  if (S.view === "orig") return S.clip.cuts.some(c => c.after === at) ? at : null;
+  const rs = rows(), k = tick(), lo = at, hi = k + 1 < rs.length ? rs[k + 1][0] : at + 1;
+  const c = S.clip.cuts.find(c => c.after >= lo && c.after < Math.max(hi, lo + 1));
+  return c ? c.after : null;
+}
+
 function here() {
   // The source frame shown now: the original's own, or the tick's first frame.
   if (!S.clip) return null;
@@ -523,8 +545,8 @@ function readout() {
   $("readout").innerHTML = html;
   const at = here();
   // x toggles: the cut after the frame shown, taken out if there is one, else added.
-  const has = at != null && S.clip.cuts.some(c => c.after === at);
-  const label = at == null ? "A cut after this frame" : has ? `Not a cut after ${pad(at)}` : `A cut after ${pad(at)}`;
+  const cut = cutHere();
+  const label = at == null ? "A cut after this frame" : cut != null ? `Not a cut after ${pad(cut)}` : `A cut after ${pad(at)}`;
   if ($("add-cut").dataset.label !== label) { $("add-cut").dataset.label = label; $("add-cut").innerHTML = label + "<kbd>x</kbd>"; }
 }
 
@@ -635,7 +657,8 @@ async function change(path, body, said) {
     S.clip = await api(path, Object.assign({clip: S.clip.clip}, body));
     toast(said); showClip(); applyView(); pollSoon();
     loadList(S.clip.clip);
-  } catch (e) { toast(e.message, true); }
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
 }
 
 $("accept").onclick = () => change("/api/accept", {accepted: S.clip.by !== "nelson"},
@@ -652,10 +675,19 @@ $("save-note").onclick = async () => {
   catch (e) { toast(e.message, true); }
 };
 $("note").oninput = () => $("note-state").textContent = "not saved";
+$("entry-text").oninput = () => { $("entry-text").dataset.dirty = "1"; $("entry-state").textContent = "not saved"; };
+$("save-entry").onclick = async () => {
+  const box = $("entry-text");
+  delete box.dataset.dirty;
+  if (!await change("/api/entry", {text: box.value}, "Entry saved: making it again where it changed")) {
+    box.dataset.dirty = "1"; $("entry-state").textContent = "not saved";     // the edit stays, to fix
+  }
+};
+$("revert-entry").onclick = () => { delete $("entry-text").dataset.dirty; showRules(); };
 $("add-cut").onclick = () => {
-  const at = here(); if (at == null) return;
-  if (S.clip.cuts.some(c => c.after === at))
-    change("/api/cut", {verdict: "remove", after: at}, `Not a cut after ${pad(at)}: making both regions again`);
+  const at = here(), cut = cutHere(); if (at == null) return;
+  if (cut != null)
+    change("/api/cut", {verdict: "remove", after: cut}, `Not a cut after ${pad(cut)}: making both regions again`);
   else change("/api/cut", {verdict: "add", after: at}, `A cut after ${pad(at)}: making both regions again`);
 };
 

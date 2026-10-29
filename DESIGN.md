@@ -3257,11 +3257,18 @@ Instead:
     itself). `Use this tile` makes that method the region's rule (asking
     first if it replaces segments) and makes the clip again; when it's
     made, the page shows it. The crossing (`nearest`, `blend`), when the
-    clip has cuts. A note.
+    clip has cuts. A note. *And the entry itself* (10-29, Nelson: one
+    text editor fewer, and no two programs saving the same file): the
+    clip's lines of `treatments.yaml`, comments and all, in a box on the
+    page, to edit and save (segments, anything); it's checked (that clip's
+    entry, its rules covering the source's frames, the file still loading)
+    before only those lines are written, and the clip is made again.
   - *The cuts,* each with its measures: `Go` (the frame before it,
     paused: one step crosses it), `It is a cut` for a borderline one (its
     mark in `cuts.yaml` becomes "looked at"), `Not a cut` (taken out),
-    and `A cut after this frame` (`x`) for one the detector missed. Only
+    and `x`, a toggle: a cut after the frame shown, or not (in a master,
+    the cut between this tick's source frame and the next tick's, since 30
+    to 25 never shows some source frames). Only
     that clip's lines are written again; the clip is made again.
   - *Making again:* one clip at a time, in the background; the page says
     what's being made, and an error if one stops. A master made before

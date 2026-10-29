@@ -104,3 +104,50 @@ def segments(rule, n, where):
     if expect != n:
         raise SystemExit(f"{where}: the segments end at frame {expect - 1}; the clip has {n}")
     return out
+
+
+def block(lines, clip):
+    """Where a clip's entry is in the file's lines: (first, end), the header
+    line and the indented lines under it."""
+    head = f'"{clip}":'
+    start = next((n for n, line in enumerate(lines) if line.split(" #")[0].rstrip() == head), None)
+    if start is None:
+        raise SystemExit(f"no entry for {clip}")
+    end = start + 1
+    while end < len(lines) and lines[end].startswith((" ", "\t")):
+        end += 1
+    return start, end
+
+
+def entry_text(path, clip):
+    """A clip's entry as the file has it, comments and all, for the review
+    page to show and edit."""
+    with open(path) as f:
+        lines = f.read().split("\n")
+    start, end = block(lines, clip)
+    return "\n".join(lines[start:end]) + "\n"
+
+
+def replace(path, clip, text, frames):
+    """A clip's entry, edited on the review page, in place of the file's: only
+    its lines change. It must be that clip's entry, its rules must cover the
+    source's frames, and the file must still load, or nothing is written."""
+    new = text.strip("\n").split("\n")
+    try:
+        doc = yaml.safe_load("\n".join(new))
+    except yaml.YAMLError as e:
+        raise SystemExit(f"that doesn't read as YAML: {e}")
+    if not isinstance(doc, dict) or list(doc) != [clip]:
+        raise SystemExit(f'the entry starts "{clip}": and has only that clip')
+    with open(path) as f:
+        lines = f.read().split("\n")
+    start, end = block(lines, clip)
+    out = "\n".join(lines[:start] + new + lines[end:])
+    entry = check(yaml.safe_load(out), path)[clip]
+    for region in ("pal", "ntsc"):
+        if region in entry:
+            segments(entry[region], frames, f"{clip}: {region}")
+    tmp = f"{path}.tmp"
+    with open(tmp, "w") as f:
+        f.write(out)
+    os.replace(tmp, path)
