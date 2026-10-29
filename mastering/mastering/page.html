@@ -97,6 +97,8 @@ button.link { border: 0; background: none; padding: 0 2px; color: var(--accent);
 details summary { cursor: pointer; color: var(--dim); }
 .keys { font: 12px var(--mono); color: var(--dim); columns: 2; margin-top: 6px; }
 #drawer { display: none; }
+#copies { background: var(--accent); color: #1b1b1c; padding: 6px 18px; font-size: 13px; }
+body.cuts-mode #copies { display: none; }     /* the cuts pass watches the originals, H.264 anyway */
 /* The cuts pass: the treatment's buttons stand aside. */
 body:not(.cuts-mode) #cuts-ok { display: none; }
 body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #use-shot, body.cuts-mode #views, body.cuts-mode #regions,
@@ -147,6 +149,7 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
     <div class="bar" style="margin-top:8px"><button id="mode-cuts">Cuts</button><button id="mode-treatments">Treatments</button></div></header><div id="groups"></div></aside>
   <main>
     <div id="watch">
+    <div id="copies" hidden>Hey Nelson: this browser can't play ProRes, so these are H.264 copies, a little softer. Open the page in <b>Safari</b> to judge the masters themselves.</div>
     <div id="title"><div class="name" id="clip-name">&nbsp;</div><div class="what" id="clip-what"></div><div id="chips"></div></div>
     <div id="wrap"><div id="stage">
       <video id="master" playsinline loop preload="auto"></video>
@@ -318,6 +321,8 @@ async function openClip(i) {
 function region() { return S.clip && S.clip.regions[S.region]; }
 function compare() { const r = region(); return r && r.videos.compare; }
 
+function showCopies() { $("copies").hidden = !S.proxy; }
+
 function videoUrl(url) {
   if (!url) return null;
   return S.proxy ? url + "&as=" + S.proxy : url;
@@ -354,7 +359,7 @@ function cantPlay(video) {
   if (!video.dataset.url) return;
   const next = {null: "mp4", mp4: "webm"}[String(S.proxy)];
   if (!next) { toast("This browser can't play these videos.", true); return; }
-  S.proxy = next; store("proxy", next);
+  S.proxy = next; store("proxy", next); showCopies();
   toast(`This browser can't play ${video === orig ? "the original" : "ProRes"}: asking for ${next} copies (made once, then kept).`);
   master.dataset.url = ""; orig.dataset.url = "";
   loadVideos(true, true);
@@ -920,6 +925,7 @@ addEventListener("hashchange", () => {
 (async () => {
   try {
     await loadList();
+    showCopies();
     const want = decodeURIComponent(location.hash.slice(1));
     const i = S.list.findIndex(c => c.clip === want);
     S.playing = false;                  // nothing plays until asked: a browser wants a click first
