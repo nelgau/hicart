@@ -117,7 +117,7 @@ dependencies = [
 requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "torch", specifier = ">=2.5" },
+    { name = "torch", specifier = ">=2.6" },
 ]
 
 [[package]]

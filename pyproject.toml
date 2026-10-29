@@ -15,7 +15,9 @@ requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.0",
     "pyyaml>=6.0",
-    "torch>=2.5",       # the networks (rife-4.25): mps on a Mac, cuda, or cpu
+    "torch>=2.6",       # the networks (rife-4.25): mps on a Mac, cuda, or cpu. 2.6
+                        # at least: torch.load(weights_only=True) was escapable
+                        # before it (CVE-2025-32434)
 ]
 
 [tool.uv]
