@@ -70,14 +70,27 @@ class Review:
         self.jobs = queue.Queue()
         self.running, self.waiting, self.done = None, [], []
         self.proxy_locks = {}
+        self.cache = {}
         threading.Thread(target=self.work, daemon=True).start()
+
+    def read(self, what, path):
+        """A file read by `what` (treatments.load, ...), read again only when
+        it changes: the page asks often, and the files are long."""
+        try:
+            stamp = os.stat(path).st_mtime_ns
+        except FileNotFoundError:
+            stamp = None
+        key = (what.__module__, what.__name__, str(path))
+        if key not in self.cache or self.cache[key][0] != stamp:
+            self.cache[key] = (stamp, what(str(path)))
+        return self.cache[key][1]
 
     # What's on the card, and in what order to look.
 
     def clips(self):
-        entries = treatments.load(self.treatments)
-        times = timing.load(self.timing)
-        noted = cuts.notes(self.cuts)
+        entries = self.read(treatments.load, self.treatments)
+        times = self.read(timing.load, self.timing)
+        noted = self.read(cuts.notes, self.cuts)
         out = []
         for clip, entry in entries.items():
             if not (self.sources / f"{clip}.mp4").exists():
@@ -119,16 +132,16 @@ class Review:
     # One clip: everything the page shows of it.
 
     def clip(self, clip):
-        entries = treatments.load(self.treatments)
+        entries = self.read(treatments.load, self.treatments)
         if clip not in entries:
             raise LookupError(clip)
         entry = entries[clip]
         src = self.sources / f"{clip}.mp4"
-        probed = source.probe(str(src)).times
-        clip_timing = timing.load(self.timing).get(clip)
+        probed = self.read(source.probe, src).times
+        clip_timing = self.read(timing.load, self.timing).get(clip)
         times, _ = conformed(probed, clip_timing, clip)
         crossing = entry.get("cuts", "nearest")
-        found = cuts.load(self.cuts).get(clip, [])
+        found = self.read(cuts.load, self.cuts).get(clip, [])
         regions = {}
         for region, rate in RATES.items():
             if region not in entry:
@@ -152,7 +165,7 @@ class Review:
             "clip": clip, "what": self.what.get(clip, ""), "entry": entry,
             "by": entry.get("by", "guess"), "note": entry.get("note", ""),
             "crossing": crossing,
-            "cuts": [{"after": i, "note": note} for i, note in cuts.notes(self.cuts).get(clip, [])],
+            "cuts": [{"after": i, "note": note} for i, note in self.read(cuts.notes, self.cuts).get(clip, [])],
             "timing": clip_timing,
             "flags": self.flags(clip, clip_timing),
             # The original plays by its own timestamps.

@@ -186,7 +186,7 @@ const S = {
   view: "grid",                       // grid, 0-3 (a tile), orig
   playing: true, slow: false, muted: false,
   proxy: stored("proxy"),             // null (ProRes), mp4 or webm, for a browser without ProRes
-  seenJobs: 0, confirmUse: false,
+  seenJobs: null, confirmUse: false,  // the last job finished when the page opened, then since
 };
 
 function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -291,7 +291,8 @@ function loadVideos(keepTime, newClip) {
     };
   }
   if (newClip) {
-    const o = videoUrl(S.clip.source.url);
+    // The original is H.264 already: only a browser without that needs a copy.
+    const o = S.proxy === "webm" ? videoUrl(S.clip.source.url) : S.clip.source.url;
     orig.dataset.url = o; orig.src = o;
     orig.onloadedmetadata = () => { fit(); if (S.view === "orig") { orig.currentTime = 0; applyPlaying(); } };
   }
@@ -591,6 +592,7 @@ function setRegion(r) {
 // ---- Decisions.
 
 async function change(path, body, said) {
+  toast("…");
   try {
     S.clip = await api(path, Object.assign({clip: S.clip.clip}, body));
     toast(said); showClip(); applyView(); pollSoon();
@@ -628,7 +630,7 @@ async function poll() {
   if (st.running) parts.push(`making ${st.running.clip} (${st.running.regions.join(", ")})…`);
   if (st.waiting.length) parts.push(`${st.waiting.length} waiting`);
   const fresh = st.done.filter(j => j.finished > S.seenJobs);
-  if (S.seenJobs === 0) S.seenJobs = Math.max(0, ...st.done.map(j => j.finished));
+  if (S.seenJobs === null) S.seenJobs = Math.max(0, ...st.done.map(j => j.finished));
   else for (const j of fresh) {
     S.seenJobs = Math.max(S.seenJobs, j.finished);
     if (!j.ok) toast(`${j.clip}: ${j.message}`, true);
@@ -676,6 +678,11 @@ addEventListener("keydown", e => {
 });
 
 // ---- Start: the clip in the address, or the first to look at.
+
+addEventListener("hashchange", () => {
+  const i = S.list.findIndex(c => c.clip === decodeURIComponent(location.hash.slice(1)));
+  if (i >= 0 && i !== S.index) openClip(i);
+});
 
 (async () => {
   try {

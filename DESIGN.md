@@ -3276,7 +3276,12 @@ Instead:
     page keeps it in a cookie. Without `--lan`, only the Mac can open it.
 
   Checked in this workspace's Chromium (which has no ProRes, so on VP9
-  copies), on the test card. Not yet in Safari, or on the phone.
+  copies), on the test card: the views and flips, the steps, the regions,
+  a tile used and made again and shown, accept, a note, a cut looked at,
+  added and taken out, the crossing; each write only its lines, by `git
+  diff`. Not yet in Safari, or on the phone. While a clip is being made,
+  a change takes about half a second to come back (ruamel.yaml reads the
+  whole file).
 
 **The comparison copy** (talked through 10-28). Nelson can't hold a
 picture in his mind's eye, so a comparison from memory (watch one, then
