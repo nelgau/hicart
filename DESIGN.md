@@ -3353,6 +3353,22 @@ company: Nelson, "I'll just need company for this", and he'll have it.
 - *NTSC for clips under 30 fps:* repeat frames (the plan of the frame
   budget) or interpolate up: a treatment like any other.
 - *The test set:* which clips.
+- *Clips on a 30 fps grid with frames missing* (Nelson, 10-28, reading
+  2013-06-21's NTSC schedule: "a lot of fractions that are the same in a
+  row"). That clip is a 30 fps recording whose phone dropped frames: its
+  gaps are 33.3 ms, and now and then 66.7, 100, 133 (a 133 ms one is the
+  hold he saw near output frame 175). Its frames sit on a 30 fps grid,
+  but shifted from the master's clock by part of a frame (the shift moving
+  a little at a hiccup), so every tick falls at the same fraction (.80,
+  .95) and every frame is made, though a real one is 7 ms away. Only the
+  spacing of motion matters, not a constant shift (a frame is on screen
+  33 ms on NTSC; the sync's tolerance is wider). So: conform the source's
+  times first: where its frames sit on a 30 fps grid, put them on it,
+  in step with the master's clock; then NTSC shows every real frame and
+  makes frames only where the phone dropped some, and PAL starts from a
+  clean 30. Measured: 28 of the 119 uneven clips are on one 30 fps grid
+  from their first frame to their last (every frame within 4 ms); others
+  shift theirs at a hiccup, as this one does. To design with fresh eyes.
 - *The card's sound at 44.1 kHz instead of 32* (Nelson, 10-28): the
   sources are 44.1 kHz stereo; 32 drops what's above 16 kHz, for about
   38% less sound on the card and less work for the mixer. A listening
