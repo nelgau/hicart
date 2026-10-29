@@ -3219,7 +3219,29 @@ Instead:
 
 - *A clip's length at its end:* the last frame's time plus how long it's
   shown, and how the count of ticks rounds.
-- *Where the masters live,* beside the originals.
+- *Where the masters live* (talked through 10-28: Nelson, "I'm okay with
+  masters alongside media and cards"). A third folder at the top, shaped
+  like `cards/`: not in `media/` (the build never writes there), not in
+  `build/` (that's for what can be thrown away; masters are slow to make
+  and the record of every decision). A folder each for the clean masters
+  and their review copies (Nelson: not a `review/` inside a folder of
+  clips), the same names in both:
+
+  ```
+  masters/
+    full/          ignored, like cards/full
+      pal/         the clean masters, nothing else: what the encode reads
+      pal-review/  each review copy, with its schedule (and fingerprint)
+      ntsc/
+      ntsc-review/
+  ```
+
+  Nothing in them can reach the card: the card's list is made from the
+  sources (`encode-media.sh` lists `media/…/vines/*.mp4`), and the
+  encode will look up each master by that name. *Later:* how the card's
+  build switches from sources to masters (step 5); whether the 11 test
+  Vines get masters, and whether they're committed (ProRes is big); and
+  all of it again when hi-player joins hicart (the whole-project review).
 - *Doubled frames:* found by the measure, or said in the treatment.
 - *NTSC for clips under 30 fps:* repeat frames (the plan of the frame
   budget) or interpolate up: a treatment like any other.
