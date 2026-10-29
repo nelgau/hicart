@@ -165,12 +165,12 @@ details summary { cursor: pointer; color: var(--dim); }
     <div id="side">
         <div class="panel" id="rules-panel"><h3>The entry</h3><div id="rules"></div></div>
         <div class="panel" id="cuts-panel"><h3>Cuts</h3><div id="cuts"></div>
-          <div class="bar" style="margin-top:6px"><button id="add-cut">A cut after this frame<kbd>x</kbd></button><span class="stale" id="add-cut-at"></span></div></div>
+          <div class="bar" style="margin-top:6px"><button id="add-cut">A cut after this frame<kbd>x</kbd></button></div></div>
         <div class="panel"><h3>Note</h3><textarea id="note" placeholder="Anything about this clip"></textarea>
           <div class="bar" style="margin-top:6px"><button id="save-note">Save note</button><span id="note-state" class="stale"></span></div></div>
       <details><summary>Keys</summary><div class="keys">
         space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>0 &nbsp;compare: the four at once<br>1 2 3 4 &nbsp;one of them<br>o &nbsp;the original<br>
-        r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;a cut after this frame<br>
+        r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;a cut after this frame, or not<br>
         a &nbsp;accept<br>u &nbsp;use this tile<br>j k, &darr; &uarr; &nbsp;next, previous clip
       </div></details>
     </div>
@@ -522,7 +522,10 @@ function readout() {
   } else html = '<span class="dim">no schedule yet</span>';
   $("readout").innerHTML = html;
   const at = here();
-  $("add-cut-at").textContent = at == null ? "" : `(after ${pad(at)})`;
+  // x toggles: the cut after the frame shown, taken out if there is one, else added.
+  const has = at != null && S.clip.cuts.some(c => c.after === at);
+  const label = at == null ? "A cut after this frame" : has ? `Not a cut after ${pad(at)}` : `A cut after ${pad(at)}`;
+  if ($("add-cut").dataset.label !== label) { $("add-cut").dataset.label = label; $("add-cut").innerHTML = label + "<kbd>x</kbd>"; }
 }
 
 function draw() {
@@ -651,7 +654,9 @@ $("save-note").onclick = async () => {
 $("note").oninput = () => $("note-state").textContent = "not saved";
 $("add-cut").onclick = () => {
   const at = here(); if (at == null) return;
-  change("/api/cut", {verdict: "add", after: at}, `A cut after ${pad(at)}: making both regions again`);
+  if (S.clip.cuts.some(c => c.after === at))
+    change("/api/cut", {verdict: "remove", after: at}, `Not a cut after ${pad(at)}: making both regions again`);
+  else change("/api/cut", {verdict: "add", after: at}, `A cut after ${pad(at)}: making both regions again`);
 };
 
 // ---- The build queue: when this clip's masters are made again, show them.
