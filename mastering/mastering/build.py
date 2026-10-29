@@ -8,8 +8,9 @@
 
 The source's frames go in their slots first, if the timing file says it
 has them on a grid (timing.py), then the schedule works from those times,
-making no frame across a cut the cuts file names (cuts.py), crossing each
-as the treatment says.
+making no frame across a break, crossing each as the treatment says. A
+break is a cut the cuts file names (cuts.py) or a long hole, where the
+phone dropped timing.HOLE frames or more.
 
 The fingerprint is a hash of what decides the master: the source's bytes,
 its timing, the clip's rule for the region, the methods' versions, the
@@ -40,15 +41,17 @@ RATES = {"pal": 25, "ntsc": 30}     # exact: 25/1 and 30/1, never 30000/1001
 COMPARED = ["nearest", "blend", "rife-4.25"]   # beside the entry, in the comparison copy
 
 # Bumped by hand when the output changes for the same decisions.
-PIPELINE = 3    # 2: the review copy's sound; 3: the master's sound
+PIPELINE = 4    # 2: the review copy's sound; 3: the master's sound; 4: long holes are breaks
 
 
-def fingerprint(source_hash, clip_timing, clip_cuts, crossing, region, rule, segs, working):
+def fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working):
     what = {
         "pipeline": PIPELINE,
         "source": source_hash,
         "timing": clip_timing,
         "cuts": clip_cuts,
+        "holes": holes,
+        "hole": timing.HOLE,
         "crossing": crossing,
         "region": region,
         "rate": RATES[region],
@@ -82,6 +85,14 @@ def conformed(times, clip_timing, where):
                     f"{float(abs(moved[worst])) * 1000:.1f} ms (frame {worst})")
 
 
+def long_holes(times, clip_timing, where):
+    """The long holes in a source's own times (timing.holes): breaks, like
+    cuts. A clip with no timing entry is steady: none."""
+    if not clip_timing:
+        return []
+    return timing.holes(times, timing.runs(clip_timing, len(times), where))
+
+
 def compared(times, rule, rate, where, clip_cuts, crossing):
     """The comparison copy's other tiles: [(method, rows)], each method over
     the whole clip. None for `pass`: a source already at the region's rate
@@ -105,16 +116,18 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir
 
     s = source.probe(src)
     times, timing_line = conformed(s.times, clip_timing, where)
+    holes = long_holes(s.times, clip_timing, where)
+    breaks = sorted(set(clip_cuts) | set(holes))
     segs = segments(rule, len(times), where)
     source_hash = sha256(src)
-    fp = fingerprint(source_hash, clip_timing, clip_cuts, crossing, region, rule, segs, working)
+    fp = fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working)
     if not force and recorded(csv) == fp and os.path.exists(clean) and os.path.exists(copy):
         print(f"[master] {region} {clip}: up to date")
         return
 
     rate = RATES[region]
-    rows = schedule(times, segs, rate, where, clip_cuts, crossing)
-    others = compared(times, rule, rate, where, clip_cuts, crossing)
+    rows = schedule(times, segs, rate, where, breaks, crossing)
+    others = compared(times, rule, rate, where, breaks, crossing)
     width, height = (s.width, s.height) if working == "source" else (int(working), int(working))
     frames = source.frames(src, width, height, len(s.times))
     made_by = networks(rows + [r for _, rs in others for r in rs], frames, s.colour, on, models_dir)
@@ -144,8 +157,8 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir
                 tiles.append((name, path, their_rows))
             t_compare = os.path.join(tmp, "compare.mov")
             review.grid(tiles, rate, s.colour, t_clean, t_compare)
-        write_schedule(t_csv, fp, clip, region, rule, timing_line, clip_cuts, crossing, source_hash, s, width,
-                       height, sound_line, rows)
+        write_schedule(t_csv, fp, clip, region, rule, timing_line, clip_cuts, holes, crossing, source_hash, s,
+                       width, height, sound_line, rows)
         os.replace(t_clean, clean)
         os.replace(t_copy, copy)
         if others:
@@ -166,8 +179,8 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir
     print(f"[master]   sound: {sound_line}")
 
 
-def write_schedule(path, fp, clip, region, rule, timing_line, clip_cuts, crossing, source_hash, s, width, height,
-                   sound_line, rows):
+def write_schedule(path, fp, clip, region, rule, timing_line, clip_cuts, holes, crossing, source_hash, s, width,
+                   height, sound_line, rows):
     rate = RATES[region]
     ffmpeg = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0]
     with open(path, "w") as f:
@@ -178,6 +191,8 @@ def write_schedule(path, fp, clip, region, rule, timing_line, clip_cuts, crossin
                 f"{float(length(s.times)):.4f} s\n")
         f.write(f"# timing: {timing_line}\n")
         f.write(f"# cuts: after frames {clip_cuts}, crossed by {crossing}\n" if clip_cuts else "# cuts: none\n")
+        f.write(f"# holes: {timing.HOLE} or more frames missing after frames {holes}, crossed by {crossing}\n"
+                if holes else "# holes: none\n")
         f.write(f"# working size: {width}x{height}\n")
         f.write(f"# sound: {sound_line}\n")
         f.write(f"# made with: {ffmpeg}; numpy {np.__version__}; Python {platform.python_version()}; "

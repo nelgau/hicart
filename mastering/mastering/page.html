@@ -84,6 +84,9 @@ body.orig-view #gaps { display: block; }
 textarea.code { font: 12px/1.45 var(--mono); min-height: 96px; white-space: pre; overflow-x: auto; }
 textarea { width: 100%; min-height: 56px; font: 13px var(--sans); color: var(--ink); background: #1d1d1f;
   border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+#holes { font-size: 12px; color: var(--accent); margin-top: 6px; }
+#holes:empty { display: none; }
+button.link { border: 0; background: none; padding: 0 2px; color: var(--accent); font: 12px var(--mono); text-decoration: underline; }
 #jobs { font: 12px var(--mono); color: var(--dim); min-height: 16px; }
 #jobs .bad { color: var(--cut); }
 #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #000; color: var(--ink);
@@ -180,7 +183,7 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
           <textarea id="entry-text" class="code" spellcheck="false"></textarea>
           <div class="bar" style="margin-top:6px"><button id="save-entry">Save the entry</button><button id="revert-entry">As it was</button><span id="entry-state" class="stale"></span></div>
           <div id="rules"></div></div>
-        <div class="panel" id="cuts-panel"><h3>Cuts</h3><div id="cuts"></div>
+        <div class="panel" id="cuts-panel"><h3>Cuts</h3><div id="cuts"></div><div id="holes"></div>
           <div class="bar" style="margin-top:6px"><button id="add-cut">Toggle cut<kbd>x</kbd></button><span id="cut-state" class="stale"></span></div></div>
         <div class="panel"><h3>Note</h3><textarea id="note" placeholder="Anything about this clip"></textarea>
           <div class="bar" style="margin-top:6px"><button id="save-note">Save note</button><span id="note-state" class="stale"></span></div></div>
@@ -499,8 +502,8 @@ function showRules() {
   }
   for (const [name, r] of Object.entries(c.regions))
     if (!r.current) out.push(`<div class="stale">The ${name.toUpperCase()} masters are from before the entry or the cuts changed.</div>`);
-  if (c.cuts.length) {
-    out.push(`<div class="bar" style="margin-top:8px"><span class="dim">A cut is crossed by</span>` +
+  if (c.cuts.length || (c.holes || []).length) {
+    out.push(`<div class="bar" style="margin-top:8px"><span class="dim">A break (a cut, a long hole) is crossed by</span>` +
       ["nearest", "blend"].map(h => `<button data-cross="${h}" class="${c.crossing === h ? "on" : ""}">${h}</button>`).join("") + "</div>");
   }
   if (c.timing) out.push(`<div class="rule dim" style="margin-top:6px;color:var(--dim)">timing: ${esc(c.timing.map(r => `${r.frames} at ${r.fps}`).join(", "))}</div>`);
@@ -511,6 +514,12 @@ function showRules() {
 
 function showCuts() {
   const c = S.clip, box = $("cuts");
+  const holes = c.holes || [];
+  $("holes").innerHTML = holes.length
+    ? `Breaks at holes (${c.hole} or more frames missing), held: ` +
+      holes.map(h => `<button class="link" data-hole="${h}">${pad(h + 1)}</button>`).join(" ")
+    : "";
+  for (const b of $("holes").querySelectorAll("[data-hole]")) b.onclick = () => goToCut(Number(b.dataset.hole));
   if (!c.cuts.length) { box.innerHTML = '<div class="dim" style="color:var(--dim)">None found.</div>'; return; }
   box.innerHTML = c.cuts.map(k => {
     const borderline = /borderline/.test(k.note);
@@ -595,7 +604,7 @@ function readout() {
     const gap = i ? times[i] - times[i - 1] : 0, missing = Math.round(gap / period) - 1;
     html = `<span class="big">source ${pad(i)}</span><span class="dim">${orig.currentTime.toFixed(3)} s, its own time</span>` +
       (i ? `<span class="${missing > 0 ? "hole" : "dim"}">+${Math.round(gap * 1000)} ms since ${pad(i - 1)}` +
-           `${missing > 0 ? ` (${missing} missing)` : ""}</span>` : "");
+           `${missing > 0 ? ` (${missing} missing${breakHoles().has(i - 1) ? ": a break, held" : ""})` : ""}</span>` : "");
   } else if (rows().length) {
     const k = tick(), [a, b, f, method] = rows()[k];
     const made = f > 0 && a !== b;
@@ -612,6 +621,9 @@ function readout() {
   if ($("cut-state").textContent !== state) $("cut-state").textContent = state;
   showShotButton();
 }
+
+// The long holes, where no frame is made: breaks, like cuts (DESIGN, "breaks").
+function breakHoles() { return new Set(S.clip.holes || []); }
 
 // The clip's own frame period: its commonest gap between frames.
 function normalGap() {
@@ -635,9 +647,9 @@ function drawGaps() {
   const times = S.clip.source.times, n = times.length, period = normalGap(), bw = w / n;
   for (let i = 1; i < n; i++) {
     const slots = (times[i] - times[i - 1]) / period;        // 1: as it should be
-    const hole = slots > 1.5;
-    const bar = hole ? Math.min(h, 6 + (slots - 1) * (h - 6) / 8) : Math.max(1, Math.min(4, slots * 3));
-    g.fillStyle = hole ? css.getPropertyValue("--accent").trim() : "#5a5a60";
+    const hole = slots > 1.5, brk = breakHoles().has(i - 1);
+    const bar = brk ? h : hole ? Math.min(h - 8, 6 + (slots - 1) * (h - 6) / 8) : Math.max(1, Math.min(4, slots * 3));
+    g.fillStyle = brk ? css.getPropertyValue("--accent").trim() : hole ? "#9a7a3a" : "#5a5a60";
     g.fillRect(i * bw, h - bar, Math.max(bw - (bw > 3 ? 1 : 0), 1), bar);
   }
   g.fillStyle = "#fff"; g.fillRect(sourceFrame() * bw, 0, Math.max(1, bw / 3), h);
@@ -658,6 +670,8 @@ function draw() {
     g.fillStyle = "#4a4a50"; g.fillRect(0, 6, w, h - 12);
     g.fillStyle = col("--cut");
     for (const c of S.clip.cuts) g.fillRect((c.after + 1) / n * w - 1, 0, 2, h);
+    g.fillStyle = col("--accent");
+    for (const hb of breakHoles()) g.fillRect((hb + 1) / n * w - 1, 0, 2, h);
     g.fillStyle = "#fff"; g.fillRect(cur / n * w, 0, Math.max(2, w / n), h);
     return;
   }
@@ -670,6 +684,9 @@ function draw() {
   });
   g.fillStyle = col("--cut");
   rs.forEach(([a, b], i) => { if (i && [...cutAfter].some(c => rs[i - 1][0] <= c && a > c)) g.fillRect(i * bw - 1, 0, 2, h); });
+  g.fillStyle = col("--accent");
+  const holes = [...breakHoles()];
+  rs.forEach(([a, b], i) => { if (i && holes.some(c => rs[i - 1][0] <= c && a > c)) g.fillRect(i * bw - 1, 0, 2, h); });
   g.fillStyle = "#fff"; g.fillRect(tick() * bw, 0, Math.max(2, bw), h);
 }
 

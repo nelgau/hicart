@@ -28,6 +28,7 @@ from fractions import Fraction
 import yaml
 
 TOLERANCE = Fraction(2, 1000)       # just over one 1/600 s unit, the sources' time base
+HOLE = 3        # frames missing from which a hole is a break: no frame is made across it (DESIGN, "breaks")
 GRIDS = (30, 24, 20, 15)            # the rates `measure` tries
 
 
@@ -76,6 +77,20 @@ def conform(times, clip_runs, where):
             slot += round(gap / period) * period
             out.append(slot)
     return out, [t - c for t, c in zip(times, out)]
+
+
+def holes(times, clip_runs):
+    """The frames a long hole comes after: within a run, a gap of HOLE or
+    more missing slots. Across one, RIFE would be inventing a tenth of a
+    second of motion or more it never saw, so it's a break, like a cut
+    (Nelson, 10-29). Measured over all 266: 1,343 holes of one missing
+    frame, 212 of two, then 83, 46, and about 50 longer, up to 39."""
+    out = []
+    for first, last, fps in clip_runs:
+        for i in range(first, last):
+            if round((times[i + 1] - times[i]) * fps) - 1 >= HOLE:
+                out.append(i)
+    return out
 
 
 def fits(gap, fps):

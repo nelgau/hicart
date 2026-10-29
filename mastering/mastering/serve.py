@@ -37,7 +37,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import cuts, seed, source, timing, treatments
-from .build import COMPARED, RATES, compared, conformed
+from .build import COMPARED, RATES, compared, conformed, long_holes
 from .interpolate import device
 
 PAGE = Path(__file__).with_name("page.html")
@@ -143,6 +143,8 @@ class Review:
         times, _ = conformed(probed, clip_timing, clip)
         crossing = entry.get("cuts", "nearest")
         found = self.read(cuts.load, self.cuts).get(clip, [])
+        holes = long_holes(probed, clip_timing, clip)
+        breaks = sorted(set(found) | set(holes))
         regions = {}
         for region, rate in RATES.items():
             if region not in entry:
@@ -151,7 +153,7 @@ class Review:
             # The other tiles' rows, as the build makes them: each method over
             # the whole clip, from the timing and the cuts as they are now.
             tiles = {"entry": rows}
-            for method, their in compared(times, entry[region], rate, clip, found, crossing):
+            for method, their in compared(times, entry[region], rate, clip, breaks, crossing):
                 tiles[method] = [[r.a, r.b, float(r.fraction), r.method] for r in their]
             regions[region] = {
                 "rate": rate, "rule": entry[region], "tiles": tiles,
@@ -159,7 +161,9 @@ class Review:
                 # changed (the schedule's head says what they were made by):
                 # the page says so.
                 "current": bool(rows) and head.get("rule") == json.dumps(entry[region]) and
-                           head.get("cuts") == (f"after frames {found}, crossed by {crossing}" if found else "none"),
+                           head.get("cuts") == (f"after frames {found}, crossed by {crossing}" if found else "none") and
+                           head.get("holes") == (f"{timing.HOLE} or more frames missing after frames {holes}, "
+                                                 f"crossed by {crossing}" if holes else "none"),
                 "videos": {kind: self.url(region, kind, clip) for kind in KINDS},
             }
         return {
@@ -171,6 +175,7 @@ class Review:
             "reviewed": reviewed(entry),
             "cuts": [{"after": i, "note": note} for i, note in self.read(cuts.notes, self.cuts).get(clip, [])],
             "timing": clip_timing,
+            "holes": holes, "hole": timing.HOLE,      # the long holes: breaks, like cuts
             "flags": self.flags(clip, clip_timing),
             # The original plays by its own timestamps.
             "source": {"url": f"/source/{clip}.mp4?v={int(src.stat().st_mtime)}",

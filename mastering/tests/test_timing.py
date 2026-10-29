@@ -44,3 +44,11 @@ def test_runs_cover_every_frame():
         [(0, 99, 24), (100, 160, 30)]
     with pytest.raises(SystemExit):
         runs([{"frames": "0-99", "fps": 24}], 161, "test")
+
+
+def test_a_long_hole_is_a_break():
+    from fractions import Fraction
+    from mastering.timing import HOLE, holes
+    slots = [0, 1, 2, 3, 3 + 1 + HOLE, 3 + 1 + HOLE + 1, 3 + 1 + HOLE + 1 + HOLE]    # a hole of HOLE, then HOLE - 1
+    times = [Fraction(k, 30) for k in slots]
+    assert holes(times, [(0, len(times) - 1, 30)]) == [3]

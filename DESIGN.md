@@ -3270,6 +3270,20 @@ Instead:
     the cut between this tick's source frame and the next tick's, since 30
     to 25 never shows some source frames). Only
     that clip's lines are written again; the clip is made again.
+  - *Breaks* (10-29, Nelson: across a long hole RIFE "is going to look
+    weird"). A break is a cut, or a long hole: `timing.HOLE` (3) or more
+    frames the phone dropped. No frame is made across a break, for every
+    method, and the clip crosses its breaks as it crosses its cuts
+    (`cuts: nearest`, a hold, or `blend`). Measured over all 266: 1,343
+    holes of one missing frame, 212 of two, 83 of three, 46 of four, and
+    about 50 longer, up to 39; so about 180 holes in some 60 clips are
+    breaks, and the one-frame holes RIFE handles are still filled. One
+    number for the whole set (Nelson: an override for a clip or a stretch
+    when one proves it needs it), and the page shows every break: amber
+    lines on the timelines beside the cuts' red, the hole's bar full
+    height in the gaps strip, "a break, held" in the readout, and a list
+    under the cuts. In the fingerprint and the schedule's head
+    (PIPELINE 4), so every master is made again once.
   - *A method for one shot* (10-29): on a tile, `…for this shot` (`U`)
     gives that tile's method to the shot shown (its frames from the cuts),
     the rest of the rule as it was, written as segments in the file's
