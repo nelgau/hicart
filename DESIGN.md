@@ -3065,12 +3065,30 @@ span of time; PAL and NTSC are two clocks over the same frames.
 
 **The schedule, written down.** Beside each master, one row per output
 frame: its tick, the method, the source frames it came from, the
-fraction between them. Small, and exactly what happened. And an option
-(Nelson: "a burn-in or something like that") draws that row in a corner
-of each frame: `72` for a source frame shown as it is, `72→73 .40` for
-one made 40% of the way from 72 to 73. So a bad frame says at once
-whether it was made or real. For review masters only: the card's never
-have it.
+fraction between them. Small, and exactly what happened.
+
+**And a review copy, always** (Nelson: "a burn-in or something like
+that"). Made from the clean master and its schedule every time the master
+is made: the master's own frames, not a second render, so the two can't
+fall out of step, and there's no option to remember (Nelson: "I wouldn't
+want to have to always remember to add that option or remove it"). A
+file of its own beside the master; the card never sees it.
+
+- *Under the picture, not on it:* the copy is a little taller than 224,
+  with a strip of its own below, so nothing covers what's being looked
+  at.
+- *A fixed layout, only the digits change* (Nelson: not "boiling" in the
+  corner): monospaced fields in fixed places, like timecode on a monitor:
+  the output frame, the earlier source frame, the later one, the fraction
+  between them. A real frame keeps the same shape, its other slots dashes;
+  a small mark in a fixed place says made or real at a glance.
+
+```
+061  072 ▸ 073  .40     made 40% of the way from 72 to 73
+062  073 ▸ ───  ───     source frame 73, as it is
+```
+
+So a bad frame says at once whether it was made or real, and where.
 
 **The treatment file.** YAML, in the repo (the decisions are ours; the
 originals and the masters stay outside it, like the sources now). One
@@ -3145,7 +3163,10 @@ The survey (2026-10-28, open source only, Nelson's preference):
 might be premature to want portability"). Plain PyTorch, one setting for
 the device (`mps` on the Mac, `cuda` on a rented GPU, `cpu`), costs
 nothing to keep; porting kernels, MLX, Apple's API: only when a clip
-needs them. A method that runs on one platform says so. And
+needs them. If the timing says a GPU elsewhere, the device setting
+becomes a place (Nelson: "a server to SSH into"): the frames sent there,
+the method run, the frames brought back; a script of its own sets the
+server up. Not before the timing asks for it. A method that runs on one platform says so. And
 bit-for-bit across machines isn't on offer anyway (a network's numbers
 differ a little between GPU and CPU), so the standard is: **every master
 says exactly what made it, and every master is kept.**
@@ -3181,8 +3202,8 @@ Instead:
 
 1. This story.
 2. *A walking skeleton:* `master.py`, the schedule, drop and blend only:
-   one clip from source to ProRes master, with its schedule and the
-   burn-in.
+   one clip from source to ProRes master, with its schedule and its
+   review copy.
 3. *Timing:* RIFE 4.25 on a test set of 8 to 10 hard clips (the spider,
    a strobe, the handheld pan, an uneven 2013 clip, a still one that
    moves), at 224 and at the source's size, on the Mac's GPU and its CPU.
