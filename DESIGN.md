@@ -3090,9 +3090,9 @@ file of its own beside the master; the card never sees it.
 
 So a bad frame says at once whether it was made or real, and where.
 
-**The treatment file.** YAML, in the repo (the decisions are ours; the
-originals and the masters stay outside it, like the sources now). One
-entry per clip:
+**The treatment file.** `treatments.yaml`, at the top of the repo (the
+decisions are ours; the originals and the masters stay outside it, like
+the sources now). One entry per clip:
 
 ```yaml
 "2016-05-01.ixWOBgjwE76":
@@ -3176,8 +3176,12 @@ in one file, and a change to one clip's entry would remake all 266.
 Instead:
 
 - *A fingerprint per master:* a hash of its source file, its treatment
-  entry, the versions of the methods it used, its settings and the
-  platform it ran on, kept in its schedule.
+  entry, the versions of the methods it used and its settings, kept in
+  its schedule. The platform and the tools' versions are written down
+  beside it, not hashed (talked through 10-28; Nelson: the output "should
+  be pretty consistent no matter where it's run"): another machine isn't
+  another decision, and a reviewed master isn't thrown away for it. If
+  platforms turn out to differ a lot, the platform joins the hash.
 - `master.py build` makes the masters whose fingerprints changed;
   `master.py build <clip>` makes one; a region option.
 - *In parallel,* but a GPU method one clip at a time.
@@ -3203,7 +3207,10 @@ Instead:
 1. This story.
 2. *A walking skeleton:* `master.py`, the schedule, drop and blend only:
    one clip from source to ProRes master, with its schedule and its
-   review copy.
+   review copy. *Built 10-28* (`scripts/master.py`, with `pass` too, and
+   segments): three of the test card's Vines, both regions, six masters
+   in about 8 s. Nelson, watching the review copies: "it's so good. I
+   love this so much".
 3. *Timing:* RIFE 4.25 on a test set of 8 to 10 hard clips (the spider,
    a strobe, the handheld pan, an uneven 2013 clip, a still one that
    moves), at 224 and at the source's size, on the Mac's GPU and its CPU.
@@ -3217,8 +3224,14 @@ Instead:
 
 **Open.**
 
-- *A clip's length at its end:* the last frame's time plus how long it's
-  shown, and how the count of ticks rounds.
+- *A clip's length* (decided 10-28): the last frame's time plus as long
+  again as the gap before it, and the ticks rounded to the nearest whole
+  frame. 25 fps can't always meet a 30 fps clip's length (n / 30 = m / 25
+  only when n is a multiple of 6), so a master can be up to half a frame
+  long or short: 20 ms at 25. The seam fits the sound to it, as it fits
+  the sources' own -28 to +22 ms now. Nelson: a consequence of the
+  pipeline, "let's definitely keep it in mind": if loops sound cut short
+  or padded, this is the lever.
 - *Where the masters live* (talked through 10-28: Nelson, "I'm okay with
   masters alongside media and cards"). A third folder at the top, shaped
   like `cards/`: not in `media/` (the build never writes there), not in
