@@ -15,30 +15,10 @@
 #
 # When each clip's frames were captured is timing.yaml's, beside this file.
 #
-# The first three were stand-ins to build the first masters with (10-28);
-# the rest were seeded the same night by `master seed`, from the clip
-# study's first rule (mastering/mastering/seed.py). All of them guesses
-# until looked at.
-
-"2015-11-09.elexwJPJhqJ":
-  pal: nearest
-  ntsc: pass
-  by: guess
-  note: the spider around the glass dish; staccato (Nelson, 10-25, thinks drop)
-
-"2016-05-01.ixWOBgjwE76":
-  pal: rife-4.25
-  ntsc: pass
-  by: guess
-  note: the handheld pan, the hard clip
-
-"2013-06-21.huXPjbKqlra":
-  pal:
-    - {frames: 0-83, method: rife-4.25}
-    - {frames: 84-, method: blend}
-  ntsc: rife-4.25
-  by: guess
-  note: uneven 2013, made by each frame's own time; the segments only to try them
+# Three were stand-ins to build the first masters with (10-28:
+# 2013-06-21, 2015-11-09, 2016-05-01); the rest were seeded the same
+# night by `master seed`, from the clip study's first rule
+# (mastering/mastering/seed.py). All of them guesses until looked at.
 
 "2013-03-23.bDO3hZYHvwz":
   pal: rife-4.25
@@ -315,6 +295,14 @@
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
+
+"2013-06-21.huXPjbKqlra":
+  pal:
+    - {frames: 0-83, method: rife-4.25}
+    - {frames: 84-, method: blend}
+  ntsc: rife-4.25
+  by: guess
+  note: uneven 2013, made by each frame's own time; the segments only to try them
 
 "2013-06-24.hzBhIr6Lvm3":
   pal: rife-4.25
@@ -1108,6 +1096,12 @@
   by: guess
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
+"2015-11-09.elexwJPJhqJ":
+  pal: nearest
+  ntsc: pass
+  by: guess
+  note: the spider around the glass dish; staccato (Nelson, 10-25, thinks drop)
+
 "2015-11-12.elLK0JWYqUB":
   pal: rife-4.25
   ntsc: pass
@@ -1359,6 +1353,12 @@
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
+
+"2016-05-01.ixWOBgjwE76":
+  pal: rife-4.25
+  ntsc: pass
+  by: guess
+  note: the handheld pan, the hard clip
 
 "2016-05-06.iQW9ti6VLAp":
   pal: nearest
