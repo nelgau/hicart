@@ -2,13 +2,14 @@
 
 Alex's Vines conformed to the cart's formats: for each clip, a master per
 region (PAL 25 fps, NTSC 30), picture and sound, by the decisions in
-`../treatments.yaml`. The story, and the reasons, are in DESIGN.md,
+`treatments.yaml`, here, and when each source's frames were captured,
+`timing.yaml`, here too. The story, and the reasons, are in DESIGN.md,
 "Mastering: the story".
 
     cd mastering
     uv run master build --card test          # the test card's clips
     uv run master build                      # Alex's, from media/full/vines
-    uv run master timing                     # measure the sources' grids into ../timing.yaml
+    uv run master timing                     # measure the sources' grids into timing.yaml
     uv run pytest                            # the schedule's arithmetic
 
 Masters go to `../masters/<card>/<region>-clean/`, their review copies and

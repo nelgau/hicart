@@ -3103,9 +3103,10 @@ file of its own beside the master; the card never sees it.
 
 So a bad frame says at once whether it was made or real, and where.
 
-**The treatment file.** `treatments.yaml`, at the top of the repo (the
-decisions are ours; the originals and the masters stay outside it, like
-the sources now). One entry per clip:
+**The treatment file.** `treatments.yaml`, in `mastering/` beside
+`timing.yaml` (at the top of the repo until 10-29, when there were two
+files and both were mastering's; the originals and the masters stay
+outside the repo, like the sources now). One entry per clip:
 
 ```yaml
 "2016-05-01.ixWOBgjwE76":
@@ -3410,6 +3411,12 @@ company: Nelson, "I'll just need company for this", and he'll have it.
   the nearest real frame at each tick: the slide Nelson wanted, every
   real frame shown once, done by a decision in the treatment file rather
   than by a dishonest grid in the timing file.
+
+  *`drop` is `nearest`* (10-29; Nelson: "drop isn't a great name ... is
+  it nearest?"): skipping a frame in six is only what the nearest frame
+  does from 30 to 25; it also repeats going up, holds over a hole, and
+  slides a run that's off the clock. Renamed, the 68 seeded entries with
+  it; what it does unchanged.
 
   *Built 10-29 (while Nelson was in the shower):* `mastering/timing.py`
   and `master timing`, which measured all 266 and wrote `timing.yaml`:

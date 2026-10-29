@@ -14,8 +14,8 @@ def picks(rows):
     return [(r.a, r.b, r.fraction) for r in rows]
 
 
-def test_30_to_25_drop_skips_one_frame_in_six():
-    rows = schedule(steady(12, 30), [(0, 11, "drop")], 25, "test")
+def test_30_to_25_nearest_skips_one_frame_in_six():
+    rows = schedule(steady(12, 30), [(0, 11, "nearest")], 25, "test")
     assert [r.a for r in rows] == [0, 1, 2, 4, 5, 6, 7, 8, 10, 11]
     assert not any(r.made for r in rows)
 
@@ -50,20 +50,20 @@ def test_length_rounds_to_the_nearest_frame():
 
 
 def test_the_earlier_frames_segment_decides():
-    rows = schedule(steady(6, 30), [(0, 2, "drop"), (3, 5, "blend")], 25, "test")
+    rows = schedule(steady(6, 30), [(0, 2, "nearest"), (3, 5, "blend")], 25, "test")
     # Tick 3 (0.12 s) falls between frames 3 and 4: blend's.
     assert picks(rows)[3] == (3, 4, Fraction(3, 5))
-    # Tick 2 (0.08 s) between 2 and 3: drop's, the nearer.
+    # Tick 2 (0.08 s) between 2 and 3: nearest's.
     assert picks(rows)[2] == (2, 2, 0)
 
 
 def test_segments_must_cover_every_frame_once():
-    assert segments("drop", 10, "test") == [(0, 9, "drop")]
-    assert segments([{"frames": "0-4", "method": "drop"}, {"frames": "5-", "method": "blend"}], 10, "test") == \
-        [(0, 4, "drop"), (5, 9, "blend")]
-    for bad in ([{"frames": "0-4", "method": "drop"}],
-                [{"frames": "1-", "method": "drop"}],
-                [{"frames": "0-4", "method": "drop"}, {"frames": "4-", "method": "blend"}],
+    assert segments("nearest", 10, "test") == [(0, 9, "nearest")]
+    assert segments([{"frames": "0-4", "method": "nearest"}, {"frames": "5-", "method": "blend"}], 10, "test") == \
+        [(0, 4, "nearest"), (5, 9, "blend")]
+    for bad in ([{"frames": "0-4", "method": "nearest"}],
+                [{"frames": "1-", "method": "nearest"}],
+                [{"frames": "0-4", "method": "nearest"}, {"frames": "4-", "method": "blend"}],
                 [{"frames": "0-", "method": "smear"}]):
         with pytest.raises(SystemExit):
             segments(bad, 10, "test")

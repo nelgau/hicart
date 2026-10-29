@@ -1,6 +1,6 @@
 # When each Vine's frames were captured: not a decision about a clip (that's
 # treatments.yaml) but a claim about it, checked against its own timestamps
-# by every build (DESIGN, "Mastering", the grid; mastering/mastering/timing.py).
+# by every build (DESIGN, "Mastering", the grid; mastering/timing.py).
 #
 # One entry per clip whose frames sit on a grid: runs of frames, each on the
 # grid of its own frame rate, anchored at its first frame ("100-" runs to the

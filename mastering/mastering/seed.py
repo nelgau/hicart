@@ -2,8 +2,8 @@
 "The workflow", 1).
 
 PAL by the clip study's first rule (studies/clips/catalogue.py, guess):
-drop where a clip flashes, cuts fast, can't be followed, or is stop motion;
-drop where hardly anything moves (any method looks the same); else
+nearest where a clip flashes, cuts fast, can't be followed, or is stop motion;
+nearest where hardly anything moves (any method looks the same); else
 rife-4.25. NTSC: pass for a steady 30, rife-4.25 for the rest (until
 clips on a 30 fps grid have their own way: DESIGN, "Open").
 
@@ -39,9 +39,9 @@ def pal(measures, what):
     if "stop motion" in what:
         reasons.append("stop motion")
     if reasons:
-        return "drop", ", ".join(reasons)
+        return "nearest", ", ".join(reasons)
     if max(f["cam_p90"], f["local_p90"]) < STILL:
-        return "drop", "still"
+        return "nearest", "still"
     return "rife-4.25", "smooth motion"
 
 

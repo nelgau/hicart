@@ -8,7 +8,7 @@ per region, picture and sound, by the decisions in treatments.yaml (DESIGN,
     treatments   the treatment file, and a clip's rule as segments
     source       a source's frames, their times, its colour
     schedule     which source frames make each frame of the master
-    methods      the ways of choosing them: pass, drop, blend, rife-4.25
+    methods      the ways of choosing them: pass, nearest, blend, rife-4.25
     interpolate  frames made between two by a network
     rife_4_25    RIFE 4.25's network (MIT, from vs-rife)
     picture      the master's frames, rendered and encoded

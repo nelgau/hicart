@@ -17,8 +17,11 @@ from typing import Callable, NamedTuple, Optional
 ZERO = Fraction(0)
 
 
-def drop(a, b, f):
-    """The nearest source frame; halfway goes to the earlier."""
+def nearest(a, b, f):
+    """The nearest source frame; halfway goes to the earlier. From 30 to 25 it
+    skips a frame in six; up to a higher rate it repeats; over a hole it
+    holds; a run off the clock it slides, every real frame shown once.
+    (Named drop until 10-29: Nelson, "is it nearest?")"""
     if b is None or f <= Fraction(1, 2):
         return a, a, ZERO
     return b, b, ZERO
@@ -47,7 +50,7 @@ class Method(NamedTuple):
 
 METHODS = {
     "pass": Method(1, passthrough, None),
-    "drop": Method(1, drop, None),
+    "nearest": Method(1, nearest, None),
     "blend": Method(1, between, "mix"),
     "rife-4.25": Method(1, between, "rife-4.25"),
 }

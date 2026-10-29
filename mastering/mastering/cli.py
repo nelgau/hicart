@@ -23,7 +23,8 @@ from . import seed, source, timing, treatments
 from .build import RATES, build
 from .interpolate import device
 
-REPO = Path(__file__).resolve().parents[2]
+PROJECT = Path(__file__).resolve().parents[1]    # mastering/: its decisions and timing
+REPO = PROJECT.parent
 
 
 def main():
@@ -34,7 +35,7 @@ def main():
     b.add_argument("--card", default="full", choices=["full", "test"],
                    help="sources from media/<card>/vines, masters into masters/<card>")
     b.add_argument("--region", choices=list(RATES), help="only this region (default: both)")
-    b.add_argument("--treatments", default=str(REPO / "treatments.yaml"))
+    b.add_argument("--treatments", default=str(PROJECT / "treatments.yaml"))
     b.add_argument("--working", default="source",
                    help="the size frames are made at: source (default) or a side in pixels, e.g. 224")
     b.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"],
@@ -42,11 +43,11 @@ def main():
     b.add_argument("--force", action="store_true", help="make them even if up to date")
     s = commands.add_parser("seed", help="add a first guess for each source clip the treatment file doesn't have")
     s.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
-    s.add_argument("--treatments", default=str(REPO / "treatments.yaml"))
+    s.add_argument("--treatments", default=str(PROJECT / "treatments.yaml"))
     t = commands.add_parser("timing", help="measure the source clips timing.yaml doesn't have, and add them")
     t.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
     for p in (b, t):
-        p.add_argument("--timing", default=str(REPO / "timing.yaml"))
+        p.add_argument("--timing", default=str(PROJECT / "timing.yaml"))
     args = parser.parse_args()
 
     if args.command == "timing":

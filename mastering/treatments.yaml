@@ -1,5 +1,5 @@
 # Mastering's decisions: how each Vine gets from its own times to 25 fps
-# (pal) and 30 fps (ntsc). Read by mastering/ (DESIGN, "Mastering:
+# (pal) and 30 fps (ntsc). Read by `master build` (DESIGN, "Mastering:
 # the story", "The treatment file").
 #
 # One entry per clip, its name quoted. For each region a rule: a method's
@@ -8,9 +8,12 @@
 # measures', or a stand-in) or nelson (looked at). `note`: anything.
 #
 # Methods so far: pass (the source as it is, only if it's already at the
-# region's rate), drop (the nearest source frame), blend (the two around
-# the tick, mixed by where it falls), rife-4.25 (a frame made between the
-# two around the tick, at the moment it falls, by RIFE 4.25).
+# region's rate), nearest (the nearest source frame; named drop until
+# 10-29), blend (the two around the tick, mixed by where it falls),
+# rife-4.25 (a frame made between the two around the tick, at the moment
+# it falls, by RIFE 4.25).
+#
+# When each clip's frames were captured is timing.yaml's, beside this file.
 #
 # The first three were stand-ins to build the first masters with (10-28);
 # the rest were seeded the same night by `master seed`, from the clip
@@ -18,7 +21,7 @@
 # until looked at.
 
 "2015-11-09.elexwJPJhqJ":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: the spider around the glass dish; staccato (Nelson, 10-25, thinks drop)
@@ -56,7 +59,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-03-23.bDvQWtWdvxq":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: stop motion; uneven"
@@ -98,7 +101,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-04-07.bTPID2UQb1l":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
@@ -176,7 +179,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-05-02.bQiTDPXDdOA":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: flashes, cuts fast; uneven"
@@ -188,7 +191,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-05-02.bQqEuK6TdFq":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
@@ -236,7 +239,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-05-22.b9I0WdVhDrv":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: stop motion; uneven"
@@ -260,13 +263,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-05-30.bYpaIDwrBz6":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: flashes, cuts fast; uneven"
 
 "2013-06-01.b3B2LuAa1Pw":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: flashes, cuts fast; uneven"
@@ -290,13 +293,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-06-05.b33d7ILwtHt":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
 
 "2013-06-08.bL6Or5e2TJi":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
@@ -308,7 +311,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-06-12.blXO7wF0uLJ":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
@@ -350,7 +353,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-07-10.h7wUmdLYQqI":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: flashes; uneven"
@@ -362,7 +365,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-07-14.hZI7UKp0vrV":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
@@ -404,13 +407,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-07-19.hmFxhjzTTQO":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: still; uneven"
 
 "2013-07-20.hmxHhTdFVUT":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: stop motion; uneven"
@@ -434,13 +437,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-07-21.hKBetBVIm2l":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: stop motion; uneven"
 
 "2013-07-21.hKBiK6EmadM":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
@@ -452,7 +455,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-07-24.hKTgguxLPmA":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: flashes, hard to follow; uneven"
@@ -500,13 +503,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-08-13.hMe0AvHBwb5":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: still; uneven"
 
 "2013-08-13.hMe2YtTm25l":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: still; uneven"
@@ -620,19 +623,19 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-12-06.hx03j5HwAtQ":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: flashes, cuts fast; uneven"
 
 "2013-12-19.h0xL5j7H3Fr":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
 
 "2013-12-24.hEVQjl3YTBh":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
@@ -662,7 +665,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2014-02-09.MWJ9K1PbMZW":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
@@ -710,7 +713,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2014-03-20.MhL9qdhL6nT":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -752,13 +755,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2014-04-22.MnewxHJPFVe":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2014-04-26.MvOEbmHMZ6i":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: flashes, cuts fast; steady 30"
@@ -770,7 +773,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2014-05-09.MgAb7hiH1BA":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: flashes, cuts fast; steady 30"
@@ -782,7 +785,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2014-05-10.MgJh3b1M9Fx":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: flashes, cuts fast; steady 30"
@@ -794,7 +797,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2014-05-11.MgpLzxVK7WH":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; steady 30"
@@ -806,7 +809,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2014-05-15.MXX5Ft5rriD":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; steady 30"
@@ -842,7 +845,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2014-06-08.MD0mQaIZDlm":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; steady 30"
@@ -854,7 +857,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2014-07-01.MFVQEOVawPr":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
@@ -872,7 +875,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2014-07-15.MxVJWjMvDML":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: flashes; steady 30"
@@ -926,19 +929,19 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2014-09-03.OuuaEQhOFIe":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; steady 30"
 
 "2014-09-08.Ozi2VxP56nv":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; steady 30"
 
 "2014-09-09.Oz5hIUWVPqi":
-  pal: drop
+  pal: nearest
   ntsc: rife-4.25
   by: guess
   note: "seeded 10-28 from the clip study: stop motion; uneven"
@@ -1028,7 +1031,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-03-15.OVmeg3wrZV6":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1046,7 +1049,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-04-29.e7zz1n3Dwz2":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; steady 30"
@@ -1058,7 +1061,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-05-03.eZz0g393eiJ":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; steady 30"
@@ -1088,7 +1091,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-07-28.eXm57atLzPi":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1118,7 +1121,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-11-13.iBqhg7TMe5j":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1166,7 +1169,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-11-23.iz1239OEFuD":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1178,7 +1181,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-11-25.izEMVOi7uPJ":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1190,7 +1193,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-12-09.i73p31Xm6Ae":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1202,25 +1205,25 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2015-12-15.imJgP6OxEUT":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2015-12-19.iKhvhAPUgTB":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: stop motion; steady 30"
 
 "2015-12-20.iK1Wr6Lbwbn":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2015-12-29.iqMwjvA6W3K":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1250,7 +1253,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-01-14.iOBgz2Pl7Wz":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1280,7 +1283,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-02-03.iJvmp96PD3z":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast; steady 30"
@@ -1298,7 +1301,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-03-09.iHhu33DaeTh":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; steady 30"
@@ -1358,19 +1361,19 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-05-06.iQW9ti6VLAp":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2016-05-22.iETYw62iEY2":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: stop motion; steady 30"
 
 "2016-05-27.i9QWEE7VQ07":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1388,7 +1391,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-06-22.5BH2Wmwi1au":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1412,7 +1415,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-08-13.5hqLgmzi2mH":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1424,13 +1427,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-08-23.5Onnh1Y6VUZ":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; steady 30"
 
 "2016-08-26.5eBXTIBKUPP":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1448,7 +1451,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-09-19.5nnax6zLBMA":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: flashes, hard to follow; steady 30"
@@ -1466,7 +1469,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-10-05.563atYUmKBP":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1496,7 +1499,7 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-11-06.5j7XA5waa3A":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1532,13 +1535,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-12-11.5xYYwLzEnbE":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2016-12-14.5QdzhKq5gnL":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
@@ -1562,13 +1565,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2016-12-30.59aaxmjdijQ":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2016-12-31.59e5v7jP9Tq":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: cuts fast, hard to follow; steady 30"
@@ -1592,13 +1595,13 @@
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
 
 "2017-01-13.53qj55jPPDj":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2017-01-16.533p0Zx6qm0":
-  pal: drop
+  pal: nearest
   ntsc: pass
   by: guess
   note: "seeded 10-28 from the clip study: hard to follow; steady 30"

@@ -35,7 +35,7 @@ from .schedule import length, schedule
 from .treatments import segments
 
 RATES = {"pal": 25, "ntsc": 30}     # exact: 25/1 and 30/1, never 30000/1001
-COMPARED = ["drop", "blend", "rife-4.25"]   # beside the entry, in the comparison copy
+COMPARED = ["nearest", "blend", "rife-4.25"]   # beside the entry, in the comparison copy
 
 # Bumped by hand when the output changes for the same decisions.
 PIPELINE = 3    # 2: the review copy's sound; 3: the master's sound
