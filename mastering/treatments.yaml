@@ -297,12 +297,10 @@
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
 
 "2013-06-21.huXPjbKqlra":
-  pal:
-    - {frames: 0-83, method: rife-4.25}
-    - {frames: 84-, method: blend}
+  pal: rife-4.25
   ntsc: rife-4.25
   by: guess
-  note: uneven 2013, made by each frame's own time; the segments only to try them
+  note: "uneven 2013, made by each frame's own time; the segments only to try them; cuts changed 10-29; the treatment expired"
 
 "2013-06-24.hzBhIr6Lvm3":
   pal: rife-4.25

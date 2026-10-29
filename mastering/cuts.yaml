@@ -13,275 +13,191 @@
 # Measured 10-29 by `master cuts`, with the clip study's detector.
 
 
-"2013-03-23.bDO3hZYHvwz":
+"2013-03-23.bDO3hZYHvwz":  # checked
   - 37      # layouts -0.11, change 82.6
   - 73      # layouts +0.16, change 75.6
   - 106     # layouts +0.27, change 65.7
   - 147     # layouts +0.07, change 84.4
 
-"2013-03-23.bDeuBr9VXI5":
+"2013-03-23.bDeuBr9VXI5":  # checked
   - 21      # layouts +0.21, change 66.8
   - 45      # layouts +0.21, change 77.5
   - 69      # layouts -0.36, change 99.9
   - 97      # layouts -0.48, change 107.8
   - 126     # layouts -0.39, change 104.0
 
-"2013-03-23.bDv90B0aada":
+"2013-03-23.bDv90B0aada":  # checked
   - 101     # layouts +0.35, change 54.5
 
-"2013-03-23.bDvQWtWdvxq": []
+"2013-03-23.bDvQWtWdvxq": []  # checked
 
-"2013-03-24.bDXwZelbAYp":
+"2013-03-24.bDXwZelbAYp":  # checked
   - 36      # layouts +0.30, change 22.3
   - 38      # layouts -0.07, change 54.5
   - 54      # layouts -0.10, change 63.9
   - 67      # layouts +0.21, change 51.4
   - 85      # layouts +0.15, change 51.2
 
-"2013-03-24.bDjOdaIY1x7":
+"2013-03-24.bDjOdaIY1x7":  # checked
   - 78      # layouts -0.12, change 78.7
 
-"2013-03-30.bIzQallXW67": []
+"2013-03-30.bIzQallXW67": []  # checked
 
-"2013-03-30.bIzgWg35ODU":
+"2013-03-30.bIzgWg35ODU":  # checked
   - 23      # layouts +0.17, change 75.4
   - 33      # layouts +0.11, change 72.4
   - 49      # layouts -0.16, change 91.8
   - 77      # layouts +0.08, change 65.8
   - 92      # layouts +0.44, change 53.3
 
-"2013-03-31.bIhO6MFF2bO":
+"2013-03-31.bIhO6MFF2bO":  # checked
   - 50      # layouts -0.17, change 78.8
   - 81      # layouts +0.08, change 49.7
 
-"2013-03-31.bIhVVZ3i7u6":
+"2013-03-31.bIhVVZ3i7u6":  # checked
   - 57      # layouts +0.09, change 55.8
   - 93      # layouts +0.25, change 45.9
 
-"2013-04-07.bTPID2UQb1l":
+"2013-04-07.bTPID2UQb1l":  # checked
   - 32      # layouts -0.25, change 50.4
-  - 44      # layouts +0.48, change 24.3, borderline
-  - 46      # layouts +0.40, change 13.6
-  - 47      # layouts +0.42, change 14.6
   - 49      # layouts +0.26, change 58.2
   - 71      # layouts +0.22, change 78.9
-  - 73      # layouts +0.44, change 54.7
-  - 74      # layouts +0.07, change 69.6
-  - 75      # layouts +0.26, change 54.8
-  - 76      # layouts +0.36, change 47.9
-  - 77      # layouts +0.39, change 48.6
-  - 78      # layouts +0.49, change 45.5, borderline
   - 94      # layouts +0.19, change 63.0
   - 118     # layouts +0.21, change 70.7
 
-"2013-04-09.bthU0JiBYLh":
+"2013-04-09.bthU0JiBYLh":  # checked
   - 44      # layouts +0.26, change 79.0
   - 69      # layouts -0.12, change 95.2
   - 84      # layouts +0.17, change 79.3
   - 103     # layouts -0.04, change 80.8
-  - 112     # layouts +0.31, change 32.4
   - 119     # layouts -0.28, change 92.4
   - 129     # layouts +0.04, change 91.1
 
-"2013-04-09.bthU3VhMEgD":
+"2013-04-09.bthU3VhMEgD":  # checked
   - 19      # layouts +0.10, change 58.9
   - 55      # layouts -0.25, change 70.9
 
-"2013-04-13.bFBFLjjnDg2":
+"2013-04-13.bFBFLjjnDg2":  # checked
+  - 41      # added on the review page
   - 71      # layouts -0.02, change 41.9
   - 98      # layouts +0.15, change 68.3
 
-"2013-04-13.bFZ12mMFKOW":
+"2013-04-13.bFZ12mMFKOW":  # checked
   - 8       # layouts -0.01, change 79.2
   - 23      # layouts +0.07, change 90.3
   - 84      # layouts -0.25, change 100.2
   - 108     # layouts +0.23, change 73.0
-  - 135     # layouts +0.50, change 34.6, borderline
   - 145     # layouts -0.37, change 106.7
   - 162     # layouts -0.27, change 77.0
 
-"2013-04-16.bF2iQw1p2z3":
+"2013-04-16.bF2iQw1p2z3":  # checked
   - 18      # layouts +0.24, change 13.8
   - 34      # layouts -0.27, change 49.6
   - 56      # layouts -0.02, change 56.7
   - 85      # layouts +0.34, change 35.1
   - 107     # layouts -0.25, change 40.7
 
-"2013-04-16.bFjp5t5v30x": []
+"2013-04-16.bFjp5t5v30x":  # checked
+  - 16      # added on the review page
+  - 30      # added on the review page
+  - 42      # added on the review page
+  - 60      # added on the review page
+  - 73      # added on the review page
+  - 96      # added on the review page
+  - 114     # added on the review page
 
-"2013-04-16.bFjxn0Xq6iZ":
+"2013-04-16.bFjxn0Xq6iZ":  # checked
   - 37      # layouts -0.10, change 50.8
   - 69      # layouts +0.08, change 46.9
   - 107     # layouts +0.12, change 62.3
 
-"2013-04-21.bULKY7u7OAw": []
+"2013-04-21.bULKY7u7OAw":  # checked
+  - 70      # added on the review page
 
-"2013-04-21.bUVdmnXLlj6":
-  - 0       # layouts +0.42, change 27.7
-  - 1       # layouts +0.09, change 53.7
+"2013-04-21.bUVdmnXLlj6":  # checked
   - 20      # layouts -0.07, change 52.0
 
-"2013-04-21.bUVt35xDBe5":
+"2013-04-21.bUVt35xDBe5":  # checked
   - 19      # layouts +0.42, change 54.6
   - 41      # layouts -0.15, change 68.5
   - 61      # layouts +0.06, change 58.5
 
-"2013-04-30.bxYPD3TJ37b": []
+"2013-04-30.bxYPD3TJ37b": []  # checked
 
-"2013-05-01.bxLp6BlXhmB": []
+"2013-05-01.bxLp6BlXhmB": []  # checked
 
-"2013-05-02.bQiTDPXDdOA":
-  - 40      # layouts +0.15, change 45.9
-  - 41      # layouts +0.22, change 48.3
-  - 60      # layouts +0.36, change 14.1
-  - 85      # layouts +0.38, change 32.1
-  - 115     # layouts +0.39, change 24.4
-  - 126     # layouts +0.28, change 21.3
-  - 130     # layouts +0.06, change 14.6
-  - 131     # layouts +0.32, change 22.7
+"2013-05-02.bQiTDPXDdOA": []  # checked
 
-"2013-05-02.bQiUQY7eQ6n": []
+"2013-05-02.bQiUQY7eQ6n": []  # checked
 
-"2013-05-02.bQqEuK6TdFq": []
+"2013-05-02.bQqEuK6TdFq": []  # checked
 
-"2013-05-05.b2aU5VluY5H": []
+"2013-05-05.b2aU5VluY5H": []  # checked
 
-"2013-05-11.b05lW9wL1U9": []
+"2013-05-11.b05lW9wL1U9": []  # checked
 
-"2013-05-11.b0JvlF67hzK": []
+"2013-05-11.b0JvlF67hzK": []  # checked
 
-"2013-05-14.bEuazrzlUKu": []
+"2013-05-14.bEuazrzlUKu": []  # checked
 
-"2013-05-15.bEhgr7tbPbj":
+"2013-05-15.bEhgr7tbPbj":  # checked
   - 26      # layouts +0.46, change 61.4, borderline
   - 46      # layouts +0.08, change 78.4
   - 70      # layouts +0.11, change 68.0
   - 92      # layouts -0.05, change 81.3
 
-"2013-05-16.bEg9nFjOzqg": []
+"2013-05-16.bEg9nFjOzqg": []  # checked
 
-"2013-05-16.bEi6e7HQKpq": []
+"2013-05-16.bEi6e7HQKpq": []  # checked
 
-"2013-05-22.b9I0WdVhDrv":
+"2013-05-22.b9I0WdVhDrv":  # checked
   - 82      # layouts -0.21, change 52.9
 
-"2013-05-22.b9jtiLrX66M":
-  - 43      # layouts +0.43, change 46.2
-  - 69      # layouts +0.43, change 46.5
-  - 71      # layouts +0.42, change 47.1
-  - 123     # layouts +0.46, change 44.7, borderline
-  - 137     # layouts +0.44, change 45.4
-  - 151     # layouts +0.43, change 46.2
+"2013-05-22.b9jtiLrX66M": []  # checked
 
-"2013-05-25.bVrwrUlQxDF": []
+"2013-05-25.bVrwrUlQxDF":  # checked
+  - 71      # added on the review page
 
-"2013-05-29.bYAx6BZe6qh": []
+"2013-05-29.bYAx6BZe6qh": []  # checked
 
-"2013-05-30.bYpaIDwrBz6":
-  - 38      # layouts +0.20, change 128.6
-  - 39      # layouts +0.43, change 21.2
+"2013-05-30.bYpaIDwrBz6":  # checked
   - 45      # layouts +0.07, change 123.5
-  - 57      # layouts -0.40, change 26.8
-  - 58      # layouts +0.05, change 97.8
-  - 59      # layouts -0.09, change 24.5
-  - 64      # layouts +0.14, change 139.5
-  - 72      # layouts -0.04, change 150.7
-  - 74      # layouts +0.11, change 31.4
-  - 81      # layouts +0.14, change 161.0
-  - 86      # layouts -0.04, change 119.8
-  - 93      # layouts +0.05, change 129.3
-  - 95      # layouts -0.01, change 82.0
-  - 99      # layouts -0.58, change 61.8
-  - 100     # layouts -0.18, change 74.9
-  - 104     # layouts +0.09, change 103.4
-  - 105     # layouts +0.00, change 103.1
-  - 106     # layouts +0.00, change 95.5
-  - 111     # layouts +0.09, change 138.0
-  - 112     # layouts -0.44, change 26.2
-  - 115     # layouts -0.71, change 29.0
-  - 116     # layouts -0.85, change 103.5
-  - 122     # layouts +0.42, change 173.0
   - 132     # layouts -0.00, change 162.8
-  - 139     # layouts +0.31, change 98.5
-  - 142     # layouts +0.39, change 122.5
-  - 155     # layouts +0.08, change 130.0
 
-"2013-06-01.b3B2LuAa1Pw":
+"2013-06-01.b3B2LuAa1Pw":  # checked
   - 89      # layouts +0.03, change 134.5
-  - 138     # layouts +0.17, change 15.8
-  - 142     # layouts +0.39, change 11.9, borderline
-  - 143     # layouts +0.44, change 10.8, borderline
-  - 147     # layouts +0.30, change 22.4
 
-"2013-06-01.bY9Ir0OELXO":
-  - 42      # layouts +0.31, change 15.4
-  - 95      # layouts +0.41, change 11.6, borderline
-  - 125     # layouts +0.41, change 12.7
+"2013-06-01.bY9Ir0OELXO": []  # checked
 
-"2013-06-02.b37YV7idEzV": []
+"2013-06-02.b37YV7idEzV": []  # checked
 
-"2013-06-02.b3WL7WHLOaT":
+"2013-06-02.b3WL7WHLOaT":  # checked
   - 29      # layouts -0.01, change 20.5
+  - 55      # added on the review page
   - 87      # layouts +0.29, change 81.2
 
-"2013-06-05.b33d7ILwtHt": []
+"2013-06-05.b33d7ILwtHt": []  # checked
 
-"2013-06-08.bL6Or5e2TJi":
-  - 2       # layouts +0.28, change 20.7
-  - 8       # layouts +0.27, change 27.2
-  - 13      # layouts +0.23, change 22.7
-  - 15      # layouts +0.24, change 30.5
-  - 20      # layouts +0.46, change 10.7, borderline
-  - 27      # layouts +0.32, change 20.4
-  - 37      # layouts +0.25, change 32.7
-  - 43      # layouts +0.00, change 30.9
-  - 47      # layouts -0.15, change 44.6
-  - 51      # layouts +0.21, change 11.5, borderline
-  - 57      # layouts +0.22, change 25.9
-  - 62      # layouts +0.12, change 27.0
-  - 72      # layouts +0.01, change 14.3
-  - 78      # layouts +0.08, change 36.9
-  - 84      # layouts +0.31, change 39.6
-  - 89      # layouts +0.34, change 37.5
-  - 94      # layouts +0.18, change 27.2
-  - 100     # layouts +0.36, change 19.3
-  - 104     # layouts +0.02, change 23.0
-  - 109     # layouts +0.09, change 35.2
-  - 115     # layouts +0.22, change 21.4
-  - 121     # layouts +0.36, change 17.6
-  - 132     # layouts +0.35, change 30.6
-  - 138     # layouts +0.09, change 23.5
-  - 144     # layouts +0.07, change 29.7
+"2013-06-08.bL6Or5e2TJi": []  # checked
 
-"2013-06-08.bLdE1xzjmdF": []
+"2013-06-08.bLdE1xzjmdF": []  # checked
 
-"2013-06-12.blXO7wF0uLJ":
-  - 0       # layouts +0.40, change 44.1
-  - 1       # layouts +0.48, change 41.5, borderline
-  - 17      # layouts +0.45, change 42.5, borderline
-  - 19      # layouts -0.11, change 70.8
-  - 51      # layouts +0.37, change 50.6
+"2013-06-12.blXO7wF0uLJ":  # checked
+  - 19      # added on the review page
   - 64      # layouts -0.03, change 68.0
   - 105     # layouts +0.43, change 61.8
-  - 146     # layouts +0.23, change 54.6
-  - 148     # layouts +0.34, change 39.6
-  - 158     # layouts +0.25, change 49.9
 
-"2013-06-21.huXPjbKqlra":
-  - 70      # layouts +0.45, change 50.2
+"2013-06-21.huXPjbKqlra":  # checked
+  - 24      # added on the review page
   - 103     # layouts +0.39, change 76.4
-  - 124     # layouts -0.00, change 50.4
-  - 147     # layouts +0.44, change 35.9
-  - 148     # layouts +0.43, change 31.1
-  - 149     # layouts +0.20, change 46.7
 
-"2013-06-24.hzBhIr6Lvm3":
+"2013-06-24.hzBhIr6Lvm3":  # checked
   - 27      # layouts +0.14, change 47.9
   - 63      # layouts -0.02, change 55.2
 
-"2013-06-29.ha7VQrar5eE": []
+"2013-06-29.ha7VQrar5eE": []  # checked
 
-"2013-07-01.haPWJYzT9bl": []
+"2013-07-01.haPWJYzT9bl": []  # checked
 
 "2013-07-06.hW2eTaeQ6tr": []
 
