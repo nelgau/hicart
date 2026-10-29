@@ -3225,14 +3225,15 @@ Instead:
   `build/` (that's for what can be thrown away; masters are slow to make
   and the record of every decision). A folder each for the clean masters
   and their review copies (Nelson: not a `review/` inside a folder of
-  clips), the same names in both:
+  clips), named alike (Nelson: `-clean` and `-review`, so the two read
+  the same way), the same clip names in both:
 
   ```
   masters/
     full/          ignored, like cards/full
-      pal/         the clean masters, nothing else: what the encode reads
+      pal-clean/   the clean masters, nothing else: what the encode reads
       pal-review/  each review copy, with its schedule (and fingerprint)
-      ntsc/
+      ntsc-clean/
       ntsc-review/
   ```
 
