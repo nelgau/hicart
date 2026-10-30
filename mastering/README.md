@@ -19,3 +19,9 @@ Masters go to `../masters/<card>/<region>-clean/`, their review copies and
 schedules to `../masters/<card>/<region>-review/`. A master is made again
 only when its fingerprint changes. RIFE's weights are downloaded once into
 `../build/models/`.
+
+The `ema-vfi` and `ema-vfi-small` methods need EMA-VFI's weights, which no
+script can download (they're in a Google Drive folder): get `ours_t.pkl`
+and `ours_small_t.pkl` from the "model checkpoints" link in
+github.com/MCG-NJU/EMA-VFI's README and put them in
+`../build/models/ema-vfi/`. Their hashes are checked when they're loaded.
