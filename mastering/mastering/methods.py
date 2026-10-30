@@ -53,4 +53,6 @@ METHODS = {
     "nearest": Method(1, nearest, None),
     "blend": Method(1, between, "mix"),
     "rife-4.25": Method(1, between, "rife-4.25"),
+    "ema-vfi": Method(1, between, "ema-vfi"),               # EMA-VFI, its large model (10-29)
+    "ema-vfi-small": Method(1, between, "ema-vfi-small"),   # ... and its small one
 }

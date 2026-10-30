@@ -24,7 +24,6 @@ serves the review page (serve.py), and prints its address.
 """
 
 import argparse
-import json
 from pathlib import Path
 
 from . import cuts, seed, source, timing, treatments
@@ -99,7 +98,8 @@ def main():
         if clip not in entries:
             raise SystemExit(f"{clip}: not in {args.treatments}")
     regions = [args.region] if args.region else list(RATES)
-    needs_network = any("rife" in json.dumps(entries[c].get(r)) for c in clips for r in regions)
+    # Any rule but pass has a comparison copy, and RIFE is one of its tiles.
+    needs_network = any(entries[c].get(r, "pass") != "pass" for c in clips for r in regions)
     on = device(args.device) if needs_network else "cpu"
 
     for clip in clips:

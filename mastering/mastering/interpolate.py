@@ -107,4 +107,28 @@ def networks(rows, frames, colour, on, models_dir):
             rgb = net.between(a, to_rgb(frames[a], kr_kb), b, to_rgb(frames[b], kr_kb), f)
             return from_rgb(rgb, kr_kb)
         out["rife-4.25"] = Timed(rife)
+    for name in sorted(needed & {"ema-vfi", "ema-vfi-small"}):
+        from . import ema_vfi
+        _, _, height, width = frames.shape
+        # Its own name: rife() above reads `net` when it runs, so this mustn't rebind it.
+        ema_net = ema_vfi.Interpolator(name, placed(ema_vfi, name, models_dir), on, width, height)
+        kr_kb = MATRICES.get(colour["color_space"], MATRICES["bt709"])
+
+        def ema(a, b, f, ema_net=ema_net):
+            return from_rgb(ema_net.between(a, to_rgb(frames[a], kr_kb), b, to_rgb(frames[b], kr_kb), f), kr_kb)
+        out[name] = Timed(ema)
     return out
+
+
+def placed(network, name, models_dir):
+    """Weights that can't be downloaded by a script (EMA-VFI's are in a
+    Google Drive folder): put in models_dir/ema-vfi/ by hand, their hash
+    checked."""
+    file = network.FILES[name]
+    path = os.path.join(models_dir, "ema-vfi", file)
+    if not os.path.exists(path):
+        raise SystemExit(f"{name}: no weights at {path}. Download {file} from {network.URL} "
+                         f"(EMA-VFI's README, \"model checkpoints\") and put it there.")
+    if sha256(path) != network.SHA256[file]:
+        raise SystemExit(f"{path}: not the expected file (its sha256 differs)")
+    return path

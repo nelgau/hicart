@@ -9,7 +9,7 @@
    nothing; the numbers in a monospace, like timecode. */
 :root {
   --bg: #1b1b1c; --panel: #232325; --line: #34343a; --ink: #e6e6e3; --dim: #8d8d92;
-  --accent: #e8b44c; --made: #6fa8dc; --blend: #e8b44c; --cut: #e06666; --ok: #7cc48a;
+  --accent: #e8b44c; --made: #6fa8dc; --ema: #b48ead; --blend: #8fbf7f; --cut: #e06666; --ok: #7cc48a;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
@@ -209,7 +209,8 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
 // second video, kept at the same moment.
 
 const TILES = ["entry", "nearest", "blend", "rife-4.25"];
-const NAMES = {entry: "Entry", nearest: "Nearest", blend: "Blend", "rife-4.25": "RIFE 4.25"};
+const NAMES = {entry: "Entry", nearest: "Nearest", blend: "Blend", "rife-4.25": "RIFE 4.25",
+               "ema-vfi": "EMA-VFI", "ema-vfi-small": "EMA-VFI small"};
 const W = 224, STRIP = 12;            // a tile: the picture and its strip
 const $ = id => document.getElementById(id);
 const master = $("master"), orig = $("orig");
@@ -287,7 +288,8 @@ async function loadList(keep) {
 
 function short(rule) {
   if (Array.isArray(rule)) return "segments";
-  return {"rife-4.25": "rife", nearest: "nearest", blend: "blend", pass: "pass"}[rule] || String(rule);
+  return {"rife-4.25": "rife", nearest: "nearest", blend: "blend", pass: "pass", "ema-vfi": "ema",
+          "ema-vfi-small": "ema-s"}[rule] || String(rule);
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 
@@ -668,7 +670,7 @@ function draw() {
   if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
-  const colours = {"rife-4.25": col("--made"), blend: col("--blend")};
+  const colours = {"rife-4.25": col("--made"), blend: col("--blend"), "ema-vfi": col("--ema"), "ema-vfi-small": col("--ema")};
   const cutAfter = new Set(S.clip.cuts.map(c => c.after));
   if (S.view === "orig") {
     const n = S.clip.source.times.length, cur = sourceFrame();

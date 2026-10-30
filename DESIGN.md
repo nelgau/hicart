@@ -3338,6 +3338,32 @@ strip, and its name in it. One sound under all four, the master's.
 - *Not for `pass`:* a source already at the region's rate gives the same
   frames whatever the method, so there's nothing to compare.
 
+**EMA-VFI** (10-29, evening, while Nelson was out; he fetched the
+weights from its Google Drive onto the Mac mini first). Zhang et al.,
+CVPR 2023, Apache 2.0, plain PyTorch: `mastering/ema_vfi.py`, the
+network from its repo at 75b6f6a8, made one file, timm's three helpers
+written in, `.cuda()` replaced by the tensors' device; run as its own
+`demo_Nx.py` runs it (BGR, padded to 32, both ways round and averaged for
+the large model, a pair's features worked out once). Two methods,
+`ema-vfi` (ours_t) and `ema-vfi-small` (ours_small_t), the
+arbitrary-moment models. The weights are put in
+`build/models/ema-vfi/` by hand (no script can fetch from Google Drive),
+their hashes checked.
+
+- *Checked against the original code:* the same weights, the same two
+  frames, three moments: the same frames, to the last bit, both models.
+- *Measured* (a frame the clip has, made from the frames either side and
+  scored against it: 78 frames from 8 steady clips, at 224, PSNR):
+  RIFE 4.25 35.0 dB (median 37.3), EMA-VFI 37.2 (39.8), EMA-VFI small
+  36.9 (39.7), blend 34.8 (35.4). On this workspace's CPU, 108, 1,490
+  and 260 ms a frame. A number, not a look: the comparison decides.
+- *To see it:* an entry's rule set to `ema-vfi` (in the page's entry
+  box), and the comparison copy shows it as the entry, beside RIFE.
+  Whether it takes a tile of its own is to decide together.
+- *Found on the way:* `master build` ran the networks on the CPU unless
+  a rule named RIFE, though every comparison copy has a RIFE tile: now on
+  the GPU for any rule but `pass`.
+
 **The workflow** (talked through 10-28): many decisions, each made
 lightly.
 
