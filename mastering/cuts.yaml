@@ -141,7 +141,7 @@
 "2013-05-14.bEuazrzlUKu": []  # checked
 
 "2013-05-15.bEhgr7tbPbj":  # checked
-  - 26      # layouts +0.46, change 61.4, borderline
+  - 26      # layouts +0.46, change 61.4, looked at
   - 46      # layouts +0.08, change 78.4
   - 70      # layouts +0.11, change 68.0
   - 92      # layouts -0.05, change 81.3
@@ -262,7 +262,7 @@
 "2013-07-21.hKBetBVIm2l": []  # checked
 
 "2013-07-21.hKBiK6EmadM":  # checked
-  - 1       # layouts +0.49, change 46.0, borderline
+  - 1       # layouts +0.49, change 46.0, looked at
   - 24      # layouts -0.02, change 67.8
   - 63      # layouts -0.12, change 83.9
   - 114     # layouts +0.01, change 80.9
@@ -459,7 +459,7 @@
 
 "2014-09-03.OuuaEQhOFIe":  # checked
   - 18      # layouts +0.42, change 35.9
-  - 32      # layouts +0.46, change 34.6, borderline
+  - 32      # layouts +0.46, change 34.6, looked at
   - 49      # layouts +0.44, change 35.3
   - 64      # layouts +0.10, change 43.0
   - 78      # layouts +0.44, change 34.7
@@ -527,8 +527,7 @@
   - 52      # added on the review page
   - 122     # added on the review page
 
-"2015-05-03.e7Lbl2WhVDI":  # checked
-  - 78      # layouts +0.46, change 60.7, borderline
+"2015-05-03.e7Lbl2WhVDI": []  # checked
 
 "2015-05-03.eZz0g393eiJ": []  # checked
 
@@ -706,7 +705,7 @@
 "2016-11-28.5FLzUWDxU9I": []  # checked
 
 "2016-11-28.5Uzin0LQjQl":  # checked
-  - 35      # layouts +0.45, change 50.6, borderline
+  - 35      # layouts +0.45, change 50.6, looked at
   - 104     # layouts -0.09, change 66.7
   - 160     # layouts +0.08, change 59.1
 
