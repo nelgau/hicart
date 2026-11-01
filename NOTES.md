@@ -91,6 +91,32 @@ what's running and roughly how long.
 code to begin; Alex's card needs only the Vines copied over and a decision
 about the 11.
 
+## Parked: the shape of the whole project, for SF (Nelson, 11-01, 1 a.m.)
+
+Written down so it can wait. Nothing here is decided; it's Nelson's vision,
+to work through together, rested, before hi-player joins hicart.
+
+- *Top-level folders mean one thing each:* source media; one folder per
+  vertical of the build (gateware, firmware, software, mastering, cards);
+  maybe one more that holds the build system tying them together.
+- *Recreate that shape here first,* so the move into hicart is a move:
+  the libdragon project under `software/`, `mastering/` beside it.
+- *Masters belong to mastering* (they're its output), so they live under
+  `mastering/`. The cards have their own build step that fetches the
+  masters and lays out each card.
+- *Build and compare, separate:* a fresh checkout makes the masters
+  quickly; the comparison copies come from their own command (ahead of
+  time, overnight), and the review page says so when one is missing.
+- *Maybe only EMA-VFI small in the comparison,* if the large one doesn't
+  look better in ten seconds of looking (the 11-01 overnight build has
+  both, to decide with).
+- *The build's temporary files in a real temporary directory,* not
+  beside the masters.
+- *The build system as a whole:* today makefiles calling makefiles, grown
+  as needed. It also has to program the FPGA, write the bitstream and the
+  N64 software to flash, and restart the N64. To redesign together (doit
+  came up before), when we're back.
+
 ## Parked: hardware work for after Montreal (back Nov 18)
 
 No hardware changes until then (Nelson's call). Emulator-side work continues.
