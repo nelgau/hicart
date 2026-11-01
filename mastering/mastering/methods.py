@@ -53,7 +53,6 @@ METHODS = {
     "nearest": Method(1, nearest, None),
     "blend": Method(1, between, "mix"),
     "rife-4.25": Method(1, between, "rife-4.25"),
-    "ema-vfi": Method(1, between, "ema-vfi"),               # EMA-VFI, its large model (10-29)
-    "ema-vfi-small": Method(1, between, "ema-vfi-small"),   # ... and its small one
-    "ema-vfi-oneway": Method(1, between, "ema-vfi-oneway"), # the large one, one way only (an experiment, 11-01)
+    "ema-vfi-small": Method(1, between, "ema-vfi-small"),   # EMA-VFI's small model (10-29): not compared,
+                                                            # for a clip where RIFE tears (DESIGN, "EMA-VFI: the test")
 }

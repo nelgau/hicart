@@ -102,7 +102,7 @@ def copy(master, rows, rate, colour, out):
     encode(tall, SIZE, SIZE + STRIP, "yuv444p16le", rate, colour, out, scale=False, sound=master)
 
 
-COLUMNS = 3     # the comparison copy's tiles a row: the entry and the methods, three across, two down
+COLUMNS = 2     # the comparison copy's tiles a row: the entry and the methods, two across, two down
 
 
 def grid(tiles, rate, colour, sound_from, out):

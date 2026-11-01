@@ -3367,6 +3367,24 @@ their hashes checked.
   a rule named RIFE, though every comparison copy has a RIFE tile: now on
   the GPU for any rule but `pass`.
 
+**EMA-VFI: the test** (11-01, evening; NOTES has the clips and every
+verdict). Nelson's first look after the six-tile build: EMA often softer,
+where there's texture that should be easy. Twelve PAL clips, two of each
+kind of motion, and a third variant, the large model run one way (not
+averaged), in case the averaging was the softness. RIFE won 3, EMA small
+1 (subtle), 7 ties, one clip for nearest or blend; the large model never
+beat the small; one way was as soft. EMA's motion spreads out where it's
+unsure (a repeating pattern, motion blur in the source) and reads as
+blur among sharp frames; RIFE commits and keeps the texture. EMA's one
+win was what's in front of what: the background kept whole at a moving
+object's edge, where RIFE tears.
+
+- *Decided* (Nelson): the large model goes (its weights, its method, the
+  one-way experiment); the comparison copy is four tiles again, two by
+  two (entry, nearest, blend, RIFE; keys `1`–`3`); `ema-vfi-small` stays
+  a method, set in an entry by hand for a clip where RIFE tears.
+  PIPELINE 6. The full rebuild loses its slowest part.
+
 **The workflow** (talked through 10-28): many decisions, each made
 lightly.
 

@@ -109,24 +109,40 @@ flashes or fast cuts; two each):
 
 | Kind | Clip | What | Verdict |
 |---|---|---|---|
-| fast pan | 2014-05-11.Mgd9t9xadxV | a hand petting a cat on a plaid blanket | |
-| fast pan | 2014-02-07.MaxBYmxxnIr | a glass head sculpture lit at night | |
-| slow pan | 2015-11-23.izrBBVvWQb5 | waves at night, grey | |
-| slow pan | 2015-11-12.elLK0JWYqUB | a dog playing with a toy in a kitchen | |
-| fast local motion | 2014-05-17.MXQz2IK7Wrt | wavy orange striped light over hands | |
-| fast local motion | 2013-05-16.bEg9nFjOzqg | a rainbow umbrella spinning | |
-| fine texture | 2014-08-16.M3Ap35WJaWa | a hand on a lattice of white poles | |
-| fine texture | 2014-04-15.MJIQhmVv9vx | bare branches over a fence, wind | |
-| face | 2013-03-30.bIzQallXW67 | a face painted on a round red object, turning | |
-| face | 2013-05-22.b9jtiLrX66M | a man's face in pink light, grinning | |
-| 24 fps | 2013-06-08.bLdE1xzjmdF | a black cat on a quilt, hands | |
-| 24 fps | 2013-06-24.hzBhIr6Lvm3 | a framed painting, then a street at night | |
+| fast pan | 2014-05-11.Mgd9t9xadxV | a hand petting a cat on a plaid blanket | **RIFE.** All EMA soft on the pillow's crosshatch (out 118); one way too |
+| fast pan | 2014-02-07.MaxBYmxxnIr | a glass head sculpture lit at night | **RIFE** over EMA (EMA blurry where the frames are sharp); but stop-motion-ish: nearest, in the treatment pass |
+| slow pan | 2015-11-23.izrBBVvWQb5 | waves at night, grey | tie; large and small alike |
+| slow pan | 2015-11-12.elLK0JWYqUB | a dog playing with a toy in a kitchen | tie, leaning RIFE: EMA loses detail when the camera's bumped |
+| fast local motion | 2014-05-17.MXQz2IK7Wrt | wavy orange striped light over hands | tie |
+| fast local motion | 2013-05-16.bEg9nFjOzqg | a rainbow umbrella spinning | **EMA small** (large the same): the background stays whole at the umbrella's edge, where RIFE tears. Seen playing only knowing where to look |
+| fine texture | 2014-08-16.M3Ap35WJaWa | a hand on a lattice of white poles | tie |
+| fine texture | 2014-04-15.MJIQhmVv9vx | bare branches over a fence, wind | tie (EMA blurs one small patch) |
+| face | 2013-03-30.bIzQallXW67 | a face painted on a round red object, turning | tie |
+| face | 2013-05-22.b9jtiLrX66M | a man's face in pink light, grinning | neither: every network fails; nearest or blend, in the treatment pass |
+| 24 fps | 2013-06-08.bLdE1xzjmdF | a black cat on a quilt, hands | **RIFE**: on the quilt's strange pattern EMA fails badly (a blurry mess); RIFE holds |
+| 24 fps | 2013-06-24.hzBhIr6Lvm3 | a framed painting, then a street at night | tie (RIFE a little firmer on the frame) |
 
 How: set each entry's `pal:` to `ema-vfi-oneway` (the entry box), let it
 make again; in Compare, step through the hardest stretch flipping
 `e`, `3`, `4`, `5`. One verdict: which looks best, or "no difference in ten
 seconds". The rule: a model that doesn't clearly win somewhere leaves the
 comparison. Afterwards the entries go back to their guesses.
+
+**The result** (Nelson, 11-01, 17:50 to 18:47): RIFE 3, EMA small 1
+(subtle), ties 7, one for nearest or blend. Then a scan of many more
+clips: RIFE generally the better look, EMA small worth having for the
+rare clip. The large model never beat the small one; one way didn't
+cure the softness, so it isn't the averaging: EMA's estimate of the
+motion spreads out where it's unsure (a repeating pattern, motion blur
+in the source), and in a clip of sharp frames that reads as blur. RIFE
+commits to one answer and keeps the texture. Where EMA wins is the other
+thing its attention was made for: what's in front of what, the
+background coming out from behind something moving.
+
+**Decided** (Nelson): the large model and one way go; EMA-VFI leaves the
+comparison, which is the four tiles again (entry, nearest, blend, RIFE);
+`ema-vfi-small` stays a method, for a clip where RIFE tears (set in the
+entry by hand). PIPELINE 6: everything is made again, without EMA.
 
 ## Parked: the shape of the whole project, for SF (Nelson, 11-01, 1 a.m.)
 
@@ -144,9 +160,8 @@ to work through together, rested, before hi-player joins hicart.
 - *Build and compare, separate:* a fresh checkout makes the masters
   quickly; the comparison copies come from their own command (ahead of
   time, overnight), and the review page says so when one is missing.
-- *Maybe only EMA-VFI small in the comparison,* if the large one doesn't
-  look better in ten seconds of looking (the 11-01 overnight build has
-  both, to decide with).
+- ~~*Maybe only EMA-VFI small in the comparison*~~: decided 11-01, none
+  in it (above, "EMA-VFI, worth its time?").
 - *The build's temporary files in a real temporary directory,* not
   beside the masters.
 - *The build system as a whole:* today makefiles calling makefiles, grown

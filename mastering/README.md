@@ -20,8 +20,9 @@ schedules to `../masters/<card>/<region>-review/`. A master is made again
 only when its fingerprint changes. RIFE's weights are downloaded once into
 `../build/models/`.
 
-The `ema-vfi` and `ema-vfi-small` methods need EMA-VFI's weights, which no
-script can download (they're in a Google Drive folder): get `ours_t.pkl`
-and `ours_small_t.pkl` from the "model checkpoints" link in
-github.com/MCG-NJU/EMA-VFI's README and put them in
-`../build/models/ema-vfi/`. Their hashes are checked when they're loaded.
+The `ema-vfi-small` method (not in the comparison; set by hand, for a
+clip where RIFE tears) needs EMA-VFI's small weights, which no script can
+download (they're in a Google Drive folder): get `ours_small_t.pkl` from
+the "model checkpoints" link in github.com/MCG-NJU/EMA-VFI's README and
+put it in `../build/models/ema-vfi/`. Its hash is checked when it's
+loaded. Only a clip whose entry names it needs it.

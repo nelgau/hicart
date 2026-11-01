@@ -1,12 +1,12 @@
 """
-EMA-VFI's network, for the `ema-vfi` and `ema-vfi-small` methods (DESIGN,
+EMA-VFI's network, for the `ema-vfi-small` method (DESIGN,
 "Mastering: the story", the methods).
 
 EMA-VFI is Zhang, Zhu, Wang, Chen, Wu and Wang's "Extracting Motion and
 Appearance via Inter-Frame Attention for Efficient Video Frame
 Interpolation" (CVPR 2023), github.com/MCG-NJU/EMA-VFI (Apache 2.0), at
-commit 75b6f6a8. The weights are its arbitrary-timestep models, ours_t.pkl
-and ours_small_t.pkl, from the Google Drive folder its README links to
+commit 75b6f6a8. The weights are its small arbitrary-timestep model,
+ours_small_t.pkl, from the Google Drive folder its README links to
 (not reachable by a script: put them in build/models/ema-vfi/ by hand).
 
 The network below is model/feature_extractor.py, flow_estimation.py,
@@ -38,9 +38,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-FILES = {"ema-vfi": "ours_t.pkl", "ema-vfi-oneway": "ours_t.pkl", "ema-vfi-small": "ours_small_t.pkl"}
+FILES = {"ema-vfi-small": "ours_small_t.pkl"}
 SHA256 = {
-    "ours_t.pkl": "c09e82d193e303d7b91f1e36bf535886b820cb56105574355211d60a6b557a99",
     "ours_small_t.pkl": "ad845671f7250d408937718aca19eaf87aa1ca79215070f7641eea332b703233",
 }
 URL = "https://drive.google.com/drive/folders/16jUa3HkQ85Z5lb5gce1yoaWkP-rdCd0o"   # the README's link
@@ -784,13 +783,13 @@ def arch(F, depth, W=7):
     }
 
 
+# The small model only. The large one (ours_t.pkl, F=32, depth [2, 2, 2, 4, 4],
+# run both ways round and averaged) was here from 10-29 and taken out 11-01,
+# with an experiment running it one way: over twelve test clips it never
+# beat the small one, at about five times the time (DESIGN, "EMA-VFI: the
+# test"). The test-time augmentation stays in the code, unused.
 MODELS = {      # name: (its shape, test-time augmentation as demo_Nx.py runs it)
-    "ema-vfi": (dict(F=32, depth=[2, 2, 2, 4, 4]), True),
     "ema-vfi-small": (dict(F=16, depth=[2, 2, 2, 2, 2]), False),
-    # The large model run one way only, not both ways round and averaged: an
-    # experiment (Nelson, 11-01: the averaged frames look soft where there's
-    # texture, as two slightly different predictions blur when mixed).
-    "ema-vfi-oneway": (dict(F=32, depth=[2, 2, 2, 4, 4]), False),
 }
 
 

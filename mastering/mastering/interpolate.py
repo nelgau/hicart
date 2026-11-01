@@ -107,7 +107,7 @@ def networks(rows, frames, colour, on, models_dir):
             rgb = net.between(a, to_rgb(frames[a], kr_kb), b, to_rgb(frames[b], kr_kb), f)
             return from_rgb(rgb, kr_kb)
         out["rife-4.25"] = Timed(rife)
-    for name in sorted(needed & {"ema-vfi", "ema-vfi-oneway", "ema-vfi-small"}):
+    for name in sorted(needed & {"ema-vfi-small"}):
         from . import ema_vfi
         _, _, height, width = frames.shape
         # Its own name: rife() above reads `net` when it runs, so this mustn't rebind it.
