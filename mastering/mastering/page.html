@@ -101,6 +101,10 @@ details summary { cursor: pointer; color: var(--dim); }
 body.cuts-mode #copies { display: none; }     /* the cuts pass watches the originals, H.264 anyway */
 /* The cuts pass: the treatment's buttons stand aside. */
 body:not(.cuts-mode) #cuts-ok { display: none; }
+/* Treatments: the cuts are shown, not changed (Nelson, 11-01: they're settled; a cut to change is
+   a trip to the cuts pass, which also sends a reviewed treatment back to a guess). */
+body:not(.cuts-mode) #cuts [data-confirm], body:not(.cuts-mode) #cuts [data-remove],
+body:not(.cuts-mode) #add-cut, body:not(.cuts-mode) #cut-state { display: none; }
 body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #use-shot, body.cuts-mode #views, body.cuts-mode #regions,
 body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important; }
 #regions { display: inline-flex; gap: 6px; align-items: center; }
@@ -906,7 +910,7 @@ addEventListener("keydown", e => {
     o: () => setView(S.view === "orig" ? (compare() ? "grid" : 0) : "orig"),
     r: () => setRegion(S.region === "pal" ? "ntsc" : "pal"),
     s: () => $("slow").onclick(), m: () => $("mute").onclick(),
-    c: () => nextCut(1), C: () => nextCut(-1), x: () => $("add-cut").onclick(),
+    c: () => nextCut(1), C: () => nextCut(-1), x: () => { if (S.mode === "cuts") $("add-cut").onclick(); },
     a: () => { if (S.mode !== "cuts") $("accept").onclick(); },
     Enter: () => { if (S.mode === "cuts") $("cuts-ok").onclick(); }, u: () => { if (!$("use").hidden && !$("use").disabled) $("use").onclick(); },
     U: () => { if (!$("use-shot").hidden) $("use-shot").onclick(); },
