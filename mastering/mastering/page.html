@@ -191,7 +191,7 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
         <div class="panel"><h3>Note</h3><textarea id="note" placeholder="Anything about this clip"></textarea>
           <div class="bar" style="margin-top:6px"><button id="save-note">Save note</button><span id="note-state" class="stale"></span></div></div>
       <details><summary>Keys</summary><div class="keys">
-        space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>0 &nbsp;compare: the four at once<br>1 2 3 4 &nbsp;one of them<br>o &nbsp;the original<br>
+        space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>o &nbsp;the original<br>e &nbsp;the entry<br>0 &nbsp;compare: all six at once<br>1–5 &nbsp;nearest, blend, RIFE, EMA, EMA small<br>
         r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;this frame starts a new shot, or not<br>
         enter &nbsp;in the cuts pass: they look right, next<br>a &nbsp;accept<br>u &nbsp;use this tile<br>U &nbsp;use this tile for this shot<br>j k, &darr; &uarr; &nbsp;next, previous clip
       </div></details>
@@ -208,7 +208,8 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
 // flipping between tiles never changes the frame. The original is a
 // second video, kept at the same moment.
 
-const TILES = ["entry", "nearest", "blend", "rife-4.25"];
+const TILES = ["entry", "nearest", "blend", "rife-4.25", "ema-vfi", "ema-vfi-small"];   // the comparison copy's order
+const COLS = 3, ROWS = 2;   // ... three across, two down (review.py, COLUMNS)
 const NAMES = {entry: "Entry", nearest: "Nearest", blend: "Blend", "rife-4.25": "RIFE 4.25",
                "ema-vfi": "EMA-VFI", "ema-vfi-small": "EMA-VFI small"};
 const W = 224, STRIP = 12;            // a tile: the picture and its strip
@@ -313,9 +314,7 @@ async function openClip(i) {
   S.clip = await api("/api/clip?c=" + encodeURIComponent(name));
   if (!S.clip.regions[S.region]) S.region = Object.keys(S.clip.regions)[0];
   S.confirmUse = false; S.confirmCut = null;
-  if (S.mode === "cuts") S.view = "orig";
-  else if (S.view !== "orig" && !compare()) S.view = 0;
-  else if (S.view !== "orig") S.view = "grid";
+  S.view = S.mode === "cuts" ? "orig" : 0;     // the entry first (Nelson, 11-01); the original in the cuts pass
   showClip();
   loadVideos(false, true);
 }
@@ -397,9 +396,9 @@ function applyView() {
   master.style.visibility = orig_ ? "hidden" : "visible";
   orig.style.visibility = orig_ ? "visible" : "hidden";
   const cropped = typeof S.view === "number" && compare();
-  const col = cropped ? S.view % 2 : 0, row = cropped ? S.view >> 1 : 0;
+  const col = cropped ? S.view % COLS : 0, row = cropped ? Math.floor(S.view / COLS) : 0;
   Object.assign(master.style, {
-    width: cropped ? "200%" : "100%", height: cropped ? "200%" : "100%",
+    width: cropped ? COLS * 100 + "%" : "100%", height: cropped ? ROWS * 100 + "%" : "100%",
     left: -col * 100 + "%", top: -row * 100 + "%",
   });
   Object.assign(orig.style, {width: "100%", height: "100%", left: "0", top: "0"});
@@ -411,7 +410,7 @@ function applyView() {
 
 function aspect() {
   if (S.view === "orig") return (orig.videoWidth || 1) / (orig.videoHeight || 1);
-  if (S.view === "grid") return (2 * W) / (2 * (W + STRIP));
+  if (S.view === "grid") return (COLS * W) / (ROWS * (W + STRIP));
   return W / (W + STRIP);
 }
 
@@ -452,10 +451,11 @@ function showViews() {
     bar.append(b);
   };
   const cmp = !!compare();
-  add("Compare", "0", "grid", cmp);
-  TILES.forEach((t, i) => add(cmp ? NAMES[t] + (i === 0 ? ` (${short(region().rule)})` : "") : (i === 0 ? "The master" : NAMES[t]),
-                              String(i + 1), i, cmp || i === 0));
   add("Original", "o", "orig", true);
+  add(cmp ? `Entry (${short(region().rule)})` : "The master", "e", 0, true);
+  const gap = document.createElement("span"); gap.className = "sep"; bar.append(gap);
+  add("Compare", "0", "grid", cmp);
+  TILES.slice(1).forEach((t, i) => add(NAMES[t], String(i + 1), i + 1, cmp));
 }
 
 function showTransport() {
@@ -901,7 +901,8 @@ addEventListener("keydown", e => {
     " ": () => $("play").onclick(),
     ArrowLeft: () => step(-1), ArrowRight: () => step(1), ",": () => step(-1), ".": () => step(1),
     g: () => setView("grid"), "0": () => setView("grid"), Escape: () => setView(compare() ? "grid" : 0),
-    "1": () => setView(0), "2": () => setView(1), "3": () => setView(2), "4": () => setView(3),
+    e: () => setView(0), "1": () => setView(1), "2": () => setView(2), "3": () => setView(3),
+    "4": () => setView(4), "5": () => setView(5),
     o: () => setView(S.view === "orig" ? (compare() ? "grid" : 0) : "orig"),
     r: () => setRegion(S.region === "pal" ? "ntsc" : "pal"),
     s: () => $("slow").onclick(), m: () => $("mute").onclick(),
@@ -912,7 +913,7 @@ addEventListener("keydown", e => {
     j: () => openClip(S.index + 1), ArrowDown: () => openClip(S.index + 1),
     k: () => openClip(S.index - 1), ArrowUp: () => openClip(S.index - 1),
   }[k];
-  const viewKeys = ["g", "0", "1", "2", "3", "4", "o", "r", "Escape", "u", "U", "a"];
+  const viewKeys = ["g", "0", "1", "2", "3", "4", "5", "e", "o", "r", "Escape", "u", "U", "a"];
   if (act && S.mode === "cuts" && viewKeys.includes(k)) { e.preventDefault(); return; }
   if (act) { e.preventDefault(); act(); }
 });

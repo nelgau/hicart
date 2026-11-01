@@ -38,10 +38,10 @@ from .schedule import length, schedule
 from .treatments import segments
 
 RATES = {"pal": 25, "ntsc": 30}     # exact: 25/1 and 30/1, never 30000/1001
-COMPARED = ["nearest", "blend", "rife-4.25"]   # beside the entry, in the comparison copy
+COMPARED = ["nearest", "blend", "rife-4.25", "ema-vfi", "ema-vfi-small"]   # beside the entry, in the comparison copy
 
 # Bumped by hand when the output changes for the same decisions.
-PIPELINE = 4    # 2: the review copy's sound; 3: the master's sound; 4: long holes are breaks
+PIPELINE = 5    # 2: the review copy's sound; 3: the master's sound; 4: long holes are breaks; 5: six tiles
 
 
 def fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working):

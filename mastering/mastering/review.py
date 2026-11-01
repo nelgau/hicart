@@ -40,12 +40,14 @@ GLYPHS = {
     "F": ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#    "],
     "I": [" ### ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### "],
     "L": ["#    ", "#    ", "#    ", "#    ", "#    ", "#    ", "#####"],
+    "M": ["#   #", "## ##", "# # #", "#   #", "#   #", "#   #", "#   #"],
     "N": ["#   #", "##  #", "# # #", "#  ##", "#   #", "#   #", "#   #"],
     "O": [" ### ", "#   #", "#   #", "#   #", "#   #", "#   #", " ### "],
     "P": ["#### ", "#   #", "#   #", "#### ", "#    ", "#    ", "#    "],
     "R": ["#### ", "#   #", "#   #", "#### ", "# #  ", "#  # ", "#   #"],
     "S": [" ####", "#    ", "#    ", " ### ", "    #", "    #", "#### "],
     "T": ["#####", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  "],
+    "V": ["#   #", "#   #", "#   #", "#   #", "#   #", " # # ", "  #  "],
     "Y": ["#   #", "#   #", " # # ", "  #  ", "  #  ", "  #  ", "  #  "],
 }
 STRIP = 12                  # the strip's height
@@ -100,11 +102,24 @@ def copy(master, rows, rate, colour, out):
     encode(tall, SIZE, SIZE + STRIP, "yuv444p16le", rate, colour, out, scale=False, sound=master)
 
 
+COLUMNS = 3     # the comparison copy's tiles a row: the entry and the methods, three across, two down
+
+
 def grid(tiles, rate, colour, sound_from, out):
-    """The comparison copy: tiles [(name, master, rows)], four of them, two
-    by two, each with its strip and name; the sound of sound_from."""
+    """The comparison copy: tiles [(name, master, rows)], COLUMNS across, in
+    rows, each with its strip and name (an empty place left black); the sound
+    of sound_from."""
     tall = [[np.concatenate([frame, strip(row, name)], axis=1)
              for frame, row in zip(read_back(master, rows), rows)] for name, master, rows in tiles]
-    frames = (np.concatenate([np.concatenate([a, b], axis=2), np.concatenate([c, d], axis=2)], axis=1)
-              for a, b, c, d in zip(*tall))
-    encode(frames, 2 * SIZE, 2 * (SIZE + STRIP), "yuv444p16le", rate, colour, out, scale=False, sound=sound_from)
+    rows_of = -(-len(tiles) // COLUMNS)
+    blank = np.zeros((3, SIZE + STRIP, SIZE), np.uint16)
+    blank[0] = 16 << 8
+    blank[1:] = 128 << 8
+
+    def frame(tile_frames):
+        cells = list(tile_frames) + [blank] * (rows_of * COLUMNS - len(tile_frames))
+        return np.concatenate([np.concatenate(cells[r * COLUMNS:(r + 1) * COLUMNS], axis=2)
+                               for r in range(rows_of)], axis=1)
+    frames = (frame(t) for t in zip(*tall))
+    encode(frames, COLUMNS * SIZE, rows_of * (SIZE + STRIP), "yuv444p16le", rate, colour, out, scale=False,
+           sound=sound_from)

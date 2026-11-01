@@ -3357,9 +3357,12 @@ their hashes checked.
   RIFE 4.25 35.0 dB (median 37.3), EMA-VFI 37.2 (39.8), EMA-VFI small
   36.9 (39.7), blend 34.8 (35.4). On this workspace's CPU, 108, 1,490
   and 260 ms a frame. A number, not a look: the comparison decides.
-- *To see it:* an entry's rule set to `ema-vfi` (in the page's entry
-  box), and the comparison copy shows it as the entry, beside RIFE.
-  Whether it takes a tile of its own is to decide together.
+- *Tiles of their own* (decided 11-01, Nelson): the comparison copy is
+  six tiles, three across, two down: the entry, nearest, blend / RIFE,
+  EMA-VFI, EMA-VFI small. The page's buttons: Original (`o`), Entry
+  (`e`), then Compare (`0`) and the methods (`1`–`5`); a clip opens on
+  its entry. The full rebuild is slower for it (the large model runs both
+  ways round), and needs the weights in place (PIPELINE 5).
 - *Found on the way:* `master build` ran the networks on the CPU unless
   a rule named RIFE, though every comparison copy has a RIFE tile: now on
   the GPU for any rule but `pass`.
