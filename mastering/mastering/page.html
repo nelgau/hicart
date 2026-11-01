@@ -215,7 +215,7 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
 const TILES = ["entry", "nearest", "blend", "rife-4.25", "ema-vfi", "ema-vfi-small"];   // the comparison copy's order
 const COLS = 3, ROWS = 2;   // ... three across, two down (review.py, COLUMNS)
 const NAMES = {entry: "Entry", nearest: "Nearest", blend: "Blend", "rife-4.25": "RIFE 4.25",
-               "ema-vfi": "EMA-VFI", "ema-vfi-small": "EMA-VFI small"};
+               "ema-vfi": "EMA-VFI", "ema-vfi-small": "EMA-VFI small", "ema-vfi-oneway": "EMA-VFI one way"};
 const W = 224, STRIP = 12;            // a tile: the picture and its strip
 const $ = id => document.getElementById(id);
 const master = $("master"), orig = $("orig");
@@ -294,7 +294,7 @@ async function loadList(keep) {
 function short(rule) {
   if (Array.isArray(rule)) return "segments";
   return {"rife-4.25": "rife", nearest: "nearest", blend: "blend", pass: "pass", "ema-vfi": "ema",
-          "ema-vfi-small": "ema-s"}[rule] || String(rule);
+          "ema-vfi-small": "ema-s", "ema-vfi-oneway": "ema-1"}[rule] || String(rule);
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 
@@ -674,7 +674,7 @@ function draw() {
   if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
-  const colours = {"rife-4.25": col("--made"), blend: col("--blend"), "ema-vfi": col("--ema"), "ema-vfi-small": col("--ema")};
+  const colours = {"rife-4.25": col("--made"), blend: col("--blend"), "ema-vfi": col("--ema"), "ema-vfi-small": col("--ema"), "ema-vfi-oneway": col("--ema")};
   const cutAfter = new Set(S.clip.cuts.map(c => c.after));
   if (S.view === "orig") {
     const n = S.clip.source.times.length, cur = sourceFrame();

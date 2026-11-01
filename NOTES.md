@@ -91,6 +91,43 @@ what's running and roughly how long.
 code to begin; Alex's card needs only the Vines copied over and a decision
 about the 11.
 
+## EMA-VFI, worth its time? The test (11-01, evening)
+
+The question: does EMA-VFI earn its cost (the large model, run both ways
+round and averaged, is about five times the small one)? Nelson, looking
+this morning: often softer, where there's texture that should be easy to
+follow. The likely cause: two predictions a fraction of a pixel apart,
+averaged, are a tiny double exposure. So three EMA variants against RIFE:
+
+- `ema-vfi`: large, both ways round, averaged (tile 4)
+- `ema-vfi-small`: small, one way (tile 5)
+- `ema-vfi-oneway`: large, one way (set as a clip's entry: tile 1)
+- `rife-4.25` (tile 3)
+
+PAL, twelve clips, chosen from the clip study's measures (no stop motion,
+flashes or fast cuts; two each):
+
+| Kind | Clip | What | Verdict |
+|---|---|---|---|
+| fast pan | 2014-05-11.Mgd9t9xadxV | a hand petting a cat on a plaid blanket | |
+| fast pan | 2014-02-07.MaxBYmxxnIr | a glass head sculpture lit at night | |
+| slow pan | 2015-11-23.izrBBVvWQb5 | waves at night, grey | |
+| slow pan | 2015-11-12.elLK0JWYqUB | a dog playing with a toy in a kitchen | |
+| fast local motion | 2014-05-17.MXQz2IK7Wrt | wavy orange striped light over hands | |
+| fast local motion | 2013-05-16.bEg9nFjOzqg | a rainbow umbrella spinning | |
+| fine texture | 2014-08-16.M3Ap35WJaWa | a hand on a lattice of white poles | |
+| fine texture | 2014-04-15.MJIQhmVv9vx | bare branches over a fence, wind | |
+| face | 2013-03-30.bIzQallXW67 | a face painted on a round red object, turning | |
+| face | 2013-05-22.b9jtiLrX66M | a man's face in pink light, grinning | |
+| 24 fps | 2013-06-08.bLdE1xzjmdF | a black cat on a quilt, hands | |
+| 24 fps | 2013-06-24.hzBhIr6Lvm3 | a framed painting, then a street at night | |
+
+How: set each entry's `pal:` to `ema-vfi-oneway` (the entry box), let it
+make again; in Compare, step through the hardest stretch flipping
+`e`, `3`, `4`, `5`. One verdict: which looks best, or "no difference in ten
+seconds". The rule: a model that doesn't clearly win somewhere leaves the
+comparison. Afterwards the entries go back to their guesses.
+
 ## Parked: the shape of the whole project, for SF (Nelson, 11-01, 1 a.m.)
 
 Written down so it can wait. Nothing here is decided; it's Nelson's vision,

@@ -38,7 +38,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-FILES = {"ema-vfi": "ours_t.pkl", "ema-vfi-small": "ours_small_t.pkl"}
+FILES = {"ema-vfi": "ours_t.pkl", "ema-vfi-oneway": "ours_t.pkl", "ema-vfi-small": "ours_small_t.pkl"}
 SHA256 = {
     "ours_t.pkl": "c09e82d193e303d7b91f1e36bf535886b820cb56105574355211d60a6b557a99",
     "ours_small_t.pkl": "ad845671f7250d408937718aca19eaf87aa1ca79215070f7641eea332b703233",
@@ -787,6 +787,10 @@ def arch(F, depth, W=7):
 MODELS = {      # name: (its shape, test-time augmentation as demo_Nx.py runs it)
     "ema-vfi": (dict(F=32, depth=[2, 2, 2, 4, 4]), True),
     "ema-vfi-small": (dict(F=16, depth=[2, 2, 2, 2, 2]), False),
+    # The large model run one way only, not both ways round and averaged: an
+    # experiment (Nelson, 11-01: the averaged frames look soft where there's
+    # texture, as two slightly different predictions blur when mixed).
+    "ema-vfi-oneway": (dict(F=32, depth=[2, 2, 2, 4, 4]), False),
 }
 
 
