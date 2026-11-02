@@ -219,7 +219,7 @@ body.flip-mode #flip { display: flex; flex-direction: column; gap: 10px; padding
       <div class="bar" id="rate-bar"><span class="dim" style="color:var(--dim)">How much is it like Alex?</span>
         <button data-rate="1">1<kbd>1</kbd></button><button data-rate="2">2<kbd>2</kbd></button><button data-rate="3">3<kbd>3</kbd></button>
         <button data-rate="4">4<kbd>4</kbd></button><button data-rate="5">5<kbd>5</kbd></button>
-        <button data-rate="">Not rated</button><span class="dim" id="rate-hint" style="color:var(--dim)">rating it goes on to the next not rated</span></div>
+        <button data-rate="">Not rated</button><span class="dim" id="rate-hint" style="color:var(--dim)">rating it goes on to the next not rated; rating one rated already, to the next with its old rating</span></div>
     </div>
     </div>
     <div id="side">
@@ -982,13 +982,18 @@ for (const m of MODES) $("mode-" + m).onclick = () => setMode(m);
 // goes on to the next not rated, in date order.
 
 async function rate(r) {
-  const was = S.clip.rating;
-  const ok = await change("/api/rate", {rating: r}, r ? `Rated ${r}: ${stars(r)}` : "Not rated");
-  if (ok && r && !was) {
-    const after = S.list.findIndex(c => !c.rating && c.clip > S.clip.clip);
-    const next = after >= 0 ? after : S.list.findIndex(c => !c.rating);
-    if (next >= 0) openClip(next); else toast("Every clip is rated.");
-  }
+  const was = S.clip.rating, here = S.clip.clip;
+  const ok = await change("/api/rate", {rating: r}, r ? (r === was ? `Still ${r}: ${stars(r)}` : `Rated ${r}: ${stars(r)}`) : "Not rated");
+  if (!ok || !r) return;
+  // Not rated yet: on to the next not rated. Rated already (a second pass,
+  // going through the 3s, say): on to the next clip that had the rating this
+  // one had, whatever it has now (Nelson, 11-02), so the pass stays in its group.
+  const same = c => was ? c.rating === was : !c.rating;
+  const after = S.list.findIndex(c => same(c) && c.clip > here);
+  // A second pass ends at the group's last clip, by date; the first goes round to any left.
+  const next = after >= 0 ? after : was ? -1 : S.list.findIndex(c => same(c) && c.clip !== here);
+  if (next >= 0) openClip(next);
+  else toast(was ? `That was the last clip rated ${was}.` : "Every clip is rated.");
 }
 for (const b of document.querySelectorAll("[data-rate]")) b.onclick = () => rate(b.dataset.rate ? Number(b.dataset.rate) : null);
 function showRating() {
