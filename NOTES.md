@@ -149,6 +149,25 @@ scanning many clips): it isn't just the umbrella. EMA small is better
 wherever there's motion *behind* something with a repeating pattern in
 front of it, like a fence. Those clips: `ema-vfi-small`.
 
+## Parked: ratings, so the clips most like Alex come up most (Nelson, 11-01, 10 p.m.)
+
+After watching every clip in the PAL pass: all of Alex's Vines are good,
+some are great, and some feel very much *him*. He won't flip through all
+266, so those should come up more often, while every clip still comes up
+eventually.
+
+- *A rating per clip:* out of 5, or a few tiers; the rubric to work out
+  together.
+- *Nelson's scheme:* each rating gives a number of copies; every clip goes
+  into a list that many times; shuffle the list. Every clip is in it at
+  least once; the best are in it most.
+- *To think about:* a plain shuffle can put two copies of a clip side by
+  side, so spread them out; the cart always starts on a highly rated one.
+- *Where:* at card-build time (a fixed order, testable), or when the cart
+  boots (a fresh order each time, seeded from the console's count).
+- After mastering, with the folder clean-up and the card-building step,
+  and before the title screen's design is settled.
+
 ## Parked: the shape of the whole project, for SF (Nelson, 11-01, 1 a.m.)
 
 Written down so it can wait. Nothing here is decided; it's Nelson's vision,

@@ -25,7 +25,10 @@
     - {frames: 0-106, method: rife-4.25}
     - {frames: 107-147, method: ema-vfi-small}
     - {frames: 148-, method: rife-4.25}
-  ntsc: rife-4.25
+  ntsc:
+    - {frames: 0-106, method: rife-4.25}
+    - {frames: 107-147, method: ema-vfi-small}
+    - {frames: 148-, method: rife-4.25}
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -93,7 +96,9 @@
   pal:
     - {frames: 0-129, method: rife-4.25}
     - {frames: 130-, method: ema-vfi-small}
-  ntsc: rife-4.25
+  ntsc:
+    - {frames: 0-129, method: rife-4.25}
+    - {frames: 130-, method: ema-vfi-small}
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -143,7 +148,9 @@
   pal:
     - {frames: 0-20, method: ema-vfi-small}
     - {frames: 21-, method: rife-4.25}
-  ntsc: rife-4.25
+  ntsc:
+    - {frames: 0-20, method: ema-vfi-small}
+    - {frames: 21-, method: rife-4.25}
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -215,13 +222,13 @@
 
 "2013-05-16.bEg9nFjOzqg":
   pal: ema-vfi-small
-  ntsc: rife-4.25
+  ntsc: ema-vfi-small
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-05-16.bEi6e7HQKpq":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -233,7 +240,7 @@
 
 "2013-05-22.b9jtiLrX66M":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -251,7 +258,7 @@
 
 "2013-05-30.bYpaIDwrBz6":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: flashes, cuts fast; uneven"
 
@@ -281,7 +288,7 @@
 
 "2013-06-05.b33d7ILwtHt":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
 
@@ -311,7 +318,13 @@
     - {frames: 104-134, method: rife-4.25}
     - {frames: 135-140, method: blend}
     - {frames: 141-, method: rife-4.25}
-  ntsc: rife-4.25
+  ntsc:
+    - {frames: 0-67, method: rife-4.25}
+    - {frames: 68-71, method: blend}
+    - {frames: 72-103, method: rife-4.25}
+    - {frames: 104-134, method: rife-4.25}
+    - {frames: 135-140, method: blend}
+    - {frames: 141-, method: rife-4.25}
   by: {pal: nelson, ntsc: guess}
   note: "uneven 2013, made by each frame's own time; the segments only to try them; cuts changed 10-29; the treatment expired"
 
@@ -329,7 +342,7 @@
 
 "2013-07-01.haPWJYzT9bl":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -413,7 +426,7 @@
 
 "2013-07-20.hmxHhTdFVUT":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: stop motion; uneven"
 
@@ -455,7 +468,7 @@
 
 "2013-07-24.hKTgguxLPmA":
   pal: blend
-  ntsc: rife-4.25
+  ntsc: blend
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: flashes, hard to follow; uneven"
 
@@ -485,7 +498,7 @@
 
 "2013-08-06.hbduex2llZA":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -596,13 +609,16 @@
     - {frames: 0-10, method: nearest}
     - {frames: 11-67, method: ema-vfi-small}
     - {frames: 68-, method: rife-4.25}
-  ntsc: rife-4.25
+  ntsc:
+    - {frames: 0-10, method: nearest}
+    - {frames: 11-67, method: ema-vfi-small}
+    - {frames: 68-, method: rife-4.25}
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-10-30.hDjT2iniIPv":
   pal: blend
-  ntsc: rife-4.25
+  ntsc: blend
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -614,7 +630,7 @@
 
 "2013-11-29.hPevpiipL69":
   pal: blend
-  ntsc: rife-4.25
+  ntsc: blend
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -626,7 +642,7 @@
 
 "2013-12-06.hx03j5HwAtQ":
   pal: blend
-  ntsc: rife-4.25
+  ntsc: blend
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: flashes, cuts fast; uneven"
 
@@ -638,7 +654,7 @@
 
 "2013-12-24.hEVQjl3YTBh":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
 
@@ -662,19 +678,19 @@
 
 "2014-02-07.MaxBYmxxnIr":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2014-02-09.MWJ9K1PbMZW":
   pal: ema-vfi-small
-  ntsc: rife-4.25
+  ntsc: ema-vfi-small
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
 
 "2014-02-13.M7b3rVLUrMp":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -692,7 +708,7 @@
 
 "2014-02-25.MmP1IFTawlz":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -863,7 +879,7 @@
 
 "2014-07-01.MFVQEOVawPr":
   pal: nearest
-  ntsc: rife-4.25
+  ntsc: nearest
   by: {pal: nelson, ntsc: guess}
   note: "seeded 10-28 from the clip study: cuts fast; uneven"
 
