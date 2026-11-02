@@ -144,6 +144,11 @@ comparison, which is the four tiles again (entry, nearest, blend, RIFE);
 `ema-vfi-small` stays a method, for a clip where RIFE tears (set in the
 entry by hand). PIPELINE 6: everything is made again, without EMA.
 
+**What to watch for in the treatment pass** (Nelson, 11-01, 19:21, after
+scanning many clips): it isn't just the umbrella. EMA small is better
+wherever there's motion *behind* something with a repeating pattern in
+front of it, like a fence. Those clips: `ema-vfi-small`.
+
 ## Parked: the shape of the whole project, for SF (Nelson, 11-01, 1 a.m.)
 
 Written down so it can wait. Nothing here is decided; it's Nelson's vision,
