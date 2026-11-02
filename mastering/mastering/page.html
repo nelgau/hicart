@@ -57,6 +57,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100%;
 #stage video { position: absolute; display: block; object-fit: fill; }
 #stage .missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: var(--dim); text-align: center; padding: 20px; }
+.missing[hidden] { display: none !important; }   /* the rule above would show it, hidden or not */
+#flip-stage .missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); }
 #which { position: absolute; top: 8px; left: 8px; font: 600 12px var(--mono); background: rgba(0,0,0,.6);
   padding: 2px 6px; border-radius: 4px; pointer-events: none; }
 
@@ -108,6 +110,28 @@ body:not(.cuts-mode) #add-cut, body:not(.cuts-mode) #cut-state { display: none; 
 body.cuts-mode #pass, body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #use-shot, body.cuts-mode #views, body.cuts-mode #regions,
 body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important; }
 #regions { display: inline-flex; gap: 6px; align-items: center; }
+/* Ratings (11-02): the master, and how much it's like Alex. */
+body:not(.rate-mode) #rate-bar { display: none; }
+body.rate-mode #accept, body.rate-mode #cuts-ok, body.rate-mode #use, body.rate-mode #use-shot, body.rate-mode #views,
+body.rate-mode #rules-panel, body.rate-mode #cuts-panel, body.rate-mode #rebuild { display: none !important; }
+#rate-bar button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+/* Flip (11-02): the cart's order, played as Alex will flip through it. */
+#flip { display: none; }
+body.flip-mode main { display: block; overflow-y: auto; }
+body.flip-mode #watch, body.flip-mode #side, body.flip-mode #groups, body.flip-mode #drawer { display: none !important; }
+body.flip-mode #flip { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 24px; align-items: center; }
+#flip > * { width: min(100%, 720px); }
+#flip-top { display: flex; justify-content: space-between; font: 13px var(--mono); color: var(--dim); }
+#flip-stage { position: relative; background: #000; aspect-ratio: 1; width: min(100%, 720px, calc(100vh - 330px)); }
+#flip-video { width: 100%; height: 100%; display: block; }
+#flip-clip .name { font: 600 15px var(--mono); }
+#flip-clip .what { color: var(--dim); }
+#flip-rating { color: var(--accent); font: 15px var(--mono); }
+#flip-strip { height: 34px; display: block; }
+#flip-weights input { width: 52px; font: 13px var(--mono); color: var(--ink); background: #1d1d1f; border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 6px; }
+#flip-weights label { font: 12px var(--mono); color: var(--dim); }
+#flip-about { font-size: 12px; color: var(--dim); }
 
 /* Wide: everything on one screen. The list and the cuts scroll in their
    own boxes, so the entry and the note stay in view. */
@@ -150,7 +174,7 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
     <button id="next-clip">Next &darr;</button>
   </div>
   <aside id="list"><header><h1>Alex&rsquo;s Vines</h1><div class="counts" id="counts"></div>
-    <div class="bar" style="margin-top:8px"><button id="mode-cuts">Cuts</button><button id="mode-treatments">Treatments</button></div>
+    <div class="bar" style="margin-top:8px"><button id="mode-cuts">Cuts</button><button id="mode-treatments">Treatments</button><button id="mode-ratings">Ratings</button><button id="mode-flip">Flip</button></div>
     <div class="bar" id="pass" style="margin-top:6px"><button id="pass-pal">PAL</button><button id="pass-ntsc">NTSC</button></div></header><div id="groups"></div></aside>
   <main>
     <div id="watch">
@@ -184,6 +208,10 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
         <button id="rebuild" hidden>Make it again</button>
         <span id="jobs"></span>
       </div>
+      <div class="bar" id="rate-bar"><span class="dim" style="color:var(--dim)">How much is it like Alex?</span>
+        <button data-rate="1">1<kbd>1</kbd></button><button data-rate="2">2<kbd>2</kbd></button><button data-rate="3">3<kbd>3</kbd></button>
+        <button data-rate="4">4<kbd>4</kbd></button><button data-rate="5">5<kbd>5</kbd></button>
+        <button data-rate="">Not rated</button><span class="dim" id="rate-hint" style="color:var(--dim)">rating it goes on to the next not rated</span></div>
     </div>
     </div>
     <div id="side">
@@ -198,12 +226,33 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
       <details><summary>Keys</summary><div class="keys">
         space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>o &nbsp;the original<br>e &nbsp;the entry<br>0 &nbsp;compare: all four at once<br>1–3 &nbsp;nearest, blend, RIFE<br>
         r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;this frame starts a new shot, or not<br>
-        enter &nbsp;in the cuts pass: they look right, next<br>a &nbsp;accept<br>u &nbsp;use this tile<br>U &nbsp;use this tile for this shot<br>j k, &darr; &uarr; &nbsp;next, previous clip
+        enter &nbsp;in the cuts pass: they look right, next<br>1–5 &nbsp;in Ratings: rate it, next not rated<br>
+        Flip: &larr; &rarr; back, on · n a new order · 1–5 rate this one<br>a &nbsp;accept<br>u &nbsp;use this tile<br>U &nbsp;use this tile for this shot<br>j k, &darr; &uarr; &nbsp;next, previous clip
       </div></details>
     </div>
+    <section id="flip">
+      <div id="flip-top"><span id="flip-where"></span><span id="flip-seed"></span></div>
+      <div id="flip-stage"><video id="flip-video" playsinline loop preload="auto"></video><video id="flip-next" preload="auto" muted hidden></video><div class="missing" id="flip-missing" hidden></div></div>
+      <div id="flip-clip"><span class="name" id="flip-name"></span> <span id="flip-rating"></span><div class="what" id="flip-what"></div></div>
+      <canvas id="flip-strip" title="the order around here: each flip a bar, as tall as its clip's rating; this one marked"></canvas>
+      <div class="bar">
+        <button id="flip-back">&#9664; Back<kbd>&larr;</kbd></button>
+        <button id="flip-fwd">Forward &#9654;<kbd>&rarr;</kbd></button>
+        <span class="sep"></span>
+        <button id="flip-new">New order<kbd>n</kbd></button>
+        <button id="flip-mute">Sound<kbd>m</kbd></button>
+      </div>
+      <div class="bar" id="flip-weights"><span class="dim" style="color:var(--dim)">Showings a lap, by rating:</span>
+        <label>1 <input type="number" min="1" step="1" data-w="0"></label><label>2 <input type="number" min="1" step="1" data-w="1"></label>
+        <label>3 <input type="number" min="1" step="1" data-w="2"></label><label>4 <input type="number" min="1" step="1" data-w="3"></label>
+        <label>5 <input type="number" min="1" step="1" data-w="4"></label>
+        <button id="flip-save-weights">Save weights</button><span id="flip-weights-state" class="stale"></span></div>
+      <div id="flip-about"></div>
+    </section>
   </main>
 </div>
 <div id="toast"></div>
+<script src="/order.js"></script>
 <script>
 "use strict";
 // The review page (mastering/mastering/serve.py, DESIGN "Reviewing").
@@ -226,10 +275,13 @@ const S = {
   view: "grid",                       // grid, 0-3 (a tile), orig
   playing: true, slow: false, muted: false,
   proxy: stored("proxy"),             // null (ProRes), mp4 or webm, for a browser without ProRes
-  mode: stored("mode") || "treatments",  // cuts (the pass) or treatments
+  mode: stored("mode") || "treatments",  // cuts (the pass), treatments, ratings, or flip (the cart's order)
   confirmCut: null,
   seenJobs: null, confirmUse: false,  // the last job finished when the page opened, then since
 };
+
+const MODES = ["cuts", "treatments", "ratings", "flip"];
+function stars(r) { return "\u2605".repeat(r) + "\u2606".repeat(5 - r); }
 
 function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
@@ -253,10 +305,11 @@ function toast(text, bad) {
 
 async function loadList(keep) {
   const doc = await api("/api/clips");
-  const cutsPass = S.mode === "cuts";
+  S.doc = doc;
+  const mode = S.mode, cutsPass = mode === "cuts", rating = mode === "ratings" || mode === "flip";
   S.list = doc.clips;
   let order = doc.groups;
-  if (!cutsPass) {
+  if (mode === "treatments") {
     // The treatments pass, a region at a time (11-01): the list is ordered,
     // and ticked, by that region; the other one waits for its own pass.
     for (const c of S.list) c.group = c.groups[S.region];
@@ -268,12 +321,23 @@ async function loadList(keep) {
     S.list.sort((a, b) => (a.checked - b.checked) || a.clip.localeCompare(b.clip));
     order = ["cuts to check", "cuts checked"];
   }
+  if (rating) {
+    // Ratings (11-02): those not rated yet first, in date order; then by rating, the best first.
+    for (const c of S.list) c.group = c.rating ? `rated ${c.rating}` : "to rate";
+    order = ["to rate", "rated 5", "rated 4", "rated 3", "rated 2", "rated 1"];
+    S.list.sort((a, b) => (order.indexOf(a.group) - order.indexOf(b.group)) || a.clip.localeCompare(b.clip));
+  }
   document.body.classList.toggle("cuts-mode", cutsPass);
-  $("mode-cuts").classList.toggle("on", cutsPass); $("mode-treatments").classList.toggle("on", !cutsPass);
+  document.body.classList.toggle("rate-mode", mode === "ratings");
+  document.body.classList.toggle("flip-mode", mode === "flip");
+  for (const m of MODES) $("mode-" + m).classList.toggle("on", m === mode);
   const counts = {};
   for (const c of S.list) counts[c.group] = (counts[c.group] || 0) + 1;
   $("counts").textContent = cutsPass
     ? `${doc.card} card · cuts checked ${counts["cuts checked"] || 0} of ${S.list.length}`
+    : rating
+    ? `${doc.card} card · rated ${S.list.length - (counts["to rate"] || 0)} of ${S.list.length} · ` +
+      [5, 4, 3, 2, 1].map(r => `${r}: ${counts["rated " + r] || 0}`).join(", ")
     : `${doc.card} card · ${S.region.toUpperCase()} accepted ${counts.accepted || 0} of ${S.list.length}` +
       ` · ${other().toUpperCase()} ${S.list.filter(c => c.accepted.includes(other())).length}`;
   for (const r of ["pal", "ntsc"]) $("pass-" + r).classList.toggle("on", r === S.region);
@@ -286,14 +350,18 @@ async function loadList(keep) {
       const b = document.createElement("button");
       b.className = "row"; b.dataset.i = i;
       const tick = r => c.accepted.includes(r) ? " &#10003;" : "";
-      const tags = [`pal ${short(c.pal)}${tick("pal")}`, `ntsc ${short(c.ntsc)}${tick("ntsc")}`];
-      if (c.cuts) tags.push(`${c.cuts} cut${c.cuts > 1 ? "s" : ""}`);
-      const done = cutsPass ? c.checked : c.accepted.includes(S.region);
+      const tags = rating ? [c.rating ? stars(c.rating) : "not rated"]
+        : [`pal ${short(c.pal)}${tick("pal")}`, `ntsc ${short(c.ntsc)}${tick("ntsc")}`];
+      if (c.cuts && !rating) tags.push(`${c.cuts} cut${c.cuts > 1 ? "s" : ""}`);
+      const done = cutsPass ? c.checked : rating ? !!c.rating : c.accepted.includes(S.region);
       b.innerHTML = `<div class="name">${done ? '<span class="done">&#10003;</span> ' : ""}${esc(c.clip)}</div>` +
         `<div class="what">${esc(c.what)}</div>` +
-        `<div class="tags">${tags.join(" · ")}${c.borderline ? ` · <span class="warn">${c.borderline} borderline</span>` : ""}` +
-        `${c.flags.length ? " · " + esc(c.flags.join(", ")) : ""}</div>`;
-      b.onclick = () => { openClip(i); document.getElementById("app").classList.remove("listing"); };
+        `<div class="tags">${tags.join(" · ")}${c.borderline && !rating ? ` · <span class="warn">${c.borderline} borderline</span>` : ""}` +
+        `${c.flags.length && !rating ? " · " + esc(c.flags.join(", ")) : ""}</div>`;
+      b.onclick = () => {
+        if (S.mode === "flip") return;
+        openClip(i); document.getElementById("app").classList.remove("listing");
+      };
       groups.append(b);
     });
   }
@@ -333,7 +401,8 @@ async function openClip(i) {
 }
 
 function region() { return S.clip && S.clip.regions[S.region]; }
-function compare() { const r = region(); return r && r.videos.compare; }
+// Ratings watch the clean master, as Alex will see it: no comparison, no strip.
+function compare() { const r = region(); return S.mode !== "ratings" && r && r.videos.compare; }
 
 function showCopies() { $("copies").hidden = !S.proxy; }
 
@@ -345,7 +414,7 @@ function videoUrl(url) {
 function loadVideos(keepTime, newClip) {
   const r = region(); if (!r) return;
   const t = keepTime ? activeVideo().currentTime : 0;
-  const url = videoUrl(compare() || r.videos.review);
+  const url = videoUrl(S.mode === "ratings" ? (r.videos.clean || r.videos.review) : (compare() || r.videos.review));
   $("missing").hidden = !!url;
   if (!url) $("missing").textContent = `No ${S.region.toUpperCase()} master yet: make it with “Make it again”.`;
   if (url && master.dataset.url !== url) {
@@ -416,6 +485,7 @@ function applyView() {
   });
   Object.assign(orig.style, {width: "100%", height: "100%", left: "0", top: "0"});
   $("which").textContent = orig_ ? "ORIGINAL, as Alex posted it" :
+    S.mode === "ratings" ? `${S.region.toUpperCase()} · the master` :
     S.view === "grid" ? `${S.region.toUpperCase()} · compare` :
     `${S.region.toUpperCase()} · ${compare() ? NAMES[TILES[S.view]] : "the master (pass)"}`;
   showViews(); showDecide(); fit(); draw();      // fit last: the controls decide the room left
@@ -424,6 +494,7 @@ function applyView() {
 function aspect() {
   if (S.view === "orig") return (orig.videoWidth || 1) / (orig.videoHeight || 1);
   if (S.view === "grid") return (COLS * W) / (ROWS * (W + STRIP));
+  if (S.mode === "ratings") return 1;     // the clean master: no strip
   return W / (W + STRIP);
 }
 
@@ -452,7 +523,7 @@ function showClip() {
     c.flags.map(f => `<span class="chip">${esc(f)}</span>`).join("") +
     (item ? `<span class="chip">${esc(item.group)}</span>` : "");
   for (const r of ["pal", "ntsc"]) { $(r).disabled = !c.regions[r]; $(r).classList.toggle("on", r === S.region); }
-  showRules(); showCuts();
+  showRules(); showCuts(); showRating();
   $("note").value = c.note || ""; $("note-state").textContent = "";
 }
 
@@ -786,6 +857,12 @@ function other() { return S.region === "pal" ? "ntsc" : "pal"; }
 // The region is the pass: switching it switches the clip's videos and the
 // list's order and ticks.
 function setRegion(r) {
+  if (S.mode === "flip") {
+    if (r === S.region) return;
+    S.region = r; store("region", r);
+    for (const x of ["pal", "ntsc"]) $("pass-" + x).classList.toggle("on", x === r);
+    showFlip(); return;
+  }
   if (r === S.region || (S.clip && !S.clip.regions[r])) return;
   S.region = r; store("region", r); S.confirmUse = false;
   if (S.clip) {
@@ -873,12 +950,157 @@ $("cuts-ok").onclick = async () => {
 };
 
 function setMode(mode) {
+  const from = S.mode;
   S.mode = mode; store("mode", mode);
   const name = S.clip && S.clip.clip;
-  loadList(name).then(() => { if (S.index >= 0) openClip(S.index); });
+  if (from === "flip" && mode !== "flip") stopFlip();
+  loadList(name).then(() => {
+    if (mode === "flip") { master.pause(); orig.pause(); startFlip(); }
+    else if (S.index >= 0) openClip(S.index); else openClip(0);
+  });
 }
-$("mode-cuts").onclick = () => setMode("cuts");
-$("mode-treatments").onclick = () => setMode("treatments");
+for (const m of MODES) $("mode-" + m).onclick = () => setMode(m);
+
+// ---- Ratings (11-02): how much a clip is like Alex, 1 to 5. Rating one
+// goes on to the next not rated, in date order.
+
+async function rate(r) {
+  const was = S.clip.rating;
+  const ok = await change("/api/rate", {rating: r}, r ? `Rated ${r}: ${stars(r)}` : "Not rated");
+  if (ok && r && !was) {
+    const after = S.list.findIndex(c => !c.rating && c.clip > S.clip.clip);
+    const next = after >= 0 ? after : S.list.findIndex(c => !c.rating);
+    if (next >= 0) openClip(next); else toast("Every clip is rated.");
+  }
+}
+for (const b of document.querySelectorAll("[data-rate]")) b.onclick = () => rate(b.dataset.rate ? Number(b.dataset.rate) : null);
+function showRating() {
+  for (const b of document.querySelectorAll("[data-rate]"))
+    b.classList.toggle("on", b.dataset.rate !== "" && Number(b.dataset.rate) === S.clip.rating);
+}
+
+// ---- Flip (11-02): the cart's order, made as the cart makes it (order.js),
+// played as Alex will flip through it. One seed, one order: back shows what
+// was shown. "New order" is a new seed, and a new order starts on a 5 (the
+// best rated). The order is made from the ratings and weights as they were
+// when it was made; a rating changed later counts from the next new order.
+
+const F = {seq: [], clips: [], pos: 0, seed: 0, weights: null};
+
+function flipClips() {
+  // The cart's list: every clip, in name order (date, then id).
+  return S.list.slice().sort((a, b) => a.clip.localeCompare(b.clip));
+}
+
+function weightsShown() {
+  return [...document.querySelectorAll("#flip-weights input")].map(i => Number(i.value));
+}
+
+function newOrder(seed) {
+  F.clips = flipClips();
+  const ratings = F.clips.map(c => c.rating || S.doc.default_rating);
+  F.weights = weightsShown();
+  try { F.seq = ORDER.order(ratings, F.weights, seed); }
+  catch (e) { toast(e.message, true); return false; }
+  F.seed = seed; F.pos = 0;
+  F.ratings = ratings;
+  store("flip", JSON.stringify({seed, pos: 0, weights: F.weights}));
+  return true;
+}
+
+function startFlip() {
+  const saved = (() => { try { return JSON.parse(stored("flip") || "null"); } catch (e) { return null; } })();
+  const weights = (saved && saved.weights) || S.doc.weights;
+  document.querySelectorAll("#flip-weights input").forEach((input, n) => input.value = weights[n]);
+  $("flip-weights-state").textContent = "";
+  if (saved && newOrder(saved.seed)) F.pos = saved.pos || 0;
+  else newOrder(randomSeed());
+  showFlip();
+}
+
+function stopFlip() { $("flip-video").pause(); }
+
+function randomSeed() { return (Math.random() * 2 ** 32) >>> 0; }
+
+function flip(by) {
+  if (!F.seq.length) return;
+  F.pos += by;
+  store("flip", JSON.stringify({seed: F.seed, pos: F.pos, weights: F.weights}));
+  showFlip();
+}
+
+function flipAt(pos) {
+  const n = F.seq.length;
+  return F.clips[F.seq[((pos % n) + n) % n]];
+}
+
+function showFlip() {
+  const n = F.seq.length, c = flipAt(F.pos), lapN = Math.floor(F.pos / n), at = ((F.pos % n) + n) % n;
+  const r = F.ratings[F.seq[at]];
+  $("flip-where").textContent = `${S.region.toUpperCase()} · flip ${at + 1} of ${n}` + (lapN ? ` · lap ${lapN + 1}` : "");
+  $("flip-seed").textContent = `seed ${F.seed}`;
+  $("flip-name").textContent = c.clip;
+  $("flip-what").textContent = c.what;
+  $("flip-rating").textContent = (c.rating ? stars(c.rating) : `${stars(r)} (not rated: counts as ${r})`);
+  const v = $("flip-video"), url = videoUrl(c.masters[S.region]);
+  $("flip-missing").hidden = !!url;
+  if (!url) { $("flip-missing").textContent = `No ${S.region.toUpperCase()} master for this clip yet.`; v.removeAttribute("src"); v.load(); }
+  else if (v.dataset.url !== url) {
+    v.dataset.url = url; v.src = url; v.muted = S.muted;
+    v.onloadedmetadata = () => { if (!v.videoWidth) return flipCantPlay(); };
+    v.onerror = flipCantPlay;
+    v.play().catch(() => {});
+  }
+  // The next one, fetched while this one plays, so flipping on is quick.
+  const next = flipAt(F.pos + 1), nu = videoUrl(next.masters[S.region]);
+  if (nu && $("flip-next").dataset.url !== nu) { $("flip-next").dataset.url = nu; $("flip-next").src = nu; }
+  $("flip-mute").classList.toggle("on", !S.muted);
+  drawStrip();
+  const w = F.weights, lap = n, five = w[4];
+  const fives = F.ratings.filter(x => x === 5).length;
+  const times = x => x === 1 ? "once" : x === 2 ? "twice" : `${x} times`;
+  $("flip-about").textContent = `A lap is ${lap} flips, and every clip comes up in each. ` +
+    `With weights ${w.join(", ")}, a clip rated 5 comes up ${times(five)} a lap (about every ${Math.round(lap / five)} flips); ` +
+    `one rated 1, ${times(w[0])}. ${fives} clip${fives === 1 ? " is" : "s are"} rated 5.`;
+}
+
+function flipCantPlay() {
+  const next = {null: "mp4", mp4: "webm"}[String(S.proxy)];
+  if (!next) { toast("This browser can't play these videos.", true); return; }
+  S.proxy = next; store("proxy", next); showCopies();
+  $("flip-video").dataset.url = ""; $("flip-next").dataset.url = "";
+  showFlip();
+}
+
+// The order around here: a bar a flip, as tall as its clip's rating.
+function drawStrip() {
+  const cv = $("flip-strip"), dpr = devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  const each = 8, count = Math.floor(w / each), n = F.seq.length, mid = Math.floor(count / 2);
+  for (let k = 0; k < count; k++) {
+    const p = F.pos - mid + k, i = F.seq[((p % n) + n) % n], r = F.ratings[i];
+    const bh = (h - 4) * r / 5;
+    g.fillStyle = k === mid ? getComputedStyle(document.body).getPropertyValue("--accent") : r === 5 ? "#8d8d92" : "#4a4a50";
+    g.fillRect(k * each + 1, h - bh, each - 2, bh);
+  }
+}
+
+$("flip-back").onclick = () => flip(-1);
+$("flip-fwd").onclick = () => flip(1);
+$("flip-new").onclick = () => { if (newOrder(randomSeed())) { showFlip(); toast("A new order, starting on a 5"); } };
+$("flip-mute").onclick = () => { S.muted = !S.muted; $("flip-video").muted = S.muted; showFlip(); };
+for (const input of document.querySelectorAll("#flip-weights input")) input.oninput = () => {
+  $("flip-weights-state").textContent = "a new order to use them";
+};
+$("flip-save-weights").onclick = async () => {
+  try {
+    const doc = await api("/api/weights", {weights: weightsShown()});
+    S.doc.weights = doc.weights;
+    $("flip-weights-state").textContent = "saved, in ratings.yaml";
+  } catch (e) { toast(e.message, true); }
+};
 
 // ---- The build queue: when this clip's masters are made again, show them.
 
@@ -920,8 +1142,32 @@ $("prev-clip").onclick = () => openClip(S.index - 1);
 $("next-clip").onclick = () => openClip(S.index + 1);
 $("show-list").onclick = () => $("app").classList.toggle("listing");
 
+// Flip's keys: back and forward, a new order, sound, the region; 1 to 5
+// rate the clip showing (counted from the next new order).
+async function flipRate(r) {
+  const c = flipAt(F.pos);
+  try {
+    await api("/api/rate", {clip: c.clip, rating: r});
+    c.rating = r; toast(`${c.clip}: rated ${r}, ${stars(r)} (counts from the next new order)`); showFlip();
+  } catch (e) { toast(e.message, true); }
+}
+function flipKeys(e) {
+  const k = e.key, act = {
+    ArrowLeft: () => flip(-1), ArrowRight: () => flip(1), k: () => flip(-1), j: () => flip(1),
+    ArrowUp: () => flip(-1), ArrowDown: () => flip(1),
+    n: () => $("flip-new").onclick(), m: () => $("flip-mute").onclick(),
+    r: () => setRegion(S.region === "pal" ? "ntsc" : "pal"),
+    " ": () => { const v = $("flip-video"); v.paused ? v.play() : v.pause(); },
+    "1": () => flipRate(1), "2": () => flipRate(2), "3": () => flipRate(3), "4": () => flipRate(4), "5": () => flipRate(5),
+  }[k];
+  if (act) { e.preventDefault(); act(); }
+}
+
 addEventListener("keydown", e => {
-  if (e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey || !S.clip) return;
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (S.mode === "flip") return flipKeys(e);
+  if (!S.clip) return;
+  if (S.mode === "ratings" && "12345".includes(e.key) && e.key.length === 1) { e.preventDefault(); rate(Number(e.key)); return; }
   const k = e.key, act = {
     " ": () => $("play").onclick(),
     ArrowLeft: () => step(-1), ArrowRight: () => step(1), ",": () => step(-1), ".": () => step(1),
@@ -939,6 +1185,7 @@ addEventListener("keydown", e => {
   }[k];
   const viewKeys = ["g", "0", "1", "2", "3", "e", "o", "r", "Escape", "u", "U", "a"];
   if (act && S.mode === "cuts" && viewKeys.includes(k)) { e.preventDefault(); return; }
+  if (act && S.mode === "ratings" && ["g", "0", "e", "Escape", "u", "U", "a", "x", "Enter", "c", "C"].includes(k)) { e.preventDefault(); return; }
   if (act) { e.preventDefault(); act(); }
 });
 
@@ -956,7 +1203,8 @@ addEventListener("hashchange", () => {
     const want = decodeURIComponent(location.hash.slice(1));
     const i = S.list.findIndex(c => c.clip === want);
     S.playing = false;                  // nothing plays until asked: a browser wants a click first
-    await openClip(i >= 0 ? i : 0);
+    if (S.mode === "flip") startFlip();
+    else await openClip(i >= 0 ? i : 0);
     poll();
   } catch (e) { toast(e.message, true); }
 })();

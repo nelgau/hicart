@@ -3394,6 +3394,42 @@ it, its ticks that region's, the other region's count beside; each row
 shows a tick by each region accepted. Accept (`a`) accepts the region
 being looked at. Accepting changes no master, so nothing is made again.
 
+**Ratings, and the order** (11-02, 1 a.m.; built overnight on the branch
+`ratings`). Some of Alex's Vines feel very much *him*; Alex won't flip
+through 266, so those come up more often, and every clip still comes up.
+
+- *Ratings:* `mastering/ratings.yaml`, 1 to 5, how much a clip is like
+  Alex (Nelson); a clip not rated counts as 3. Not a mastering decision,
+  so not in treatments.yaml. The page's Ratings mode plays the clean
+  master; keys 1–5 rate it and go on to the next not rated.
+- *Weights:* also in ratings.yaml: how many times a lap a clip of each
+  rating comes up. Linear to start (1, 2, 3, 4, 5); an input to the
+  order, changed on the Flip page.
+- *The order* (`mastering/order.py`, the spec; `order.js` the same, for
+  the page; the cart's C to come, the same again): a clock with a tick a
+  flip; each clip a pin per showing, evenly round, the set turned by a
+  random phase, each pin nudged by a random jitter; the pins read round
+  the clock. A circle: after the last flip, the first. All 32-bit
+  integers and a hand-written xorshift32, so Python, JavaScript and C
+  give the same order for the same ratings, weights and seed (a test
+  runs the JavaScript against the Python).
+- *Its rules* (Nelson): every clip comes up every lap; a 5 starts every
+  order; one seed is one order, so flipping back never surprises (it
+  shows what was shown); a clip doesn't come round again soon, the seam
+  between the last flip and the first included. Measured, 266 clips rated
+  evenly at random, linear weights: a lap of about 800; a 5 every 121
+  flips on average, never closer than 66 (200 seeds). Doubling weights
+  (1 to 16): a lap of about 1,800, a 5 every 70, never closer than 41.
+- *On the N64* (estimated, not measured): about 800 pins placed and one
+  sort, about half a million cycles, some 5 ms at 93.75 MHz. Made when
+  Alex presses Start, seeded from the moment he does.
+- *Flip:* the page's fourth mode, the cart's order played as Alex will
+  flip through it: back and forward (← →), a new order (`n`, a new seed),
+  the weights to change and save, a strip of the order around here (a bar
+  a flip, as tall as its rating), 1–5 to rate the clip showing (counted
+  from the next new order). The seed and the place are kept, so a reload
+  comes back to the same flip.
+
 **The workflow** (talked through 10-28): many decisions, each made
 lightly.
 

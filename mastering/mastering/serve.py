@@ -36,11 +36,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import cuts, seed, source, timing, treatments
+from . import cuts, ratings, seed, source, timing, treatments
 from .build import COMPARED, RATES, compared, conformed, long_holes
 from .interpolate import device
 
 PAGE = Path(__file__).with_name("page.html")
+ORDER_JS = Path(__file__).with_name("order.js")     # the flip simulator's order, as the cart makes it
 KINDS = ("clean", "review", "compare")
 CLIP_NAME = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[A-Za-z0-9]+$")
 PROXIES = {     # for a browser without ProRes: what it's sent instead
@@ -60,6 +61,7 @@ class Review:
         self.treatments = project / "treatments.yaml"
         self.timing = project / "timing.yaml"
         self.cuts = project / "cuts.yaml"
+        self.ratings = project / "ratings.yaml"
         self.sources = repo / "media" / card / "vines"
         self.masters = repo / "masters" / card
         self.proxies = repo / "build" / "review" / card
@@ -92,6 +94,7 @@ class Review:
         times = self.read(timing.load, self.timing)
         noted = self.read(cuts.notes, self.cuts)
         checked = self.read(cuts.checked, self.cuts)
+        rated = self.read(ratings.load, self.ratings)
         out = []
         for clip, entry in entries.items():
             if not (self.sources / f"{clip}.mp4").exists():
@@ -106,9 +109,13 @@ class Review:
                 "cuts": len(found), "borderline": borderline, "checked": clip in checked,
                 # Each region's own pass (11-01): where the clip sits in it.
                 "groups": {r: triage(entry, flags, len(found), borderline, r) for r in RATES},
+                "rating": rated["ratings"].get(clip),       # None: not rated yet (counts as ratings.DEFAULT)
+                # The masters as made, for the flip simulator: what Alex will see.
+                "masters": {r: self.url(r, "clean", clip) for r in RATES},
             })
         out.sort(key=lambda c: c["clip"])        # the page orders them, by the region it's looking at
-        return {"card": self.card, "groups": GROUPS, "clips": out}
+        return {"card": self.card, "groups": GROUPS, "clips": out,
+                "weights": rated["weights"], "default_rating": ratings.DEFAULT}
 
     def flags(self, clip, clip_timing):
         """Why a clip may be hard: the clip study's measures, as `seed` reads
@@ -171,6 +178,7 @@ class Review:
         return {
             "clip": clip, "what": self.what.get(clip, ""), "entry": entry,
             "accepted": sorted(treatments.accepted(entry)), "note": entry.get("note", ""),
+            "rating": self.read(ratings.load, self.ratings)["ratings"].get(clip),
             "entry_text": treatments.entry_text(self.treatments, clip),
             "crossing": crossing,
             "cuts_checked": clip in self.read(cuts.checked, self.cuts),
@@ -219,6 +227,15 @@ class Review:
             regions = treatments.accepted(entry)
             regions = regions | {region} if accepted else regions - {region}
             treatments.change(self.treatments, clip, by=treatments.by_value(entry, regions))
+
+    def rate(self, clip, rating):
+        """How much the clip is like Alex, 1 to 5; None: not rated."""
+        with self.writing:
+            ratings.rate(self.ratings, clip, None if rating is None else int(rating))
+
+    def weights(self, weights):
+        with self.writing:
+            ratings.set_weights(self.ratings, [int(w) for w in weights])
 
     def crossing(self, clip, how):
         if how not in treatments.CROSSINGS:
@@ -398,6 +415,8 @@ def handler(review, key):
             try:
                 if url.path == "/":
                     return self.send_bytes(200, PAGE.read_bytes(), "text/html; charset=utf-8", head)
+                if url.path == "/order.js":
+                    return self.send_bytes(200, ORDER_JS.read_bytes(), "text/javascript; charset=utf-8", head)
                 if url.path == "/api/clips":
                     return self.send_json(review.clips())
                 if url.path == "/api/clip":
@@ -421,12 +440,17 @@ def handler(review, key):
                 return self.send_text(403, "no key\n")
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-                clip = self.clip_name(body.get("clip", ""))
                 path = urlparse(self.path).path
+                if path == "/api/weights":          # the card's, not a clip's
+                    review.weights(body["weights"])
+                    return self.send_json(review.read(ratings.load, review.ratings))
+                clip = self.clip_name(body.get("clip", ""))
                 if path == "/api/use":
                     review.use(clip, body["region"], body["method"], body.get("shot"))
                 elif path == "/api/accept":
                     review.accept(clip, body["region"], bool(body["accepted"]))
+                elif path == "/api/rate":
+                    review.rate(clip, body.get("rating"))
                 elif path == "/api/crossing":
                     review.crossing(clip, body["cuts"])
                 elif path == "/api/entry":

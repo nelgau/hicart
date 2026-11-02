@@ -1,0 +1,6 @@
+# How much each clip is like Alex, 1 to 5 (Nelson, on the review page's
+# Ratings mode), and how many times a lap of the cart's order a clip of each
+# rating comes up (mastering/order.py). A clip not here counts as 3.
+
+weights: [1, 2, 3, 4, 5]
+ratings:

@@ -66,8 +66,10 @@ def test_the_real_file_goes_through_untouched_but_for_the_change(tmp_path):
     shutil.copy(PROJECT / "treatments.yaml", path)
     before = path.read_text()
     clip = next(iter(treatments.load(path)))
-    treatments.change(path, clip, by="nelson")
-    assert changed(before, path.read_text()) == ["-   by: guess", "+   by: nelson"]
+    was = treatments.load(path)[clip]["by"]     # every clip's nelson since 11-01; guess before
+    now = "guess" if was == "nelson" else "nelson"
+    treatments.change(path, clip, by=now)
+    assert changed(before, path.read_text()) == [f"-   by: {was}", f"+   by: {now}"]
 
 
 CUTS = '''# the cuts
@@ -195,3 +197,26 @@ def test_a_by_that_isnt_one_is_refused():
     with pytest.raises(SystemExit):
         treatments.check({"a": {"pal": "pass", "by": {"secam": "nelson"}}}, "t")
     treatments.check({"a": {"pal": "pass", "by": {"pal": "nelson"}}}, "t")
+
+
+def test_ratings_one_line_at_a_time(tmp_path):
+    from mastering import ratings
+    path = str(tmp_path / "ratings.yaml")
+    assert ratings.load(path) == {"weights": [1, 2, 3, 4, 5], "ratings": {}}
+    ratings.rate(path, "2014-01-01.b", 4)
+    ratings.rate(path, "2013-01-01.a", 5)
+    ratings.rate(path, "2015-01-01.c", 1)
+    before = open(path).read()
+    assert ratings.load(path)["ratings"] == {"2013-01-01.a": 5, "2014-01-01.b": 4, "2015-01-01.c": 1}
+    assert list(ratings.load(path)["ratings"]) == sorted(ratings.load(path)["ratings"])
+    ratings.rate(path, "2014-01-01.b", 2)
+    assert changed(before, open(path).read()) == ['-   "2014-01-01.b": 4', '+   "2014-01-01.b": 2']
+    ratings.rate(path, "2014-01-01.b", None)
+    assert "2014-01-01.b" not in ratings.load(path)["ratings"]
+    ratings.set_weights(path, [1, 2, 4, 8, 16])
+    assert ratings.load(path)["weights"] == [1, 2, 4, 8, 16]
+    with pytest.raises(SystemExit):
+        ratings.set_weights(path, [1, 2, 3, 4, 0])
+    assert ratings.load(path)["weights"] == [1, 2, 4, 8, 16]      # refused: the file as it was
+    with pytest.raises(ValueError):
+        ratings.rate(path, "2013-01-01.a", 6)

@@ -149,7 +149,7 @@ scanning many clips): it isn't just the umbrella. EMA small is better
 wherever there's motion *behind* something with a repeating pattern in
 front of it, like a fence. Those clips: `ema-vfi-small`.
 
-## Parked: ratings, so the clips most like Alex come up most (Nelson, 11-01, 10 p.m.)
+## Ratings, so the clips most like Alex come up most (Nelson, 11-01, 10 p.m.; built 11-02, branch `ratings`)
 
 After watching every clip in the PAL pass: all of Alex's Vines are good,
 some are great, and some feel very much *him*. He won't flip through all
@@ -167,6 +167,17 @@ eventually.
   boots (a fresh order each time, seeded from the console's count).
 - After mastering, with the folder clean-up and the card-building step,
   and before the title screen's design is settled.
+- *Settled, 11-02, 1 a.m.:* 1 to 5, in `ratings.yaml`; weights linear to
+  start, an input to the order; the order a fixed sequence from a seed
+  (flipping back never surprises: it shows what was shown); a circle,
+  first and last never the same clip; a new order always starts on a 5,
+  so no separate "jump to a 5"; the simulator and the cart run the same
+  algorithm. DESIGN, "Ratings, and the order", has the algorithm.
+- *Still to do:* the order in C, on the cart (seeded at Start); the
+  player asking for the file at a position (Nelson's callback idea).
+- *The authorship rewrite* moves to the move into hicart (Nelson, 11-02):
+  that rewrites all of this repo's history anyway, so it's done once,
+  there.
 
 ## Parked: the shape of the whole project, for SF (Nelson, 11-01, 1 a.m.)
 

@@ -13,6 +13,7 @@ region (PAL 25 fps, NTSC 30), picture and sound, by the decisions in
     uv run master cuts                       # find their cuts, into cuts.yaml
     uv run master review                     # the review page: open the address it prints in Safari
     uv run master review --lan               # ... and a second address, for the phone
+                                             # (its modes: Cuts, Treatments, Ratings, Flip)
     uv run pytest                            # the schedule's arithmetic
 
 Masters go to `../masters/<card>/<region>-clean/`, their review copies and
