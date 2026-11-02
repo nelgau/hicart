@@ -112,7 +112,14 @@ body.cuts-mode #pass, body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mod
 body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important; }
 #regions { display: inline-flex; gap: 6px; align-items: center; }
 /* Ratings (11-02): the master, and how much it's like Alex. */
-body:not(.rate-mode) #rate-bar { display: none; }
+body:not(.rate-mode) #rate-bar, body:not(.rate-mode) #rating-counts-panel { display: none; }
+#rating-counts .count { display: grid; grid-template-columns: 6.5em 3em 1fr; gap: 8px; align-items: center;
+  font: 14px var(--mono); padding: 2px 0; }
+#rating-counts .stars { color: var(--accent); }
+#rating-counts .n { text-align: right; }
+#rating-counts .bar-fill { height: 8px; border-radius: 4px; background: var(--accent); opacity: .55; }
+#rating-counts .unrated, #rating-counts .unrated .stars { color: var(--dim); }
+#rating-counts .unrated .bar-fill { background: var(--dim); }
 body.rate-mode #accept, body.rate-mode #cuts-ok, body.rate-mode #use, body.rate-mode #use-shot, body.rate-mode #views,
 body.rate-mode #rules-panel, body.rate-mode #cuts-panel, body.rate-mode #rebuild { display: none !important; }
 #rate-bar button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
@@ -222,6 +229,7 @@ body.flip-mode #flip { display: flex; flex-direction: column; gap: 10px; padding
           <div id="rules"></div></div>
         <div class="panel" id="cuts-panel"><h3>Cuts</h3><div id="cuts"></div><div id="holes"></div>
           <div class="bar" style="margin-top:6px"><button id="add-cut">Toggle cut<kbd>x</kbd></button><span id="cut-state" class="stale"></span></div></div>
+        <div class="panel" id="rating-counts-panel"><h3>Ratings so far</h3><div id="rating-counts"></div></div>
         <div class="panel"><h3>Note</h3><textarea id="note" placeholder="Anything about this clip"></textarea>
           <div class="bar" style="margin-top:6px"><button id="save-note">Save note</button><span id="note-state" class="stale"></span></div></div>
       <details><summary>Keys</summary><div class="keys">
@@ -342,6 +350,14 @@ async function loadList(keep) {
     : `${doc.card} card · ${S.region.toUpperCase()} accepted ${counts.accepted || 0} of ${S.list.length}` +
       ` · ${other().toUpperCase()} ${S.list.filter(c => c.accepted.includes(other())).length}`;
   for (const r of ["pal", "ntsc"]) $("pass-" + r).classList.toggle("on", r === S.region);
+  if (rating) {
+    // One line a rating, easy to read at a glance (Nelson, 11-02), with a bar for its share.
+    const rows = [5, 4, 3, 2, 1].map(r => [stars(r), counts["rated " + r] || 0, ""])
+      .concat([["not rated", counts["to rate"] || 0, "unrated"]]);
+    $("rating-counts").innerHTML = rows.map(([label, n, cls]) =>
+      `<div class="count ${cls}"><span class="stars">${label}</span><span class="n">${n}</span>` +
+      `<span><div class="bar-fill" style="width:${S.list.length ? (100 * n / S.list.length).toFixed(1) : 0}%"></div></span></div>`).join("");
+  }
   const groups = $("groups"); groups.innerHTML = "";
   for (const g of order) {
     if (!counts[g]) continue;
