@@ -187,8 +187,8 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-05-02.bQqEuK6TdFq":
-  pal: rife-4.25
-  ntsc: rife-4.25
+  pal: nearest
+  ntsc: nearest
   by: nelson
   note: "seeded 10-28 from the clip study: hard to follow; uneven"
 
@@ -493,8 +493,8 @@
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
 "2013-08-06.hbUlpaXFMdB":
-  pal: rife-4.25
-  ntsc: rife-4.25
+  pal: nearest
+  ntsc: nearest
   by: nelson
   note: "seeded 10-28 from the clip study: smooth motion; uneven"
 
@@ -1584,7 +1584,7 @@
   note: "seeded 10-28 from the clip study: still; steady 30"
 
 "2016-12-16.5QL6PqdbnUU":
-  pal: rife-4.25
+  pal: blend
   ntsc: pass
   by: nelson
   note: "seeded 10-28 from the clip study: smooth motion; steady 30"
