@@ -18,6 +18,8 @@ from .methods import METHODS
 
 ENTRY_KEYS = ("pal", "ntsc", "cuts", "by", "note")     # in the order an entry has them
 CROSSINGS = ("nearest", "blend")    # how a cut is crossed (DESIGN, "the cuts"); nearest unless said
+REGIONS = ("pal", "ntsc")
+BY = ("guess", "nelson")            # who decided: a guess (`seed`), or Nelson, having looked
 
 
 def load(path):
@@ -38,7 +40,36 @@ def check(doc, path):
             raise SystemExit(f"{path}: {clip}: unknown keys {sorted(unknown)}")
         if entry.get("cuts", "nearest") not in CROSSINGS:
             raise SystemExit(f"{path}: {clip}: cuts: {' or '.join(CROSSINGS)}")
+        by = entry.get("by", "guess")
+        if not (by in BY or isinstance(by, dict) and set(by) <= set(REGIONS) and all(v in BY for v in by.values())):
+            raise SystemExit(f"{path}: {clip}: by: guess, nelson, or each region's, like {{pal: nelson, ntsc: guess}}")
     return doc
+
+
+def accepted(entry):
+    """The regions Nelson has accepted: `by: nelson` is every region; each
+    region's own, `by: {pal: nelson, ntsc: guess}` (11-01: PAL and NTSC are
+    looked at in passes of their own)."""
+    by = entry.get("by", "guess")
+    if by == "nelson":
+        return {r for r in REGIONS if r in entry}
+    if isinstance(by, dict):
+        return {r for r, v in by.items() if v == "nelson" and r in entry}
+    return set()
+
+
+def by_value(entry, regions):
+    """The `by` that says these regions are accepted: nelson for all the
+    entry's regions, guess for none, each region's for some."""
+    have = [r for r in REGIONS if r in entry]
+    regions = set(regions) & set(have)
+    if not regions:
+        return "guess"
+    if regions == set(have):
+        return "nelson"
+    out = CommentedMap([(r, "nelson" if r in regions else "guess") for r in have])
+    out.fa.set_flow_style()
+    return out
 
 
 def round_trip():

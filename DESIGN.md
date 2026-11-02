@@ -3385,6 +3385,15 @@ object's edge, where RIFE tears.
   a method, set in an entry by hand for a clip where RIFE tears.
   PIPELINE 6. The full rebuild loses its slowest part.
 
+**A pass a region** (11-01, Nelson: PAL first, it's what Alex's console
+plays; NTSC another night). Accepting is a region's: `by: nelson` is
+every region, `by: {pal: nelson, ntsc: guess}` one of them, and only the
+page writes the second. The list has PAL and NTSC buttons (and `r`): the
+region chosen is the pass, the list ordered by where each clip sits in
+it, its ticks that region's, the other region's count beside; each row
+shows a tick by each region accepted. Accept (`a`) accepts the region
+being looked at. Accepting changes no master, so nothing is made again.
+
 **The workflow** (talked through 10-28): many decisions, each made
 lightly.
 

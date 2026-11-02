@@ -168,3 +168,30 @@ def test_a_method_for_one_shot(tmp_path):
     # The last shot: to the end.
     assert [dict(s) for s in treatments.with_shot("blend", 100, 80, 99, "nearest", "test")] == \
         [{"frames": "0-79", "method": "blend"}, {"frames": "80-", "method": "nearest"}]
+
+
+def test_each_region_accepted_in_its_own_pass(tmp_path):
+    path = tmp_path / "treatments.yaml"
+    path.write_text(ENTRIES)
+    entry = lambda: treatments.load(str(path))["a"]
+    assert treatments.accepted(entry()) == set()
+
+    treatments.change(str(path), "a", by=treatments.by_value(entry(), {"pal"}))
+    after = path.read_text()
+    assert changed(ENTRIES, after) == ["-   by: guess", "+   by: {pal: nelson, ntsc: guess}"]
+    assert treatments.accepted(entry()) == {"pal"}
+
+    treatments.change(str(path), "a", by=treatments.by_value(entry(), {"pal", "ntsc"}))
+    assert changed(ENTRIES, path.read_text()) == ["-   by: guess", "+   by: nelson"]
+    assert treatments.accepted(entry()) == {"pal", "ntsc"}
+
+    treatments.change(str(path), "a", by=treatments.by_value(entry(), set()))
+    assert path.read_text() == ENTRIES
+
+
+def test_a_by_that_isnt_one_is_refused():
+    with pytest.raises(SystemExit):
+        treatments.check({"a": {"pal": "pass", "by": {"pal": "someone"}}}, "t")
+    with pytest.raises(SystemExit):
+        treatments.check({"a": {"pal": "pass", "by": {"secam": "nelson"}}}, "t")
+    treatments.check({"a": {"pal": "pass", "by": {"pal": "nelson"}}}, "t")

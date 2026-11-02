@@ -101,11 +101,13 @@ class Review:
             borderline = sum("borderline" in note for _, note in found)
             out.append({
                 "clip": clip, "what": self.what.get(clip, ""), "flags": flags,
-                "pal": entry.get("pal"), "ntsc": entry.get("ntsc"), "by": entry.get("by", "guess"),
+                "pal": entry.get("pal"), "ntsc": entry.get("ntsc"),
+                "accepted": sorted(treatments.accepted(entry)),
                 "cuts": len(found), "borderline": borderline, "checked": clip in checked,
-                "group": triage(entry, flags, len(found), borderline),
+                # Each region's own pass (11-01): where the clip sits in it.
+                "groups": {r: triage(entry, flags, len(found), borderline, r) for r in RATES},
             })
-        out.sort(key=lambda c: (GROUPS.index(c["group"]), c["clip"]))
+        out.sort(key=lambda c: c["clip"])        # the page orders them, by the region it's looking at
         return {"card": self.card, "groups": GROUPS, "clips": out}
 
     def flags(self, clip, clip_timing):
@@ -168,7 +170,7 @@ class Review:
             }
         return {
             "clip": clip, "what": self.what.get(clip, ""), "entry": entry,
-            "by": entry.get("by", "guess"), "note": entry.get("note", ""),
+            "accepted": sorted(treatments.accepted(entry)), "note": entry.get("note", ""),
             "entry_text": treatments.entry_text(self.treatments, clip),
             "crossing": crossing,
             "cuts_checked": clip in self.read(cuts.checked, self.cuts),
@@ -208,9 +210,15 @@ class Review:
         what = f"frames {shot[0]}-{shot[1]}: {method}" if shot else method
         self.queue(clip, [region], f"{region}: {what}")
 
-    def accept(self, clip, accepted):
+    def accept(self, clip, region, accepted):
+        """One region's entry looks right (or not, after all): its own pass."""
+        if region not in RATES:
+            raise ValueError(region)
         with self.writing:
-            treatments.change(self.treatments, clip, by="nelson" if accepted else "guess")
+            entry = treatments.load(self.treatments)[clip]
+            regions = treatments.accepted(entry)
+            regions = regions | {region} if accepted else regions - {region}
+            treatments.change(self.treatments, clip, by=treatments.by_value(entry, regions))
 
     def crossing(self, clip, how):
         if how not in treatments.CROSSINGS:
@@ -324,14 +332,15 @@ GROUPS = ["borderline cuts", "unsure", "cuts", "the rest", "accepted"]
 
 def reviewed(entry):
     """Nelson has looked at it: accepted, or segments (only he draws those)."""
-    return entry.get("by") == "nelson" or any(isinstance(entry.get(r), list) for r in RATES)
+    return bool(treatments.accepted(entry)) or any(isinstance(entry.get(r), list) for r in RATES)
 
 
-def triage(entry, flags, n_cuts, borderline):
+def triage(entry, flags, n_cuts, borderline, region):
     """The unsure first (DESIGN, "The workflow", 3): a cut that may not be one,
     then what the measures flag, then the clips with cuts; the steady and
-    smooth last, and what Nelson has accepted after everything."""
-    if entry.get("by") == "nelson":
+    smooth last, and what Nelson has accepted (in this region) after
+    everything."""
+    if region in treatments.accepted(entry):
         return "accepted"
     if borderline:
         return "borderline cuts"
@@ -417,7 +426,7 @@ def handler(review, key):
                 if path == "/api/use":
                     review.use(clip, body["region"], body["method"], body.get("shot"))
                 elif path == "/api/accept":
-                    review.accept(clip, bool(body["accepted"]))
+                    review.accept(clip, body["region"], bool(body["accepted"]))
                 elif path == "/api/crossing":
                     review.crossing(clip, body["cuts"])
                 elif path == "/api/entry":

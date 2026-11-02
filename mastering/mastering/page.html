@@ -105,7 +105,7 @@ body:not(.cuts-mode) #cuts-ok { display: none; }
    a trip to the cuts pass, which also sends a reviewed treatment back to a guess). */
 body:not(.cuts-mode) #cuts [data-confirm], body:not(.cuts-mode) #cuts [data-remove],
 body:not(.cuts-mode) #add-cut, body:not(.cuts-mode) #cut-state { display: none; }
-body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #use-shot, body.cuts-mode #views, body.cuts-mode #regions,
+body.cuts-mode #pass, body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #use-shot, body.cuts-mode #views, body.cuts-mode #regions,
 body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important; }
 #regions { display: inline-flex; gap: 6px; align-items: center; }
 
@@ -150,7 +150,8 @@ body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important;
     <button id="next-clip">Next &darr;</button>
   </div>
   <aside id="list"><header><h1>Alex&rsquo;s Vines</h1><div class="counts" id="counts"></div>
-    <div class="bar" style="margin-top:8px"><button id="mode-cuts">Cuts</button><button id="mode-treatments">Treatments</button></div></header><div id="groups"></div></aside>
+    <div class="bar" style="margin-top:8px"><button id="mode-cuts">Cuts</button><button id="mode-treatments">Treatments</button></div>
+    <div class="bar" id="pass" style="margin-top:6px"><button id="pass-pal">PAL</button><button id="pass-ntsc">NTSC</button></div></header><div id="groups"></div></aside>
   <main>
     <div id="watch">
     <div id="copies" hidden>Hey Nelson: this browser can't play ProRes, so these are H.264 copies, a little softer. Open the page in <b>Safari</b> to judge the masters themselves.</div>
@@ -221,7 +222,7 @@ const $ = id => document.getElementById(id);
 const master = $("master"), orig = $("orig");
 
 const S = {
-  list: [], index: -1, clip: null, region: "pal",
+  list: [], index: -1, clip: null, region: stored("region") || "pal",   // the region's pass: the list and the clip
   view: "grid",                       // grid, 0-3 (a tile), orig
   playing: true, slow: false, muted: false,
   proxy: stored("proxy"),             // null (ProRes), mp4 or webm, for a browser without ProRes
@@ -255,6 +256,12 @@ async function loadList(keep) {
   const cutsPass = S.mode === "cuts";
   S.list = doc.clips;
   let order = doc.groups;
+  if (!cutsPass) {
+    // The treatments pass, a region at a time (11-01): the list is ordered,
+    // and ticked, by that region; the other one waits for its own pass.
+    for (const c of S.list) c.group = c.groups[S.region];
+    S.list.sort((a, b) => (order.indexOf(a.group) - order.indexOf(b.group)) || a.clip.localeCompare(b.clip));
+  }
   if (cutsPass) {
     // The cuts pass: every clip in date order, those still to check first.
     for (const c of S.list) c.group = c.checked ? "cuts checked" : "cuts to check";
@@ -267,7 +274,9 @@ async function loadList(keep) {
   for (const c of S.list) counts[c.group] = (counts[c.group] || 0) + 1;
   $("counts").textContent = cutsPass
     ? `${doc.card} card · cuts checked ${counts["cuts checked"] || 0} of ${S.list.length}`
-    : `${doc.card} card · ${S.list.length} clips · ${counts.accepted || 0} accepted`;
+    : `${doc.card} card · ${S.region.toUpperCase()} accepted ${counts.accepted || 0} of ${S.list.length}` +
+      ` · ${other().toUpperCase()} ${S.list.filter(c => c.accepted.includes(other())).length}`;
+  for (const r of ["pal", "ntsc"]) $("pass-" + r).classList.toggle("on", r === S.region);
   const groups = $("groups"); groups.innerHTML = "";
   for (const g of order) {
     if (!counts[g]) continue;
@@ -276,9 +285,10 @@ async function loadList(keep) {
       if (c.group !== g) return;
       const b = document.createElement("button");
       b.className = "row"; b.dataset.i = i;
-      const tags = [`pal ${short(c.pal)}`, `ntsc ${short(c.ntsc)}`];
+      const tick = r => c.accepted.includes(r) ? " &#10003;" : "";
+      const tags = [`pal ${short(c.pal)}${tick("pal")}`, `ntsc ${short(c.ntsc)}${tick("ntsc")}`];
       if (c.cuts) tags.push(`${c.cuts} cut${c.cuts > 1 ? "s" : ""}`);
-      const done = cutsPass ? c.checked : c.by === "nelson";
+      const done = cutsPass ? c.checked : c.accepted.includes(S.region);
       b.innerHTML = `<div class="name">${done ? '<span class="done">&#10003;</span> ' : ""}${esc(c.clip)}</div>` +
         `<div class="what">${esc(c.what)}</div>` +
         `<div class="tags">${tags.join(" · ")}${c.borderline ? ` · <span class="warn">${c.borderline} borderline</span>` : ""}` +
@@ -437,7 +447,8 @@ function showClip() {
   const c = S.clip, item = S.list[S.index];
   $("clip-name").textContent = c.clip;
   $("clip-what").textContent = c.what;
-  $("chips").innerHTML = (c.by === "nelson" ? '<span class="chip accepted">accepted</span>' : '<span class="chip">a guess</span>') +
+  $("chips").innerHTML = ["pal", "ntsc"].filter(r => c.regions[r]).map(r => c.accepted.includes(r)
+      ? `<span class="chip accepted">${r.toUpperCase()} accepted</span>` : `<span class="chip">${r.toUpperCase()} a guess</span>`).join("") +
     c.flags.map(f => `<span class="chip">${esc(f)}</span>`).join("") +
     (item ? `<span class="chip">${esc(item.group)}</span>` : "");
   for (const r of ["pal", "ntsc"]) { $(r).disabled = !c.regions[r]; $(r).classList.toggle("on", r === S.region); }
@@ -480,10 +491,10 @@ function showShotButton() {
 
 function showDecide() {
   if (!S.clip) return;
-  const accepted = S.clip.by === "nelson";
+  const accepted = S.clip.accepted.includes(S.region), R = S.region.toUpperCase();
   $("accept").classList.toggle("on", accepted);
-  $("accept").innerHTML = (accepted ? "Accepted" : "Accept") + "<kbd>a</kbd>";
-  $("accept").title = "Both regions' entries look right: by: nelson";
+  $("accept").innerHTML = (accepted ? `${R} accepted` : `Accept ${R}`) + "<kbd>a</kbd>";
+  $("accept").title = `${R}'s entry looks right (only ${R}: the other region has its own pass)`;
   const tile = typeof S.view === "number" && S.view > 0 && compare() ? TILES[S.view] : null;
   const use = $("use");
   use.hidden = !tile;
@@ -770,12 +781,21 @@ function nextCut(dir) {
   goToCut(target - 1);
 }
 
+function other() { return S.region === "pal" ? "ntsc" : "pal"; }
+
+// The region is the pass: switching it switches the clip's videos and the
+// list's order and ticks.
 function setRegion(r) {
-  if (!S.clip.regions[r] || r === S.region) return;
-  S.region = r; S.confirmUse = false;
-  if (S.view !== "orig") S.view = compare() ? (typeof S.view === "number" ? S.view : "grid") : 0;
-  showClip(); loadVideos(true, false);
+  if (r === S.region || (S.clip && !S.clip.regions[r])) return;
+  S.region = r; store("region", r); S.confirmUse = false;
+  if (S.clip) {
+    if (S.view !== "orig") S.view = compare() ? (typeof S.view === "number" ? S.view : "grid") : 0;
+    showClip(); loadVideos(true, false);
+  }
+  loadList(S.clip && S.clip.clip);
 }
+$("pass-pal").onclick = () => setRegion("pal");
+$("pass-ntsc").onclick = () => setRegion("ntsc");
 
 // ---- Decisions.
 
@@ -789,8 +809,10 @@ async function change(path, body, said) {
   } catch (e) { toast(e.message, true); return false; }
 }
 
-$("accept").onclick = () => change("/api/accept", {accepted: S.clip.by !== "nelson"},
-  S.clip.by !== "nelson" ? "Accepted: by: nelson" : "Back to a guess");
+$("accept").onclick = () => {
+  const now = !S.clip.accepted.includes(S.region), R = S.region.toUpperCase();
+  change("/api/accept", {region: S.region, accepted: now}, now ? `${R} accepted` : `${R} back to a guess`);
+};
 $("use").onclick = () => {
   const tile = TILES[S.view];
   if ($("use").dataset.segs && !S.confirmUse) { S.confirmUse = true; showDecide(); return; }
