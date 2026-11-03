@@ -175,7 +175,9 @@ $(ELF_DIR)/hicart-reopen.elf: $(call objs,tests/reopen.c $(PARTS) $(FAKE_CARD))
 $(ROM_DIR)/hicart-flip.z64: N64_ROM_TITLE="Home Invader 64 FL"
 $(ROM_DIR)/hicart-flip.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-flip.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-flip.elf: $(call objs,tests/flip.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-flip.elf: $(call objs,tests/flip.c tests/alloc_count.c $(PARTS) $(FAKE_CARD))
+# The flip test counts what's asked of the heap (tests/alloc_count.h).
+$(ELF_DIR)/hicart-flip.elf: LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
 
 $(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
 $(ROM_DIR)/hicart-front-door.z64: N64_ROM_TITLE="Home Invader 64 FD"

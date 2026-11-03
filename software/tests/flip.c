@@ -7,6 +7,7 @@
 #include "logging/frame_log.h"
 #include "logging/av_log.h"
 #include "logging/mem_probe.h"
+#include "alloc_count.h"
 
 // The flip test (build/hicart-flip.z64, make ares-test-flip): the crash cut
 // (DESIGN, "The crash cut"), played by a script instead of a thumb. The feed
@@ -20,12 +21,14 @@
 // What shows that flipping works: after each press the next new frame is
 // the new Vine's frame 0, at its position (a press in the burst is followed
 // by the next press instead); the time from each press to that frame 0 (the
-// "flip:" lines: timing, not facts); the heap the same at every press from
-// the same Vine (its decks hold the same three Vines then: it and its
-// neighbors; Vines differ in what their audio allocates, so presses from
-// different Vines can't be compared); and the frame log's holds (the frame
-// on screen across a flip is counted apart, as a restart; 2013-06-21 is 25
-// fps, so on NTSC its frames are held 2 or 3 vblanks).
+// "flip:" lines: timing, not facts); the heap asked for the same at every
+// press from the same Vine (its decks hold the same three Vines then: it
+// and its neighbors; Vines differ in what their audio allocates, so presses
+// from different Vines can't be compared): what's asked, counted by
+// tests/alloc_count.h, not the allocator's totals, which move by a few
+// bytes with where it puts the same blocks (11-03; the totals are printed
+// beside, as a record); and the frame log's holds (the frame on screen
+// across a flip is counted apart, as a restart).
 // Prints FLIP lines, then FLIP TEST PASSED or FAILED, the logs' summaries,
 // and DONE.
 
@@ -59,7 +62,8 @@ typedef struct {
     bool frame0_first[FLIPS_MAX];   // its next new frame was frame 0 there
     uint32_t pressed_at[FLIPS_MAX];
     uint32_t frame0_ms[FLIPS_MAX];
-    heap_stats_t memory[FLIPS_MAX]; // when each press came (the burst's later ones aside)
+    heap_stats_t memory[FLIPS_MAX]; // the allocator's totals when each press came: a record
+    alloc_count_t asked[FLIPS_MAX]; // what was asked of the heap then: what's compared
     bool waiting;           // the last press's frame 0 hasn't come yet
     int frames;             // new frames of the playing Vine since its frame 0
 } flip_test_t;
@@ -75,6 +79,7 @@ static player_next_t press(flip_test_t *t, player_next_t answer, int from) {
     t->to[i] = ((answer == PLAYER_FLIP_NEXT ? from + 1 : from - 1) + n) % n;     // the feed wraps
     t->pressed_at[i] = TICKS_READ();
     sys_get_heap_stats(&t->memory[i]);
+    alloc_count_now(&t->asked[i]);
     t->waiting = true;
     t->frames = 0;
     return answer;
@@ -164,9 +169,11 @@ int main(void)
                 continue;
             }
             compared++;
-            if (!mem_heap_same(&test.memory[i], &test.memory[j])) {
-                same = false;
-            }
+            bool this_same = alloc_count_same(&test.asked[i], &test.asked[j]);
+            same &= this_same;
+            printf("FLIP heap asked at press %d (from %d): %d blocks, %d bytes; at press %d: %d, %d; %s\n",
+                i + 1, test.from[i], test.asked[i].count, test.asked[i].bytes, j + 1,
+                test.asked[j].count, test.asked[j].bytes, this_same ? "the same" : "DIFFERENT");
             printf("flip: memory at press %d (from %d): used %d, free %d, fragmented %d bytes; "
                 "at press %d: %d, %d, %d\n", i + 1, test.from[i], test.memory[i].used,
                 test.memory[i].free, test.memory[i].fragmented, j + 1, test.memory[j].used,
@@ -174,7 +181,7 @@ int main(void)
             break;
         }
     }
-    printf("FLIP memory at the presses from the same Vine (%d pairs): %s\n",
+    printf("FLIP heap asked at the presses from the same Vine (%d pairs): %s\n",
         compared, compared > 0 && same ? "the same" : "DIFFERENT");
     failures += !(compared > 0 && same);
 
