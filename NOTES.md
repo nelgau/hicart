@@ -93,6 +93,34 @@ what's running and roughly how long.
 code to begin; Alex's card needs only the Vines copied over and a decision
 about the 11.
 
+## The title screen: Home Invaders (11-03, evening; branch title-screen)
+
+The concept, found with Nelson on a design canvas, board by board: the
+name is the YouTube channel's, **Home Invaders** (the plural: many of them,
+and the Space Invaders echo is the joke); the joke is the contrast, the
+arcade invades the home. Little pixel creatures of our own (11x8, three
+eyes, an antenna, four feet: not the crab) in a warm living room at night:
+one in at the window, one on the sofa with the controller, one peeking over
+the TV, one by the plant it knocked over, one framed on the wall; the logo
+over it, PRESS START on the rug. The label: the same joke from outside, the
+house at night with one in the window (Nelson laughed at once). Board 8,
+drawn as pixel art at 320x240, is the one: "it doesn't feel like it's trying
+too hard, and it makes me feel good." And it misdirects: Alex will think
+he's been given a game.
+
+Explored and kept for reference (`art/title/rendered/`): the room built in
+Blender as a scene graph and rendered like a 1998 workstation (Cycles with
+no bounce light, hard shadows, glossy plastic), from the front, from the
+floor in a corner, and down the room with the TV pouring them out. Lively,
+but the logo competes; a still is read, and (8) reads at once. If motion is
+ever wanted before the title settles, the room is built.
+
+`art/` is its own folder (Nelson): `title/title.py` draws the screen
+(`make art`, or `cd art && uv run title/title.py`), Pillow its one
+dependency; Blender is an optional group for the renders. The font is
+Bungee, SIL OFL, with its licence. Variations of (8) go on branches, each a
+change to `title.py`. Next: the overscan.
+
 ## A trim per clip, where one needs it (11-03, 2 p.m.; branch trim)
 
 Nelson: a few Vines are better with a frame or two off an end, like the

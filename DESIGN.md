@@ -9,7 +9,8 @@ Source media, then three steps, each its own folder with its own Makefile
 and its own `build/` (derived, never committed, safe to delete):
 `mastering/` (media → masters), `cards/` (→ the SD cards), `software/` (the
 N64 program: `src/`, `tests/`, `libdragon/`, `Makefile.libdragon`, the
-rest). The top Makefile knows the order. Paths in this document from
+rest). Beside them, `art/` (11-03): the drawn things, the title screen
+(and later the label), Python that draws to `art/build/`. The top Makefile knows the order. Paths in this document from
 before 11-02 are as they were then: the program's `src/...` is now
 `software/src/...` (NOTES, "The restructure").
 

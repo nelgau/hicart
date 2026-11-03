@@ -1,0 +1,13 @@
+[project]
+name = "art"
+version = "0.1.0"
+description = "Home Invaders' drawn things: the title screen (and, later, the label), from Python to images"
+requires-python = ">=3.13,<3.14"
+dependencies = ["pillow>=11"]
+
+[dependency-groups]
+# Blender as a library, for the rendered explorations only (title/rendered/): large
+render = ["bpy>=5.2"]
+
+[tool.uv]
+package = false

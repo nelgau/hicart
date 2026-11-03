@@ -7,6 +7,7 @@
 #   mastering/   step 1: media → masters          (mastering/build/)
 #   cards/       step 2: masters → the SD cards   (cards/build/)
 #   software/    step 3: the N64 program          (software/build/)
+#   art/         the drawn things: the title screen (art/build/)
 #
 #   make masters             the masters (mastering: uv run master build)
 #   make card-test           the test card (its fixture, copied); card-dev, card-full
@@ -23,6 +24,11 @@
 .PHONY: masters
 masters:
 	cd mastering && uv run master build
+
+# The title screen, drawn (art/title/title.py).
+.PHONY: art
+art:
+	cd art && uv run title/title.py
 
 CARDS_TARGETS = card-test card-dev card-full card-test-encode card-test-feed card-dev-feed card-full-feed media-image
 .PHONY: $(CARDS_TARGETS)
