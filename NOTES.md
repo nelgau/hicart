@@ -126,7 +126,20 @@ moment, starting on a 5.
 - *The test card* is Alex's 11, already rated (nine 5s, two 3s): a lap of
   51. Small enough that a clip can come up twice in a row (the closest,
   500 seeds); on the full card the closest a clip comes round again is
-  63 flips (200 seeds).
+  63 flips (200 seeds). A clip in two decks at once is what the
+  two-decoders check already plays (the hard clip with itself): it
+  passes.
+- *The checks* (verify-full, here): 12 of 13 the same as their
+  baselines. The front door's five trips made five laps of 51, five
+  seeds, each from a 5, and the heap settled as before. The stream
+  check's trace is unchanged: the longer feed moved nothing on the card.
+  The one difference, flip: the heap asked for at each press is 11 bytes
+  more (2,920,122 to 2,920,133), the feed's block holding a rating a
+  clip, 11 clips; still the same at every press from the same Vine.
+  And the smoke tier's `playback-hard-2x-pal` differs on main already:
+  its baseline wasn't recorded again with the others on 11-03 (the
+  masters' PAL cadence: one-vblank holds 62 to 0, 156 frames all held
+  two, as `playback-hard-pal`'s 315 to 2). Both for Nelson to look at.
 
 ## The full card in ares: one image a region (11-03, 1:45 a.m.; branch full-by-region)
 
