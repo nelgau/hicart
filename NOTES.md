@@ -267,6 +267,24 @@ requests themselves at each press (a malloc wrapper, or the allocator's own
 trace), and then whether the test should compare what was asked for rather
 than what the allocator counts. Nothing recorded, nothing changed.
 
+*Proven* (00:45): the flip ROM built again with malloc, calloc, realloc,
+memalign and free wrapped (--wrap, as the layout trace does; not committed),
+counting what's asked for, live, at each press. Presses 1, 2, 3, 4 and 6:
+75 allocations, 2,920,122 bytes asked, the same multiset of sizes and
+alignments; listed at presses 1 and 3, the very same allocations, six of
+them at other addresses (two of 8 bytes; 116, 224, 768; and a 432-byte
+memalign(16)). So nothing leaks and nothing is asked differently: the 8
+bytes are where the allocator put the same blocks (a memalign's padding, or
+a split's remainder too small to be a chunk, counted as used). The old
+card's sizes happened to land them the same each time.
+
+*For Nelson to decide:* the test compares the allocator's totals (used,
+free, fragmented), which can move by a few bytes with no change in what's
+asked. Its point (the flip test's comment) is "the heap the same at every
+press from the same Vine". Proposed: the flip test compares what's asked
+instead, with this wrapper (count, bytes, the multiset of sizes and
+alignments), and prints the allocator's totals beside it as a record.
+
 
 ## Parked: questions about the picture and sound on the cart (Nelson, 11-01, late)
 
