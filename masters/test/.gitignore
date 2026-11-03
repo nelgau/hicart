@@ -1,5 +1,0 @@
-# The test card's masters, made by scripts/master.py from media/test/.
-# Not committed for now: whether they are is open (DESIGN, "Mastering",
-# where the masters live).
-*
-!.gitignore

@@ -27,11 +27,12 @@ import argparse
 from pathlib import Path
 
 from . import cuts, seed, source, timing, treatments
-from .build import RATES, build
+from .build import RATES, Outputs, build
 from .interpolate import device
 
 PROJECT = Path(__file__).resolve().parents[1]    # mastering/: its decisions and timing
 REPO = PROJECT.parent
+BUILD = PROJECT / "build"       # derived, never committed, safe to delete (NOTES, "The restructure")
 
 
 def main():
@@ -40,7 +41,7 @@ def main():
     b = commands.add_parser("build", help="make the masters that are missing or out of date")
     b.add_argument("clips", nargs="*", help="only these (default: every clip in the treatment file)")
     b.add_argument("--card", default="full", choices=["full", "test"],
-                   help="sources from media/<card>/vines, masters into masters/<card>")
+                   help="sources from media/<card>/vines, masters into build/masters/<card>")
     b.add_argument("--region", choices=list(RATES), help="only this region (default: both)")
     b.add_argument("--treatments", default=str(PROJECT / "treatments.yaml"))
     b.add_argument("--working", default="source",
@@ -57,7 +58,7 @@ def main():
     c.add_argument("--card", default="full", choices=["full", "test"], help="the sources in media/<card>/vines")
     r = commands.add_parser("review", help="serve the review page")
     r.add_argument("--card", default="full", choices=["full", "test"],
-                   help="the sources in media/<card>/vines, their masters in masters/<card>")
+                   help="the sources in media/<card>/vines, their masters in build/masters/<card>")
     r.add_argument("--port", type=int, default=8064)
     r.add_argument("--lan", action="store_true", help="listen on the network too, for the phone")
     r.add_argument("--working", default="source", help="as for build, when a clip is made again")
@@ -83,7 +84,7 @@ def main():
 
     if args.command == "seed":
         seed.seed(args.treatments, treatments.load(args.treatments),
-                  REPO / "media" / args.card / "vines", REPO / "studies" / "clips")
+                  REPO / "media" / args.card / "vines", PROJECT / "studies" / "clips")
         return
 
     if args.working != "source" and not args.working.isdigit():
@@ -114,8 +115,8 @@ def make(clip, entry, regions, timings, found, card, working, on, force=False):
             build(clip, region, entry[region], timings.get(clip), found.get(clip, []),
                   entry.get("cuts", "nearest"),
                   sources=REPO / "media" / card / "vines",
-                  out_dir=REPO / "masters" / card,
-                  models_dir=REPO / "build" / "models",
+                  outputs=Outputs(BUILD, card),
+                  models_dir=BUILD / "models",
                   working=working, on=on, force=force)
 
 

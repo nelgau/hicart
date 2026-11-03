@@ -37,7 +37,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import cuts, ratings, seed, source, timing, treatments
-from .build import COMPARED, RATES, compared, conformed, long_holes
+from .build import COMPARED, RATES, Outputs, compared, conformed, long_holes
 from .interpolate import device
 
 PAGE = Path(__file__).with_name("page.html")
@@ -63,9 +63,9 @@ class Review:
         self.cuts = project / "cuts.yaml"
         self.ratings = project / "ratings.yaml"
         self.sources = repo / "media" / card / "vines"
-        self.masters = repo / "masters" / card
-        self.proxies = repo / "build" / "review" / card
-        study = repo / "studies" / "clips"
+        self.outputs = Outputs(project / "build", card)
+        self.proxies = self.outputs.review / "browser"      # copies for a browser without ProRes
+        study = project / "studies" / "clips"
         self.measures = {r["clip"]: r for r in csv.DictReader(open(study / "clips-video.csv"))}
         self.what = {r["clip"]: r["what"] for r in csv.DictReader(open(study / "descriptions.csv"))}
         self.writing = threading.Lock()     # one change to the files at a time
@@ -158,7 +158,7 @@ class Review:
         for region, rate in RATES.items():
             if region not in entry:
                 continue
-            head, rows = read_schedule(self.masters / f"{region}-review" / f"{clip}.csv")
+            head, rows = read_schedule(self.outputs.schedule(region, clip))
             # The other tiles' rows, as the build makes them: each method over
             # the whole clip, from the timing and the cuts as they are now.
             tiles = {"entry": rows}
@@ -194,8 +194,13 @@ class Review:
             "compared": ["entry"] + COMPARED,
         }
 
+    def path(self, region, kind, clip):
+        """A video the page plays: the master (clean), its review copy or its comparison copy."""
+        return {"clean": self.outputs.master, "review": self.outputs.review_copy,
+                "compare": self.outputs.compare}[kind](region, clip)
+
     def url(self, region, kind, clip):
-        path = self.masters / f"{region}-{kind}" / f"{clip}.mov"
+        path = self.path(region, kind, clip)
         if not path.exists():
             return None
         return f"/masters/{region}-{kind}/{clip}.mov?v={int(path.stat().st_mtime)}"
@@ -425,7 +430,7 @@ def handler(review, key):
                     return self.send_json(review.status())
                 m = re.match(r"^/masters/(pal|ntsc)-(clean|review|compare)/([^/]+)\.mov$", url.path)
                 if m:
-                    path = review.masters / f"{m[1]}-{m[2]}" / f"{self.clip_name(m[3])}.mov"
+                    path = review.path(m[1], m[2], self.clip_name(m[3]))
                     return self.send_file(path, q.get("as", [None])[0], head)
                 m = re.match(r"^/source/([^/]+)\.mp4$", url.path)
                 if m:
@@ -546,7 +551,7 @@ def handler(review, key):
 
 def serve(project, repo, card, port, lan, working, device_name):
     review = Review(project, repo, card, working, device_name)
-    key_file = repo / "build" / "review-key"
+    key_file = project / "build" / "review-key"
     key_file.parent.mkdir(parents=True, exist_ok=True)
     if not key_file.exists():
         key_file.write_text(secrets.token_hex(3) + "\n")    # short, to type on a phone; kept, so its cookie lasts

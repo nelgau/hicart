@@ -16,14 +16,16 @@ region (PAL 25 fps, NTSC 30), picture and sound, by the decisions in
                                              # (its modes: Cuts, Treatments, Ratings, Flip)
     uv run pytest                            # the schedule's arithmetic
 
-Masters go to `../masters/<card>/<region>-clean/`, their review copies and
-schedules to `../masters/<card>/<region>-review/`. A master is made again
-only when its fingerprint changes. RIFE's weights are downloaded once into
-`../build/models/`.
+Everything made goes in `build/` (never committed, safe to delete; NOTES,
+"The restructure"): the masters in `build/masters/<card>/<region>/`, what's
+only for reviewing them (review copies, schedules, comparison copies) in
+`build/review/<card>/`, the networks' weights in `build/models/`. A master
+is made again only when its fingerprint changes. RIFE's weights are
+downloaded once.
 
 The `ema-vfi-small` method (not in the comparison; set by hand, for a
 clip where RIFE tears) needs EMA-VFI's small weights, which no script can
 download (they're in a Google Drive folder): get `ours_small_t.pkl` from
 the "model checkpoints" link in github.com/MCG-NJU/EMA-VFI's README and
-put it in `../build/models/ema-vfi/`. Its hash is checked when it's
+put it in `build/models/ema-vfi/`. Its hash is checked when it's
 loaded. Only a clip whose entry names it needs it.

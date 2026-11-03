@@ -3306,8 +3306,8 @@ Instead:
   - *The phone:* `master review --lan` prints a second address. The list
     folds away above the picture. A browser that can't play ProRes (an
     iPhone, maybe) is sent H.264, or VP9, made the first time it's asked
-    for and kept in `build/review/`.
-  - *The key:* the address has a short key, kept in `build/review-key`,
+    for and kept in `build/review/` (since 11-02, `mastering/build/review/<card>/browser/`).
+  - *The key:* the address has a short key, kept in `build/review-key` (since 11-02, `mastering/build/review-key`),
     so another computer on the same Wi-Fi can't change the files; the
     page keeps it in a cookie. Without `--lan`, only the Mac can open it.
 
@@ -3347,7 +3347,7 @@ written in, `.cuda()` replaced by the tensors' device; run as its own
 the large model, a pair's features worked out once). Two methods,
 `ema-vfi` (ours_t) and `ema-vfi-small` (ours_small_t), the
 arbitrary-moment models. The weights are put in
-`build/models/ema-vfi/` by hand (no script can fetch from Google Drive),
+`build/models/ema-vfi/` (since 11-02, `mastering/build/models/ema-vfi/`) by hand (no script can fetch from Google Drive),
 their hashes checked.
 
 - *Checked against the original code:* the same weights, the same two
@@ -3528,6 +3528,13 @@ company: Nelson, "I'll just need company for this", and he'll have it.
   build switches from sources to masters (step 5); whether the 11 test
   Vines get masters, and whether they're committed (ProRes is big); and
   all of it again when hi-player joins hicart (the whole-project review).
+- *Moved, 11-02* (NOTES, "The restructure"): every `build/` is derived and
+  safe to delete, the masters included (Nelson: a fresh checkout, the
+  source media put in `media/`, should build from start to finish). The
+  masters are in `mastering/build/masters/<card>/<region>/`, alone: what
+  the cards step reads; the review copies, schedules and comparison
+  copies in `mastering/build/review/<card>/`. The clip studies moved into
+  `mastering/studies/`.
 - *Doubled frames:* found by the measure, or said in the treatment.
 - *NTSC for clips under 30 fps:* repeat frames (the plan of the frame
   budget) or interpolate up: a treatment like any other.

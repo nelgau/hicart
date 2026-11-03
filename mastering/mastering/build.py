@@ -1,10 +1,5 @@
-"""One clip, one region: its master, its review copy and its schedule.
-
-    masters/<card>/<region>-clean/<clip>.mov    the master: picture and sound
-    masters/<card>/<region>-review/<clip>.mov   the review copy
-    masters/<card>/<region>-review/<clip>.csv   the schedule, the fingerprint at its head
-    masters/<card>/<region>-compare/<clip>.mov  the comparison copy: the entry beside
-                                                COMPARED, each over the whole clip
+"""One clip, one region: its master, its review copy and its schedule, in
+mastering's build/ (Outputs, below).
 
 The source's frames go in their slots first, if the timing file says it
 has them on a grid (timing.py), then the schedule works from those times,
@@ -28,6 +23,7 @@ import platform
 import subprocess
 import tempfile
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 
@@ -43,6 +39,36 @@ COMPARED = ["nearest", "blend", "rife-4.25"]   # beside the entry, in the compar
 # Bumped by hand when the output changes for the same decisions.
 PIPELINE = 6    # 2: the review copy's sound; 3: the master's sound; 4: long holes are breaks; 5: six tiles;
                 # 6: four tiles again
+
+
+class Outputs:
+    """Where a card's masters go, in mastering/build/ (NOTES, "The restructure":
+    never committed, safe to delete; the masters apart from what's only for
+    reviewing them):
+
+        masters/<card>/<region>/<clip>.mov          the master, picture and sound:
+                                                    what the cards step reads
+        review/<card>/<region>-review/<clip>.mov    the review copy
+        review/<card>/<region>-review/<clip>.csv    the schedule, the fingerprint at its head
+        review/<card>/<region>-compare/<clip>.mov   the comparison copy: the entry beside
+                                                    COMPARED, each over the whole clip
+    """
+
+    def __init__(self, build_dir, card):
+        self.masters = Path(build_dir) / "masters" / card
+        self.review = Path(build_dir) / "review" / card
+
+    def master(self, region, clip):
+        return self.masters / region / f"{clip}.mov"
+
+    def review_copy(self, region, clip):
+        return self.review / f"{region}-review" / f"{clip}.mov"
+
+    def schedule(self, region, clip):
+        return self.review / f"{region}-review" / f"{clip}.csv"
+
+    def compare(self, region, clip):
+        return self.review / f"{region}-compare" / f"{clip}.mov"
 
 
 def fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working):
@@ -104,16 +130,16 @@ def compared(times, rule, rate, where, clip_cuts, crossing):
     return [(m, schedule(times, [(0, len(times) - 1, m)], rate, where, clip_cuts, crossing)) for m in COMPARED]
 
 
-def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir, models_dir,
+def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, outputs, models_dir,
           working="source", on="cpu", force=False):
     where = f"{clip}: {region}"
     src = os.path.join(sources, clip + ".mp4")
     if not os.path.exists(src):
         raise SystemExit(f"{where}: no source at {src}")
-    clean = os.path.join(out_dir, f"{region}-clean", clip + ".mov")
-    copy = os.path.join(out_dir, f"{region}-review", clip + ".mov")
-    csv = os.path.join(out_dir, f"{region}-review", clip + ".csv")
-    compare = os.path.join(out_dir, f"{region}-compare", clip + ".mov")
+    clean = str(outputs.master(region, clip))
+    copy = str(outputs.review_copy(region, clip))
+    csv = str(outputs.schedule(region, clip))
+    compare = str(outputs.compare(region, clip))
 
     s = source.probe(src)
     times, timing_line = conformed(s.times, clip_timing, where)
@@ -138,7 +164,7 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, out_dir
         os.makedirs(os.path.dirname(path), exist_ok=True)
     # Made under temporary names, then moved into place, the schedule last:
     # an interrupted build never looks done.
-    with tempfile.TemporaryDirectory(dir=out_dir) as tmp:
+    with tempfile.TemporaryDirectory(dir=outputs.masters) as tmp:
         t_sound = os.path.join(tmp, "sound.wav")
         t_clean = os.path.join(tmp, "clean.mov")
         t_copy = os.path.join(tmp, "review.mov")
