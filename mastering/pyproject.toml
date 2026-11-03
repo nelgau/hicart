@@ -18,6 +18,7 @@ dependencies = [
     "torch>=2.6", # the networks (rife-4.25): mps on a Mac, cuda, or cpu. 2.6
     # at least: torch.load(weights_only=True) was escapable
     # before it (CVE-2025-32434)
+    "gdown>=5.2", # EMA-VFI's weights, from Google Drive (interpolate.placed)
 ]
 
 [project.scripts]

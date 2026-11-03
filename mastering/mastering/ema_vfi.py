@@ -43,6 +43,9 @@ SHA256 = {
     "ours_small_t.pkl": "ad845671f7250d408937718aca19eaf87aa1ca79215070f7641eea332b703233",
 }
 URL = "https://drive.google.com/drive/folders/16jUa3HkQ85Z5lb5gce1yoaWkP-rdCd0o"   # the README's link
+DRIVE_IDS = {   # each file's own id in that folder (Nelson, 11-02), for gdown to fetch it
+    "ours_small_t.pkl": "1mVC3gZVHibbwvDsw2Z1yuBkMjmDCZyG6",
+}
 DIVISOR = 32        # the frame is padded to a multiple of this (benchmark/utils/padder.py)
 
 

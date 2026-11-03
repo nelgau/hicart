@@ -24,8 +24,8 @@ is made again only when its fingerprint changes. RIFE's weights are
 downloaded once.
 
 The `ema-vfi-small` method (not in the comparison; set by hand, for a
-clip where RIFE tears) needs EMA-VFI's small weights, which no script can
-download (they're in a Google Drive folder): get `ours_small_t.pkl` from
-the "model checkpoints" link in github.com/MCG-NJU/EMA-VFI's README and
-put it in `build/models/ema-vfi/`. Its hash is checked when it's
-loaded. Only a clip whose entry names it needs it.
+clip where RIFE tears) needs EMA-VFI's small weights, `ours_small_t.pkl`.
+They're fetched from EMA-VFI's Google Drive the first time a clip needs
+them (gdown), into `build/models/ema-vfi/`, and their hash is checked. If
+Google Drive refuses, get the file from the "model checkpoints" link in
+github.com/MCG-NJU/EMA-VFI's README and put it there by hand.

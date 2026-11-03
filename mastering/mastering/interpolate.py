@@ -121,14 +121,27 @@ def networks(rows, frames, colour, on, models_dir):
 
 
 def placed(network, name, models_dir):
-    """Weights that can't be downloaded by a script (EMA-VFI's are in a
-    Google Drive folder): put in models_dir/ema-vfi/ by hand, their hash
-    checked."""
+    """Weights in a Google Drive folder (EMA-VFI's), fetched once into
+    models_dir/ema-vfi/ with gdown, their hash checked. If the fetch fails
+    (Google Drive can refuse a script), they can still be put there by hand."""
     file = network.FILES[name]
     path = os.path.join(models_dir, "ema-vfi", file)
+    by_hand = (f"Download {file} from {network.URL} (EMA-VFI's README, \"model checkpoints\") "
+               f"and put it at {path}.")
     if not os.path.exists(path):
-        raise SystemExit(f"{name}: no weights at {path}. Download {file} from {network.URL} "
-                         f"(EMA-VFI's README, \"model checkpoints\") and put it there.")
+        import gdown
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        print(f"[master] downloading {file} from Google Drive", flush=True)
+        try:
+            got = gdown.download(id=network.DRIVE_IDS[file], output=path + ".partial", quiet=False)
+        except Exception as e:
+            got = None
+            print(f"[master] {e}", flush=True)
+        if not got or not os.path.exists(path + ".partial"):
+            if os.path.exists(path + ".partial"):
+                os.remove(path + ".partial")
+            raise SystemExit(f"{name}: couldn't download its weights. {by_hand}")
+        os.replace(path + ".partial", path)
     if sha256(path) != network.SHA256[file]:
-        raise SystemExit(f"{path}: not the expected file (its sha256 differs)")
+        raise SystemExit(f"{path}: not the expected file (its sha256 differs). {by_hand}")
     return path
