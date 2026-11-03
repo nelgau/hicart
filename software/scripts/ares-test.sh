@@ -83,13 +83,23 @@ fi
 if [ "${ARES_HOMEBREW:-0}" = 1 ]; then homebrew=true; else homebrew=false; fi
 region="${ARES_REGION:-NTSC}"
 
+# On Linux, a run that isn't paced to real time has no sound at all: ares's
+# default there is PulseAudio, and with no sound server (Claude's workspace,
+# headless) the emulation never starts (11-02: the ROM printed nothing, every
+# run timed out). Only on Linux: ares keeps a --setting in its settings
+# file, and on the Mac that would silence `make emulate` afterwards.
+audio=()
+if [ "$(uname -s)" = Linux ] && [ "$blocking" = false ]; then
+    audio=(--setting Audio/Driver=None)
+fi
+
 # Empty the log before ares starts: the shell opens it for ares only once the
 # background job runs, and until then the loop below would find the last
 # run's DONE in it.
 : > "$LOG"
 "$ARES" --system "Nintendo 64" --no-file-prompt --setting Input/Defocus=Allow \
     --setting Nintendo64/ExpansionPak=$pak --setting Audio/Blocking=$blocking \
-    --setting "Boot/Prefer=$region" --setting General/HomebrewMode=$homebrew \
+    --setting "Boot/Prefer=$region" --setting General/HomebrewMode=$homebrew "${audio[@]}" \
     "$ROM" > "$LOG" 2>&1 &
 ARES_PID=$!
 
