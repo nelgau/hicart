@@ -52,8 +52,17 @@ OUT_FRONT_DOOR_Z64 = build/hicart-front-door.z64
 CARDS = ../cards/build
 DOCKER ?= docker
 TOOLS_IMAGE = hi-player-tools
+# Where the toolchain is local (N64_INST set: Claude's workspace, set up by
+# scripts/workspace-setup.sh, with mtools and mkfs.fat), the tools are too,
+# and run directly; otherwise in the tools container.
+ifeq ($(N64_INST),)
 TOOLS = $(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
 	-v "$(CURDIR)":/work -w /work $(TOOLS_IMAGE)
+TOOLS_READY = build/.tools-image
+else
+TOOLS =
+TOOLS_READY =
+endif
 
 build/.tools-image: Dockerfile.tools
 	mkdir -p build
@@ -66,9 +75,9 @@ build/test.img build/dev.img build/full.img: build/%.img: $(CARDS)/%.img
 $(CARDS)/%.img:
 	@echo "no cards/build/$*.img: make the card first (at the top: make card-$*)" >&2; exit 1
 
-build/stream-test.img: build/test.img scripts/make-stream-test-image.sh | build/.tools-image
+build/stream-test.img: build/test.img scripts/make-stream-test-image.sh | $(TOOLS_READY)
 	$(TOOLS) scripts/make-stream-test-image.sh build/test.img $@
-build/two-decoders.img: build/test.img scripts/make-two-decoders-image.sh | build/.tools-image
+build/two-decoders.img: build/test.img scripts/make-two-decoders-image.sh | $(TOOLS_READY)
 	$(TOOLS) scripts/make-two-decoders-image.sh build/test.img $@
 
 .PHONY: test-inputs
@@ -249,7 +258,7 @@ io-test-host:
 FATFS_DIR = libdragon/src/fatfs
 FAT32_IMAGES = build/fat32-images/.made
 
-$(FAT32_IMAGES): scripts/make-fat32-test-images.py | build/.tools-image
+$(FAT32_IMAGES): scripts/make-fat32-test-images.py | $(TOOLS_READY)
 	rm -rf build/fat32-images
 	$(TOOLS) scripts/make-fat32-test-images.py build/fat32-images
 	touch $@
