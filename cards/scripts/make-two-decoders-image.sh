@@ -4,7 +4,10 @@
 # fixture, qmat.m1v: the hard clip (2016-05-01) with a different intra
 # quantization matrix written into its sequence headers.
 #
-#   scripts/make-two-decoders-image.sh [sd.img] [out.img]
+#   cards/scripts/make-two-decoders-image.sh [sd.img] [out.img]
+#
+# Made with the test card, in the media container (it has mtools; the
+# toolchain's doesn't), and kept in its fixture (cards/scripts/fixture.sh).
 #
 # Why: every clip in cards/build/test/ carries the same intra matrix (videoconv64's
 # "n64" one) and the default non-intra one, so two decoders taking turns
@@ -22,9 +25,9 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 IN="${1:-$ROOT/cards/build/test.img}"
-OUT="${2:-$ROOT/build/two-decoders.img}"
+OUT="${2:-$ROOT/cards/build/two-decoders.img}"
 CLIP="$ROOT/cards/build/test/2016-05-01.ixWOBgjwE76.m1v"
 
 export TZ=UTC LC_ALL=C

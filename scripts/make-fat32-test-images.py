@@ -18,7 +18,7 @@ each is filled with its own number.
 Fragmenting takes a hint: mtools looks for free clusters from where it last
 allocated (FSInfo's "next free"), so the holes deleted files leave behind it
 stay empty. Pointing the hint back at the volume's start before a copy makes
-the copy fill the holes, in pieces (as scripts/make-stream-test-image.sh
+the copy fill the holes, in pieces (as cards/scripts/make-stream-test-image.sh
 does).
 
 And the cards the walker must refuse, saying why (named bad-*; the test

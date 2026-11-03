@@ -85,15 +85,16 @@ ELF_DIR = $(BUILD_DIR)/$(ROM_DIR)
 # cards/build/test.img, or a test's own image built from it. The test card
 # is its fixture, copied (cards/scripts/fixture.sh; NOTES, "The restructure").
 SD_IMAGE = cards/build/test.img
-$(SD_IMAGE): cards/fixtures/test.img cards/fixtures/test.manifest $(wildcard cards/fixtures/test/*)
+$(SD_IMAGE): cards/fixtures/test.img cards/fixtures/test.manifest $(wildcard cards/fixtures/test/*) \
+		cards/fixtures/stream-test.img cards/fixtures/two-decoders.img
 	cards/scripts/fixture.sh
-STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
-TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
+STREAM_TEST_IMAGE = cards/build/stream-test.img
+TWO_DEC_IMAGE = cards/build/two-decoders.img
 
-$(STREAM_TEST_IMAGE): $(SD_IMAGE) scripts/make-stream-test-image.sh
-	scripts/make-stream-test-image.sh $(SD_IMAGE) $@
-$(TWO_DEC_IMAGE): $(SD_IMAGE) scripts/make-two-decoders-image.sh
-	scripts/make-two-decoders-image.sh $(SD_IMAGE) $@
+# The two tests' images come with the test card (its fixture: made where
+# mtools is, never here): copied with test.img, which is copied last.
+$(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE): $(SD_IMAGE)
+	test -f $@
 
 # --- The ROMs ---------------------------------------------------------------
 #
