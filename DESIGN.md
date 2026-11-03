@@ -3796,7 +3796,8 @@ assert).
 **Moved, 11-02** (NOTES, "The restructure"): the cards are their own step,
 `cards/`. Its scripts are in `cards/scripts/` (`encode-media.sh`,
 `vine-sound.py`, `egg-media.py`, `make-sd-image.sh`, and `fixture.sh`),
-with `cards/Dockerfile.media`. What a card build makes goes in
+with `cards/Dockerfile.media` and its own `cards/Makefile` (the top
+Makefile hands `card-*` to it). What a card build makes goes in
 `cards/build/` (`<card>/`, `<card>.img`, `<card>.manifest`), never
 committed. The test card is a fixture, `cards/fixtures/` (a source, like
 `media/`): `make card-test` copies it into `cards/build/`; `make

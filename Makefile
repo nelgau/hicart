@@ -54,8 +54,12 @@ build/.tools-image: Dockerfile.tools
 	$(DOCKER) build --platform linux/amd64 -t $(TOOLS_IMAGE) - < Dockerfile.tools
 	touch $@
 
-cards/build/test.img: cards/fixtures/test.img cards/fixtures/test.manifest $(wildcard cards/fixtures/test/*)
-	cards/scripts/fixture.sh
+# The cards' Makefile says when the test card is up to date; asked every
+# time, it changes the image only when its fixture changed.
+cards/build/test.img: FORCE
+	$(MAKE) -C cards build/test.img
+.PHONY: FORCE
+FORCE:
 build/stream-test.img: cards/build/test.img scripts/make-stream-test-image.sh | build/.tools-image
 	$(TOOLS) scripts/make-stream-test-image.sh cards/build/test.img $@
 build/two-decoders.img: cards/build/test.img scripts/make-two-decoders-image.sh | build/.tools-image
@@ -314,41 +318,11 @@ run: program
 	curl -sS "http://${IBOOT_N64}/?s=0" > /dev/null
 	curl -sS "http://${IBOOT_N64}/?s=1" > /dev/null
 
-# The cards (DESIGN, "The feed: a list on the card"): each made from its
-# named sources, played by a command with its name in it. Nothing switches
-# on its own; a card whose sources aren't there isn't made.
-#
-#   card       made from                            played by            in git
-#   test       media/test/vines                     make emulate, checks  yes
-#   dev        media/test/vines, media/full/egg     make emulate-dev      no
-#   full       media/full/vines, media/full/egg     make emulate-full,    no
-#                                                   and the SD card
-#
-# A card is made in cards/build/: cards/build/<name>/, <name>.img and
-# <name>.manifest (never committed; NOTES, "The restructure"). The dev and
-# full cards are encoded (`make card-dev`, `make card-full`); the test card
-# is its fixture, committed in cards/fixtures/, copied (`make card-test`).
-# To change the fixture (the test Vines or their encoding changed): `make
-# card-test-encode`, look, then cards/scripts/fixture.sh freeze, and commit.
-# Media encoding runs in its own image (cards/Dockerfile.media), not the
-# libdragon toolchain image.
-MEDIA_IMAGE = hi-player-media
-
-.PHONY: media-image
-media-image:
-	$(DOCKER) build --platform linux/amd64 -t $(MEDIA_IMAGE) - < cards/Dockerfile.media
-
-.PHONY: card-test
-card-test:
-	cards/scripts/fixture.sh
-
-.PHONY: card-test-encode card-dev card-full
-card-dev card-full: card-%: media-image
-	$(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
-		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) cards/scripts/encode-media.sh $*
-card-test-encode: media-image
-	$(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
-		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) cards/scripts/encode-media.sh test
+# The cards are their own step, with their own Makefile (cards/Makefile):
+# these hand each card to it.
+.PHONY: card-test card-dev card-full card-test-encode media-image
+card-test card-dev card-full card-test-encode media-image:
+	$(MAKE) -C cards $@
 
 .PHONY: libdragon-install
 libdragon-install:
