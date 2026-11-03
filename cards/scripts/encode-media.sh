@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Make a card: scripts/encode-media.sh test|dev|full. Its Vines are encoded
-# into cards/<card>/ (the files that go on the card), with its feed.txt and,
+# Make a card: cards/scripts/encode-media.sh test|dev|full. Its Vines are encoded
+# into cards/build/<card>/ (the files that go on the card), with its feed.txt and,
 # for dev and full, the egg's egg/; its image for the emulator is built
-# (cards/<card>.img), and how it was done recorded (cards/<card>.manifest).
+# (cards/build/<card>.img), and how it was done recorded (cards/build/<card>.manifest).
 # DESIGN, "The feed: a list on the card": media/ is what goes in, cards/ is
 # what comes out, and each card is made from its named sources, nothing else:
 #
@@ -25,20 +25,20 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LIBDRAGON="${LIBDRAGON:-$ROOT/libdragon}"
-TOOLS_DIR="$ROOT/build/media-tools"
+TOOLS_DIR="$ROOT/cards/build/media-tools"
 
 CARD="${1:-}"
 case "$CARD" in
     test) SRC_DIR="$ROOT/media/test/vines"; EGG_DIR="" ;;
     dev)  SRC_DIR="$ROOT/media/test/vines"; EGG_DIR="$ROOT/media/full/egg" ;;
     full) SRC_DIR="$ROOT/media/full/vines"; EGG_DIR="$ROOT/media/full/egg" ;;
-    *)    echo "usage: scripts/encode-media.sh test|dev|full" >&2; exit 2 ;;
+    *)    echo "usage: cards/scripts/encode-media.sh test|dev|full" >&2; exit 2 ;;
 esac
-OUT_DIR="$ROOT/cards/$CARD"
-SD_IMAGE="$ROOT/cards/$CARD.img"
-MANIFEST="$ROOT/cards/$CARD.manifest"
+OUT_DIR="$ROOT/cards/build/$CARD"
+SD_IMAGE="$ROOT/cards/build/$CARD.img"
+MANIFEST="$ROOT/cards/build/$CARD.manifest"
 
 # The card's sources must all be there.
 if [ -n "$EGG_DIR" ] && { [ ! -f "$EGG_DIR/egg.gif" ] || [ ! -f "$EGG_DIR/egg.mp3" ]; }; then
@@ -96,7 +96,7 @@ for src in "${sources[@]}"; do
     echo "[media] encoding $(basename "$src")"
     "$VIDEOCONV" -o "$OUT_DIR" "${VIDEOCONV_FLAGS[@]}" "$src"
     m1v="$OUT_DIR/$(basename "$src" .mp4).m1v"
-    python3 -I "$ROOT/scripts/vine-sound.py" "$src" "$m1v" "$OUT_DIR"
+    python3 -I "$ROOT/cards/scripts/vine-sound.py" "$src" "$m1v" "$OUT_DIR"
 done
 
 # --- Each clip's audio as long as its video --------------------------------
@@ -147,24 +147,24 @@ echo "[media] the feed: $(wc -l < "$OUT_DIR/feed.txt") clips"
 # --- The egg (the dev and full cards) ----------------------------------------
 
 if [ -n "$EGG_DIR" ]; then
-    python3 -I "$ROOT/scripts/egg-media.py" "$EGG_DIR" "$OUT_DIR/egg"
+    python3 -I "$ROOT/cards/scripts/egg-media.py" "$EGG_DIR" "$OUT_DIR/egg"
 fi
 
 # --- Fake SD card image (emulator builds only) ----------------------------
 
-"$ROOT/scripts/make-sd-image.sh" "$OUT_DIR" "$SD_IMAGE"
+"$ROOT/cards/scripts/make-sd-image.sh" "$OUT_DIR" "$SD_IMAGE"
 
 # --- Manifest -------------------------------------------------------------
 
 {
-    echo "# Media manifest: written by scripts/encode-media.sh, do not edit."
+    echo "# Media manifest: written by cards/scripts/encode-media.sh, do not edit."
     echo "# The $CARD card. To reproduce: make card-$CARD (outputs should match these hashes)."
     echo
     echo "ffmpeg:     $(ffmpeg -version | head -1)"
     echo "libdragon:  $(git -C "$LIBDRAGON" rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "platform:   $(uname -m), $(. /etc/os-release && echo "$NAME $VERSION_ID")"
     echo "flags:      ${VIDEOCONV_FLAGS[*]}"
-    echo "sound:      scripts/vine-sound.py $(sha256sum "$ROOT/scripts/vine-sound.py" | cut -c1-16)"
+    echo "sound:      cards/scripts/vine-sound.py $(sha256sum "$ROOT/cards/scripts/vine-sound.py" | cut -c1-16)"
     echo "mtools:     $(mcopy --version | head -1)"
     echo "dosfstools: $(mkfs.fat --help 2>&1 | grep -m1 '^mkfs.fat [0-9]')"
     echo
@@ -180,7 +180,7 @@ fi
         (cd "$OUT_DIR" && sha256sum -- egg/*)
     fi
     echo
-    echo "## fake SD image (scripts/make-sd-image.sh)"
+    echo "## fake SD image (cards/scripts/make-sd-image.sh)"
     (cd "$ROOT" && sha256sum -- "${SD_IMAGE#$ROOT/}")
 } > "$MANIFEST"
 

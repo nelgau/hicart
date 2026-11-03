@@ -57,8 +57,8 @@ CFLAGS += -MP
 
 # filesystem/ is the ROM's own assets (title screens and the like), packed
 # into every ROM, and made by the build from assets/ (so it isn't kept in
-# git). The Vines are not in it: they live on the SD card (cards/test/, encoded
-# by `make card-test`, see scripts/encode-media.sh), and every build reads them
+# git). The Vines are not in it: they live on the SD card (the test card's
+# fixture, cards/fixtures/test/, see cards/scripts/encode-media.sh), and every build reads them
 # from card:/.
 #
 # The screens' sounds (DESIGN, "The front door", step 3): assets/sounds/*.wav,
@@ -82,8 +82,11 @@ ELF_DIR = $(BUILD_DIR)/$(ROM_DIR)
 
 # The simulated card's contents, appended to every ares ROM as its own file,
 # 4 KiB aligned like the real SD buffer (DFS would only align it to 2 bytes):
-# cards/test.img, or a test's own image built from it.
-SD_IMAGE = cards/test.img
+# cards/build/test.img, or a test's own image built from it. The test card
+# is its fixture, copied (cards/scripts/fixture.sh; NOTES, "The restructure").
+SD_IMAGE = cards/build/test.img
+$(SD_IMAGE): cards/fixtures/test.img cards/fixtures/test.manifest $(wildcard cards/fixtures/test/*)
+	cards/scripts/fixture.sh
 STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
 TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
 
@@ -126,17 +129,17 @@ $(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FA
 
 # The product on the dev card (DESIGN, "The feed: a list on the card"): the
 # test card's Vines and the egg. Built only by `make emulate-dev`, from
-# cards/dev.img, which `make card-dev` makes; never by `roms`.
-DEV_IMAGE = cards/dev.img
+# cards/build/dev.img, which `make card-dev` makes; never by `roms`.
+DEV_IMAGE = cards/build/dev.img
 $(ROM_DIR)/hicart-dev.z64: N64_ROM_TITLE="Home Invader 64 DV"
 $(ROM_DIR)/hicart-dev.z64: N64_TOOLFILES += --align 4096 $(DEV_IMAGE)
 $(ROM_DIR)/hicart-dev.z64: $(BUILD_DIR)/hicart.dfs $(DEV_IMAGE)
 $(ELF_DIR)/hicart-dev.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
 
 # The product on the full card: all of Alex's Vines and the egg. Built only
-# by `make emulate-full`, from cards/full.img, which `make card-full` makes;
+# by `make emulate-full`, from cards/build/full.img, which `make card-full` makes;
 # never by `roms`.
-FULL_IMAGE = cards/full.img
+FULL_IMAGE = cards/build/full.img
 $(ROM_DIR)/hicart-full.z64: N64_ROM_TITLE="Home Invader 64 FL"
 $(ROM_DIR)/hicart-full.z64: N64_TOOLFILES += --align 4096 $(FULL_IMAGE)
 $(ROM_DIR)/hicart-full.z64: $(BUILD_DIR)/hicart.dfs $(FULL_IMAGE)
@@ -214,7 +217,7 @@ clean:
 # option rebuilds exactly them.
 .PHONY: FORCE
 
-# HI_CLIP: the clip to play (src/core/media.h), a name in cards/test/ without
+# HI_CLIP: the clip to play (src/core/media.h), a name in cards/fixtures/test/ without
 # the extension. Empty means media.h's default, the hardest 30 fps clip
 # (2016-05-01), which the baselines are for.
 HI_CLIP ?=

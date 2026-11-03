@@ -5,7 +5,7 @@
 // the latest successful read, ranges, alignment) are checked above it, in
 // src/sd/sd_card.c, by the same code the cart build runs. See sd_dev.h.
 //
-// The card's contents are a FAT image (cards/test.img) that the build appends
+// The card's contents are a FAT image (cards/build/test.img) that the build appends
 // to the ROM, 4 KiB aligned like the real SD buffer, so DMA out of the
 // "buffer" is a real PI DMA.
 //

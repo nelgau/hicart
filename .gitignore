@@ -4,10 +4,6 @@ build/
 *.z64
 /filesystem/*.wav64
 __pycache__/
-/cards/dev.img
-/cards/dev.manifest
-/cards/full.img
-/cards/full.manifest
 
 # Python environments made by uv (mastering/.venv)
 .venv/

@@ -1,5 +1,0 @@
-# The dev card: the test card's 11 Vines and the egg, built by
-# `make card-dev`, played by `make emulate-dev` (DESIGN, "The feed: a list
-# on the card"). Nothing here but this file is committed.
-*
-!.gitignore

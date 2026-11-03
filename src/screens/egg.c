@@ -14,7 +14,7 @@
 // the song to pass 4 s, then ease out onto a circle and orbit it, each one's
 // distance breathing, falling out of step between 8 and 11 s of song. The
 // same here, its sizes a third of the page's (the GIF's frames are made a
-// third of their size: scripts/egg-media.py), and drawn every frame the TV
+// third of their size: cards/scripts/egg-media.py), and drawn every frame the TV
 // shows, where the page moved them 24 times a second.
 //
 // Changed from the page (Nelson, 10-24): the circle is stretched into a wide
@@ -27,7 +27,7 @@
 // still the page's.
 
 #define EGG_DIR             "card:/egg/"
-#define EGG_FRAMES          50      // the GIF's frames (scripts/egg-media.py checks them)
+#define EGG_FRAMES          50      // the GIF's frames (cards/scripts/egg-media.py checks them)
 // The loop: the GIF's first 49. Its last frame is the same picture as the
 // one before it, and shown twice it reads as a stall just before the loop
 // jumps back to its start (Nelson saw it, 10-24). It stays on the card,

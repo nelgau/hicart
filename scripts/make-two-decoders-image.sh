@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 #
-# Build the SD image for the two-decoders ROM: cards/test.img plus one test
+# Build the SD image for the two-decoders ROM: cards/build/test.img plus one test
 # fixture, qmat.m1v: the hard clip (2016-05-01) with a different intra
 # quantization matrix written into its sequence headers.
 #
 #   scripts/make-two-decoders-image.sh [sd.img] [out.img]
 #
-# Why: every clip in cards/test/ carries the same intra matrix (videoconv64's
+# Why: every clip in cards/build/test/ carries the same intra matrix (videoconv64's
 # "n64" one) and the default non-intra one, so two decoders taking turns
 # would decode correctly even if each used the other's matrices. With the
 # fixture, they can't: the RSP holds one pair of matrices for whoever sent
 # them last. Its pictures are wrong by design (the coefficients were
 # quantized for the other matrix) but deterministic, so a decoder that uses
-# its own matrices reproduces them exactly. The media in cards/test/ is not
+# its own matrices reproduces them exactly. The media in cards/build/test/ is not
 # touched.
 #
 # The new matrix is the old one times 1.5 (the DC entry, which MPEG-1 doesn't
@@ -23,9 +23,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IN="${1:-$ROOT/cards/test.img}"
+IN="${1:-$ROOT/cards/build/test.img}"
 OUT="${2:-$ROOT/build/two-decoders.img}"
-CLIP="$ROOT/cards/test/2016-05-01.ixWOBgjwE76.m1v"
+CLIP="$ROOT/cards/build/test/2016-05-01.ixWOBgjwE76.m1v"
 
 export TZ=UTC LC_ALL=C
 export MTOOLS_SKIP_CHECK=1 MTOOLS_LOWER_CASE=0

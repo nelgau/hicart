@@ -5,7 +5,7 @@ Alex's Vines"). Every change to his sound happens here, one named stage at
 a time; libdragon's audioconv64 only converts the result to the console's
 format.
 
-    scripts/vine-sound.py <source.mp4> <picture.m1v> <out_dir>
+    cards/scripts/vine-sound.py <source.mp4> <picture.m1v> <out_dir>
 
 writes <out_dir>/<source's name>.wav64 and prints one line about the clip.
 The picture is the one already encoded from the same source: the sound is
@@ -29,7 +29,7 @@ The stages, in order:
 The line printed per clip is its record: the seam, where its sound begins
 and ends, and how its end meets its start.
 
-Run by scripts/encode-media.sh, with N64_INST pointing at the tools it
+Run by cards/scripts/encode-media.sh, with N64_INST pointing at the tools it
 built from the libdragon submodule. Plain Python and the tools; no
 packages.
 """

@@ -10,7 +10,7 @@
 // holding L and R on the title; B leaves it, back to the title.
 //
 // It lives on the card, in card:/egg/ (the dev and full cards: DESIGN, "The
-// feed: a list on the card"), made by scripts/egg-media.py: frame-00.sprite
+// feed: a list on the card"), made by cards/scripts/egg-media.py: frame-00.sprite
 // to frame-49.sprite, and song.wav64, streamed from the card as it plays.
 // The test card has no egg, and then it isn't reached.
 

@@ -13,7 +13,7 @@
 // for the player's own assets.
 #define HI_MEDIA_PREFIX CARD_DISK_PREFIX
 
-// What every Vine's video is (scripts/encode-media.sh): 224x224, MPEG-1,
+// What every Vine's video is (cards/scripts/encode-media.sh): 224x224, MPEG-1,
 // which libdragon decodes as BT.601 with TV levels. The renderer is opened
 // for these, and a Vine asserts that its clip is these when it opens
 // (vine.c).
@@ -21,7 +21,7 @@
 #define HI_MEDIA_HEIGHT         224
 #define HI_MEDIA_COLORSPACE     YUV_BT601_TV
 
-// The clip to play, by name in cards/test/ (without the extension). A build can
+// The clip to play, by name in cards/fixtures/test/ (without the extension). A build can
 // pick another: make -f Makefile.libdragon playback HI_CLIP=<name>. The
 // default is the hardest 30 fps clip, the benchmark: at 30 fps every frame
 // should be held exactly 2 vblanks, so a frame held 3 is a late frame. The
@@ -40,7 +40,7 @@ extern const char *const *hi_media_feed;
 extern int hi_media_feed_count;
 
 // The card's list: a clip's name per line (its files' name without the
-// extension), written by the pipeline (scripts/encode-media.sh).
+// extension), written by the pipeline (cards/scripts/encode-media.sh).
 #define HI_MEDIA_FEED_LIST HI_MEDIA_PREFIX "feed.txt"
 
 // Read the card's list into the feed. Once, at boot, after the card is

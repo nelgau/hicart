@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
 # Build the fake SD card for emulator builds: a FAT32 image holding every
-# file in cards/test/, written to cards/test.img. Byte-identical on every
+# file in cards/build/test/, written to cards/build/test.img. Byte-identical on every
 # machine (fixed volume ID, fixed timestamps, fixed file order).
 #
-# Called by scripts/encode-media.sh (`make card-<name>`), which records its
+# Called by cards/scripts/encode-media.sh (`make card-<name>`), which records its
 # hash in the card's manifest. Needs mtools and dosfstools. Can also be run
 # alone.
 #
@@ -21,9 +21,9 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC_DIR="${1:-$ROOT/cards/test}"
-OUT="${2:-$ROOT/cards/test.img}"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SRC_DIR="${1:-$ROOT/cards/build/test}"
+OUT="${2:-$ROOT/cards/build/test.img}"
 
 # Fixed inputs: recorded here so they never depend on the machine or clock.
 VOLUME_ID=48494341                  # "HICA"

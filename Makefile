@@ -52,7 +52,7 @@ build-roms:
 	$(LIBDRAGON_MAKE) roms
 
 # The product for ares: it streams from a simulated SD card
-# (src/sd/sd_fake.c, cards/test.img) through the real FatFs + SD card driver,
+# (src/sd/sd_fake.c, cards/build/test.img) through the real FatFs + SD card driver,
 # since ares has no cart MCU. `emulate` opens it in ares, to play with.
 .PHONY: build-fake
 build-fake:
@@ -89,7 +89,7 @@ emulate: build-fake
 # "The feed: a list on the card"). Make the card first: `make card-dev`.
 .PHONY: emulate-dev
 emulate-dev:
-	@test -f cards/dev.img || { echo "no cards/dev.img: make card-dev first" >&2; exit 1; }
+	@test -f cards/build/dev.img || { echo "no cards/build/dev.img: make card-dev first" >&2; exit 1; }
 	$(LIBDRAGON_MAKE) dev
 	$(call ares_open,$(OUT_DEV_Z64))
 
@@ -103,7 +103,7 @@ emulate-dev:
 # card, 10-24 (NOTES).
 .PHONY: emulate-full
 emulate-full:
-	@test -f cards/full.img || { echo "no cards/full.img: make card-full first" >&2; exit 1; }
+	@test -f cards/build/full.img || { echo "no cards/build/full.img: make card-full first" >&2; exit 1; }
 	$(LIBDRAGON_MAKE) full
 	$(call ares_open,$(OUT_FULL_Z64))
 
@@ -297,21 +297,32 @@ run: program
 #   full       media/full/vines, media/full/egg     make emulate-full,    no
 #                                                   and the SD card
 #
-# `make card-<name>` makes cards/<name>/, cards/<name>.img and
-# cards/<name>.manifest. Media encoding runs in its own image
-# (Dockerfile.media), not the libdragon toolchain image. Commit the test
-# card's three; the others are ignored.
+# A card is made in cards/build/: cards/build/<name>/, <name>.img and
+# <name>.manifest (never committed; NOTES, "The restructure"). The dev and
+# full cards are encoded (`make card-dev`, `make card-full`); the test card
+# is its fixture, committed in cards/fixtures/, copied (`make card-test`).
+# To change the fixture (the test Vines or their encoding changed): `make
+# card-test-encode`, look, then cards/scripts/fixture.sh freeze, and commit.
+# Media encoding runs in its own image (cards/Dockerfile.media), not the
+# libdragon toolchain image.
 MEDIA_IMAGE = hi-player-media
 DOCKER ?= docker
 
 .PHONY: media-image
 media-image:
-	$(DOCKER) build --platform linux/amd64 -t $(MEDIA_IMAGE) - < Dockerfile.media
+	$(DOCKER) build --platform linux/amd64 -t $(MEDIA_IMAGE) - < cards/Dockerfile.media
 
-.PHONY: card-test card-dev card-full
-card-test card-dev card-full: card-%: media-image
+.PHONY: card-test
+card-test:
+	cards/scripts/fixture.sh
+
+.PHONY: card-test-encode card-dev card-full
+card-dev card-full: card-%: media-image
 	$(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
-		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) scripts/encode-media.sh $*
+		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) cards/scripts/encode-media.sh $*
+card-test-encode: media-image
+	$(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
+		-v "$(CURDIR)":/work -w /work $(MEDIA_IMAGE) cards/scripts/encode-media.sh test
 
 .PHONY: libdragon-install
 libdragon-install:

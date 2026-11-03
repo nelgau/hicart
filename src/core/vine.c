@@ -121,7 +121,7 @@ static bool stream_warm(hi_stream_t *s, uint32_t warm_bytes) {
 
 // The codecs open, each on its stream.
 static void open_codecs(vine_t *v) {
-    // Our clips are MPEG-1 (scripts/encode-media.sh), so the codec is fixed.
+    // Our clips are MPEG-1 (cards/scripts/encode-media.sh), so the codec is fixed.
     // The decoder loops by itself (video_set_loop): it never reaches the
     // end, it keeps decoding ahead across the loop, and each frame says
     // where it is in the clip (video_frame_t::index).

@@ -3792,6 +3792,17 @@ card (the flip test walks it; the front door plays it). Then a feed of
 other lengths, by hand: a list of three, and one of two (which must
 assert).
 
+
+**Moved, 11-02** (NOTES, "The restructure"): the cards are their own step,
+`cards/`. Its scripts are in `cards/scripts/` (`encode-media.sh`,
+`vine-sound.py`, `egg-media.py`, `make-sd-image.sh`, and `fixture.sh`),
+with `cards/Dockerfile.media`. What a card build makes goes in
+`cards/build/` (`<card>/`, `<card>.img`, `<card>.manifest`), never
+committed. The test card is a fixture, `cards/fixtures/` (a source, like
+`media/`): `make card-test` copies it into `cards/build/`; `make
+card-test-encode` and `fixture.sh freeze` make it again from
+`media/test/`, when that's wanted.
+
 ## Decided (2026-10-16)
 
 - **The Vines live on the SD card only** (Nelson). `rom:/` holds the

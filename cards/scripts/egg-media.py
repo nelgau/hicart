@@ -5,7 +5,7 @@ card's egg/ folder. Its sources live outside the repo, in media/full/egg/
 (DESIGN, "The feed: a list on the card": the dev and full cards hold the
 egg; the test card never does).
 
-    scripts/egg-media.py <sources: media/full/egg> <out: the card's egg/>
+    cards/scripts/egg-media.py <sources: media/full/egg> <out: the card's egg/>
 
 The stages, in order:
 
@@ -16,7 +16,7 @@ The stages, in order:
   the song     egg.mp3, decoded (ffmpeg, 48 kHz, stereo) and converted to
                song.wav64: 32 kHz, stereo, VADPCM, looping (audioconv64)
 
-Run by scripts/encode-media.sh, with N64_INST pointing at the tools it built
+Run by cards/scripts/encode-media.sh, with N64_INST pointing at the tools it built
 from the libdragon submodule. Plain Python and the tools; no packages.
 """
 
