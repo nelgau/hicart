@@ -93,6 +93,41 @@ what's running and roughly how long.
 code to begin; Alex's card needs only the Vines copied over and a decision
 about the 11.
 
+## The ratings on the card, and the order on the cart (11-03, 1 p.m.; branch ratings-on-card)
+
+The order (DESIGN, "Ratings, and the order") now runs on the cart: a new
+lap at every Start, from the card's ratings and weights, seeded from the
+moment, starting on a 5.
+
+- *The path, a file at each step* (Nelson: "I know what the external
+  interface is for each build step"): `ratings.yaml` (mastering's
+  decision) → `master build` writes the card's
+  `mastering/build/masters/<card>/ratings.txt` → the cards step writes
+  `card:/vines/feed.txt`, the weights and each clip's name and rating →
+  the cart reads it at boot. The cards step reads only mastering's
+  build/, the repo's rule, and needs no YAML.
+- *Strict at both ends* (Nelson: "simplicity wins ... error loudly if the
+  format is wrong"): one program writes the feed and one reads it, so no
+  defaults, no recovering: `card-feed.py` refuses a card with a clip not
+  rated (before encoding, too: `encode-media.sh` asks first, so it's not
+  an hour lost), and the cart asserts on any line that isn't one. The
+  first run proved it: a ROM with a stale card stopped at boot, "the
+  feed: its first line is the weights".
+- *The feed is its own step* (`cards/scripts/card-feed.py`; `make
+  card-<card>-feed`: the feed, then the images): a change to a rating
+  makes the feed and images again, not 266 encodes. Its hash is its own
+  section of the manifest.
+- *The order in C* (`software/src/core/order.c`), the spec's steps in its
+  order; the same as Python's on 308 cases (`mastering/tests/
+  test_order.py`, beside the JavaScript's: the 266-clip cases, three-clip
+  feeds, 300 random ones with odd weights and seeds). `vines_play` makes
+  the lap and gives it to the player as its feed (it wraps, as the lap
+  does).
+- *The test card* is Alex's 11, already rated (nine 5s, two 3s): a lap of
+  51. Small enough that a clip can come up twice in a row (the closest,
+  500 seeds); on the full card the closest a clip comes round again is
+  63 flips (200 seeds).
+
 ## The full card in ares: one image a region (11-03, 1:45 a.m.; branch full-by-region)
 
 `make emulate-full` didn't boot the first full card from the masters: a
@@ -114,7 +149,7 @@ image of both.
 
 The images are made by `cards/scripts/card-images.sh <card>`, which
 `encode-media.sh` runs after encoding and which writes the images' hashes
-at the end of the manifest. Alone, `make card-full-images` remakes them
+at the end of the manifest. Alone (with the feed: `make card-full-feed`, 11-03), it remakes them
 from the card's folder without encoding again. The test card through it:
 the same image and manifest, byte for byte, as its fixture.
 

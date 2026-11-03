@@ -76,7 +76,7 @@ build/test.img build/dev.img build/full-pal.img build/full-ntsc.img: build/%.img
 	ln -f $< $@ 2>/dev/null || cp $< $@
 $(CARDS)/%.img:
 	@echo "no cards/build/$*.img: make the card first (at the top: make card-$(firstword $(subst -, ,$*)))" >&2
-	@$(if $(filter full-%,$*),echo "(a full card made before 11-03 has one image of both: make card-full-images makes the region's)" >&2;) exit 1
+	@$(if $(filter full-%,$*),echo "(a full card made before 11-03 has one image of both: make card-full-feed makes the region's)" >&2;) exit 1
 
 build/stream-test.img: build/test.img scripts/make-stream-test-image.sh | $(TOOLS_READY)
 	$(TOOLS) scripts/make-stream-test-image.sh build/test.img $@

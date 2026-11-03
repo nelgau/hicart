@@ -96,6 +96,24 @@ def rate(path, clip, rating):
     _write(path, lines)
 
 
+def write_card(path, doc, clips):
+    """A card's ratings, for the cards step (cards/scripts/card-feed.py, which
+    makes the card's feed from them): the weights, then each of the card's
+    clips that's rated, its name and rating, in name order. A clip not
+    rated isn't here, not counted as DEFAULT: the cards step refuses a
+    card with one (what goes on the card is what Nelson said).
+
+        weights 1 2 3 4 5
+        2013-06-21.huXPjbKqlra 5
+    """
+    lines = ["weights " + " ".join(str(w) for w in doc["weights"])]
+    lines += [f"{c} {doc['ratings'][c]}" for c in sorted(clips) if c in doc["ratings"]]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(f"{path}.tmp", "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(f"{path}.tmp", path)
+
+
 def set_weights(path, weights):
     lines = _lines(path)
     n = next((n for n, line in enumerate(lines) if WEIGHTS_LINE.match(line)), None)

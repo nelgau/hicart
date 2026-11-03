@@ -220,3 +220,11 @@ def test_ratings_one_line_at_a_time(tmp_path):
     assert ratings.load(path)["weights"] == [1, 2, 4, 8, 16]      # refused: the file as it was
     with pytest.raises(ValueError):
         ratings.rate(path, "2013-01-01.a", 6)
+
+
+def test_a_cards_ratings_for_the_cards_step(tmp_path):
+    from mastering import ratings
+    doc = {"weights": [1, 2, 4, 8, 16], "ratings": {"b": 4, "a": 5, "c": 1, "elsewhere": 2}}
+    path = tmp_path / "masters" / "test" / "ratings.txt"
+    ratings.write_card(str(path), doc, ["c", "a", "b", "not-rated"])
+    assert path.read_text() == "weights 1 2 4 8 16\na 5\nb 4\nc 1\n"

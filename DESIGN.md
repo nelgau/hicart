@@ -3416,13 +3416,13 @@ through 266, so those come up more often, and every clip still comes up.
   rating comes up. Linear to start (1, 2, 3, 4, 5); an input to the
   order, changed on the Flip page.
 - *The order* (`mastering/order.py`, the spec; `order.js` the same, for
-  the page; the cart's C to come, the same again): a clock with a tick a
+  the page; `software/src/core/order.c` the same again, the cart's, 11-03): a clock with a tick a
   flip; each clip a pin per showing, evenly round, the set turned by a
   random phase, each pin nudged by a random jitter; the pins read round
   the clock. A circle: after the last flip, the first. All 32-bit
   integers and a hand-written xorshift32, so Python, JavaScript and C
-  give the same order for the same ratings, weights and seed (a test
-  runs the JavaScript against the Python).
+  give the same order for the same ratings, weights and seed (tests run
+  the JavaScript and the C against the Python: mastering/tests/test_order.py).
 - *Its rules* (Nelson): every clip comes up every lap; a 5 starts every
   order; one seed is one order, so flipping back never surprises (it
   shows what was shown); a clip doesn't come round again soon, the seam
@@ -3432,7 +3432,15 @@ through 266, so those come up more often, and every clip still comes up.
   (1 to 16): a lap of about 1,800, a 5 every 70, never closer than 41.
 - *On the N64* (estimated, not measured): about 800 pins placed and one
   sort, about half a million cycles, some 5 ms at 93.75 MHz. Made when
-  Alex presses Start, seeded from the moment he does.
+  Alex presses Start, seeded from the moment he does (the console's count
+  since boot as the Vines begin: `vines_play`), and played as the
+  player's feed, a lap long; it wraps, as the lap does.
+- *To the card* (11-03): `master build` writes the card's ratings beside
+  its masters (`mastering/build/masters/<card>/ratings.txt`: the weights,
+  then each rated clip's name and rating); the cards step makes the feed
+  from them (`cards/scripts/card-feed.py`, "The list" below). A change to
+  the ratings: `make masters`, then `make card-full-feed` (the feed and
+  the images; nothing encoded again).
 - *Flip:* the page's fourth mode, the cart's order played as Alex will
   flip through it: back and forward (← →), a new order (`n`, a new seed),
   the weights to change and save, a strip of the order around here (a bar
@@ -3684,12 +3692,23 @@ same as just listing the directory?" Close, but not the same:
 The list can drift from the files only if someone copies one without the
 other; the pipeline writes both, together.
 
-**The list.** `card:/feed.txt`: a clip's name per line (its files' names
-without the extension: `2016-05-01.ixWOBgjwE76`), in feed order, and
-nothing else. Plain text, so a person can read it on the card, and edit
-it if they had to (a `\r` before a line's end is ignored). Written by
-`scripts/encode-media.sh`, the clips it encoded in name order (their
-dates), into the card's folder with them, so the test card has it too.
+**The list.** `card:/vines/feed.txt` (11-03: with the ratings, "Ratings,
+and the order"): the weights on the first line, then a clip's name and
+rating a line (its files' names without the extension), in name order
+(their dates), and nothing else:
+
+    weights 1 2 3 4 5
+    2016-05-01.ixWOBgjwE76 3
+
+Plain text, so a person can read it on the card. Strict (Nelson, 11-03:
+one program writes it, one reads it, both ours; a list that's wrong is a
+bug, and says so loudly): every line ends in `\n` alone, no blank line,
+five weights each 1 or more, each rating 1 to 5; the cart asserts on
+anything else, naming the line. Written by `cards/scripts/card-feed.py`,
+from the card's encoded clips and its ratings, which checks the same and
+more (every clip rated, every rating a clip on the card, every clip's
+files in both regions), so nothing it writes fails on the cart.
+(Before 11-03: a name a line, blank lines and `\r` let by.)
 
 **Read once, at boot.** `media_feed_load()`, after the card is mounted:
 the file read whole, its names kept in memory set aside once (266 names

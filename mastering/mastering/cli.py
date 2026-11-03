@@ -4,7 +4,10 @@
                  [--working source|<side>] [--device auto|cpu|mps|cuda] [--force]
 
 builds the masters, for every clip in treatments.yaml or the ones named,
-that are missing or out of date, and prints what it made.
+that are missing or out of date, and prints what it made. It writes the
+card's ratings beside them first (build/masters/<card>/ratings.txt, from
+ratings.yaml: what the cards step makes the card's feed from), every time,
+for every clip on the card.
 
     master seed [--card full|test]
 
@@ -26,7 +29,7 @@ serves the review page (serve.py), and prints its address.
 import argparse
 from pathlib import Path
 
-from . import cuts, seed, source, timing, treatments
+from . import cuts, ratings, seed, source, timing, treatments
 from .build import RATES, Outputs, build
 from .interpolate import device
 
@@ -44,6 +47,7 @@ def main():
                    help="sources from media/<card>/vines, masters into build/masters/<card>")
     b.add_argument("--region", choices=list(RATES), help="only this region (default: both)")
     b.add_argument("--treatments", default=str(PROJECT / "treatments.yaml"))
+    b.add_argument("--ratings", default=str(PROJECT / "ratings.yaml"))
     b.add_argument("--working", default="source",
                    help="the size frames are made at: source (default) or a side in pixels, e.g. 224")
     b.add_argument("--device", default="auto", choices=["auto", "cpu", "mps", "cuda"],
@@ -93,8 +97,11 @@ def main():
     timings = timing.load(args.timing)
     found = cuts.load(args.cuts)
     sources = REPO / "media" / args.card / "vines"
-    # Unnamed, the clips are the entries whose source is on this card.
-    clips = args.clips or [c for c in entries if (sources / f"{c}.mp4").exists()]
+    # The card's clips: the entries whose source is on this card. Unnamed,
+    # they're the clips made.
+    card_clips = [c for c in entries if (sources / f"{c}.mp4").exists()]
+    ratings.write_card(Outputs(BUILD, args.card).ratings, ratings.load(args.ratings), card_clips)
+    clips = args.clips or card_clips
     for clip in clips:
         if clip not in entries:
             raise SystemExit(f"{clip}: not in {args.treatments}")

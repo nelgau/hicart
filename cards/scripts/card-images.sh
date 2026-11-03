@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # A card's images for the emulator, from its folder: cards/scripts/card-images.sh
-# test|dev|full. Run by encode-media.sh after it encodes, or alone (`make
-# card-full-images`) to remake them without encoding again. Each image's hash
+# test|dev|full. Run by encode-media.sh after it encodes and makes the feed,
+# or alone after the feed (`make card-full-feed`), without encoding again. Each image's hash
 # goes at the end of the card's manifest, in place of the last ones.
 #
 # ares reads the card out of the ROM, and a ROM's address space ends near

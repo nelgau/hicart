@@ -65,6 +65,9 @@ if ! diff <(cd "$SRC_DIR/pal" && ls *.mov) <(cd "$SRC_DIR/ntsc" && ls *.mov) > /
     diff <(cd "$SRC_DIR/pal" && ls *.mov) <(cd "$SRC_DIR/ntsc" && ls *.mov) >&2 || true
     exit 1
 fi
+# Every master rated, before the encoding, not an hour after it (the feed's
+# rules: card-feed.py).
+python3 -I "$ROOT/cards/scripts/card-feed.py" --check "$CARD"
 
 # Encoder settings: keep in one place, they are recorded in the manifest.
 #
@@ -141,25 +144,6 @@ for m1v in sorted(glob.glob(os.path.join(sys.argv[1], "*", "*.m1v"))):
 sys.exit(1 if bad else 0)
 PY
 
-# --- The feed: the card's list of its clips ---------------------------------
-
-# One name per line, in name order (their dates), every clip encoded above:
-# the cart reads it at boot (DESIGN, "The feed: a list on the card"), and
-# finds each name's files in its region's folder. Each name has its .m1v,
-# .wav64 and .seek in both, checked here, so the cart needn't look.
-printf '%s\n' "${names[@]}" | sort > "$VINES_DIR/feed.txt"
-while IFS= read -r name; do
-    for region in "${REGIONS[@]}"; do
-        for ext in m1v wav64 seek; do
-            if [ ! -s "$VINES_DIR/$region/$name.$ext" ]; then
-                echo "[media] the feed names $name, but $region/$name.$ext is missing" >&2
-                exit 1
-            fi
-        done
-    done
-done < "$VINES_DIR/feed.txt"
-echo "[media] the feed: $(wc -l < "$VINES_DIR/feed.txt") clips, in ${REGIONS[*]}"
-
 # --- The egg (the dev and full cards) ----------------------------------------
 
 if [ -n "$EGG_DIR" ]; then
@@ -184,7 +168,7 @@ fi
     (cd "$SRC_DIR" && sha256sum -- pal/*.mov ntsc/*.mov)
     echo
     echo "## outputs"
-    (cd "$OUT_DIR" && sha256sum -- vines/feed.txt vines/*/*.m1v vines/*/*.wav64 vines/*/*.seek)
+    (cd "$OUT_DIR" && sha256sum -- vines/*/*.m1v vines/*/*.wav64 vines/*/*.seek)
     if [ -n "$EGG_DIR" ]; then
         echo
         echo "## the egg"
@@ -194,7 +178,10 @@ fi
     echo
 } > "$MANIFEST"
 
-# --- The images for the emulator (their hashes end the manifest) -----------
+# --- The feed, from the ratings, then the images for the emulator ----------
 
+# Each writes its section at the manifest's end, the feed's then the images'.
+# Together they're `make card-<card>-feed`: everything after the encoding.
+python3 -I "$ROOT/cards/scripts/card-feed.py" "$CARD"
 "$ROOT/cards/scripts/card-images.sh" "$CARD"
 echo "[media] wrote $MANIFEST"

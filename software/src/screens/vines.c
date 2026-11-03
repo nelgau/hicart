@@ -4,6 +4,7 @@
 #include "screens/input.h"
 #include "core/fade.h"
 #include "core/media.h"
+#include "core/order.h"
 #include "core/player.h"
 
 // See vines.h. The screen directs, the player plays (DESIGN, "The screen
@@ -67,9 +68,26 @@ static void draw_fades(void *ctx)
     fade_cover(fade_alpha(&vines->fading_in) * fade_alpha(&vines->fading_out));
 }
 
-// The feed from its first Vine, every time (DESIGN, "The front door: the
-// shape", open: from its first Vine, or where Alex left it).
+// A new lap each time (DESIGN, "Ratings, and the order"): the order made
+// from the feed's ratings and weights, seeded from the moment Alex pressed
+// Start (near enough: the title has just faded out; it's the console's
+// count since boot, so a human hand's timing), starting on a Vine of the
+// best rating. The player plays the lap as its feed, each flip the next
+// Vine in it, round and round (it wraps: after the lap's last, its first).
+// The lap's table is the screen's, given back when the Vines are left.
 void vines_play(void) {
+    uint32_t seed = (uint32_t)get_ticks();
+    int lap = order_lap(hi_media_feed_ratings, hi_media_feed_count, hi_media_weights);
+    const char **clips = malloc(lap * sizeof(clips[0]));
+    uint16_t *order = malloc(lap * sizeof(order[0]));
+    assertf(clips && order, "the Vines: no memory for a lap of %d", lap);
+    order_make(hi_media_feed_ratings, hi_media_feed_count, hi_media_weights, seed, order);
+    for (int p = 0; p < lap; p++) {
+        clips[p] = hi_media_feed[order[p]];
+    }
+    free(order);
+    debugf("vines: a lap of %d, seed %08lx, from %s\n", lap, (unsigned long)seed, clips[0]);
+
     vines_t vines = {
         .first_frame_drawn = false,
         .fading_in = fade_none(),
@@ -77,12 +95,13 @@ void vines_play(void) {
         .fading_out = fade_none(),
     };
     player_parms_t parms = {
-        .clips = hi_media_feed,
-        .count = hi_media_feed_count,
+        .clips = clips,
+        .count = lap,
         .start = 0,
         .callback = flip_or_leave,
         .overlay = draw_fades,
         .ctx = &vines,
     };
     player_play(&parms);
+    free(clips);
 }

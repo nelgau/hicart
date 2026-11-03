@@ -1,6 +1,7 @@
 #ifndef __MEDIA_H
 #define __MEDIA_H
 
+#include <stdint.h>
 #include <yuv.h>
 
 #include "io/card_disk.h"
@@ -44,13 +45,18 @@ const char *media_region_dir(void);
 
 
 // The feed: the Vines the card's list names, in its order, each its .m1v's
-// path (DESIGN, "The feed: a list on the card"). Filled once, at boot, by
-// media_feed_load, and kept as long as the cart runs.
+// path (DESIGN, "The feed: a list on the card"), and its rating, 1 to 5;
+// and the weights, how many times a lap a Vine of each rating comes up
+// (DESIGN, "Ratings, and the order"; core/order.h). Filled once, at boot,
+// by media_feed_load, and kept as long as the cart runs.
 extern const char *const *hi_media_feed;
+extern const uint8_t *hi_media_feed_ratings;
 extern int hi_media_feed_count;
+extern int hi_media_weights[5];
 
-// The card's list: a clip's name per line (its files' name without the
-// extension), written by the pipeline (cards/scripts/encode-media.sh).
+// The card's list: "weights" and the five weights on its first line, then a
+// line a Vine, its name (its files' name without the extension) and its
+// rating, written by the cards step (cards/scripts/card-feed.py).
 #define HI_MEDIA_FEED_LIST HI_MEDIA_VINES "feed.txt"
 
 // Where in the feed the clip with this name is (its files' name without the
@@ -58,8 +64,9 @@ extern int hi_media_feed_count;
 int media_feed_find(const char *name);
 
 // Read the card's list into the feed. Once, at boot, after the card is
-// mounted. Asserts if there's no list, or it names fewer than three Vines
-// (the decks are a conveyor of three).
+// mounted. Asserts if there's no list, or it isn't one exactly (media.c
+// says what one is), or it names fewer than three Vines (the decks are a
+// conveyor of three), or its lap is too long for the order.
 void media_feed_load(void);
 
 #endif

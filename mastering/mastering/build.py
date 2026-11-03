@@ -48,6 +48,8 @@ class Outputs:
 
         masters/<card>/<region>/<clip>.mov          the master, picture and sound:
                                                     what the cards step reads
+        masters/<card>/ratings.txt                  the card's ratings (ratings.write_card),
+                                                    for the cards step's feed
         review/<card>/<region>-review/<clip>.mov    the review copy
         review/<card>/<region>-review/<clip>.csv    the schedule, the fingerprint at its head
         review/<card>/<region>-compare/<clip>.mov   the comparison copy: the entry beside
@@ -57,6 +59,7 @@ class Outputs:
     def __init__(self, build_dir, card):
         self.masters = Path(build_dir) / "masters" / card
         self.review = Path(build_dir) / "review" / card
+        self.ratings = self.masters / "ratings.txt"
 
     def master(self, region, clip):
         return self.masters / region / f"{clip}.mov"

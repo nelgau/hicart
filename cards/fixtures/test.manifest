@@ -34,7 +34,6 @@ b6242b1cba49108eec5c74f9c2f128e3de8ca35701500a253a44ff9e2e001b65  ntsc/2015-11-2
 559f911b89d21a23fda9d0e66b6983e5cccaaefda22021993bc2795d494d4cf2  ntsc/2017-01-16.53EOTgtWJj0.mov
 
 ## outputs
-62f914c2173edd6804d1d60a54493b33a414b74de7a53370658c5184cdd1a99f  vines/feed.txt
 db012c1cc07629e5d56f38717111c2a3e576b30b9042a8c557d70db3d0c18a3b  vines/ntsc/2013-06-21.huXPjbKqlra.m1v
 855ddc6b5983f38a8b927e032b4688ad4e5186450bd9fd917789d5ed9b4d0ac9  vines/ntsc/2014-05-11.MgpLzxVK7WH.m1v
 10248c108ed920e52df4a7129718bc2fcd042bc551e69fd2206c8d08f68aa917  vines/ntsc/2015-01-10.OpUK2KHMMdA.m1v
@@ -102,5 +101,8 @@ ec8d3f704f9a64e08c7b813db4c0b1d7f448562feb375b27eeba22fd820ab1c0  vines/pal/2015
 fb7975dfb05ba5610294e562ce3d9c2d74a71bf1808c08804d5e575e865cb836  vines/pal/2017-01-16.533p0Zx6qm0.seek
 8612714c13fe5a04d550754b5b2fd5d19561017e9ba5640fe37522a03875dc9f  vines/pal/2017-01-16.53EOTgtWJj0.seek
 
+## the feed (cards/scripts/card-feed.py, from mastering/build/masters/test/ratings.txt)
+cc20d6f425ccd4aa0be952ec922589e136a95735966fecdb6b278a1a56471852  vines/feed.txt
+
 ## fake SD image (cards/scripts/make-sd-image.sh)
-52142ba067500f8492d5955d8d89a3272f01b97b905607f3998a8ba6ef583f3b  cards/build/test.img
+1f39f3d37b54c39abf567b63582bc9e706090a5404b23d1b2c501fac04f5fc18  cards/build/test.img

@@ -10,8 +10,9 @@
 #   full       full/, and media/full/egg              make emulate-full,        no
 #                                                     and the SD card
 #
-# On the card: vines/feed.txt, vines/pal/ and vines/ntsc/ (each Vine's .m1v,
-# .wav64, .seek; the cart picks the folder at boot), egg/.
+# On the card: vines/feed.txt (the weights, and each Vine's name and rating),
+# vines/pal/ and vines/ntsc/ (each Vine's .m1v, .wav64, .seek; the cart picks
+# the folder at boot), egg/.
 #
 # A card is made in build/: build/<name>/, <name>.img and <name>.manifest,
 # never committed (the full card's images are one a region: full-pal.img,
@@ -47,8 +48,11 @@ card-dev card-full: card-%: media-image
 card-test-encode: media-image
 	$(MEDIA) cards/scripts/encode-media.sh test
 
-# A card's images for the emulator again, from its folder, without encoding
-# it again (cards/scripts/card-images.sh: the full card's are one a region).
-.PHONY: card-dev-images card-full-images
-card-dev-images card-full-images: card-%-images: media-image
-	$(MEDIA) cards/scripts/card-images.sh $*
+# Everything after the encoding, again, without encoding: the card's feed
+# from its ratings (scripts/card-feed.py; after `make masters`, which
+# writes them), then its images for the emulator (scripts/card-images.sh:
+# the full card's are one a region). For a change to the ratings. The test
+# card's, like its encoding, is then looked at and frozen.
+.PHONY: card-test-feed card-dev-feed card-full-feed
+card-test-feed card-dev-feed card-full-feed: card-%-feed: media-image
+	$(MEDIA) sh -c 'python3 -I cards/scripts/card-feed.py $* && cards/scripts/card-images.sh $*'
