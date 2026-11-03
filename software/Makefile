@@ -83,8 +83,19 @@ build/stream-test.img: build/test.img scripts/make-stream-test-image.sh | $(TOOL
 build/two-decoders.img: build/test.img scripts/make-two-decoders-image.sh | $(TOOLS_READY)
 	$(TOOLS) scripts/make-two-decoders-image.sh build/test.img $@
 
+# The title screen, drawn by the art step (art/title/title.py; at the top:
+# make art), put here the same way, as build/art/: the ROMs' filesystem
+# makes sprites of them (Makefile.libdragon).
+ART = ../art/build
+ART_INPUTS = build/art/title-room.png build/art/title-press-start.png
+build/art/%.png: $(ART)/%.png
+	mkdir -p build/art
+	ln -f $< $@ 2>/dev/null || cp $< $@
+$(ART)/%.png:
+	@echo "no art/build/$*.png: draw it first (at the top: make art)" >&2; exit 1
+
 .PHONY: test-inputs
-test-inputs: build/test.img build/stream-test.img build/two-decoders.img
+test-inputs: build/test.img build/stream-test.img build/two-decoders.img $(ART_INPUTS)
 
 .PHONY: clean
 clean:
@@ -92,7 +103,7 @@ clean:
 
 # The product, for the cart.
 .PHONY: build
-build:
+build: $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) all
 
 # Every ROM.
@@ -104,7 +115,7 @@ build-roms: test-inputs
 # (src/sd/sd_fake.c, build/test.img) through the real FatFs + SD card driver,
 # since ares has no cart MCU. `emulate` opens it in ares, to play with.
 .PHONY: build-fake
-build-fake: build/test.img
+build-fake: build/test.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) fake
 
 # On macOS ares is opened as an app (open -a), so it gets the menu bar and
@@ -137,7 +148,7 @@ emulate: build-fake
 # The product on the dev card: the test card's Vines and the egg (DESIGN,
 # "The feed: a list on the card"). Make the card first: `make card-dev`.
 .PHONY: emulate-dev
-emulate-dev: build/dev.img
+emulate-dev: build/dev.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) dev
 	$(call ares_open,$(OUT_DEV_Z64))
 
@@ -151,7 +162,7 @@ emulate-dev: build/dev.img
 # card, 10-24 (NOTES). Both regions are over a ROM's ~252 MB, so the card's
 # image, and the ROM, are the region's: ARES_REGION=PAL for PAL's (11-03).
 .PHONY: emulate-full
-emulate-full: build/full-$(FULL_REGION).img
+emulate-full: build/full-$(FULL_REGION).img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) full FULL_REGION=$(FULL_REGION)
 	$(call ares_open,$(OUT_FULL_Z64))
 
@@ -166,7 +177,7 @@ endif
 # runs it in ares until it prints DONE and shows the frame-log summary.
 # ARES_REGION=PAL for a 50 Hz console (see scripts/ares-test.sh).
 .PHONY: build-playback
-build-playback: build/test.img
+build-playback: build/test.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) playback
 
 .PHONY: ares-test
@@ -176,7 +187,7 @@ ares-test: build-playback
 # Stream test (fake SD): reads the media through streams and compares every
 # byte with FatFs. Prints STREAM lines, then STREAM TEST PASSED/FAILED.
 .PHONY: build-stream-test
-build-stream-test: build/stream-test.img
+build-stream-test: build/stream-test.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) stream-test
 
 .PHONY: ares-test-stream
@@ -187,7 +198,7 @@ ares-test-stream: build-stream-test
 # checked against the clip decoded alone; memory and time per picture.
 # Prints TD lines, then TWO DECODERS PASSED/FAILED.
 .PHONY: build-two-decoders
-build-two-decoders: build/two-decoders.img
+build-two-decoders: build/two-decoders.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) two-decoders
 
 .PHONY: ares-test-two-decoders
@@ -199,7 +210,7 @@ ares-test-two-decoders: build-two-decoders
 # next clip plays as it does alone, and the heap comes back the same. Prints
 # REOPEN lines, then REOPEN TEST PASSED/FAILED.
 .PHONY: build-reopen
-build-reopen: build/test.img
+build-reopen: build/test.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) reopen
 
 .PHONY: ares-test-reopen
@@ -211,7 +222,7 @@ ares-test-reopen: build-reopen
 # heap the same across flips. Prints FLIP lines, then FLIP TEST
 # PASSED/FAILED.
 .PHONY: build-flip
-build-flip: build/test.img
+build-flip: build/test.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) flip
 
 .PHONY: ares-test-flip
@@ -224,7 +235,7 @@ ares-test-flip: build-flip
 # time the title comes up from the third time on. Prints FRONT DOOR lines,
 # then FRONT DOOR TEST PASSED/FAILED.
 .PHONY: build-front-door
-build-front-door: build/test.img
+build-front-door: build/test.img $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) front-door
 
 .PHONY: ares-test-front-door
@@ -294,7 +305,7 @@ card-file-test-host: $(FAT32_IMAGES) $(HOST_FATFS)
 	build/host/card-file-test build/fat32-images
 
 .PHONY: build-sync-test
-build-sync-test:
+build-sync-test: $(ART_INPUTS)
 	$(LIBDRAGON_MAKE) sync-test
 
 .PHONY: ares-test-sync

@@ -239,9 +239,50 @@ def pixel_text(text, cy, colour, shadow):
                     px[x0 + n * 6 + i, cy + j] = P[colour]
 
 
-pixel_text("PRESS START", 202, "white", "shadow")       # rows 202 to 209
+# The cart draws PRESS START itself, over the rest (it blinks), so the
+# room and logo are one picture and PRESS START another: what's under it
+# kept now, before it's drawn.
+PRESS_START_Y = 202                     # rows 202 to 209, and its shadow 210
+background = img.copy()
+pixel_text("PRESS START", PRESS_START_Y, "white", "shadow")
+
+
+def five_bits(v):
+    """A channel at the N64's 5 bits (its palettes are RGBA16), as 8 again."""
+    return (v >> 3) * 255 // 31
+
+
+def indexed(picture):
+    """The picture as the cart holds it, CI8: 8 bits a pixel, indexes into a
+    palette of up to 256 RGBA16 colours, so each colour at 5 bits a channel
+    first (the logo's soft edges are most of the colours: 319 at 8 bits,
+    131 at 5)."""
+    picture = Image.eval(picture, five_bits)
+    colours = sorted(set(picture.get_flattened_data()))
+    assert len(colours) <= 256, f"{len(colours)} colours: a CI8 picture holds 256"
+    out = Image.new("P", picture.size)
+    out.putpalette([c for rgb in colours for c in rgb])
+    index = {c: n for n, c in enumerate(colours)}
+    out.putdata([index[c] for c in picture.get_flattened_data()])
+    return out
+
+
+def cut_out(full, under, box):
+    """What drawing changed inside box, on transparency."""
+    x0, y0, x1, y1 = box
+    out = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if full.getpixel((x, y)) != under.getpixel((x, y)):
+                out.putpixel((x - x0, y - y0), (*full.getpixel((x, y)), 255))
+    return out
+
 
 BUILD.mkdir(exist_ok=True)
-img.save(BUILD / "title.png")
+img.save(BUILD / "title.png")                                   # the whole screen, to look at
 img.resize((W * 3, H * 3), Image.NEAREST).save(BUILD / "title-3x.png")
-print("wrote build/title.png and build/title-3x.png")
+indexed(background).save(BUILD / "title-room.png")              # for the cart: the room and logo
+w = len("PRESS START") * 6                                      # its 65 columns and the shadow's one
+x0 = (W - (w - 1)) // 2
+cut_out(img, background, (x0, PRESS_START_Y, x0 + w, PRESS_START_Y + 8)).save(BUILD / "title-press-start.png")
+print("wrote build/title.png, title-3x.png, title-room.png and title-press-start.png")

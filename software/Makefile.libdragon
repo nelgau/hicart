@@ -71,7 +71,21 @@ $(FILESYSTEM_DIR)/%.wav64: assets/sounds/%.wav
 	@echo "    [AUDIO] $@"
 	$(N64_AUDIOCONV) $(AUDIOCONV_FLAGS) -o $(FILESYSTEM_DIR) $< >/dev/null
 
-DFS_FILES = $(SOUNDS)
+# The title screen (DESIGN, "The front door"; 11-03: Home Invaders): drawn
+# by the art step (art/title/title.py), put in build/art/ by the Makefile.
+# The room and logo as CI8 (8 bits a pixel, its palette RGBA16: 77 KB),
+# PRESS START, which blinks, apart, RGBA16 with its see-through.
+SPRITES = $(FILESYSTEM_DIR)/title-room.sprite $(FILESYSTEM_DIR)/title-press-start.sprite
+$(FILESYSTEM_DIR)/title-room.sprite: MKSPRITE_FLAGS = --format CI8
+$(FILESYSTEM_DIR)/title-press-start.sprite: MKSPRITE_FLAGS = --format RGBA16
+$(FILESYSTEM_DIR)/%.sprite: $(BUILD_DIR)/art/%.png
+	@mkdir -p $(dir $@)
+	@echo "    [SPRITE] $@"
+	$(N64_MKSPRITE) $(MKSPRITE_FLAGS) -o $(FILESYSTEM_DIR) $< >/dev/null
+$(BUILD_DIR)/art/%.png:
+	@echo "no $@: draw it with \`make art\` at the top" >&2; exit 1
+
+DFS_FILES = $(SOUNDS) $(SPRITES)
 $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 
 # The ROMs live in build/. n64.mk links the ROM at <path>.z64 from

@@ -9,8 +9,13 @@
 
 // See title.h.
 
-#define TITLE_Y         100     // the title's baseline
-#define PRESS_START_Y   164     // PRESS START's baseline
+// The title screen, drawn by the art step (art/title/title.py; 11-03): the
+// room and the logo, one picture (CI8, the whole screen), and PRESS START
+// apart, since it blinks, put back where it was drawn: its top row, and
+// centred across.
+#define TITLE_ROOM          "rom:/title-room.sprite"
+#define TITLE_PRESS_START   "rom:/title-press-start.sprite"
+#define PRESS_START_Y       202     // art/title/title.py's PRESS_START_Y
 
 #define TITLE_FADE_IN_MS    500
 #define TITLE_FADE_OUT_MS   600     // after START
@@ -27,13 +32,37 @@ static bool press_start_lit(uint64_t came_up_at) {
     return into_period < BLINK_LIT_MS;
 }
 
-// One frame of the title, with this alpha (core/fade.h).
-static void draw_title(float alpha, bool lit) {
+typedef struct {
+    sprite_t *room;
+    sprite_t *press_start;
+} title_art_t;
+
+// Loaded once, at boot, and kept, like the sounds (screens_init): 77 KB and
+// 1 KB. Loaded at each title and freed after, they left a hole: the mixer
+// keeps the channel buffers it makes the first time each channel plays
+// (the music, then the chime), and those landed above the pictures, so the
+// Vines found 78 KB less in one piece and ran out (11-03, the front door
+// test: "Out of memory" opening the first deck).
+static title_art_t art;
+
+void title_init(void) {
+    art.room = sprite_load(TITLE_ROOM);
+    art.press_start = sprite_load(TITLE_PRESS_START);
+}
+
+// One frame of the title, with this alpha (core/fade.h). The room covers
+// the whole screen, so nothing is cleared first; PRESS START's see-through
+// pixels are skipped (alpha compare).
+static void draw_title(const title_art_t *art, float alpha, bool lit) {
     surface_t *fb = screen_framebuffer();
-    rdpq_attach_clear(fb, NULL);
-    rdpq_text_print(&screen_centered, SCREEN_FONT, 0, TITLE_Y, "HOME INVADER");
+    rdpq_attach(fb, NULL);
+    rdpq_set_mode_standard();
+    rdpq_sprite_blit(art->room, 0, 0, NULL);        // sets its palette (TLUT) too
     if (lit) {
-        rdpq_text_print(&screen_centered, SCREEN_FONT, 0, PRESS_START_Y, "PRESS START");
+        rdpq_mode_tlut(TLUT_NONE);
+        rdpq_mode_alphacompare(1);
+        rdpq_sprite_blit(art->press_start, (display_get_width() - art->press_start->width) / 2, PRESS_START_Y,
+                         NULL);
     }
     fade_cover(alpha);
     rdpq_detach_show();
@@ -61,7 +90,7 @@ title_choice_t title_play(void) {
             choice = TITLE_EGG;
             break;
         }
-        draw_title(fade_alpha(&in), press_start_lit(came_up_at));
+        draw_title(&art, fade_alpha(&in), press_start_lit(came_up_at));
     }
     // From here on, PRESS START stays lit: still blinking, it could flash
     // off and on again as it faded (Nelson).
@@ -71,9 +100,9 @@ title_choice_t title_play(void) {
     fade_t out = fade_out(TITLE_FADE_OUT_MS);
     sound_music_fade_out(TITLE_FADE_OUT_MS);
     while (!fade_done(&out)) {
-        draw_title(fade_alpha(&out), true);
+        draw_title(&art, fade_alpha(&out), true);
     }
-    draw_title(0.0f, false);
+    draw_title(&art, 0.0f, false);
     sound_music_close();
     return choice;
 }

@@ -25,21 +25,27 @@
 masters:
 	cd mastering && uv run master build
 
-# The title screen, drawn (art/title/title.py).
+# The title screen, drawn (art/title/title.py), again when what draws it
+# changes. The software reads it from art/build/.
 .PHONY: art
-art:
+art: art/build/.title
+ART_SOURCES = art/title/title.py art/fonts/Bungee-Regular.ttf art/pyproject.toml
+art/build/.title: $(ART_SOURCES)
 	cd art && uv run title/title.py
+	touch $@
+$(ART_SOURCES): ;       # sources: never made, so the catch-all below leaves them be
 
 CARDS_TARGETS = card-test card-dev card-full card-test-encode card-test-feed card-dev-feed card-full-feed media-image
 .PHONY: $(CARDS_TARGETS)
 $(CARDS_TARGETS):
 	$(MAKE) -C cards $@
 
-# Everything else is the software's, after the test card.
+# Everything else is the software's, after the test card and the title screen.
 # (FORCE: a name that's also a folder here, like build, still runs.)
 Makefile: ;
 %: FORCE
 	$(MAKE) -C cards card-test
+	$(MAKE) art
 	$(MAKE) -C software $@
 .PHONY: FORCE
 FORCE: ;
