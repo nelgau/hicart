@@ -39,6 +39,15 @@ INVADER = [".....X.....", "....XXX....", "..XXXXXXX..", ".XXXXXXXXX.",
 
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
+# A CRT shows less than the whole picture (its overscan): the broadcast
+# conventions are the action-safe area, 5% in from each edge, for anything
+# that matters, and the title-safe area, 10% in, for words. Here: the logo
+# and PRESS START inside the title-safe area, the creatures inside the
+# action-safe, and only the room's edges past it (11-03, Nelson: "a little
+# close to the edge").
+ACTION_SAFE = (16, 12, 303, 227)        # x0, y0, x1, y1, inclusive
+TITLE_SAFE = (32, 24, 287, 215)
+
 img = Image.new("RGB", (W, H), P["wall"])
 px = img.load()
 d = ImageDraw.Draw(img)
@@ -113,15 +122,15 @@ d.ellipse([62, 72, 74, 84], fill=P["night"])
 rect(47, 67, 49, 137, "trim2")
 rect(17, 101, 79, 103, "trim2")
 rect(10, 138, 86, 143, "trim")
-sprite(26, 124, "green", 2, eyes=P["night"])          # one leg over the sill, coming in
+sprite(30, 124, "green", 2, eyes=P["night"])          # one leg over the sill, coming in
 
 # --- A picture on the wall: a portrait of one of them -------------------------
 
-rect(104, 78, 134, 110, "frame")
-rect(107, 81, 131, 107, "frame_in")
-sprite(113, 87, "blue", 1)
-rect(112, 99, 126, 100, "trim")                           # a little shelf of shoulders
-rect(118, 74, 119, 77, "trim2")
+rect(104, 84, 134, 116, "frame")
+rect(107, 87, 131, 113, "frame_in")
+sprite(113, 93, "blue", 1)
+rect(112, 105, 126, 106, "trim")                          # a little shelf of shoulders
+rect(118, 80, 119, 83, "trim2")
 
 # --- The sofa, and the one playing --------------------------------------------
 
@@ -159,7 +168,7 @@ rect(232, 150, 314, 176, "wood")
 rect(232, 150, 314, 152, "wood_dark")
 rect(238, 158, 262, 166, "tv_dark")                       # the console, grey, its cord
 rect(240, 159, 260, 161, "pad_dark")
-sprite(280, 88, "purple", 2, eyes=P["tv_dark"])                # peeking over the top
+sprite(274, 88, "purple", 2, eyes=P["tv_dark"])                # peeking over the top
 rect(262, 104, 312, 148, "tv")
 rect(266, 108, 304, 142, "screen")
 for y in range(108, 143):
@@ -203,8 +212,8 @@ def logo(text, cy):
     d.text((x, cy), text, font=font, fill=P["logo"], stroke_width=1, stroke_fill=P["logo_line"])
 
 
-logo("HOME", 12)
-logo("INVADERS", 40)
+logo("HOME", 18)        # its top at y 26: inside the title-safe area (TITLE_SAFE), with room
+logo("INVADERS", 46)
 
 # --- PRESS START, in a 5x7 font of our own --------------------------------------------
 
@@ -230,7 +239,7 @@ def pixel_text(text, cy, colour, shadow):
                     px[x0 + n * 6 + i, cy + j] = P[colour]
 
 
-pixel_text("PRESS START", 208, "white", "shadow")
+pixel_text("PRESS START", 202, "white", "shadow")       # rows 202 to 209
 
 BUILD.mkdir(exist_ok=True)
 img.save(BUILD / "title.png")
