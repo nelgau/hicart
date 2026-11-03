@@ -7,5 +7,5 @@ on screen held: 0:0 1:10 2:1689 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
 av median ms: +8.3
-av p95 ms: +15.8
-peak used KB: 2851
+av p95 ms: +15.9
+peak used KB: 2852

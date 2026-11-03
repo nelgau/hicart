@@ -6,7 +6,7 @@ frame log held: 0:0 1:5 2:935 3:0 4+:0
 on screen held: 0:0 1:5 2:934 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
-av median ms: +8.6
+av median ms: +8.5
 av p95 ms: +15.9
-peak used KB: 2852
-frame hash: 942 frames, 2fe70bd0
+peak used KB: 2853
+frame hash: 942 frames, 805dc6ea

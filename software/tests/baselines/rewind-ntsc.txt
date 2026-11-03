@@ -7,7 +7,7 @@ on screen held: 0:0 1:0 2:234 3:0 4+:0
 shown late: 2:0 3+:0
 heard clock steps off: 0
 av median ms: +5.3
-peak used KB: 2852
+peak used KB: 2853
 restarts: 2
 memory across restart 1: the same
 memory across restart 2: the same
