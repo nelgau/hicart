@@ -93,6 +93,18 @@ what's running and roughly how long.
 code to begin; Alex's card needs only the Vines copied over and a decision
 about the 11.
 
+## A trim per clip, where one needs it (11-03, 2 p.m.; branch trim)
+
+Nelson: a few Vines are better with a frame or two off an end, like the
+elevator loop whose last frame shows the floor going by. `trim:` in a
+clip's entry, source frame numbers (DESIGN, "The treatment file").
+Proven: without a trim, the same bytes as before (2014-05-11, NTSC
+`pass` and PAL `nearest` with its comparison copy's RIFE tiles;
+2015-11-09 NTSC); with `trim: 3-168`, 166 frames at 30 (5.533 s, the
+sound the same length), 138 at 25, the schedule's rows numbered as the
+source's (3 to 168). A trimmed clip's masters are made again (its
+fingerprint has the trim); no other clip's change.
+
 ## The ratings on the card, and the order on the cart (11-03, 1 p.m.; branch ratings-on-card)
 
 The order (DESIGN, "Ratings, and the order") now runs on the cart: a new

@@ -3152,6 +3152,15 @@ here made up):
   "very helpful"): what the review shows, and the same for steady and
   uneven clips. A tick between two frames of different segments goes by
   the earlier frame's.
+- *A trim, where a clip needs one* (11-03): `trim: 0-163` keeps source
+  frames 0 to 163, `trim: 2-` from frame 2 to the end; both regions, the
+  picture and the sound. An editorial fix, few and small (Nelson: the
+  elevator Vine whose last frame shows it pass through the floor; "I'm
+  helping him achieve the goal of the Vine"). Its numbers are the
+  source's, as segments' are, so nothing else in the entry changes; the
+  loop's seam and fades are made where the trimmed clip now ends. A clip
+  without one is made exactly as before (same bytes, both regions, the
+  comparison copy too).
 - *Start per clip;* segments only where a clip needs them.
 - *Clip names quoted:* YAML likes to turn things that look like dates into
   dates.

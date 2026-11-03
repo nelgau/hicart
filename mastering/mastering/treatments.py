@@ -16,7 +16,7 @@ from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 from .methods import METHODS
 
-ENTRY_KEYS = ("pal", "ntsc", "cuts", "by", "note")     # in the order an entry has them
+ENTRY_KEYS = ("pal", "ntsc", "trim", "cuts", "by", "note")     # in the order an entry has them
 CROSSINGS = ("nearest", "blend")    # how a cut is crossed (DESIGN, "the cuts"); nearest unless said
 REGIONS = ("pal", "ntsc")
 BY = ("guess", "nelson")            # who decided: a guess (`seed`), or Nelson, having looked
@@ -38,6 +38,11 @@ def check(doc, path):
         unknown = set(entry) - set(ENTRY_KEYS)
         if unknown:
             raise SystemExit(f"{path}: {clip}: unknown keys {sorted(unknown)}")
+        if "trim" in entry:
+            first, _, last = str(entry["trim"]).partition("-")
+            if not (first.isdigit() and (last == "" or last.isdigit() and int(last) > int(first))
+                    and "-" in str(entry["trim"])):
+                raise SystemExit(f"{path}: {clip}: trim: the source frames kept, like 0-163, or 2- to the end")
         if entry.get("cuts", "nearest") not in CROSSINGS:
             raise SystemExit(f"{path}: {clip}: cuts: {' or '.join(CROSSINGS)}")
         by = entry.get("by", "guess")
@@ -136,6 +141,21 @@ def segments(rule, n, where):
     if expect != n:
         raise SystemExit(f"{where}: the segments end at frame {expect - 1}; the clip has {n}")
     return out
+
+
+def trimmed(trim, n, where):
+    """The source frames a clip keeps, (first, last): an entry's `trim`
+    (Nelson, 11-03: an editorial fix, like the elevator Vine's frame through
+    the floor at its end), "2-163", or "2-" to the end; without one, all
+    of them. Frames are the source's, from 0, as segments' are: a trim
+    changes no other number in the entry."""
+    if trim is None:
+        return 0, n - 1
+    first, _, last = str(trim).partition("-")
+    first, last = int(first), int(last) if last else n - 1
+    if not first < last < n:
+        raise SystemExit(f"{where}: trim {trim}: the source has frames 0 to {n - 1}, and a trim keeps two or more")
+    return first, last
 
 
 def block(lines, clip):

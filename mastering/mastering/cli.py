@@ -124,7 +124,7 @@ def make(clip, entry, regions, timings, found, card, working, on, force=False):
                   sources=REPO / "media" / card / "vines",
                   outputs=Outputs(BUILD, card),
                   models_dir=BUILD / "models",
-                  working=working, on=on, force=force)
+                  working=working, on=on, force=force, trim=entry.get("trim"))
 
 
 def measure(timing_path, sources):

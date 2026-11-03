@@ -31,7 +31,7 @@ from . import picture, review, sound, source, timing
 from .interpolate import networks, sha256
 from .methods import METHODS
 from .schedule import length, schedule
-from .treatments import segments
+from .treatments import segments, trimmed
 
 RATES = {"pal": 25, "ntsc": 30}     # exact: 25/1 and 30/1, never 30000/1001
 COMPARED = ["nearest", "blend", "rife-4.25"]   # beside the entry, in the comparison copy (EMA-VFI left it 11-01)
@@ -74,7 +74,7 @@ class Outputs:
         return self.review / f"{region}-compare" / f"{clip}.mov"
 
 
-def fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working):
+def fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working, trim=None):
     what = {
         "pipeline": PIPELINE,
         "source": source_hash,
@@ -91,6 +91,8 @@ def fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, ru
         "sound": sound.SETTINGS,
         "compared": COMPARED,
     }
+    if trim is not None:
+        what["trim"] = trim     # only when there is one: every other master's fingerprint stays as it was
     return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
 
 
@@ -133,8 +135,13 @@ def compared(times, rule, rate, where, clip_cuts, crossing):
     return [(m, schedule(times, [(0, len(times) - 1, m)], rate, where, clip_cuts, crossing)) for m in COMPARED]
 
 
+def kept(rows, first):
+    """A trimmed clip's rows, its frames numbered as the source's again."""
+    return [r._replace(a=r.a + first, b=r.b + first) for r in rows]
+
+
 def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, outputs, models_dir,
-          working="source", on="cpu", force=False):
+          working="source", on="cpu", force=False, trim=None):
     where = f"{clip}: {region}"
     src = os.path.join(sources, clip + ".mp4")
     if not os.path.exists(src):
@@ -149,19 +156,27 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, outputs
     holes = long_holes(s.times, clip_timing, where)
     breaks = sorted(set(clip_cuts) | set(holes))
     segs = segments(rule, len(times), where)
+    first, last = trimmed(trim, len(times), where)
     source_hash = sha256(src)
-    fp = fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working)
+    fp = fingerprint(source_hash, clip_timing, clip_cuts, holes, crossing, region, rule, segs, working,
+                     None if trim is None else [first, last])
     if not force and recorded(csv) == fp and os.path.exists(clean) and os.path.exists(copy):
         print(f"[master] {region} {clip}: up to date")
         return
 
     rate = RATES[region]
-    rows = schedule(times, segs, rate, where, breaks, crossing)
-    others = compared(times, rule, rate, where, breaks, crossing)
+    # A trim: the schedule made over the frames kept, from the first's time,
+    # then numbered as the source's again (segments, cuts and holes in the
+    # kept frames' numbers for it). Without one, the same as ever.
+    part = [t - times[first] for t in times[first:last + 1]]
+    part_segs = [(max(a, first) - first, min(b, last) - first, m) for a, b, m in segs if b >= first and a <= last]
+    part_breaks = [c - first for c in breaks if first <= c < last]
+    rows = kept(schedule(part, part_segs, rate, where, part_breaks, crossing), first)
+    others = [(m, kept(rs, first)) for m, rs in compared(part, rule, rate, where, part_breaks, crossing)]
     width, height = (s.width, s.height) if working == "source" else (int(working), int(working))
     frames = source.frames(src, width, height, len(s.times))
     made_by = networks(rows + [r for _, rs in others for r in rs], frames, s.colour, on, models_dir)
-    master_sound, sound_line = sound.master(src, len(rows), rate)
+    master_sound, sound_line = sound.master(src, len(rows), rate, skip=s.times[first])
 
     for path in (clean, copy) + ((compare,) if others else ()):
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -188,7 +203,7 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, outputs
             t_compare = os.path.join(tmp, "compare.mov")
             review.grid(tiles, rate, s.colour, t_clean, t_compare)
         write_schedule(t_csv, fp, clip, region, rule, timing_line, clip_cuts, holes, crossing, source_hash, s,
-                       width, height, sound_line, rows)
+                       width, height, sound_line, rows, None if trim is None else (first, last))
         os.replace(t_clean, clean)
         os.replace(t_copy, copy)
         if others:
@@ -200,7 +215,8 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, outputs
     made = sum(r.made for r in rows)
     shown = len({r.a for r in rows if not r.made})
     methods = ", ".join(dict.fromkeys(r.method for r in rows))
-    print(f"[master] {region} {clip}: {methods}; {len(s.times)} frames in, {len(rows)} out "
+    print(f"[master] {region} {clip}: {methods}; {len(s.times)} frames in"
+          f"{f', {first} to {last} kept' if trim is not None else ''}, {len(rows)} out "
           f"({len(rows) / rate:.3f} s), {made} made, {shown} source frames shown")
     for name, net in made_by.items():
         if net.count:
@@ -210,7 +226,7 @@ def build(clip, region, rule, clip_timing, clip_cuts, crossing, sources, outputs
 
 
 def write_schedule(path, fp, clip, region, rule, timing_line, clip_cuts, holes, crossing, source_hash, s, width,
-                   height, sound_line, rows):
+                   height, sound_line, rows, trim=None):
     rate = RATES[region]
     ffmpeg = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0]
     with open(path, "w") as f:
@@ -220,6 +236,8 @@ def write_schedule(path, fp, clip, region, rule, timing_line, clip_cuts, holes, 
         f.write(f"# source: {source_hash}, {len(s.times)} frames, {s.width}x{s.height}, "
                 f"{float(length(s.times)):.4f} s\n")
         f.write(f"# timing: {timing_line}\n")
+        if trim:
+            f.write(f"# trim: source frames {trim[0]} to {trim[1]} kept\n")
         f.write(f"# cuts: after frames {clip_cuts}, crossed by {crossing}\n" if clip_cuts else "# cuts: none\n")
         f.write(f"# holes: {timing.HOLE} or more frames missing after frames {holes}, crossed by {crossing}\n"
                 if holes else "# holes: none\n")

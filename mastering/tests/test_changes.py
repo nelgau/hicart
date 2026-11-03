@@ -228,3 +228,17 @@ def test_a_cards_ratings_for_the_cards_step(tmp_path):
     path = tmp_path / "masters" / "test" / "ratings.txt"
     ratings.write_card(str(path), doc, ["c", "a", "b", "not-rated"])
     assert path.read_text() == "weights 1 2 4 8 16\na 5\nb 4\nc 1\n"
+
+
+def test_a_trim_keeps_source_frames():
+    from mastering.treatments import trimmed
+    assert trimmed(None, 170, "t") == (0, 169)
+    assert trimmed("0-168", 170, "t") == (0, 168)
+    assert trimmed("3-", 170, "t") == (3, 169)
+    for bad in ("0-170", "5-5", "169-"):
+        with pytest.raises(SystemExit):
+            trimmed(bad, 170, "t")
+    treatments.check({"a": {"pal": "pass", "trim": "0-168"}}, "t")
+    for bad in ("168", "-168", "a-b", "9-3", 12):
+        with pytest.raises(SystemExit):
+            treatments.check({"a": {"pal": "pass", "trim": bad}}, "t")

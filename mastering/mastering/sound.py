@@ -28,11 +28,13 @@ SETTINGS = {"rate": RATE, "channels": CHANNELS, "fade_ms": FADE_MS, "target_lufs
             "max_boost_db": MAX_BOOST_DB, "peak_ceiling_dbfs": PEAK_CEILING_DBFS}
 
 
-def master(source, frames, rate):
-    """The source's sound for a master of `frames` frames at `rate`, and a
-    line about it: the seam, where the sound begins and ends, how its end
-    meets its start, its level."""
+def master(source, frames, rate, skip=0):
+    """The source's sound for a master of `frames` frames at `rate`, from
+    `skip` seconds in (a trimmed clip's first frame's time: 0 for all but
+    those), and a line about it: the seam, where the sound begins and ends,
+    how its end meets its start, its level."""
     sound = decode(source)
+    sound = sound[math.floor(skip * RATE + 0.5):] if skip else sound
     decoded = len(sound)
     sound = the_seam(sound, frames, rate)
     begins, ends = where_the_sound_is(sound)
