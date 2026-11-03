@@ -96,11 +96,8 @@ int main(void)
     rewind_test_t test = { .run = 1 };
     // The clip plays where it is in the feed, its neighbors getting ready
     // meanwhile, as the product plays it.
-    int start = 0;
-    while (start < hi_media_feed_count && strcmp(hi_media_feed[start], HI_CLIP_PATH) != 0) {
-        start++;
-    }
-    assertf(start < hi_media_feed_count, "rewind: %s isn't in the feed", HI_CLIP_PATH);
+    int start = media_feed_find(HI_CLIP);
+    assertf(start >= 0, "rewind: %s isn't in the feed", HI_CLIP);
     player_parms_t parms = {
         .clips = hi_media_feed,
         .count = hi_media_feed_count,

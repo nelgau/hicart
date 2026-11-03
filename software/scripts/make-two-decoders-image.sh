@@ -25,7 +25,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IN="${1:-$ROOT/build/test.img}"
 OUT="${2:-$ROOT/build/two-decoders.img}"
-CLIP_NAME=2016-05-01.ixWOBgjwE76.m1v      # read from the image: only test.img comes from cards/
+CLIP_NAME=vines/ntsc/2016-05-01.ixWOBgjwE76.m1v      # read from the image: only test.img comes from cards/
 
 export TZ=UTC LC_ALL=C
 export MTOOLS_SKIP_CHECK=1 MTOOLS_LOWER_CASE=0
@@ -35,7 +35,7 @@ trap 'rm -rf "$work"' EXIT
 
 img="$work/td.img"
 cp "$IN" "$img"
-CLIP="$work/$CLIP_NAME"
+CLIP="$work/$(basename "$CLIP_NAME")"
 mcopy -i "$IN" "::$CLIP_NAME" "$CLIP"
 
 python3 -I - "$CLIP" "$work/qmat.m1v" <<'EOF'

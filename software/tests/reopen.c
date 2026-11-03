@@ -44,12 +44,19 @@
 // world, then the outputs, then spare time; here in pieces, so a run can
 // stop between them.
 
-#define REOPEN_HARD     HI_MEDIA_PREFIX "2016-05-01.ixWOBgjwE76.m1v"   // the benchmark clip
-#define REOPEN_OTHER    HI_MEDIA_PREFIX "2015-11-23.izrBBVvWQb5.m1v"
+#define REOPEN_HARD     "2016-05-01.ixWOBgjwE76"   // the benchmark clip
+#define REOPEN_OTHER    "2015-11-23.izrBBVvWQb5"
 #define REOPEN_HARD_FRAMES  94      // the hard clip's frames
 #define REOPEN_CUT_FRAME    45      // where a cut leaves the other clip: well into it
 
 static int failures;
+
+// A clip's path, by its name: in the console's region's folder (media.h).
+static const char *clip(const char *name) {
+    int i = media_feed_find(name);
+    assertf(i >= 0, "reopen: %s isn't in the feed", name);
+    return hi_media_feed[i];
+}
 
 static void fail(const char *what) {
     debugf("REOPEN FAIL: %s\n", what);
@@ -182,7 +189,7 @@ static void close_released(vine_t *v) {
 // bytes. Then the hard clip plays a pass, checked. first_frame: the heap at
 // the hard clip's first frame.
 static void cut_to_hard(vine_t *v, vine_deck_t *deck, int run, heap_stats_t *first_frame) {
-    vine_open(v, deck, REOPEN_OTHER);
+    vine_open(v, deck, clip(REOPEN_OTHER));
     vine_set_active(v, true);
     for (;;) {
         if (frame_due(v)) {
@@ -199,7 +206,7 @@ static void cut_to_hard(vine_t *v, vine_deck_t *deck, int run, heap_stats_t *fir
     draw(v);
     speaker_stop();
     vine_close(v);
-    vine_open(v, deck, REOPEN_HARD);
+    vine_open(v, deck, clip(REOPEN_HARD));
     debugf("reopen: run %d: the other clip cut at f%d\n", run, held.index);
     debugf("REOPEN run %d: the other clip cut, its frame drawn and held; the hard clip opened at once\n", run);
 
@@ -243,7 +250,7 @@ int main(void)
     sys_get_heap_stats(&made);
 
     vine_t vine;
-    vine_open(&vine, &deck, REOPEN_HARD);
+    vine_open(&vine, &deck, clip(REOPEN_HARD));
     vine_set_active(&vine, true);
     play_hard_pass(&vine, 1, true, &first_frame[0]);
     close_released(&vine);

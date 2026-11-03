@@ -68,11 +68,8 @@ int main(void)
     playback_t playback = { .passes_begun = 0, .index_before = 0 };
     // The clip plays where it is in the feed, as the product would play it:
     // its neighbors in their decks, getting ready meanwhile.
-    int start = 0;
-    while (start < hi_media_feed_count && strcmp(hi_media_feed[start], HI_CLIP_PATH) != 0) {
-        start++;
-    }
-    assertf(start < hi_media_feed_count, "playback: %s isn't in the feed", HI_CLIP_PATH);
+    int start = media_feed_find(HI_CLIP);
+    assertf(start >= 0, "playback: %s isn't in the feed", HI_CLIP);
     player_parms_t parms = {
         .clips = hi_media_feed,
         .count = hi_media_feed_count,

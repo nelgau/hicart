@@ -11,6 +11,7 @@
 #include "io/io.h"
 #include "sd/sd_card.h"
 #include "logging/mem_probe.h"
+#include "core/media.h"
 
 // The two-decoders test (build/hicart-two-decoders.z64, make
 // ares-test-two-decoders): two Vines' video decoders open at once, taking
@@ -85,7 +86,13 @@ static void dec_open(dec_t *d, const char *clip, uint32_t *hashes, bool record) 
     *d = (dec_t){ .clip = clip, .hashes = hashes, .record = record,
                   .total = 2166136261u, .first_bad = -1 };
     char path[96];
-    snprintf(path, sizeof(path), CARD_DISK_PREFIX "%s.m1v", clip);
+    // The patched clip is at the card's top (make-two-decoders-image.sh); the
+    // others in the console's region's folder (media.h).
+    if (strcmp(clip, TD_QMAT) == 0) {
+        snprintf(path, sizeof(path), CARD_DISK_PREFIX "%s.m1v", clip);
+    } else {
+        snprintf(path, sizeof(path), "%s%s.m1v", media_region_dir(), clip);
+    }
     d->slots = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(TD_VIDEO_SLOTS));
     assertf(d->slots, "two decoders: out of memory for the slots");
     d->stream = hi_stream_open(path,

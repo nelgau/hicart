@@ -229,11 +229,13 @@ card's layout (Nelson: `vines/` beside `egg/`, as in media/full/):
     card:/egg/
 
 *Test first* (Nelson): the test card's masters (`master build --card
-test`), encoded and looked at, before the full card. *Still to do,* next
-session: the player picks `vines/pal/` or `vines/ntsc/` at boot
-(get_tv_type()), the tests' clip paths with it (HI_CLIP is a name; its
-folder is the console's); the test fixture frozen again from its masters;
-the baselines recorded again, checking only what we expect changed.
+test`), encoded and looked at, before the full card. The player
+picks the folder at boot (`media_region_dir()`: get_tv_type(), PAL to
+pal/, NTSC and MPAL to ntsc/), and the tests find their clip by name in the
+feed (`media_feed_find`; HI_CLIP_PATH is gone). The stream and two-decoders
+tests name `vines/ntsc/` files. *Still to do:* the test fixture frozen
+again from its masters, and the baselines recorded again (only after
+looking at what changed: new encodes, new frame counts).
 
 ## Parked: questions about the picture and sound on the cart (Nelson, 11-01, late)
 

@@ -21,7 +21,19 @@
 #define HI_MEDIA_HEIGHT         224
 #define HI_MEDIA_COLORSPACE     YUV_BT601_TV
 
-// The clip to play, by name in cards/fixtures/test/ (without the extension). A build can
+// Where the Vines are on the card (DESIGN, "The feed: a list on the card";
+// 11-02, NOTES, "The cards from the masters"): the list, card:/vines/feed.txt,
+// and each Vine's files (.m1v, .wav64, .seek) in the folder of the console's
+// region, card:/vines/pal/ (25 fps) or card:/vines/ntsc/ (30 fps), the same
+// names in each. The folder is the console's, at boot: get_tv_type(), PAL to
+// pal/, NTSC and MPAL (60 Hz, like NTSC) to ntsc/.
+#define HI_MEDIA_VINES HI_MEDIA_PREFIX "vines/"
+
+// The folder of the console's region's Vines: "card:/vines/pal/" or
+// "card:/vines/ntsc/".
+const char *media_region_dir(void);
+
+// The clip to play, by name on the test card (without the extension). A build can
 // pick another: make -f Makefile.libdragon playback HI_CLIP=<name>. The
 // default is the hardest 30 fps clip, the benchmark: at 30 fps every frame
 // should be held exactly 2 vblanks, so a frame held 3 is a late frame. The
@@ -30,8 +42,6 @@
 #define HI_CLIP "2016-05-01.ixWOBgjwE76"
 #endif
 
-// The clip's video; its audio is the .wav64 beside it.
-#define HI_CLIP_PATH HI_MEDIA_PREFIX HI_CLIP ".m1v"
 
 // The feed: the Vines the card's list names, in its order, each its .m1v's
 // path (DESIGN, "The feed: a list on the card"). Filled once, at boot, by
@@ -41,7 +51,11 @@ extern int hi_media_feed_count;
 
 // The card's list: a clip's name per line (its files' name without the
 // extension), written by the pipeline (cards/scripts/encode-media.sh).
-#define HI_MEDIA_FEED_LIST HI_MEDIA_PREFIX "feed.txt"
+#define HI_MEDIA_FEED_LIST HI_MEDIA_VINES "feed.txt"
+
+// Where in the feed the clip with this name is (its files' name without the
+// extension, as the list has it), or -1 if the feed hasn't it.
+int media_feed_find(const char *name);
 
 // Read the card's list into the feed. Once, at boot, after the card is
 // mounted. Asserts if there's no list, or it names fewer than three Vines

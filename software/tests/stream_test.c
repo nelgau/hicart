@@ -253,8 +253,8 @@ int main(void) {
     console_init();
 
     const char *names[] = {
-        "2013-06-21.huXPjbKqlra.m1v",
-        "2013-06-21.huXPjbKqlra.wav64",
+        "vines/ntsc/2013-06-21.huXPjbKqlra.m1v",
+        "vines/ntsc/2013-06-21.huXPjbKqlra.wav64",
         "frag.bin",     // in 4 pieces on the card (make-stream-test-image.sh)
     };
     int fails = 0;
