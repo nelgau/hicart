@@ -149,6 +149,56 @@ scanning many clips): it isn't just the umbrella. EMA small is better
 wherever there's motion *behind* something with a repeating pattern in
 front of it, like a fence. Those clips: `ema-vfi-small`.
 
+## The restructure: source media, then three steps (Nelson, 11-02, evening)
+
+So hi-player has the shape it'll have inside hicart, and so where a thing
+lives says what it is. Settled together, 11-02, 9 p.m.
+
+**The rule: what's committed is a source; every `build/` is derived, never
+committed, and safe to delete.** A step reads what came before it from that
+step's `build/`; only a small top-level Makefile knows the order.
+
+    media/          the sources: test/vines (committed), full/ (ignored)
+    mastering/      step 1, media → masters
+      mastering/  tests/  pyproject.toml  uv.lock  README.md
+      treatments.yaml  timing.yaml  cuts.yaml  ratings.yaml
+      studies/clips  studies/region            ← studies/
+      build/        masters/<card>/ (← masters/), models/ (← build/models/),
+                    review/ and review-key (← build/review*)
+    cards/          step 2, masters → what goes on the SD card
+      scripts/      encode-media.sh, vine-sound.py, egg-media.py,
+                    make-sd-image.sh (← scripts/), Dockerfile.media (← top)
+      fixtures/test/  the committed test card: test/, test.img, test.manifest
+                    (a source: frozen, already encoded, what the checks use)
+      build/        test/ (a copy of the fixture), dev/, full/, *.img
+    software/       step 3, the N64 program
+      src/  tests/  assets/  filesystem/  fpga/  libdragon/  .libdragon/
+      Makefile  Makefile.libdragon  scripts/ (the rest of scripts/)
+      build/        the ROMs; and the card image they need, put here (a hard
+                    link) before the libdragon container runs, since the
+                    container sees only software/
+    Makefile        the three steps, in order (make masters, cards, software)
+    DESIGN.md  NOTES.md  README
+
+- *ratings.yaml stays in mastering*, beside the page that edits it; a
+  later card step reads it onto the card (Nelson).
+- *The test card is a fixture*, so no `build/` is ever committed (Nelson:
+  "build feels like it should be a thing that's safe to delete").
+- *libdragon stays in software/*, as it will in hicart (Nelson); the
+  container mounts software/ only.
+- *Later:* EMA-VFI's weights fetched by a script (gdown, tested on the Mac).
+
+**How:** one step at a time on the branch `restructure`, a commit each,
+moves and path fixes only, nothing else changed; Nelson checks each on the
+Mac before the next. NOTES' dated entries keep the paths they had then.
+
+1. mastering (studies, masters, its build/): `uv run pytest`,
+   `master review`, `master build --card test` (nothing to make).
+2. cards (scripts, fixtures, build/): the test card's copy, `make verify`.
+3. software (the rest, libdragon in it, the image put in its build/):
+   `make verify`, the ROMs as before.
+4. The top-level Makefile.
+
 ## Ratings, so the clips most like Alex come up most (Nelson, 11-01, 10 p.m.; built 11-02, branch `ratings`)
 
 After watching every clip in the PAL pass: all of Alex's Vines are good,
