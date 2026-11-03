@@ -253,6 +253,20 @@ the same; the second pair is the same. Not growing, but a test that passed
 now fails, so it's understood first. Also flip.c's comment ("2013-06-21 is
 25 fps, so on NTSC ... 2 or 3 vblanks") is out of date: NTSC is 30 now.
 
+*A first look at the 8 bytes* (00:30): the flip ROM built here with
+mallinfo() printed at every press (not committed). In-use bytes (uordblks)
+at presses 1 to 9: 2921440, 2921448, 2921448, 2921448, 2921432, 2921448,
+then the burst, then 2921568; free chunks 24 or 25 throughout; the arena and
+the top's spare (keepcost) the same. So it moves by 8 either way (press 5 is
+8 *less* than press 1), it doesn't grow: not a leak, by the look of it. The
+likely cause: the same requests landing in different free chunks, and
+newlib's malloc keeping a split's remainder too small to be a chunk (under
+16 bytes) inside the allocated one, which counts as used. The old card's
+sizes happened to place them the same each time. Not proven yet: next, the
+requests themselves at each press (a malloc wrapper, or the allocator's own
+trace), and then whether the test should compare what was asked for rather
+than what the allocator counts. Nothing recorded, nothing changed.
+
 
 ## Parked: questions about the picture and sound on the cart (Nelson, 11-01, late)
 
