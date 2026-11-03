@@ -1,14 +1,17 @@
-# The cards: step 2 (NOTES, "The restructure"), masters (today: sources) →
+# The cards: step 2 (NOTES, "The restructure"), masters →
 # what goes on the SD card (DESIGN, "The feed: a list on the card"). Each
 # card is made from its named sources, and played by a command with its name
 # in it. Nothing switches on its own; a card whose sources aren't there
 # isn't made.
 #
-#   card       made from                            played by                in git
-#   test       media/test/vines                     make emulate, the checks  its fixture
-#   dev        media/test/vines, media/full/egg     make emulate-dev          no
-#   full       media/full/vines, media/full/egg     make emulate-full,        no
-#                                                   and the SD card
+#   card       made from (mastering/build/masters/)   played by                in git
+#   test       test/                                  make emulate, the checks  its fixture
+#   dev        test/, and media/full/egg              make emulate-dev          no
+#   full       full/, and media/full/egg              make emulate-full,        no
+#                                                     and the SD card
+#
+# On the card: vines/feed.txt, vines/pal/ and vines/ntsc/ (each Vine's .m1v,
+# .wav64, .seek; the cart picks the folder at boot), egg/.
 #
 # A card is made in build/: build/<name>/, <name>.img and <name>.manifest,
 # never committed. The dev and full cards are encoded (`make card-dev`,

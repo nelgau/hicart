@@ -6,8 +6,11 @@ a time; libdragon's audioconv64 only converts the result to the console's
 format.
 
     cards/scripts/vine-sound.py <source.mp4> <picture.m1v> <out_dir>
+    cards/scripts/vine-sound.py --master <master.mov> <picture.m1v> <out_dir>
 
 writes <out_dir>/<source's name>.wav64 and prints one line about the clip.
+A master's sound is made already (mastering/mastering/sound.py: these
+stages, moved there): with --master only the last stage, convert, is done.
 The picture is the one already encoded from the same source: the sound is
 made to its length, and takes a seek point at each of its I-frames.
 
@@ -231,7 +234,10 @@ def timecode(seconds):
 # --- One clip -----------------------------------------------------------------------
 
 def main():
-    mp4, m1v, out_dir = sys.argv[1:4]
+    args = sys.argv[1:]
+    if args and args[0] == "--master":
+        return master(*args[1:4])
+    mp4, m1v, out_dir = args[:3]
     name = os.path.splitext(os.path.basename(mp4))[0]
     frames, fps = picture_frames(m1v), picture_rate(m1v)
 
@@ -252,6 +258,20 @@ def main():
           f"{abs(seam_ms):.1f} ms; the sound from {begins * 1000 / RATE:.1f} to {(ends + 1) * 1000 / RATE:.1f} ms; "
           f"its end {end_db:+.1f} dB into its start {start_db:+.1f} dB, a jump of {jump:.0f} (p99 step {p99:.0f}); "
           f"{lufs:.1f} LUFS, peak {peak:+.1f} dBFS, gain {gain:+.1f} dB{', ' + held if held else ''}")
+
+
+def master(mov, m1v, out_dir):
+    """A master's sound, made already (the seam, the level, the fades, in
+    mastering): only converted. Its length is checked against the picture's
+    (the seam, which for a master should be nothing at all)."""
+    name = os.path.splitext(os.path.basename(mov))[0]
+    frames, fps = picture_frames(m1v), picture_rate(m1v)
+    sound = decode(mov)
+    decoded = len(sound)
+    sound = the_seam(sound, frames, fps)
+    convert(sound, picture_i_frames(m1v), source_rate(mov), name, out_dir)
+    seam_ms = (len(sound) - decoded) * 1000 / RATE
+    print(f"[sound] {name}: the master's, {len(sound) / RATE:.3f} s, the seam {seam_ms:+.1f} ms (a master's is 0)")
 
 
 if __name__ == "__main__":

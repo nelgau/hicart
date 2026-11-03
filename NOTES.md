@@ -216,6 +216,25 @@ cards encoded from the masters (25 or 30 fps, every one), not the sources.
 And the sound: mastering already makes it (`mastering/sound.py`), so the
 cards step should only convert the masters' sound, not make it again.
 
+## The cards from the masters (11-02, 11 p.m.; branch cards-from-masters)
+
+Every card is encoded from its masters now, not the sources: the 11 Vines
+under 20 fps that MPEG-1 couldn't take are 25 or 30 like the rest, and the
+sound is mastering's, only converted (`vine-sound.py --master`). The
+card's layout (Nelson: `vines/` beside `egg/`, as in media/full/):
+
+    card:/vines/feed.txt
+    card:/vines/pal/<name>.m1v .wav64 .seek      25 fps
+    card:/vines/ntsc/<name>.m1v .wav64 .seek     30 fps, the same names
+    card:/egg/
+
+*Test first* (Nelson): the test card's masters (`master build --card
+test`), encoded and looked at, before the full card. *Still to do,* next
+session: the player picks `vines/pal/` or `vines/ntsc/` at boot
+(get_tv_type()), the tests' clip paths with it (HI_CLIP is a name; its
+folder is the console's); the test fixture frozen again from its masters;
+the baselines recorded again, checking only what we expect changed.
+
 ## Parked: questions about the picture and sound on the cart (Nelson, 11-01, late)
 
 For a clear head, with measurements first: Claude does the groundwork
