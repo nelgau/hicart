@@ -41,7 +41,9 @@ in ares, two at a time: two decoders, playback in both regions, rewind,
 stream, reopen, flip, the front door, sync). One known LAYOUT result
 (playback-2014-ntsc, a picture 2 vblanks late, passing in both padded
 builds) isn't counted. In this workspace: `N64_INST=/opt/libdragon`,
-`ARES=/home/claude/n64leak/ares148/build/rundir/bin/ares`; never two verify
+`ARES=$HOME/ares148/build/ares`, both put back by
+`software/scripts/workspace-setup.sh` when the workspace is replaced (11-02;
+CLAUDE.md says so at the start of every session); never two verify
 runs at once; kill a stray Xvfb by its PID, never `pkill -f`. The ares here
 draws nothing: anything that draws is checked by Nelson's eyes (the egg's
 copy mode crash, 10-24). Baselines in `tests/baselines/`, changed only with
