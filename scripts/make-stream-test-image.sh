@@ -5,10 +5,7 @@
 # cluster map (src/stream/hi_stream.c) is tested on a fragmented file and not just
 # on our (contiguous) media.
 #
-#   cards/scripts/make-stream-test-image.sh [sd.img] [out.img]
-#
-# Made with the test card, in the media container (it has mtools; the
-# toolchain's doesn't), and kept in its fixture (cards/scripts/fixture.sh).
+#   scripts/make-stream-test-image.sh [sd.img] [out.img]
 #
 # How: write three 32 KiB files with a 32 KiB spacer after each, delete the
 # three, then write frag.bin (5 clusters). FAT fills the holes first, so
@@ -19,9 +16,9 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IN="${1:-$ROOT/cards/build/test.img}"
-OUT="${2:-$ROOT/cards/build/stream-test.img}"
+OUT="${2:-$ROOT/build/stream-test.img}"
 
 export TZ=UTC LC_ALL=C
 export MTOOLS_SKIP_CHECK=1 MTOOLS_LOWER_CASE=0

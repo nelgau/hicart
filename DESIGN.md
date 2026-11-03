@@ -3802,10 +3802,6 @@ committed. The test card is a fixture, `cards/fixtures/` (a source, like
 `media/`): `make card-test` copies it into `cards/build/`; `make
 card-test-encode` and `fixture.sh freeze` make it again from
 `media/test/`, when that's wanted.
-The fixture also holds the stream test's and the two-decoders test's
-images (`stream-test.img`, `two-decoders.img`, the test card's image with
-one change each): made with the test card in the media container, where
-mtools is, so the toolchain's container never needs it.
 
 ## Decided (2026-10-16)
 

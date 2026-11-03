@@ -23,7 +23,7 @@
 //    in turns (a few slices of decode-ahead on each, then a picture from
 //    each), for three passes; every picture must hash as it did alone. One of the clips,
 //    qmat, is the hard clip with another intra quantization matrix
-//    (cards/scripts/make-two-decoders-image.sh): the RSP holds one pair of
+//    (scripts/make-two-decoders-image.sh): the RSP holds one pair of
 //    matrices, so with it in a pair, a decoder using the other's matrices
 //    can't go unnoticed. Our own clips all share one pair.
 // 2. Memory: heap snapshots (mem_probe) around each open.

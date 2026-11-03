@@ -154,14 +154,6 @@ fi
 
 "$ROOT/cards/scripts/make-sd-image.sh" "$OUT_DIR" "$SD_IMAGE"
 
-# The test card's two test images, its image with one change each (the
-# stream test's fragmented file, the two-decoders test's other matrix):
-# made here, where mtools is, and kept with it in the fixture.
-if [ "$CARD" = test ]; then
-    "$ROOT/cards/scripts/make-stream-test-image.sh" "$SD_IMAGE" "$ROOT/cards/build/stream-test.img"
-    "$ROOT/cards/scripts/make-two-decoders-image.sh" "$SD_IMAGE" "$ROOT/cards/build/two-decoders.img"
-fi
-
 # --- Manifest -------------------------------------------------------------
 
 {
@@ -190,11 +182,6 @@ fi
     echo
     echo "## fake SD image (cards/scripts/make-sd-image.sh)"
     (cd "$ROOT" && sha256sum -- "${SD_IMAGE#$ROOT/}")
-    if [ "$CARD" = test ]; then
-        echo
-        echo "## test images (cards/scripts/make-stream-test-image.sh, make-two-decoders-image.sh)"
-        (cd "$ROOT" && sha256sum -- cards/build/stream-test.img cards/build/two-decoders.img)
-    fi
 } > "$MANIFEST"
 
 echo "[media] wrote $MANIFEST"
