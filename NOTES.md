@@ -216,6 +216,19 @@ cards encoded from the masters (25 or 30 fps, every one), not the sources.
 And the sound: mastering already makes it (`mastering/sound.py`), so the
 cards step should only convert the masters' sound, not make it again.
 
+## Parked: questions about the picture and sound on the cart (Nelson, 11-01, late)
+
+For a clear head, with measurements first: Claude does the groundwork
+(measures, reads), Nelson makes a call or two at the end.
+
+- *The encode:* can MPEG-1 at 224 be tuned to look better (the quality,
+  the matrices, the rate) within what the console decodes in time?
+- *Black level:* are we sure blacks come out black on the TV (the video's
+  range, what the console's VI does with it)?
+- *The audio's sample rate:* what headroom is there for more (the 44.1 kHz
+  test, still to do)?
+- *EMA-VFI's small weights fetched by a script* (gdown, tried on the Mac).
+
 ## Ratings, so the clips most like Alex come up most (Nelson, 11-01, 10 p.m.; built 11-02, branch `ratings`)
 
 After watching every clip in the PAL pass: all of Alex's Vines are good,
