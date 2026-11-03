@@ -239,6 +239,21 @@ tests name `vines/ntsc/` files. *Still to do:* the test fixture frozen
 again from its masters, and the baselines recorded again (only after
 looking at what changed: new encodes, new frame counts).
 
+*verify-full against the old baselines* (11-03, just after midnight, in
+Claude's rebuilt workspace), the fixture frozen from its masters: 7 of 13
+differ. Expected, and good: PAL now plays 25 fps masters, so its frames are
+held 2 vblanks each where 30 fps sources were held 1 or 2 (hard clip PAL:
+1-vblank holds 315 -> 2; rewind PAL 77 -> 0, its A/V median +9.7 -> +3.2 ms);
+the 2013 clip PAL 20 frames fewer over 10 passes (its master's length); the
+frame hash, the stream test's traces and the two-decoders facts (new
+bytes). *Not explained yet, look before recording:* the flip test FAILS:
+the heap at press 3 (from Vine 0) is 8 bytes more used than at press 1
+(2921448 vs 2921440; free and fragmented 8 less), where the old card gave
+the same; the second pair is the same. Not growing, but a test that passed
+now fails, so it's understood first. Also flip.c's comment ("2013-06-21 is
+25 fps, so on NTSC ... 2 or 3 vblanks") is out of date: NTSC is 30 now.
+
+
 ## Parked: questions about the picture and sound on the cart (Nelson, 11-01, late)
 
 For a clear head, with measurements first: Claude does the groundwork
