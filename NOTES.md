@@ -285,6 +285,21 @@ press from the same Vine". Proposed: the flip test compares what's asked
 instead, with this wrapper (count, bytes, the multiset of sizes and
 alignments), and prints the allocator's totals beside it as a record.
 
+*Done* (00:30, Nelson's OK): `tests/alloc_count` (test-only, wrapped heap
+calls, the blocks asked for and not freed); the flip test compares those
+and prints `FLIP heap asked ...` per pair, as facts; the allocator's totals
+beside, as a record. It passes. The front door and reopen tests still
+compare the allocator's totals (mem_heap_same): they pass; the same change
+for them is a small follow-up, when wanted.
+
+*verify-full again* (00:40): 6 pass, 7 differ from the old baselines, every
+difference explained: two-decoders, the frame hash, the stream test (new
+bytes); hard clip PAL and rewind PAL (the even cadence: 25 fps on 50 Hz);
+2013 PAL, 2 frames fewer a pass (its master is 163 frames, 6.52 s, made
+from the source's 168 frames on a 30 fps grid; the old encode was 165, 6.6
+s); the flip test (its new FLIP heap lines). Ready to record, with Nelson's
+OK.
+
 
 ## Parked: questions about the picture and sound on the cart (Nelson, 11-01, late)
 
