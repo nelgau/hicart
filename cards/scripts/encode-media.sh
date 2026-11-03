@@ -4,8 +4,9 @@
 # masters are encoded into cards/build/<card>/ (the files that go on the
 # card): vines/feed.txt, vines/pal/ and vines/ntsc/ (each Vine's .m1v,
 # .wav64 and .seek, the same names in each; the cart picks the folder at
-# boot), and for dev and full the egg's egg/. Its image for the emulator is
-# built (cards/build/<card>.img), and how it was done recorded
+# boot), and for dev and full the egg's egg/. Its images for the emulator
+# are built (cards/scripts/card-images.sh: cards/build/<card>.img; the full
+# card's are one a region, full-pal.img and full-ntsc.img), and how it was done recorded
 # (cards/build/<card>.manifest). Each card is made from its named sources,
 # nothing else (11-02: the masters, not the sources: every master is 25 or
 # 30 fps, which MPEG-1 has, and its sound is made already):
@@ -45,7 +46,6 @@ esac
 REGIONS=(pal ntsc)
 OUT_DIR="$ROOT/cards/build/$CARD"
 VINES_DIR="$OUT_DIR/vines"      # card:/vines/feed.txt, card:/vines/pal/, card:/vines/ntsc/ (Nelson, 11-02)
-SD_IMAGE="$ROOT/cards/build/$CARD.img"
 MANIFEST="$ROOT/cards/build/$CARD.manifest"
 
 # The card's sources must all be there.
@@ -166,10 +166,6 @@ if [ -n "$EGG_DIR" ]; then
     python3 -I "$ROOT/cards/scripts/egg-media.py" "$EGG_DIR" "$OUT_DIR/egg"
 fi
 
-# --- Fake SD card image (emulator builds only) ----------------------------
-
-"$ROOT/cards/scripts/make-sd-image.sh" "$OUT_DIR" "$SD_IMAGE"
-
 # --- Manifest -------------------------------------------------------------
 
 {
@@ -196,8 +192,9 @@ fi
         (cd "$OUT_DIR" && sha256sum -- egg/*)
     fi
     echo
-    echo "## fake SD image (cards/scripts/make-sd-image.sh)"
-    (cd "$ROOT" && sha256sum -- "${SD_IMAGE#$ROOT/}")
 } > "$MANIFEST"
 
+# --- The images for the emulator (their hashes end the manifest) -----------
+
+"$ROOT/cards/scripts/card-images.sh" "$CARD"
 echo "[media] wrote $MANIFEST"

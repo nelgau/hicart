@@ -14,7 +14,8 @@
 # .wav64, .seek; the cart picks the folder at boot), egg/.
 #
 # A card is made in build/: build/<name>/, <name>.img and <name>.manifest,
-# never committed. The dev and full cards are encoded (`make card-dev`,
+# never committed (the full card's images are one a region: full-pal.img,
+# full-ntsc.img; both regions are over what a ROM can hold, 11-03). The dev and full cards are encoded (`make card-dev`,
 # `make card-full`); the test card is its fixture, committed in fixtures/,
 # copied (`make card-test`). To change the fixture (the test Vines or their
 # encoding changed): `make card-test-encode`, look, then
@@ -45,3 +46,9 @@ card-dev card-full: card-%: media-image
 	$(MEDIA) cards/scripts/encode-media.sh $*
 card-test-encode: media-image
 	$(MEDIA) cards/scripts/encode-media.sh test
+
+# A card's images for the emulator again, from its folder, without encoding
+# it again (cards/scripts/card-images.sh: the full card's are one a region).
+.PHONY: card-dev-images card-full-images
+card-dev-images card-full-images: card-%-images: media-image
+	$(MEDIA) cards/scripts/card-images.sh $*

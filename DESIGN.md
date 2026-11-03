@@ -3740,7 +3740,8 @@ cards/                 the cards the pipeline makes from them
   dev/                 the dev card: the test card's 11, and egg/ (ignored)
   dev.img              its image, for ares (ignored)
   full/                Alex's card: feed.txt, ntsc/, pal/, egg/ (ignored)
-  full.img             its image, for ares, if ares can hold it (ignored)
+  full-pal.img,        its images for ares, one a region: both regions are
+  full-ntsc.img        over what a ROM can hold (11-03; NOTES) (ignored)
 build/                 everything else built (ignored)
   media-tools/         videoconv64 and audioconv64, built from the fork
 ```

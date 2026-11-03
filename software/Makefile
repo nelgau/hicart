@@ -26,7 +26,9 @@ BITSTREAM = fpga/top.bit
 OUT_Z64 = build/hicart.z64
 OUT_FAKE_Z64 = build/hicart-fake.z64
 OUT_DEV_Z64 = build/hicart-dev.z64
-OUT_FULL_Z64 = build/hicart-full.z64
+# The full card's ROM is one a region, as its image is (cards/scripts/card-images.sh).
+FULL_REGION = $(if $(filter PAL,$(ARES_REGION)),pal,ntsc)
+OUT_FULL_Z64 = build/hicart-full-$(FULL_REGION).z64
 OUT_PLAYBACK_Z64 = build/hicart-playback.z64
 OUT_STREAM_TEST_Z64 = build/hicart-stream-test.z64
 OUT_TWO_DEC_Z64 = build/hicart-two-decoders.z64
@@ -69,11 +71,12 @@ build/.tools-image: Dockerfile.tools
 	$(DOCKER) build --platform linux/amd64 -t $(TOOLS_IMAGE) - < Dockerfile.tools
 	touch $@
 
-build/test.img build/dev.img build/full.img: build/%.img: $(CARDS)/%.img
+build/test.img build/dev.img build/full-pal.img build/full-ntsc.img: build/%.img: $(CARDS)/%.img
 	mkdir -p build
 	ln -f $< $@ 2>/dev/null || cp $< $@
 $(CARDS)/%.img:
-	@echo "no cards/build/$*.img: make the card first (at the top: make card-$*)" >&2; exit 1
+	@echo "no cards/build/$*.img: make the card first (at the top: make card-$(firstword $(subst -, ,$*)))" >&2
+	@$(if $(filter full-%,$*),echo "(a full card made before 11-03 has one image of both: make card-full-images makes the region's)" >&2;) exit 1
 
 build/stream-test.img: build/test.img scripts/make-stream-test-image.sh | $(TOOLS_READY)
 	$(TOOLS) scripts/make-stream-test-image.sh build/test.img $@
@@ -145,10 +148,11 @@ emulate-dev: build/dev.img
 # disabled"): the ROM plays, and the terminal shows nothing. In homebrew
 # mode (ARES_SETTINGS) the log goes out through ares's emulator extensions
 # instead (libdragon's debug_init_emulog takes either). Tried with a 137 MB
-# card, 10-24 (NOTES).
+# card, 10-24 (NOTES). Both regions are over a ROM's ~252 MB, so the card's
+# image, and the ROM, are the region's: ARES_REGION=PAL for PAL's (11-03).
 .PHONY: emulate-full
-emulate-full: build/full.img
-	$(LIBDRAGON_MAKE) full
+emulate-full: build/full-$(FULL_REGION).img
+	$(LIBDRAGON_MAKE) full FULL_REGION=$(FULL_REGION)
 	$(call ares_open,$(OUT_FULL_Z64))
 
 ifeq ($(shell uname -s),Darwin)

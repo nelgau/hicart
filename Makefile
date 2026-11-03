@@ -10,6 +10,7 @@
 #
 #   make masters             the masters (mastering: uv run master build)
 #   make card-test           the test card (its fixture, copied); card-dev, card-full
+#   make card-full-images    the full card's emulator images again, not encoding again
 #   make <anything else>     the software's: build, verify, emulate, ares-test, ...
 #                            (the test card made first, since the ROMs read it)
 #
@@ -22,8 +23,9 @@
 masters:
 	cd mastering && uv run master build
 
-.PHONY: card-test card-dev card-full card-test-encode media-image
-card-test card-dev card-full card-test-encode media-image:
+CARDS_TARGETS = card-test card-dev card-full card-test-encode card-dev-images card-full-images media-image
+.PHONY: $(CARDS_TARGETS)
+$(CARDS_TARGETS):
 	$(MAKE) -C cards $@
 
 # Everything else is the software's, after the test card.

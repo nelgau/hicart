@@ -93,6 +93,31 @@ what's running and roughly how long.
 code to begin; Alex's card needs only the Vines copied over and a decision
 about the 11.
 
+## The full card in ares: one image a region (11-03, 1:45 a.m.; branch full-by-region)
+
+`make emulate-full` didn't boot the first full card from the masters: a
+black screen, and ares said `[PIF::main] invalid IPL2 checksum:
+CIC-NUS-7101:... != cpu:...`. The image was 314.5 MB, both regions. ares
+reads the card out of the ROM, and a ROM's address space ends near 252 MB
+(0x10000000 to 0x1FC00000); past it, the boot code doesn't read back as
+it should. Proven here: the same player with a 307 MB stand-in card gave
+the same error; with a 7 MB one, it boots and finds its card.
+
+So the full card's emulator images are one a region (Nelson, 11-03):
+`cards/build/full-pal.img` and `full-ntsc.img`, each the feed, that
+region's folder and the egg (the player only ever reads its own region's
+folder), each about half. `make emulate-full` picks by `ARES_REGION`
+(`ARES_REGION=PAL` for PAL's) and builds `hicart-full-pal.z64` or
+`-ntsc.z64`. The real SD card is unchanged: the whole `cards/build/full/`
+folder, both regions. The test and dev cards are small and keep one
+image of both.
+
+The images are made by `cards/scripts/card-images.sh <card>`, which
+`encode-media.sh` runs after encoding and which writes the images' hashes
+at the end of the manifest. Alone, `make card-full-images` remakes them
+from the card's folder without encoding again. The test card through it:
+the same image and manifest, byte for byte, as its fixture.
+
 ## EMA-VFI, worth its time? The test (11-01, evening)
 
 The question: does EMA-VFI earn its cost (the large model, run both ways

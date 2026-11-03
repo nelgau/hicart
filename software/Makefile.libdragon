@@ -135,13 +135,17 @@ $(ROM_DIR)/hicart-dev.z64: $(BUILD_DIR)/hicart.dfs $(DEV_IMAGE)
 $(ELF_DIR)/hicart-dev.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
 
 # The product on the full card: all of Alex's Vines and the egg. Built only
-# by `make emulate-full`, from build/full.img (the cards step's, put here), which `make card-full` makes;
-# never by `roms`.
-FULL_IMAGE = $(BUILD_DIR)/full.img
-$(ROM_DIR)/hicart-full.z64: N64_ROM_TITLE="Home Invader 64 FL"
-$(ROM_DIR)/hicart-full.z64: N64_TOOLFILES += --align 4096 $(FULL_IMAGE)
-$(ROM_DIR)/hicart-full.z64: $(BUILD_DIR)/hicart.dfs $(FULL_IMAGE)
-$(ELF_DIR)/hicart-full.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
+# by `make emulate-full`, from build/full-<region>.img (the cards step's, put
+# here), which `make card-full` makes; never by `roms`. One a region
+# (FULL_REGION, pal or ntsc): both regions are over a ROM's ~252 MB, so the
+# card's image is the region's (cards/scripts/card-images.sh, 11-03).
+FULL_REGION ?= ntsc
+FULL_IMAGE = $(BUILD_DIR)/full-$(FULL_REGION).img
+FULL_ROM = $(ROM_DIR)/hicart-full-$(FULL_REGION).z64
+$(FULL_ROM): N64_ROM_TITLE="Home Invader 64 FL"
+$(FULL_ROM): N64_TOOLFILES += --align 4096 $(FULL_IMAGE)
+$(FULL_ROM): $(BUILD_DIR)/hicart.dfs $(FULL_IMAGE)
+$(ELF_DIR)/hicart-full-$(FULL_REGION).elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
 
 $(ROM_DIR)/hicart-playback.z64: N64_ROM_TITLE="Home Invader 64 PB"
 $(ROM_DIR)/hicart-playback.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
@@ -193,7 +197,7 @@ $(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_te
 all:           $(ROM_DIR)/hicart.z64
 fake:          $(ROM_DIR)/hicart-fake.z64
 dev:           $(ROM_DIR)/hicart-dev.z64
-full:          $(ROM_DIR)/hicart-full.z64
+full:          $(FULL_ROM)
 playback:      $(ROM_DIR)/hicart-playback.z64
 playback-cart: $(ROM_DIR)/hicart-playback-cart.z64
 stream-test:   $(ROM_DIR)/hicart-stream-test.z64
