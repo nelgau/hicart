@@ -3,6 +3,16 @@
 Draft 2, 2026-10-15, after Nelson's first review. Decisions from that review
 are folded in; the remaining open items are at the end.
 
+## The repo's shape (11-02)
+
+Source media, then three steps, each its own folder with its own Makefile
+and its own `build/` (derived, never committed, safe to delete):
+`mastering/` (media → masters), `cards/` (→ the SD cards), `software/` (the
+N64 program: `src/`, `tests/`, `libdragon/`, `Makefile.libdragon`, the
+rest). The top Makefile knows the order. Paths in this document from
+before 11-02 are as they were then: the program's `src/...` is now
+`software/src/...` (NOTES, "The restructure").
+
 ## Goal
 
 Flipping between Vines feels effortless. Concretely: flips show the new clip

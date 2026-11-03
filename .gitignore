@@ -2,7 +2,7 @@
 # safe to delete (NOTES, "The restructure").
 build/
 *.z64
-/filesystem/*.wav64
+/software/filesystem/*.wav64
 __pycache__/
 
 # Python environments made by uv (mastering/.venv)

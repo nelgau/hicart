@@ -199,6 +199,23 @@ Mac before the next. NOTES' dated entries keep the paths they had then.
    `make verify`, the ROMs as before.
 4. The top-level Makefile.
 
+*Done, 11-02, 9 to 11 p.m.,* each step checked on the Mac before the next:
+1 (mastering, its outputs moved by hand, not made again), 2 (cards; then
+2½, the cards' own Makefile), 3 and 4 together. Two things changed from the
+plan on the way: the software's test images (stream-test, two-decoders,
+the FAT32 walker's) are made in a small tools container (`software/
+Dockerfile.tools`: mkfs.fat, mtools), since the toolchain's has no mtools,
+and they belong with the software's tests; and software reads only the
+test card's image from the cards step, a hard link into `software/build/`
+(libdragon's container sees only `software/`).
+
+*Next, found on the way (Nelson):* the full card fails to encode 11 clips,
+the sources under 20 fps (MPEG-1 has a handful of frame rates; the clip
+study's encodes failed on the same 11). The fix is the plan's arrow: the
+cards encoded from the masters (25 or 30 fps, every one), not the sources.
+And the sound: mastering already makes it (`mastering/sound.py`), so the
+cards step should only convert the masters' sound, not make it again.
+
 ## Ratings, so the clips most like Alex come up most (Nelson, 11-01, 10 p.m.; built 11-02, branch `ratings`)
 
 After watching every clip in the PAL pass: all of Alex's Vines are good,

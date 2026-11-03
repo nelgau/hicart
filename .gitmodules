@@ -1,4 +1,4 @@
 [submodule "libdragon"]
-	path = libdragon
+	path = software/libdragon
 	url = https://github.com/nelgau/libdragon.git
 	branch = hi-player

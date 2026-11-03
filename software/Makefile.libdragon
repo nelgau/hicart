@@ -82,15 +82,15 @@ ELF_DIR = $(BUILD_DIR)/$(ROM_DIR)
 
 # The simulated card's contents, appended to every ares ROM as its own file,
 # 4 KiB aligned like the real SD buffer (DFS would only align it to 2 bytes):
-# cards/build/test.img, or a test's own image built from it. None of them
-# is made here: the Makefile makes them before the toolchain runs (`make
-# test-inputs`: the test card from cards/, the tests' images in the tools
-# container, where mtools is; NOTES, "The restructure").
-SD_IMAGE = cards/build/test.img
+# build/test.img (the test card's, put here from the cards step), or a
+# test's own image built from it. None of them is made here: the Makefile
+# makes them before the toolchain runs (`make test-inputs`; NOTES, "The
+# restructure").
+SD_IMAGE = $(BUILD_DIR)/test.img
 STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
 TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
 
-$(SD_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
+$(SD_IMAGE) $(DEV_IMAGE) $(FULL_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
 	@echo "no $@: make it with \`make test-inputs\` (the Makefile does, before every ROM build)" >&2; exit 1
 
 # --- The ROMs ---------------------------------------------------------------
@@ -127,17 +127,17 @@ $(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FA
 
 # The product on the dev card (DESIGN, "The feed: a list on the card"): the
 # test card's Vines and the egg. Built only by `make emulate-dev`, from
-# cards/build/dev.img, which `make card-dev` makes; never by `roms`.
-DEV_IMAGE = cards/build/dev.img
+# build/dev.img (the cards step's, put here), which `make card-dev` makes; never by `roms`.
+DEV_IMAGE = $(BUILD_DIR)/dev.img
 $(ROM_DIR)/hicart-dev.z64: N64_ROM_TITLE="Home Invader 64 DV"
 $(ROM_DIR)/hicart-dev.z64: N64_TOOLFILES += --align 4096 $(DEV_IMAGE)
 $(ROM_DIR)/hicart-dev.z64: $(BUILD_DIR)/hicart.dfs $(DEV_IMAGE)
 $(ELF_DIR)/hicart-dev.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
 
 # The product on the full card: all of Alex's Vines and the egg. Built only
-# by `make emulate-full`, from cards/build/full.img, which `make card-full` makes;
+# by `make emulate-full`, from build/full.img (the cards step's, put here), which `make card-full` makes;
 # never by `roms`.
-FULL_IMAGE = cards/build/full.img
+FULL_IMAGE = $(BUILD_DIR)/full.img
 $(ROM_DIR)/hicart-full.z64: N64_ROM_TITLE="Home Invader 64 FL"
 $(ROM_DIR)/hicart-full.z64: N64_TOOLFILES += --align 4096 $(FULL_IMAGE)
 $(ROM_DIR)/hicart-full.z64: $(BUILD_DIR)/hicart.dfs $(FULL_IMAGE)

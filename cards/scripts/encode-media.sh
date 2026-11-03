@@ -18,7 +18,7 @@
 # and audioconv64 from the libdragon submodule (so the encoder always matches
 # the libdragon commit we're on), encodes, and writes cards/test.manifest.
 #
-# The Vines live only on the card: filesystem/ is the ROM's own assets (title
+# The Vines live only on the card: software/filesystem/ is the ROM's own assets (title
 # screens and the like), and everything there is packed into the ROM. The
 # manifest sits beside the card's image, not in its folder: everything in
 # the folder goes on the card.
@@ -26,7 +26,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-LIBDRAGON="${LIBDRAGON:-$ROOT/libdragon}"
+LIBDRAGON="${LIBDRAGON:-$ROOT/software/libdragon}"
 TOOLS_DIR="$ROOT/cards/build/media-tools"
 
 CARD="${1:-}"

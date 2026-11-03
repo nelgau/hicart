@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the SD image for the two-decoders ROM: cards/build/test.img plus one test
+# Build the SD image for the two-decoders ROM: build/test.img (the test card's) plus one test
 # fixture, qmat.m1v: the hard clip (2016-05-01) with a different intra
 # quantization matrix written into its sequence headers.
 #
@@ -23,7 +23,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IN="${1:-$ROOT/cards/build/test.img}"
+IN="${1:-$ROOT/build/test.img}"
 OUT="${2:-$ROOT/build/two-decoders.img}"
 CLIP_NAME=2016-05-01.ixWOBgjwE76.m1v      # read from the image: only test.img comes from cards/
 
