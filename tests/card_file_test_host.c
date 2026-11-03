@@ -412,7 +412,7 @@ static void test_reads(void) {
     check(h.found && file.num_extents > 1, "found, in several pieces");
 
     static __attribute__((aligned(16))) uint8_t got[4096], want[4096];
-    int reads = 0, pieces_crossed = 0;
+    int pieces_crossed = 0;
     bool all_same = true;
     uint32_t piece_end = card_file_piece_end(&file, 0);
     for (uint32_t off = 0; off < file.size; ) {
@@ -428,7 +428,6 @@ static void test_reads(void) {
         UINT n = fatfs_read(IN_PIECES, off, want, len);
         all_same &= card_read_state(&r) == CARD_DONE && h.told == 1 && n == len &&
             memcmp(got, want, len) == 0;
-        reads++;
         off += len;
         if (off == piece_end && off < file.size) {
             piece_end = card_file_piece_end(&file, off);
