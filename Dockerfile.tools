@@ -1,0 +1,12 @@
+# The software's tools for its tests' card images: mkfs.fat and mtools, and
+# Python (NOTES, "The restructure"). Kept out of the libdragon toolchain's
+# image on purpose; the cards step's own image (cards/Dockerfile.media) is
+# the media's. The same OS as that one, so the same mtools makes every image.
+
+FROM --platform=linux/amd64 ubuntu:24.04
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 mtools dosfstools \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work

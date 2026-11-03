@@ -6,13 +6,13 @@
 #
 #   scripts/make-two-decoders-image.sh [sd.img] [out.img]
 #
-# Why: every clip in cards/build/test/ carries the same intra matrix (videoconv64's
+# Why: every clip on the test card carries the same intra matrix (videoconv64's
 # "n64" one) and the default non-intra one, so two decoders taking turns
 # would decode correctly even if each used the other's matrices. With the
 # fixture, they can't: the RSP holds one pair of matrices for whoever sent
 # them last. Its pictures are wrong by design (the coefficients were
 # quantized for the other matrix) but deterministic, so a decoder that uses
-# its own matrices reproduces them exactly. The media in cards/build/test/ is not
+# its own matrices reproduces them exactly. The media on the test card is not
 # touched.
 #
 # The new matrix is the old one times 1.5 (the DC entry, which MPEG-1 doesn't
@@ -25,7 +25,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IN="${1:-$ROOT/cards/build/test.img}"
 OUT="${2:-$ROOT/build/two-decoders.img}"
-CLIP="$ROOT/cards/build/test/2016-05-01.ixWOBgjwE76.m1v"
+CLIP_NAME=2016-05-01.ixWOBgjwE76.m1v      # read from the image: only test.img comes from cards/
 
 export TZ=UTC LC_ALL=C
 export MTOOLS_SKIP_CHECK=1 MTOOLS_LOWER_CASE=0
@@ -35,6 +35,8 @@ trap 'rm -rf "$work"' EXIT
 
 img="$work/td.img"
 cp "$IN" "$img"
+CLIP="$work/$CLIP_NAME"
+mcopy -i "$IN" "::$CLIP_NAME" "$CLIP"
 
 python3 -I - "$CLIP" "$work/qmat.m1v" <<'EOF'
 import sys

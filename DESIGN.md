@@ -3802,6 +3802,12 @@ committed. The test card is a fixture, `cards/fixtures/` (a source, like
 `media/`): `make card-test` copies it into `cards/build/`; `make
 card-test-encode` and `fixture.sh freeze` make it again from
 `media/test/`, when that's wanted.
+The software's own test images (the stream test's, the two-decoders
+test's, the FAT32 walker's) are made from the test card's image by the
+Makefile, before the toolchain runs, in a small tools container
+(`Dockerfile.tools`: mkfs.fat and mtools, kept out of the toolchain's
+image), into `build/`. Only `test.img` crosses from the cards to the
+software (Nelson: each thing lives with what it has the most affinity for).
 
 ## Decided (2026-10-16)
 

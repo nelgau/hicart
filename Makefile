@@ -37,6 +37,33 @@ OUT_FRONT_DOOR_Z64 = build/hicart-front-door.z64
 
 .DEFAULT_GOAL := build
 
+# --- What the ROMs read that the toolchain doesn't make ----------------------
+#
+# The test card, from cards/ (its fixture, copied), and the tests' own card
+# images, made from it in the tools container (Dockerfile.tools: mkfs.fat
+# and mtools, kept out of the toolchain's image; NOTES, "The restructure").
+# Every target that runs the toolchain makes these first; each is made
+# again only when what it's made from changes.
+DOCKER ?= docker
+TOOLS_IMAGE = hi-player-tools
+TOOLS = $(DOCKER) run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" \
+	-v "$(CURDIR)":/work -w /work $(TOOLS_IMAGE)
+
+build/.tools-image: Dockerfile.tools
+	mkdir -p build
+	$(DOCKER) build --platform linux/amd64 -t $(TOOLS_IMAGE) - < Dockerfile.tools
+	touch $@
+
+cards/build/test.img: cards/fixtures/test.img cards/fixtures/test.manifest $(wildcard cards/fixtures/test/*)
+	cards/scripts/fixture.sh
+build/stream-test.img: cards/build/test.img scripts/make-stream-test-image.sh | build/.tools-image
+	$(TOOLS) scripts/make-stream-test-image.sh cards/build/test.img $@
+build/two-decoders.img: cards/build/test.img scripts/make-two-decoders-image.sh | build/.tools-image
+	$(TOOLS) scripts/make-two-decoders-image.sh cards/build/test.img $@
+
+.PHONY: test-inputs
+test-inputs: cards/build/test.img build/stream-test.img build/two-decoders.img
+
 .PHONY: clean
 clean:
 	$(LIBDRAGON_MAKE) clean
@@ -48,14 +75,14 @@ build:
 
 # Every ROM.
 .PHONY: build-roms
-build-roms:
+build-roms: test-inputs
 	$(LIBDRAGON_MAKE) roms
 
 # The product for ares: it streams from a simulated SD card
 # (src/sd/sd_fake.c, cards/build/test.img) through the real FatFs + SD card driver,
 # since ares has no cart MCU. `emulate` opens it in ares, to play with.
 .PHONY: build-fake
-build-fake:
+build-fake: cards/build/test.img
 	$(LIBDRAGON_MAKE) fake
 
 # On macOS ares is opened as an app (open -a), so it gets the menu bar and
@@ -118,7 +145,7 @@ endif
 # runs it in ares until it prints DONE and shows the frame-log summary.
 # ARES_REGION=PAL for a 50 Hz console (see scripts/ares-test.sh).
 .PHONY: build-playback
-build-playback:
+build-playback: cards/build/test.img
 	$(LIBDRAGON_MAKE) playback
 
 .PHONY: ares-test
@@ -128,7 +155,7 @@ ares-test: build-playback
 # Stream test (fake SD): reads the media through streams and compares every
 # byte with FatFs. Prints STREAM lines, then STREAM TEST PASSED/FAILED.
 .PHONY: build-stream-test
-build-stream-test:
+build-stream-test: build/stream-test.img
 	$(LIBDRAGON_MAKE) stream-test
 
 .PHONY: ares-test-stream
@@ -139,7 +166,7 @@ ares-test-stream: build-stream-test
 # checked against the clip decoded alone; memory and time per picture.
 # Prints TD lines, then TWO DECODERS PASSED/FAILED.
 .PHONY: build-two-decoders
-build-two-decoders:
+build-two-decoders: build/two-decoders.img
 	$(LIBDRAGON_MAKE) two-decoders
 
 .PHONY: ares-test-two-decoders
@@ -151,7 +178,7 @@ ares-test-two-decoders: build-two-decoders
 # next clip plays as it does alone, and the heap comes back the same. Prints
 # REOPEN lines, then REOPEN TEST PASSED/FAILED.
 .PHONY: build-reopen
-build-reopen:
+build-reopen: cards/build/test.img
 	$(LIBDRAGON_MAKE) reopen
 
 .PHONY: ares-test-reopen
@@ -163,7 +190,7 @@ ares-test-reopen: build-reopen
 # heap the same across flips. Prints FLIP lines, then FLIP TEST
 # PASSED/FAILED.
 .PHONY: build-flip
-build-flip:
+build-flip: cards/build/test.img
 	$(LIBDRAGON_MAKE) flip
 
 .PHONY: ares-test-flip
@@ -176,7 +203,7 @@ ares-test-flip: build-flip
 # time the title comes up from the third time on. Prints FRONT DOOR lines,
 # then FRONT DOOR TEST PASSED/FAILED.
 .PHONY: build-front-door
-build-front-door:
+build-front-door: cards/build/test.img
 	$(LIBDRAGON_MAKE) front-door
 
 .PHONY: ares-test-front-door
@@ -214,9 +241,9 @@ io-test-host:
 FATFS_DIR = libdragon/src/fatfs
 FAT32_IMAGES = build/fat32-images/.made
 
-$(FAT32_IMAGES): scripts/make-fat32-test-images.py
+$(FAT32_IMAGES): scripts/make-fat32-test-images.py | build/.tools-image
 	rm -rf build/fat32-images
-	scripts/make-fat32-test-images.py build/fat32-images
+	$(TOOLS) scripts/make-fat32-test-images.py build/fat32-images
 	touch $@
 
 build/host/%.o: $(FATFS_DIR)/%.c
@@ -268,13 +295,13 @@ VERIFY = LIBDRAGON_MAKE="$(LIBDRAGON_MAKE)" ARES="$(ARES)" HOST_CC="$(HOST_CC)" 
 	BASE="$(BASE)" scripts/verify.sh
 
 .PHONY: verify verify-smoke verify-full verify-baseline
-verify:
+verify: test-inputs
 	$(VERIFY) build
-verify-smoke:
+verify-smoke: test-inputs
 	$(VERIFY) smoke
-verify-full:
+verify-full: test-inputs
 	$(VERIFY) full
-verify-baseline:
+verify-baseline: test-inputs
 	$(VERIFY) baseline $(TIER)
 
 .PHONY: program
@@ -306,7 +333,6 @@ run: program
 # Media encoding runs in its own image (cards/Dockerfile.media), not the
 # libdragon toolchain image.
 MEDIA_IMAGE = hi-player-media
-DOCKER ?= docker
 
 .PHONY: media-image
 media-image:

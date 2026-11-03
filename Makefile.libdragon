@@ -82,18 +82,16 @@ ELF_DIR = $(BUILD_DIR)/$(ROM_DIR)
 
 # The simulated card's contents, appended to every ares ROM as its own file,
 # 4 KiB aligned like the real SD buffer (DFS would only align it to 2 bytes):
-# cards/build/test.img, or a test's own image built from it. The test card
-# is its fixture, copied (cards/scripts/fixture.sh; NOTES, "The restructure").
+# cards/build/test.img, or a test's own image built from it. None of them
+# is made here: the Makefile makes them before the toolchain runs (`make
+# test-inputs`: the test card from cards/, the tests' images in the tools
+# container, where mtools is; NOTES, "The restructure").
 SD_IMAGE = cards/build/test.img
-$(SD_IMAGE): cards/fixtures/test.img cards/fixtures/test.manifest $(wildcard cards/fixtures/test/*)
-	cards/scripts/fixture.sh
 STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
 TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
 
-$(STREAM_TEST_IMAGE): $(SD_IMAGE) scripts/make-stream-test-image.sh
-	scripts/make-stream-test-image.sh $(SD_IMAGE) $@
-$(TWO_DEC_IMAGE): $(SD_IMAGE) scripts/make-two-decoders-image.sh
-	scripts/make-two-decoders-image.sh $(SD_IMAGE) $@
+$(SD_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
+	@echo "no $@: make it with \`make test-inputs\` (the Makefile does, before every ROM build)" >&2; exit 1
 
 # --- The ROMs ---------------------------------------------------------------
 #
