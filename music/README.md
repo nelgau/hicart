@@ -12,3 +12,5 @@ play the chosen one as tracker music (XM); these are for choosing.
 - sketch 2, "bossa invaders": a wandering bossa, the march as its hook.
 - sketch 3, "the waiting room": slower, brighter, a flute; the direction
   Nelson liked best (11-03).
+- sketch 4, "the toy box": the waiting room's pocket on toys: a marimba
+  tune, a music box above, the march with a woodblock tapping along.
