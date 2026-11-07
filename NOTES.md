@@ -3,6 +3,14 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-11-06: the gift board, planned
+
+Planned with Nelson in Montreal, to draw in SF: the board Alex gets is v1
+stripped to what plays his Vines (no USB, no HyperRAM, no power mux), pin-
+compatible with v1, plus a small EEPROM for the region. The plan, the keep
+and remove lists, and the clock-domain question are in GIFT-BOARD.md; they
+move to hicart with hi-player.
+
 ## Where we are (2026-10-24, afternoon): read this first
 
 Written so we can stop for a while and pick up exactly here. (The last
