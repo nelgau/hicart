@@ -5,6 +5,16 @@ his Vines, re-laid out to fit the N64 shell Nelson bought. Planned in
 Montreal (2026-11-06), to be drawn in SF. These notes live here until
 hi-player joins hicart, then move with it.
 
+## Done is the last feature
+
+Nelson, 11-06: this was never going to become a flash cart he'd use, sell,
+or expect anyone else to use. It was an adventure in laying out a board of
+intermediate complexity, in digital design, in the N64, in bringing a board
+up and solving its problems where they stood. "The final feature of this
+project is that it is done." So the gift board copies what works and
+changes only what the shell and the gift require; the design as it stands
+(two clock domains, the soak-tested crossings) is the one Alex gets.
+
 ## What it is
 
 - **Its own board, not a step toward a flash cart.** A real flash cart
@@ -65,18 +75,28 @@ hi-player joins hicart, then move with it.
 - Assembly at JLCPCB (they stock ECP5 parts); check every part against
   their library, and watch for counterfeits on the costly ones
 
-## Gateware questions for SF (not the board, but they touch it)
+## The clock domains stay as they are (decided 11-06)
 
-- **Clock domains.** Today: `host` at 80 MHz (PI bridge, seq bus, flash
-  controller) and `sys` at 40 MHz (soft cores, SD), with the mailbox and
-  the sector buffer crossing between them. Nelson's idea: the soft cores
-  and the PI bus in one domain, only the flash controller fast, joined by a
-  Wishbone clock-domain crossing; then the mailbox and the sector buffer
-  cross nothing. A third shape to measure: everything in one domain,
-  around 60 MHz, no crossings at all. v1 already booted with the flash at
-  60 MHz (the prefetcher covers it); the cost is margin on the soft cores
-  (Minerva's fmax was about 71 MHz) and coarser PI sampling (16.7 ns
-  instead of 12.5). A refactor: proven unchanged first, on v1, in SF.
-- **SD NAND** (solderable, no socket) only if there's a way to fill it
-  after JLC assembles the board without bringing back the USB parts. For
-  now, microSD and tape.
+`host` at 80 MHz (PI bridge, seq bus, flash controller) and `sys` at 40 MHz
+(the soft cores, SD), with the mailbox and the sector buffer crossing
+between them. The line falls where the timing changes: the fast side
+touches the outside world on tight deadlines (the PI bus, the flash, and
+HyperRAM if there ever were one); the slow side mostly polls. One domain is
+out on the evidence: Mario 64 never booted with the flash at 60 MHz (the
+libdragon test did), and Minerva's fmax is about 71 MHz, so not 80. The
+crossings are proven: mailbox soaks of 10 to 12 hours with zero errors, a
+3.5-day Vine loop, 30 of 30 seeds.
+
+## Parked, not planned
+
+Ideas from 11-06 kept so they needn't be carried in anyone's head. None of
+them is for the gift:
+
+- The prefetch FIFO as an asynchronous FIFO: the flash controller fills it
+  in its own fast domain, the PI side drains it in a slower one, and the
+  flash clock stops when it's full. Would let the cores and the PI bus
+  share a domain.
+- A smaller soft core than Minerva that closes timing at 80 MHz, for a
+  single domain.
+- SD NAND (solderable, no socket), if there were a way to fill it after
+  assembly without the USB parts. The gift keeps microSD and tape.
