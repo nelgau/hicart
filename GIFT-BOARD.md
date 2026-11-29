@@ -75,6 +75,22 @@ changes only what the shell and the gift require; the design as it stands
 - Assembly at JLCPCB (they stock ECP5 parts); check every part against
   their library, and watch for counterfeits on the costly ones
 
+## The shell, tried (2026-11-28)
+
+Nelson put a bare v1 board in one of the shells, back in SF:
+
+- **The outline is right.** The board drops into the shell's keyways (it
+  goes in only one way) and sits inside the shell's metal shield, and the
+  shell closes over it. The gift board keeps v1's outline.
+- **The posts are the change.** The shell has a post in the middle on each
+  half, there to hold the board still. The one he could see lands on the
+  FPGA. So the gift board needs a keepout on both sides where the posts
+  touch: no parts there, and the FPGA moves out of the way.
+- **Measuring the posts:** a dab of marker on each post's tip, a spare bare
+  board in the shell, close it, open it; the marks are where the posts
+  touch, on both sides. Then calipers from the board's edges to the marks
+  give the keepout's place for KiCad.
+
 ## The clock domains stay as they are (decided 11-06)
 
 `host` at 80 MHz (PI bridge, seq bus, flash controller) and `sys` at 40 MHz
