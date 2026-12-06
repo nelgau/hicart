@@ -1,5 +1,5 @@
 {
-  "imageName": "libdragon-ffmpeg",
+  "imageName": "dragonminded/libdragon:latest",
   "vendorDirectory": "libdragon",
   "vendorStrategy": "manual"
 }

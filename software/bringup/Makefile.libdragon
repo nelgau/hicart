@@ -29,7 +29,11 @@ clean:
 hicart.z64: N64_ROM_TITLE="Home Invader 64"
 hicart.z64: $(BUILD_DIR)/hicart.dfs
 
-$(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
+$(BUILD_DIR)/hicart.dfs: $(DFS_FILES) | $(FILESYSTEM_DIR)
+# The ROM's filesystem is packed from filesystem/, which is empty (nothing
+# goes in it today) and so isn't in git: made here, for a fresh clone.
+$(FILESYSTEM_DIR):
+	mkdir -p $@
 $(BUILD_DIR)/hicart.elf: $(OBJS)
 
 filesystem/%.mp1: $(SRC_VIDEO_DIR)/%.mp4
