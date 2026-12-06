@@ -13,14 +13,5 @@ Get these taps:
 
 Install the following packages:
 
-    $ brew install --HEAD yosys
-    $ brew install --HEAD nelgau/fpga/nextpnr-ecp5
     $ brew install --HEAD nelgau/fpga/ecpprog
     $ brew install riscv-software-src/riscv/riscv-tools
-    $ brew install icarus-verilog
-
-Note: Building `nextpnr-ecp5` takes approximately 11 minutes on an M1 MacBook Pro.
-
-Build a recent Python with shared object support (for cocotb) using pyenv:
-
-    $ PYTHON_CONFIGURE_OPTS="--enable-shared" pyenv install 3.10.6
