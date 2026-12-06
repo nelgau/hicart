@@ -2,8 +2,8 @@
 # safe to delete (NOTES, "The restructure").
 build/
 *.z64
-/software/filesystem/*.wav64
-/software/filesystem/*.sprite
+/software/player/filesystem/*.wav64
+/software/player/filesystem/*.sprite
 __pycache__/
 
 # Python environments made by uv (mastering/.venv)

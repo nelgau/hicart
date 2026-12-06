@@ -8,11 +8,14 @@ are folded in; the remaining open items are at the end.
 Source media, then three steps, each its own folder with its own Makefile
 and its own `build/` (derived, never committed, safe to delete):
 `mastering/` (media → masters), `cards/` (→ the SD cards), `software/` (the
-N64 program: `src/`, `tests/`, `libdragon/`, `Makefile.libdragon`, the
-rest). Beside them, `art/` (11-03): the drawn things, the title screen
+code that runs on the N64: `player/`, the program, with its `src/`,
+`tests/`, `Makefile.libdragon` and the rest; beside it `libdragon/` and the
+libdragon CLI's `.libdragon/`, shared with the bring-up program once in
+hicart; 12-06). Beside them, `art/` (11-03): the drawn things, the title screen
 (and later the label), Python that draws to `art/build/`. The top Makefile knows the order. Paths in this document from
 before 11-02 are as they were then: the program's `src/...` is now
-`software/src/...` (NOTES, "The restructure").
+`software/player/src/...` (NOTES, "The restructure" and "The move into
+hicart, planned").
 
 ## Goal
 

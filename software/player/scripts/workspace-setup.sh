@@ -14,7 +14,7 @@
 #   4. ares v148 (the version the checks were proven on: it prints the ROM's
 #      debug output on stdout), only its N64 core, in ~/ares148
 #
-#   software/scripts/workspace-setup.sh      then, in each shell:
+#   software/player/scripts/workspace-setup.sh      then, in each shell:
 #   export N64_INST=/opt/libdragon ARES=$HOME/ares148/build/ares   (the script prints it)
 #
 # Each step is skipped if it's done already, so running it again is cheap.
@@ -23,7 +23,7 @@
 
 set -euo pipefail
 
-SOFTWARE="$(cd "$(dirname "$0")/.." && pwd)"
+SOFTWARE="$(cd "$(dirname "$0")/../.." && pwd)"   # software/, where libdragon is
 PREFIX="${N64_INST:-/opt/libdragon}"
 ARES_DIR="${ARES_DIR:-$HOME/ares148}"
 ARES_TAG=v148

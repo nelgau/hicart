@@ -41,17 +41,18 @@ OUT_FRONT_DOOR_Z64 = build/hicart-front-door.z64
 
 # --- What the ROMs read that the toolchain doesn't make ----------------------
 #
-# The software is step 3 (NOTES, "The restructure"), and this folder is all
-# libdragon's container sees. So what the ROMs read from the cards step is
+# The software is step 3 (NOTES, "The restructure"), and libdragon's
+# container sees only software/ (where .libdragon/ is: this folder, the
+# bring-up's and libdragon). So what the ROMs read from the cards step is
 # put here first, into build/: the test card's image (a hard link to
-# ../cards/build/test.img: instant, no copy), and the dev and full cards'
+# ../../cards/build/test.img: instant, no copy), and the dev and full cards'
 # for emulate-dev and emulate-full. The cards are made by the cards step
 # (the top Makefile makes the test card before anything here runs); this
 # Makefile never makes them. The tests' own card images are made from the
 # test card's, in the tools container (Dockerfile.tools: mkfs.fat and
 # mtools, kept out of the toolchain's image). Each is made again only when
 # what it's made from changes.
-CARDS = ../cards/build
+CARDS = ../../cards/build
 DOCKER ?= docker
 TOOLS_IMAGE = hi-player-tools
 # Where the toolchain is local (N64_INST set: Claude's workspace, set up by
@@ -86,7 +87,7 @@ build/two-decoders.img: build/test.img scripts/make-two-decoders-image.sh | $(TO
 # The title screen, drawn by the art step (art/title/title.py; at the top:
 # make art), put here the same way, as build/art/: the ROMs' filesystem
 # makes sprites of them (Makefile.libdragon).
-ART = ../art/build
+ART = ../../art/build
 ART_INPUTS = build/art/title-room.png build/art/title-press-start.png
 build/art/%.png: $(ART)/%.png
 	mkdir -p build/art
@@ -270,7 +271,7 @@ io-test-host:
 # tests; made again when the script changes. FatFs, the oracle in both, is
 # libdragon's copy, built for this machine with warnings off: it's not our
 # code.
-FATFS_DIR = libdragon/src/fatfs
+FATFS_DIR = ../libdragon/src/fatfs
 FAT32_IMAGES = build/fat32-images/.made
 
 $(FAT32_IMAGES): scripts/make-fat32-test-images.py | $(TOOLS_READY)

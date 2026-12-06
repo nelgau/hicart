@@ -22,7 +22,7 @@
 # and audioconv64 from the libdragon submodule (so the encoder always matches
 # the libdragon commit we're on), encodes, and writes cards/test.manifest.
 #
-# The Vines live only on the card: software/filesystem/ is the ROM's own assets (title
+# The Vines live only on the card: software/player/filesystem/ is the ROM's own assets (title
 # screens and the like), and everything there is packed into the ROM. The
 # manifest sits beside the card's image, not in its folder: everything in
 # the folder goes on the card.

@@ -11,7 +11,7 @@ of NOTES before changing anything.
 The cloud workspace can be replaced, and loses the toolchain and ares when
 it is. If `$N64_INST/bin/mips64-elf-gcc` or ares isn't there, put them back:
 
-    software/scripts/workspace-setup.sh       (skips what's done; ares takes a while)
+    software/player/scripts/workspace-setup.sh   (skips what's done; ares takes a while)
     export N64_INST=/opt/libdragon ARES=$HOME/ares148/build/ares
 
 Then the checks run here as on Nelson's Mac: `make verify`,
@@ -24,7 +24,7 @@ eyes.
 
 - Commit and push to feature branches; merge only on Nelson's word,
   fast-forward.
-- Baselines (`software/tests/baselines/`) change only with Nelson's OK,
+- Baselines (`software/player/tests/baselines/`) change only with Nelson's OK,
   after looking at what changed.
 - Refactors are proven unchanged (same bytes with `make verify BASE=<ref>`,
   the frame hash) before anything else changes.

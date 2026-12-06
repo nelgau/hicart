@@ -195,9 +195,11 @@ checkout_side() {   # side dir
 # Every ROM's code, as loaded (objcopy -O binary of its ELF), for one side.
 # An older tree may not know `roms`; then its ROMs one by one.
 build_side() {      # dir out
-    # A tree from after the restructure (11-02) has the program in software/.
+    # A tree from after the restructure (11-02) has the program in software/,
+    # and one from after the move into hicart (12-06) in software/player/.
     local dir="$1"
     [ -d "$1/software/src" ] && dir="$1/software"
+    [ -d "$1/software/player/src" ] && dir="$1/software/player"
     (cd "$dir" && { CFLAGS="$NEUTRAL_CFLAGS" $LIBDRAGON_MAKE roms \
         || CFLAGS="$NEUTRAL_CFLAGS" $LIBDRAGON_MAKE -k all fake stream-test two-decoders sync-test; } \
         > "$2.build.txt" 2>&1)

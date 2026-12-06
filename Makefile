@@ -6,7 +6,7 @@
 #   media/       the sources: test/vines (committed), full/ (yours, ignored)
 #   mastering/   step 1: media → masters          (mastering/build/)
 #   cards/       step 2: masters → the SD cards   (cards/build/)
-#   software/    step 3: the N64 program          (software/build/)
+#   software/    step 3: the N64 program          (software/player/build/)
 #   art/         the drawn things: the title screen (art/build/)
 #
 #   make masters             the masters (mastering: uv run master build)
@@ -16,7 +16,7 @@
 #   make <anything else>     the software's: build, verify, emulate, ares-test, ...
 #                            (the test card made first, since the ROMs read it)
 #
-# The software's targets are listed in software/Makefile, the cards' in
+# The software's targets are listed in software/player/Makefile, the cards' in
 # cards/Makefile, mastering's in mastering/README.md.
 
 .DEFAULT_GOAL := build
@@ -46,6 +46,6 @@ Makefile: ;
 %: FORCE
 	$(MAKE) -C cards card-test
 	$(MAKE) art
-	$(MAKE) -C software $@
+	$(MAKE) -C software/player $@
 .PHONY: FORCE
 FORCE: ;
