@@ -3,6 +3,97 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-06: the move into hicart, planned
+
+Planned with Nelson, 12-06, so the steps are written down before any of
+them is taken. Each step is a stopping point: nothing is left half-done
+between steps.
+
+**Backups first (done, 12-06):** `git clone --mirror` of hi-player, hicart
+and the libdragon fork, on Nelson's living-room computer. To add:
+`nelgau-kicad-lib` (hicart's other submodule).
+
+**The two repos, looked at (12-06).** hicart: 576 commits, May 2020 to
+today. hi-player: 433 commits from 10-14, 418 of them Claude's, all but one
+with the Co-Authored-By trailer. They meet in only a few places:
+- `software/`: both have one. hicart's is the old program (the mailbox
+  soak, the SD commands, the video loop that has run on the cart since
+  10-14). It isn't thrown away: it becomes the bring-up program.
+- `software/libdragon`: both point at the fork. hicart's pin is the
+  `hicart` branch (c6d815e); `hi-player` (b0c5fee) is that branch plus 37
+  commits, nothing diverged. The merged repo uses `hi-player`'s.
+- `media/`: no file in both. hicart's `media/vines/` (Nelson's 2022 fetch
+  script and its protocol notes, kept for history) sits beside
+  `media/test/` and `media/full/`.
+- The top-level Makefile, .gitignore, .gitmodules, README: merged by hand.
+
+**The shape (Nelson, 12-06):** `software/` is the code that runs on the
+N64, as `firmware/` is the code for the soft cores, so it holds two
+projects side by side:
+
+    software/
+      .libdragon/   one CLI config: the container mounts software/
+      libdragon/    the fork, installed once into the toolchain
+      bringup/      exercises the cart from the N64
+      player/       what Alex gets
+
+No symlinks: a project builds against libdragon installed in the
+toolchain (`$(N64_INST)/include/n64.mk`), not the folder beside it. The
+libdragon CLI (12.2.1, read in its source) walks up from where it's run to
+find `.libdragon/`, then runs the command in the same subfolder inside the
+container, so `make` in `software/player/` works. If it didn't, `make -C
+player` from `software/` would.
+
+**How they join: one merge, both histories kept (Nelson, 12-06).** The
+alternatives were weighed: replaying hi-player's commits on top of hicart
+(one straight line, but each old commit becomes a hybrid and the dates read
+out of order), a subtree (puts everything under one folder, which isn't the
+shape), copying the files in as one commit and archiving hi-player
+(simplest, but the history splits in two), or a submodule (not really
+joined). Nelson: preserve the history. So: `git merge
+--allow-unrelated-histories`. The flag only lifts git's refusal to merge
+two histories with no common commit (a guard against pulling the wrong
+repo by mistake); the result is a merge commit with two parents, hicart's
+last commit and hi-player's, and nothing deleted or rewritten.
+
+**The steps, in order:**
+
+1. **In hi-player: the player moves down a level.** `software/` becomes
+   `software/player/`; `libdragon/` and `.libdragon/` stay at `software/`.
+   Moves and path fixes only (the Makefiles, the container mount, the
+   scripts, verify, CLAUDE.md). *Check:* `make verify BASE=<ref>`, same
+   bytes and frame hash; `make emulate` on the Mac (the CLI from a
+   subfolder).
+2. **In hicart: the old program moves to `software/bringup/`.** The
+   submodule stays at `software/libdragon`; then its pin moves from
+   `hicart` to `hi-player`. *Check:* bring-up builds on the Mac, before and
+   after the pin. (On the cart, the soak: optional.)
+3. **hicart's CLAUDE.md:** hi-player's, widened to the whole cart (what
+   hardware/, gateware/, firmware/, software/ are), Nelson's standing
+   rules, and the authorship rule: commits are authored and committed by
+   Nelson; Claude's carry the `Co-Authored-By: Claude` trailer. *Check:*
+   Nelson reads it.
+4. **hi-player's history rewritten, on a throwaway copy.** `git
+   filter-repo`: Nelson as author and committer, the dates kept, the
+   trailer added where it's missing. Then the hashes NOTES names, fixed
+   with filter-repo's map of old to new. *Check:* the last tree the same
+   byte for byte but for those hashes; 433 commits in, 433 out.
+5. **The merge, on a branch of hicart.** *Check:* the player's files the
+   same as hi-player's; `make verify`, `make emulate`; bring-up builds;
+   `git log --graph` looked at together, the two lines joining.
+6. **On the real cart:** flash it, the Vines play, the soak runs.
+7. **Done:** the branch pushed, merged on Nelson's word; hi-player
+   archived, its README pointing at hicart.
+
+Steps 4 and 5 are rehearsed once, start to finish, on throwaway copies,
+then done for real.
+
+**Open, not for now:** the fork as a separate repo or a subtree (the
+integration works with it as it is); what bring-up should keep (it should
+be the least that exercises the cart: the mailbox soak, SD reads checked
+against known data, PI reads and writes; the video loop maybe a mode, maybe
+gone), decided once the gift board is near. It moves over unchanged.
+
 ## 2026-11-06: the gift board, planned
 
 Planned with Nelson in Montreal, to draw in SF: the board Alex gets is v1
