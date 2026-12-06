@@ -179,7 +179,15 @@ void hi_video_play(const char *video_fn)
             }
         }
 
-        if (!video_next_frame(video)) {
+        // The next frame, in display order (libdragon's hi-player branch:
+        // video_take_frame replaced video_next_frame and video_get_frame).
+        // The clip is MPEG-1, whose frame stays valid until the next take, so
+        // it's drawn below, before that.
+        video_frame_t frame;
+        video_status_t status = video_take_frame(video, &frame);
+        assertf(status == VIDEO_FRAME || status == VIDEO_END,
+            "video_take_frame: unexpected status %d", status);
+        if (status == VIDEO_END) {
             frlog_add(EV_LOOP, 0, frame_idx);
 
             frame_idx = 0;
@@ -213,13 +221,18 @@ void hi_video_play(const char *video_fn)
 
             rdpq_attach(disp, NULL);
 
-            // Get the next video frame and feed it into our previously set up blitter.
-            yuv_frame_t frame = video_get_frame(video);
-            yuv_blitter_run(&yuv, &frame);
+            // Feed the frame taken above into our previously set up blitter.
+            yuv_blitter_run(&yuv, &frame.yuv);
 
             rdpq_detach_show();
             frlog_add(EV_SHOW, frame_idx, 0);
         }
+
+        // Done with the frame. MPEG-1 doesn't count references, so this does
+        // nothing for this clip; a codec that does (H.264) would need it
+        // dropped only once the RDP has finished drawing it, as the player's
+        // renderer does (rdpq_detach_cb).
+        video_frame_unref(&frame);
 
         frame_idx++;
     }
