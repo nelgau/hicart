@@ -24,11 +24,11 @@ program: build
 
 .PHONY: run
 run: program
-	$(MAKE) -C .. n64-up
+	$(MAKE) -C ../.. n64-up
 
 .PHONY: emulate
 emulate: build
-	../scripts/run_in_ares.sh $(OUT_Z64)
+	../../scripts/run_in_ares.sh $(OUT_Z64)
 
 .PHONY: libdragon-install
 libdragon-install:

@@ -10,7 +10,7 @@ program-gateware:
 
 .PHONY: program-software
 program-software:
-	$(MAKE) -C software program
+	$(MAKE) -C software/bringup program
 
 .PHONY: program-testrom
 program-testrom: $(TESTROM)
