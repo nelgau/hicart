@@ -63,7 +63,10 @@ last commit and hi-player's, and nothing deleted or rewritten.
    Moves and path fixes only (the Makefiles, the container mount, the
    scripts, verify, CLAUDE.md). *Check:* `make verify BASE=<ref>`, same
    bytes and frame hash; `make emulate` on the Mac (the CLI from a
-   subfolder).
+   subfolder). *Done, 12-06 (8889062, main):* same bytes as main (the 5
+   ROMs verify compares), verify-smoke PASS against the baselines, and
+   `make emulate` on the Mac played: the container builds from
+   `software/player/`.
 2. **In hicart: the old program moves to `software/bringup/`.** The
    submodule stays at `software/libdragon`; then its pin moves from
    `hicart` to `hi-player`. *Check:* bring-up builds on the Mac, before and
@@ -87,6 +90,23 @@ last commit and hi-player's, and nothing deleted or rewritten.
 
 Steps 4 and 5 are rehearsed once, start to finish, on throwaway copies,
 then done for real.
+
+**Decided with Nelson, 12-06, for steps 2 and 5:**
+- *The notes live in `docs/`* (NOTES.md, DESIGN.md, GIFT-BOARD.md, and
+  docs/README.md as the map), beside hicart's images/ and n64/, so the
+  top level stays the code. Names unchanged: comments cite "DESIGN.md,
+  '...'" by name. CLAUDE.md stays at the top (where a session reads it
+  first) and says where they are. Moved in hi-player before the merge.
+- *`.gitmodules` says https* (anyone can clone it); a machine that pushes
+  over SSH says so in its own git config (Nelson's has
+  `url."git@github.com:nelgau/".insteadOf https://github.com/nelgau/`).
+- *No ffmpeg container for the bring-up:* its test clip is encoded once
+  and committed, a fixture, as hi-player's test card is. Then
+  `software/.libdragon` names the stock image only.
+- *The old program's paths* (`make -C ..`, `../scripts/`) become `../..`.
+  hicart's scripts/ (the iBoot power cycle, run_in_ares) stay as they are
+  for now: the build and its automation are looked at after the merge.
+- hicart's old branches are left alone.
 
 **Open, not for now:** the fork as a separate repo or a subtree (the
 integration works with it as it is); what bring-up should keep (it should

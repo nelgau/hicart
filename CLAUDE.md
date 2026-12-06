@@ -2,9 +2,21 @@
 
 hi-player is Nelson's N64 Vine player for his Home Invader cart: Alex's
 Vines, from the source media to the cart in three steps (the top
-`Makefile`, and DESIGN.md's "The repo's shape"). NOTES.md is the working
-log, newest decisions near the top; DESIGN.md is the design. Read the top
-of NOTES before changing anything.
+`Makefile`, and docs/DESIGN.md's "The repo's shape").
+
+## Where the thinking is kept
+
+Everything we've decided, and why, is in `docs/` (its README.md is the
+map):
+
+- `docs/NOTES.md`: the working log, newest decisions near the top. Read
+  the top of it before changing anything.
+- `docs/DESIGN.md`: the player's design. Code comments cite it by name and
+  section ("DESIGN.md, 'The crash cut'"): look there.
+- `docs/GIFT-BOARD.md`: the board Alex gets.
+
+When this file, NOTES or a comment says "NOTES" or "DESIGN", it means
+those files in `docs/`.
 
 ## Your workspace
 
