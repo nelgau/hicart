@@ -13,5 +13,5 @@ here, then read the top of NOTES.md.
   from v1, and why.
 
 Each step's own README stays with its code (mastering/README.md,
-music/README.md). Once hi-player is in hicart, this folder also holds
-hicart's images/ and n64/ (the cartridge pinout and timings).
+music/README.md). This folder also holds images/ and n64/ (the cartridge
+pinout and timings).

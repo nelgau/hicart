@@ -3,6 +3,56 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-06, evening: the move into hicart, done
+
+hi-player is in hicart, with its whole history: master ac8174f, the merge
+of hicart's line (from 2020-05-14) and hi-player's (from 2026-10-14),
+1019 commits, every one Nelson's, Claude's credited by the trailer. The
+plan's steps 1 to 5 below, each proven before the next; the old hi-player
+repo is untouched on GitHub.
+
+- *The rewrite (step 4):* 437 commits in and out, every author and commit
+  date the same, the last tree the same, 422 trailers (the one missing, on
+  a `Revert`, added). The 155 hashes NOTES and DESIGN cite, fixed with
+  filter-repo's map; filter-repo also fixes hashes inside commit messages
+  by itself. Rehearsed on copies first; the real run gave the same hashes
+  (the rewrite is deterministic).
+- *The merge (step 5):* `--allow-unrelated-histories` (it only lifts git's
+  refusal to join two histories with no common commit). 279 files came in
+  clean; the four top-level files joined by hand, as planned: the Makefile
+  (the bench's targets beside the Vines' steps; anything else goes to the
+  player), CLAUDE.md (the cart's, with the player's workspace and checks),
+  .gitignore (hi-player's) and .gitmodules (hicart's, both submodules).
+- *Checked here:* the player's files the same as hi-player's, hicart's the
+  same as master's; `make verify BASE=` the same bytes; verify-smoke PASS;
+  the bring-up's ROM the same, byte for byte; `media/full/` still ignored.
+- *Checked by Nelson, on the Mac, from a fresh clone:* the graph (two
+  lines joining, two roots), his name on all 1019, a hash from NOTES
+  (b88bcad) showing its commit; the files against the original hi-player
+  from GitHub (the same, the notes but for their hashes); `make emulate`
+  (the player plays); the bring-up on the cart.
+
+**Learned on the bench:** the cart's config flash doesn't hold the
+current bitstream. `make run` / `n64-up` *sends* it to the FPGA (which
+stays powered over USB while the console power-cycles); only
+`program-gateware` writes it to flash. So a bare power cycle after
+flashing a ROM from a fresh clone didn't come up; `make n64-up` from the
+checkout with the built gateware did. The gift cart must boot alone: its
+bitstream goes to flash (GIFT-BOARD).
+
+**Next: a build for the whole cart (Nelson, 12-06):** "a less insane
+build", the basic moves of developing it, each one command: build
+everything, send or flash the gateware, flash a ROM, power-cycle, emulate,
+verify. Today's moves assume things done elsewhere (a bitstream built in
+another checkout; the flash's contents). Also: the top-level README is
+still hicart's from before (brew taps); the workspace setup is the N64
+side only.
+
+**Still open from the plan:** step 6's other half, the player on the real
+cart (a milestone of its own, not part of the move); step 7's last bits,
+hi-player's README pointing here and the repo archived (a button in its
+GitHub settings, Nelson's).
+
 ## 2026-12-06: the move into hicart, planned
 
 Planned with Nelson, 12-06, so the steps are written down before any of
