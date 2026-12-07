@@ -1,0 +1,32 @@
+# Mastering: Alex's Vines conformed to the cart's formats, picture and
+# sound, by the decisions in treatments.yaml (DESIGN, "Mastering: the
+# story").
+#
+#     cd mastering
+#     uv run master build --card test
+#
+# uv makes .venv (ignored) and keeps it matching uv.lock.
+
+[project]
+name = "mastering"
+version = "0"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "pyyaml>=6.0",
+    "ruamel-yaml>=0.18",
+    "torch>=2.6", # the networks (rife-4.25): mps on a Mac, cuda, or cpu. 2.6
+    # at least: torch.load(weights_only=True) was escapable
+    # before it (CVE-2025-32434)
+    "gdown>=5.2", # EMA-VFI's weights, from Google Drive (interpolate.placed)
+]
+
+[project.scripts]
+master = "mastering.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

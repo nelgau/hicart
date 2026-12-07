@@ -1,0 +1,5 @@
+# Alex's whole collection (vines/) and the easter egg's sources (egg/) live
+# here on your machine only, never in the repo (DESIGN, "The feed: a list
+# on the card", the layout). Nothing here but this file is committed.
+*
+!.gitignore

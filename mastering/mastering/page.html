@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vine Review</title>
+<style>
+/* An edit bay: a neutral grey surround, so colour is judged against
+   nothing; the numbers in a monospace, like timecode. */
+:root {
+  --bg: #1b1b1c; --panel: #232325; --line: #34343a; --ink: #e6e6e3; --dim: #8d8d92;
+  --accent: #e8b44c; --made: #6fa8dc; --ema: #b48ead; --blend: #8fbf7f; --cut: #e06666; --ok: #7cc48a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--sans); }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer; touch-action: manipulation; }
+button:hover { border-color: #55555c; }
+button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button.go { border-color: var(--ok); color: var(--ok); }
+button.go.on { background: var(--ok); color: var(--bg); }
+button:disabled { opacity: .35; cursor: default; }
+kbd { font: 11px var(--mono); color: var(--dim); margin-left: 4px; }
+button.on kbd { color: inherit; opacity: .6; }
+
+#app { display: grid; grid-template-columns: 330px 1fr; height: 100%; }
+#list header .bar button { padding: 5px 9px; font-size: 13px; }   /* the four modes on one line (Nelson, 11-02) */
+#list { border-right: 1px solid var(--line); overflow-y: auto; background: #18181a; }
+#list header { position: sticky; top: 0; background: #18181a; padding: 12px 14px 8px; border-bottom: 1px solid var(--line); z-index: 1; }
+#list h1 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+#list .counts { color: var(--dim); font-size: 12px; }
+#list h2 { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--dim);
+  margin: 0; padding: 12px 14px 4px; }
+.row { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none;
+  padding: 6px 14px; border-left: 3px solid transparent; }
+.row:hover { background: #222225; }
+.row.here { background: #2a2a2e; border-left-color: var(--accent); }
+.row .name { font: 12px var(--mono); }
+.row .name .done { color: var(--ok); }
+.row .what { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .tags { font: 11px var(--mono); color: var(--dim); }
+.row .tags .warn { color: var(--cut); }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100%; min-width: 0; }
+#watch { display: flex; flex-direction: column; min-width: 0; height: 100%; overflow-y: auto; }
+#side { border-left: 1px solid var(--line); overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#title { padding: 12px 18px 6px; }
+#title .name { font: 600 16px var(--mono); }
+#title .what { color: var(--dim); }
+.chip { display: inline-block; font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--line);
+  border-radius: 10px; color: var(--dim); margin: 4px 4px 0 0; }
+.chip.accepted { color: var(--ok); border-color: var(--ok); }
+
+#wrap { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0 18px; }
+#stage { position: relative; overflow: hidden; background: #000; }
+#stage video { position: absolute; display: block; object-fit: fill; }
+#stage .missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--dim); text-align: center; padding: 20px; }
+.missing[hidden] { display: none !important; }   /* the rule above would show it, hidden or not */
+#flip-stage .missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); }
+#which { position: absolute; top: 8px; left: 8px; font: 600 12px var(--mono); background: rgba(0,0,0,.6);
+  padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+
+#below { padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+#gaps { width: 100%; height: 30px; display: none; margin-top: -6px; cursor: ew-resize; touch-action: none; }
+body.orig-view #gaps { display: block; }
+#timeline { width: 100%; height: 26px; display: block; cursor: ew-resize; touch-action: none; border-radius: 4px; background: var(--panel); }
+#readout { font: 15px var(--mono); min-height: 30px; display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; }
+#readout .big { font-size: 20px; }
+#readout .dim { color: var(--dim); }
+#readout .hole { color: var(--accent); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.panel h3 { margin: 0 0 6px; font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+.rule { font: 13px var(--mono); margin: 2px 0; }
+.stale { color: var(--accent); font-size: 12px; }
+.cut { display: grid; grid-template-columns: 104px 1fr; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cut:first-of-type { border-top: 0; }
+.cut .at { font: 13px var(--mono); }
+.cut .note { color: var(--dim); font-size: 12px; }
+.cut .acts { grid-column: 2; display: flex; gap: 6px; }
+.cut .note.borderline { color: var(--accent); }
+.cut button { padding: 3px 8px; font-size: 12px; }
+textarea.code { font: 12px/1.45 var(--mono); min-height: 96px; white-space: pre; overflow-x: auto; }
+textarea { width: 100%; min-height: 56px; font: 13px var(--sans); color: var(--ink); background: #1d1d1f;
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+#holes { font-size: 12px; color: var(--accent); margin-top: 6px; }
+#holes:empty { display: none; }
+button.link { border: 0; background: none; padding: 0 2px; color: var(--accent); font: 12px var(--mono); text-decoration: underline; }
+#jobs { font: 12px var(--mono); color: var(--dim); min-height: 16px; }
+#jobs .bad { color: var(--cut); }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #000; color: var(--ink);
+  border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s;
+  pointer-events: none; max-width: 90vw; z-index: 5; }
+#toast.show { opacity: 1; }
+#toast.bad { border-color: var(--cut); }
+details summary { cursor: pointer; color: var(--dim); }
+.keys { font: 12px var(--mono); color: var(--dim); columns: 2; margin-top: 6px; }
+#drawer { display: none; }
+#copies { background: var(--accent); color: #1b1b1c; padding: 6px 18px; font-size: 13px; }
+body.cuts-mode #copies { display: none; }     /* the cuts pass watches the originals, H.264 anyway */
+/* The cuts pass: the treatment's buttons stand aside. */
+body:not(.cuts-mode) #cuts-ok { display: none; }
+/* Treatments: the cuts are shown, not changed (Nelson, 11-01: they're settled; a cut to change is
+   a trip to the cuts pass, which also sends a reviewed treatment back to a guess). */
+body:not(.cuts-mode) #cuts [data-confirm], body:not(.cuts-mode) #cuts [data-remove],
+body:not(.cuts-mode) #add-cut, body:not(.cuts-mode) #cut-state { display: none; }
+body.cuts-mode #pass, body.cuts-mode #accept, body.cuts-mode #use, body.cuts-mode #use-shot, body.cuts-mode #views, body.cuts-mode #regions,
+body.cuts-mode #rules-panel, body.cuts-mode #rebuild { display: none !important; }
+#regions { display: inline-flex; gap: 6px; align-items: center; }
+/* Ratings (11-02): the master, and how much it's like Alex. */
+body:not(.rate-mode) #rate-bar, body:not(.rate-mode) #rating-counts-panel { display: none; }
+#rating-counts .count { display: grid; grid-template-columns: 6.5em 3em 1fr; gap: 8px; align-items: center;
+  font: 14px var(--mono); padding: 2px 0; }
+#rating-counts .stars { color: var(--accent); }
+#rating-counts .n { text-align: right; }
+#rating-counts .bar-fill { height: 8px; border-radius: 4px; background: var(--accent); opacity: .55; }
+#rating-counts .unrated, #rating-counts .unrated .stars { color: var(--dim); }
+#rating-counts .unrated .bar-fill { background: var(--dim); }
+body.rate-mode #accept, body.rate-mode #cuts-ok, body.rate-mode #use, body.rate-mode #use-shot, body.rate-mode #views,
+body.rate-mode #rules-panel, body.rate-mode #cuts-panel, body.rate-mode #rebuild { display: none !important; }
+#rate-bar button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+/* Flip (11-02): the cart's order, played as Alex will flip through it. */
+#flip { display: none; }
+body.flip-mode main { display: block; overflow-y: auto; }
+body.flip-mode #watch, body.flip-mode #side, body.flip-mode #groups, body.flip-mode #drawer { display: none !important; }
+body.flip-mode #flip { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 24px; align-items: center; }
+#flip > * { width: min(100%, 720px); }
+#flip-top { display: flex; justify-content: space-between; font: 13px var(--mono); color: var(--dim); }
+#flip-stage { position: relative; background: #000; aspect-ratio: 1; width: min(100%, 720px, calc(100vh - 330px)); }
+#flip-video { width: 100%; height: 100%; display: block; }
+#flip-clip .name { font: 600 15px var(--mono); }
+#flip-clip .what { color: var(--dim); }
+#flip-rating { color: var(--accent); font: 15px var(--mono); }
+#flip-strip { height: 34px; display: block; }
+#flip-weights input { width: 52px; font: 13px var(--mono); color: var(--ink); background: #1d1d1f; border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 6px; }
+#flip-weights label { font: 12px var(--mono); color: var(--dim); }
+#flip-about { font-size: 12px; color: var(--dim); }
+
+/* Wide: everything on one screen. The list and the cuts scroll in their
+   own boxes, so the entry and the note stay in view. */
+@media (min-width: 1251px) {
+  html, body { overflow: hidden; }
+  #app { height: 100vh; }
+  #side { height: 100vh; overflow: hidden; }
+  #side > * { flex: 0 0 auto; }
+  #side > #cuts-panel { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+  #cuts { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  #list { height: 100vh; }
+}
+/* Narrower: the panels go under the picture. */
+@media (max-width: 1250px) {
+  main { display: block; overflow-y: auto; }
+  #watch { height: auto; overflow: visible; }
+  #side { border-left: 0; overflow: visible; padding: 0 18px 24px; }
+}
+/* The phone: the list folds away above the picture, and the buttons grow. */
+@media (max-width: 820px) {
+  #side { padding: 0 10px 30px; }
+  #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #list { display: none; border-right: 0; border-bottom: 1px solid var(--line); max-height: 60vh; }
+  #app.listing #list { display: block; }
+  #drawer { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  #drawer button { flex: 1; }
+  #wrap { padding: 0 8px; min-height: 0; height: auto; flex: 0 0 auto; }
+  #below { padding: 8px 10px 30px; }
+  button { padding: 10px 12px; }
+  kbd { display: none; }
+  #title { padding: 8px 12px 4px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="drawer">
+    <button id="prev-clip">&uarr; Previous</button>
+    <button id="show-list">Clips</button>
+    <button id="next-clip">Next &darr;</button>
+  </div>
+  <aside id="list"><header><h1>Alex&rsquo;s Vines</h1><div class="counts" id="counts"></div>
+    <div class="bar" style="margin-top:8px"><button id="mode-cuts">Cuts</button><button id="mode-treatments">Treatments</button><button id="mode-ratings">Ratings</button><button id="mode-flip">Flip</button></div>
+    <div class="bar" id="pass" style="margin-top:6px"><button id="pass-pal">PAL</button><button id="pass-ntsc">NTSC</button></div></header><div id="groups"></div></aside>
+  <main>
+    <div id="watch">
+    <div id="copies" hidden>Hey Nelson: this browser can't play ProRes, so these are H.264 copies, a little softer. Open the page in <b>Safari</b> to judge the masters themselves.</div>
+    <div id="title"><div class="name" id="clip-name">&nbsp;</div><div class="what" id="clip-what"></div><div id="chips"></div></div>
+    <div id="wrap"><div id="stage">
+      <video id="master" playsinline loop preload="auto"></video>
+      <video id="orig" playsinline loop preload="auto" muted></video>
+      <div class="missing" id="missing" hidden></div>
+      <div id="which"></div>
+    </div></div>
+    <div id="below">
+      <canvas id="timeline"></canvas>
+      <canvas id="gaps" title="the time before each source frame: tall where frames are missing"></canvas>
+      <div id="readout"></div>
+      <div class="bar" id="views"></div>
+      <div class="bar">
+        <button id="back" title="a frame back">&#9664; frame<kbd>&larr;</kbd></button>
+        <button id="play">Play<kbd>space</kbd></button>
+        <button id="fwd" title="a frame on">frame &#9654;<kbd>&rarr;</kbd></button>
+        <button id="slow">Half speed<kbd>s</kbd></button>
+        <button id="mute">Sound<kbd>m</kbd></button>
+        <span id="regions"><span class="sep"></span>
+        <button id="pal">PAL 25</button><button id="ntsc">NTSC 30</button><kbd>r</kbd></span>
+      </div>
+      <div class="bar">
+        <button id="accept" class="go">Accept<kbd>a</kbd></button>
+        <button id="cuts-ok" class="go">Cuts look right: next<kbd>enter</kbd></button>
+        <button id="use" hidden>Use this tile<kbd>u</kbd></button>
+        <button id="use-shot" hidden>…for this shot<kbd>U</kbd></button>
+        <button id="rebuild" hidden>Make it again</button>
+        <span id="jobs"></span>
+      </div>
+      <div class="bar" id="rate-bar"><span class="dim" style="color:var(--dim)">How much is it like Alex?</span>
+        <button data-rate="1">1<kbd>1</kbd></button><button data-rate="2">2<kbd>2</kbd></button><button data-rate="3">3<kbd>3</kbd></button>
+        <button data-rate="4">4<kbd>4</kbd></button><button data-rate="5">5<kbd>5</kbd></button>
+        <button data-rate="">Not rated</button><span class="dim" id="rate-hint" style="color:var(--dim)">rating it goes on to the next not rated; rating one rated already, to the next with its old rating</span></div>
+    </div>
+    </div>
+    <div id="side">
+        <div class="panel" id="rules-panel"><h3>The entry</h3>
+          <textarea id="entry-text" class="code" spellcheck="false"></textarea>
+          <div class="bar" style="margin-top:6px"><button id="save-entry">Save the entry</button><button id="revert-entry">As it was</button><span id="entry-state" class="stale"></span></div>
+          <div id="rules"></div></div>
+        <div class="panel" id="cuts-panel"><h3>Cuts</h3><div id="cuts"></div><div id="holes"></div>
+          <div class="bar" style="margin-top:6px"><button id="add-cut">Toggle cut<kbd>x</kbd></button><span id="cut-state" class="stale"></span></div></div>
+        <div class="panel" id="rating-counts-panel"><h3>Ratings so far</h3><div id="rating-counts"></div></div>
+        <div class="panel"><h3>Note</h3><textarea id="note" placeholder="Anything about this clip"></textarea>
+          <div class="bar" style="margin-top:6px"><button id="save-note">Save note</button><span id="note-state" class="stale"></span></div></div>
+      <details><summary>Keys</summary><div class="keys">
+        space &nbsp;play, pause<br>&larr; &rarr; &nbsp;a frame<br>o &nbsp;the original<br>e &nbsp;the entry<br>0 &nbsp;compare: all four at once<br>1–3 &nbsp;nearest, blend, RIFE<br>
+        r &nbsp;PAL, NTSC<br>s &nbsp;half speed<br>m &nbsp;sound<br>c, C &nbsp;next, previous cut<br>x &nbsp;this frame starts a new shot, or not<br>
+        enter &nbsp;in the cuts pass: they look right, next<br>1–5 &nbsp;in Ratings: rate it, next not rated<br>
+        Flip: &larr; &rarr; back, on · n a new order · 1–5 rate this one<br>a &nbsp;accept<br>u &nbsp;use this tile<br>U &nbsp;use this tile for this shot<br>j k, &darr; &uarr; &nbsp;next, previous clip
+      </div></details>
+    </div>
+    <section id="flip">
+      <div id="flip-top"><span id="flip-where"></span><span id="flip-seed"></span></div>
+      <div id="flip-stage"><video id="flip-video" playsinline loop preload="auto"></video><video id="flip-next" preload="auto" muted hidden></video><div class="missing" id="flip-missing" hidden></div></div>
+      <div id="flip-clip"><span class="name" id="flip-name"></span> <span id="flip-rating"></span><div class="what" id="flip-what"></div></div>
+      <canvas id="flip-strip" title="the order around here: each flip a bar, as tall as its clip's rating; this one marked"></canvas>
+      <div class="bar">
+        <button id="flip-back">&#9664; Back<kbd>&larr;</kbd></button>
+        <button id="flip-fwd">Forward &#9654;<kbd>&rarr;</kbd></button>
+        <span class="sep"></span>
+        <button id="flip-new">New order<kbd>n</kbd></button>
+        <button id="flip-mute">Sound<kbd>m</kbd></button>
+      </div>
+      <div class="bar" id="flip-weights"><span class="dim" style="color:var(--dim)">Showings a lap, by rating:</span>
+        <label>1 <input type="number" min="1" step="1" data-w="0"></label><label>2 <input type="number" min="1" step="1" data-w="1"></label>
+        <label>3 <input type="number" min="1" step="1" data-w="2"></label><label>4 <input type="number" min="1" step="1" data-w="3"></label>
+        <label>5 <input type="number" min="1" step="1" data-w="4"></label>
+        <button id="flip-save-weights">Save weights</button><span id="flip-weights-state" class="stale"></span></div>
+      <div id="flip-about"></div>
+    </section>
+  </main>
+</div>
+<div id="toast"></div>
+<script src="/order.js"></script>
+<script>
+"use strict";
+// The review page (mastering/mastering/serve.py, DESIGN "Reviewing").
+//
+// One video holds the comparison copy: four tiles, two by two, in step by
+// construction. A tile is shown big by cropping that same video, so
+// flipping between tiles never changes the frame. The original is a
+// second video, kept at the same moment.
+
+const TILES = ["entry", "nearest", "blend", "rife-4.25"];   // the comparison copy's order
+const COLS = 2, ROWS = 2;   // ... two across, two down (review.py, COLUMNS)
+const NAMES = {entry: "Entry", nearest: "Nearest", blend: "Blend", "rife-4.25": "RIFE 4.25",
+               "ema-vfi-small": "EMA-VFI small"};
+const W = 224, STRIP = 12;            // a tile: the picture and its strip
+const $ = id => document.getElementById(id);
+const master = $("master"), orig = $("orig");
+
+const S = {
+  list: [], index: -1, clip: null, region: stored("region") || "pal",   // the region's pass: the list and the clip
+  view: "grid",                       // grid, 0-3 (a tile), orig
+  playing: true, slow: false, muted: false,
+  proxy: stored("proxy"),             // null (ProRes), mp4 or webm, for a browser without ProRes
+  mode: stored("mode") || "treatments",  // cuts (the pass), treatments, ratings, or flip (the cart's order)
+  confirmCut: null,
+  seenJobs: null, confirmUse: false,  // the last job finished when the page opened, then since
+};
+
+const MODES = ["cuts", "treatments", "ratings", "flip"];
+function stars(r) { return "\u2605".repeat(r) + "\u2606".repeat(5 - r); }
+
+function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"},
+                                      body: JSON.stringify(body)} : {});
+  const doc = await r.json().catch(() => ({error: `${r.status} ${r.statusText}`}));
+  if (!r.ok || doc.error) throw new Error(doc.error || r.statusText);
+  return doc;
+}
+
+let toastTimer;
+function toast(text, bad) {
+  const t = $("toast");
+  t.textContent = text; t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", bad ? 6000 : 2200);
+}
+
+// ---- The list, in the order to look at them.
+
+async function loadList(keep) {
+  const doc = await api("/api/clips");
+  S.doc = doc;
+  const mode = S.mode, cutsPass = mode === "cuts", rating = mode === "ratings" || mode === "flip";
+  S.list = doc.clips;
+  let order = doc.groups;
+  if (mode === "treatments") {
+    // The treatments pass, a region at a time (11-01): the list is ordered,
+    // and ticked, by that region; the other one waits for its own pass.
+    for (const c of S.list) c.group = c.groups[S.region];
+    S.list.sort((a, b) => (order.indexOf(a.group) - order.indexOf(b.group)) || a.clip.localeCompare(b.clip));
+  }
+  if (cutsPass) {
+    // The cuts pass: every clip in date order, those still to check first.
+    for (const c of S.list) c.group = c.checked ? "cuts checked" : "cuts to check";
+    S.list.sort((a, b) => (a.checked - b.checked) || a.clip.localeCompare(b.clip));
+    order = ["cuts to check", "cuts checked"];
+  }
+  if (rating) {
+    // Ratings (11-02): those not rated yet first, in date order; then by rating, the best first.
+    for (const c of S.list) c.group = c.rating ? `rated ${c.rating}` : "to rate";
+    order = ["to rate", "rated 5", "rated 4", "rated 3", "rated 2", "rated 1"];
+    S.list.sort((a, b) => (order.indexOf(a.group) - order.indexOf(b.group)) || a.clip.localeCompare(b.clip));
+  }
+  document.body.classList.toggle("cuts-mode", cutsPass);
+  document.body.classList.toggle("rate-mode", mode === "ratings");
+  document.body.classList.toggle("flip-mode", mode === "flip");
+  for (const m of MODES) $("mode-" + m).classList.toggle("on", m === mode);
+  const counts = {};
+  for (const c of S.list) counts[c.group] = (counts[c.group] || 0) + 1;
+  $("counts").textContent = cutsPass
+    ? `${doc.card} card · cuts checked ${counts["cuts checked"] || 0} of ${S.list.length}`
+    : rating
+    ? `${doc.card} card · rated ${S.list.length - (counts["to rate"] || 0)} of ${S.list.length} · ` +
+      [5, 4, 3, 2, 1].map(r => `${r}: ${counts["rated " + r] || 0}`).join(", ")
+    : `${doc.card} card · ${S.region.toUpperCase()} accepted ${counts.accepted || 0} of ${S.list.length}` +
+      ` · ${other().toUpperCase()} ${S.list.filter(c => c.accepted.includes(other())).length}`;
+  for (const r of ["pal", "ntsc"]) $("pass-" + r).classList.toggle("on", r === S.region);
+  if (rating) {
+    // One line a rating, easy to read at a glance (Nelson, 11-02), with a bar for its share.
+    const rows = [5, 4, 3, 2, 1].map(r => [stars(r), counts["rated " + r] || 0, ""])
+      .concat([["not rated", counts["to rate"] || 0, "unrated"]]);
+    $("rating-counts").innerHTML = rows.map(([label, n, cls]) =>
+      `<div class="count ${cls}"><span class="stars">${label}</span><span class="n">${n}</span>` +
+      `<span><div class="bar-fill" style="width:${S.list.length ? (100 * n / S.list.length).toFixed(1) : 0}%"></div></span></div>`).join("");
+  }
+  const groups = $("groups"); groups.innerHTML = "";
+  for (const g of order) {
+    if (!counts[g]) continue;
+    const h = document.createElement("h2"); h.textContent = `${g} · ${counts[g]}`; groups.append(h);
+    S.list.forEach((c, i) => {
+      if (c.group !== g) return;
+      const b = document.createElement("button");
+      b.className = "row"; b.dataset.i = i;
+      const tick = r => c.accepted.includes(r) ? " &#10003;" : "";
+      const tags = rating ? [c.rating ? stars(c.rating) : "not rated"]
+        : [`pal ${short(c.pal)}${tick("pal")}`, `ntsc ${short(c.ntsc)}${tick("ntsc")}`];
+      if (c.cuts && !rating) tags.push(`${c.cuts} cut${c.cuts > 1 ? "s" : ""}`);
+      const done = cutsPass ? c.checked : rating ? !!c.rating : c.accepted.includes(S.region);
+      b.innerHTML = `<div class="name">${done ? '<span class="done">&#10003;</span> ' : ""}${esc(c.clip)}</div>` +
+        `<div class="what">${esc(c.what)}</div>` +
+        `<div class="tags">${tags.join(" · ")}${c.borderline && !rating ? ` · <span class="warn">${c.borderline} borderline</span>` : ""}` +
+        `${c.flags.length && !rating ? " · " + esc(c.flags.join(", ")) : ""}</div>`;
+      b.onclick = () => {
+        if (S.mode === "flip") return;
+        openClip(i); document.getElementById("app").classList.remove("listing");
+      };
+      groups.append(b);
+    });
+  }
+  if (keep) S.index = S.list.findIndex(c => c.clip === keep);
+  markHere();
+}
+
+function short(rule) {
+  if (Array.isArray(rule)) return "segments";
+  return {"rife-4.25": "rife", nearest: "nearest", blend: "blend", pass: "pass", "ema-vfi-small": "ema-s"}[rule] || String(rule);
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+
+function markHere() {
+  for (const b of document.querySelectorAll(".row")) {
+    const here = Number(b.dataset.i) === S.index;
+    b.classList.toggle("here", here);
+    if (here) b.scrollIntoView({block: "nearest"});
+  }
+}
+
+// ---- One clip.
+
+async function openClip(i) {
+  if (i < 0 || i >= S.list.length) return;
+  if ($("entry-text").dataset.dirty) toast("The entry's edit wasn't saved: left as it was.", true);
+  delete $("entry-text").dataset.dirty;
+  S.index = i; markHere();
+  const name = S.list[i].clip;
+  try { history.replaceState(null, "", "#" + name); } catch (e) {}
+  S.clip = await api("/api/clip?c=" + encodeURIComponent(name));
+  if (!S.clip.regions[S.region]) S.region = Object.keys(S.clip.regions)[0];
+  S.confirmUse = false; S.confirmCut = null;
+  S.view = S.mode === "cuts" ? "orig" : 0;     // the entry first (Nelson, 11-01); the original in the cuts pass
+  showClip();
+  loadVideos(false, true);
+}
+
+function region() { return S.clip && S.clip.regions[S.region]; }
+// Ratings watch the clean master, as Alex will see it: no comparison, no strip.
+function compare() { const r = region(); return S.mode !== "ratings" && r && r.videos.compare; }
+
+function showCopies() { $("copies").hidden = !S.proxy; }
+
+function videoUrl(url) {
+  if (!url) return null;
+  return S.proxy ? url + "&as=" + S.proxy : url;
+}
+
+function loadVideos(keepTime, newClip) {
+  const r = region(); if (!r) return;
+  const t = keepTime ? activeVideo().currentTime : 0;
+  const url = videoUrl(S.mode === "ratings" ? (r.videos.clean || r.videos.review) : (compare() || r.videos.review));
+  $("missing").hidden = !!url;
+  if (!url) $("missing").textContent = `No ${S.region.toUpperCase()} master yet: make it with “Make it again”.`;
+  if (url && master.dataset.url !== url) {
+    master.dataset.url = url;
+    master.src = url;
+    master.onloadedmetadata = () => {
+      if (!master.videoWidth) return cantPlay(master);
+      master.currentTime = Math.min(t, master.duration || t);
+      fit(); applyPlaying();
+    };
+  }
+  if (newClip) {
+    // The original is H.264 already: only a browser without that needs a copy.
+    const o = S.proxy === "webm" ? videoUrl(S.clip.source.url) : S.clip.source.url;
+    orig.dataset.url = o; orig.src = o;
+    orig.onloadedmetadata = () => { if (!orig.videoWidth) return cantPlay(orig); fit(); if (S.view === "orig") { orig.currentTime = 0; applyPlaying(); } };
+  }
+  applyView();
+}
+
+// A browser that can't play ProRes gets H.264, and failing that VP9. Some
+// say so with an error; Chrome plays the sound and shows no picture, so a
+// video with no width counts too.
+function cantPlay(video) {
+  if (!video.dataset.url) return;
+  const next = {null: "mp4", mp4: "webm"}[String(S.proxy)];
+  if (!next) { toast("This browser can't play these videos.", true); return; }
+  S.proxy = next; store("proxy", next); showCopies();
+  toast(`This browser can't play ${video === orig ? "the original" : "ProRes"}: asking for ${next} copies (made once, then kept).`);
+  master.dataset.url = ""; orig.dataset.url = "";
+  loadVideos(true, true);
+}
+master.onerror = () => cantPlay(master);
+orig.onerror = () => cantPlay(orig);
+
+function activeVideo() { return S.view === "orig" ? orig : master; }
+
+function applyPlaying() {
+  const v = activeVideo(), other = v === orig ? master : orig;
+  other.pause(); other.muted = true;
+  v.muted = S.muted;
+  v.playbackRate = other.playbackRate = S.slow ? 0.5 : 1;
+  if (S.playing) v.play().catch(() => { S.playing = false; showTransport(); });
+  else v.pause();
+  showTransport();
+}
+
+function setView(view) {
+  if (view !== "orig" && view !== "grid" && !compare() && view !== 0) return;
+  if (view === "grid" && !compare()) view = 0;
+  const from = activeVideo();
+  S.view = view; S.confirmUse = false;
+  const to = activeVideo();
+  if (to !== from && to.readyState) to.currentTime = Math.min(from.currentTime, (to.duration || 1e9) - 0.001);
+  applyView(); applyPlaying();
+}
+
+function applyView() {
+  const orig_ = S.view === "orig";
+  document.body.classList.toggle("orig-view", orig_);     // before fit: the gaps strip takes room
+  master.style.visibility = orig_ ? "hidden" : "visible";
+  orig.style.visibility = orig_ ? "visible" : "hidden";
+  const cropped = typeof S.view === "number" && compare();
+  const col = cropped ? S.view % COLS : 0, row = cropped ? Math.floor(S.view / COLS) : 0;
+  Object.assign(master.style, {
+    width: cropped ? COLS * 100 + "%" : "100%", height: cropped ? ROWS * 100 + "%" : "100%",
+    left: -col * 100 + "%", top: -row * 100 + "%",
+  });
+  Object.assign(orig.style, {width: "100%", height: "100%", left: "0", top: "0"});
+  $("which").textContent = orig_ ? "ORIGINAL, as Alex posted it" :
+    S.mode === "ratings" ? `${S.region.toUpperCase()} · the master` :
+    S.view === "grid" ? `${S.region.toUpperCase()} · compare` :
+    `${S.region.toUpperCase()} · ${compare() ? NAMES[TILES[S.view]] : "the master (pass)"}`;
+  showViews(); showDecide(); fit(); draw();      // fit last: the controls decide the room left
+}
+
+function aspect() {
+  if (S.view === "orig") return (orig.videoWidth || 1) / (orig.videoHeight || 1);
+  if (S.view === "grid") return (COLS * W) / (ROWS * (W + STRIP));
+  if (S.mode === "ratings") return 1;     // the clean master: no strip
+  return W / (W + STRIP);
+}
+
+function fit() {
+  const wrap = $("wrap"), stage = $("stage");
+  const phone = matchMedia("(max-width: 820px)").matches;
+  const box = wrap.getBoundingClientRect();
+  const maxW = box.width - (phone ? 16 : 36);
+  // The picture as big as fits with the title and the controls on screen too.
+  const maxH = phone ? window.innerHeight * 0.62 :
+    Math.max(240, window.innerHeight - $("title").offsetHeight - $("below").offsetHeight - 12);
+  let w = maxW, h = w / aspect();
+  if (h > maxH) { h = maxH; w = h * aspect(); }
+  stage.style.width = Math.floor(w) + "px"; stage.style.height = Math.floor(h) + "px";
+}
+addEventListener("resize", () => { fit(); draw(); });
+
+// ---- What's shown, and the buttons for it.
+
+function showClip() {
+  const c = S.clip, item = S.list[S.index];
+  $("clip-name").textContent = c.clip;
+  $("clip-what").textContent = c.what;
+  $("chips").innerHTML = ["pal", "ntsc"].filter(r => c.regions[r]).map(r => c.accepted.includes(r)
+      ? `<span class="chip accepted">${r.toUpperCase()} accepted</span>` : `<span class="chip">${r.toUpperCase()} a guess</span>`).join("") +
+    c.flags.map(f => `<span class="chip">${esc(f)}</span>`).join("") +
+    (item ? `<span class="chip">${esc(item.group)}</span>` : "");
+  for (const r of ["pal", "ntsc"]) { $(r).disabled = !c.regions[r]; $(r).classList.toggle("on", r === S.region); }
+  showRules(); showCuts(); showRating();
+  $("note").value = c.note || ""; $("note-state").textContent = "";
+}
+
+function showViews() {
+  const bar = $("views"); bar.innerHTML = "";
+  const add = (label, key, view, enabled) => {
+    const b = document.createElement("button");
+    b.innerHTML = `${label}<kbd>${key}</kbd>`; b.disabled = !enabled;
+    b.classList.toggle("on", S.view === view); b.onclick = () => setView(view);
+    bar.append(b);
+  };
+  const cmp = !!compare();
+  add("Original", "o", "orig", true);
+  add(cmp ? `Entry (${short(region().rule)})` : "The master", "e", 0, true);
+  const gap = document.createElement("span"); gap.className = "sep"; bar.append(gap);
+  add("Compare", "0", "grid", cmp);
+  TILES.slice(1).forEach((t, i) => add(NAMES[t], String(i + 1), i + 1, cmp));
+}
+
+function showTransport() {
+  $("play").innerHTML = (S.playing ? "Pause" : "Play") + "<kbd>space</kbd>";
+  $("slow").classList.toggle("on", S.slow);
+  $("mute").classList.toggle("on", !S.muted); $("mute").innerHTML = (S.muted ? "Muted" : "Sound") + "<kbd>m</kbd>";
+}
+
+// The shown tile for just the shot shown: only when there's more than one
+// shot. The shot follows the frame, so this runs as the clip plays.
+function showShotButton() {
+  if (!S.clip) return;
+  const tile = typeof S.view === "number" && S.view > 0 && compare() ? TILES[S.view] : null;
+  const shot = tile && S.clip.cuts.length ? shotHere() : null;
+  $("use-shot").hidden = !shot;
+  const label = shot ? `…for this shot (${pad(shot[0])}–${pad(shot[1])})<kbd>U</kbd>` : "";
+  if (shot && $("use-shot").dataset.label !== label) { $("use-shot").dataset.label = label; $("use-shot").innerHTML = label; }
+}
+
+function showDecide() {
+  if (!S.clip) return;
+  const accepted = S.clip.accepted.includes(S.region), R = S.region.toUpperCase();
+  $("accept").classList.toggle("on", accepted);
+  $("accept").innerHTML = (accepted ? `${R} accepted` : `Accept ${R}`) + "<kbd>a</kbd>";
+  $("accept").title = `${R}'s entry looks right (only ${R}: the other region has its own pass)`;
+  const tile = typeof S.view === "number" && S.view > 0 && compare() ? TILES[S.view] : null;
+  const use = $("use");
+  use.hidden = !tile;
+  if (tile) {
+    const segs = Array.isArray(region().rule);
+    use.innerHTML = (S.confirmUse ? `Replace the segments with ${NAMES[tile]}?` :
+      `Use ${NAMES[tile]} for ${S.region.toUpperCase()}`) + "<kbd>u</kbd>";
+    use.disabled = region().rule === tile;
+    if (region().rule === tile) use.innerHTML = `${NAMES[tile]} is the entry`;
+    use.dataset.segs = segs ? "1" : "";
+  }
+  showShotButton();
+  $("cuts-ok").classList.toggle("on", !!S.clip.cuts_checked);
+  $("cuts-ok").innerHTML = S.clip.cuts_checked ? "Cuts checked<kbd>enter</kbd>" : "Cuts look right: next<kbd>enter</kbd>";
+    const stale = Object.values(S.clip.regions).some(r => !r.current);
+  $("rebuild").hidden = !stale;
+}
+
+function showRules() {
+  const c = S.clip, out = [], box = $("entry-text");
+  // The entry as the file has it. An edit not saved yet stays, even when the
+  // clip is read again (a build finishing, a note saved).
+  if (!box.dataset.dirty || box.dataset.clip !== c.clip) {
+    box.value = c.entry_text; box.dataset.clip = c.clip; delete box.dataset.dirty; $("entry-state").textContent = "";
+    box.rows = Math.min(14, c.entry_text.split("\n").length);
+  }
+  for (const [name, r] of Object.entries(c.regions))
+    if (!r.current) out.push(`<div class="stale">The ${name.toUpperCase()} masters are from before the entry or the cuts changed.</div>`);
+  if (c.cuts.length || (c.holes || []).length) {
+    out.push(`<div class="bar" style="margin-top:8px"><span class="dim">A break (a cut, a long hole) is crossed by</span>` +
+      ["nearest", "blend"].map(h => `<button data-cross="${h}" class="${c.crossing === h ? "on" : ""}">${h}</button>`).join("") + "</div>");
+  }
+  if (c.timing) out.push(`<div class="rule dim" style="margin-top:6px;color:var(--dim)">timing: ${esc(c.timing.map(r => `${r.frames} at ${r.fps}`).join(", "))}</div>`);
+  $("rules").innerHTML = out.join("");
+  for (const b of $("rules").querySelectorAll("[data-cross]")) b.onclick = () => change("/api/crossing", {cuts: b.dataset.cross},
+    `Cuts crossed by ${b.dataset.cross}: making both regions again`);
+}
+
+function showCuts() {
+  const c = S.clip, box = $("cuts");
+  const holes = c.holes || [];
+  $("holes").innerHTML = holes.length
+    ? `Breaks at holes (${c.hole} or more frames missing), held: ` +
+      holes.map(h => `<button class="link" data-hole="${h}">${pad(h + 1)}</button>`).join(" ")
+    : "";
+  for (const b of $("holes").querySelectorAll("[data-hole]")) b.onclick = () => goToCut(Number(b.dataset.hole));
+  if (!c.cuts.length) { box.innerHTML = '<div class="dim" style="color:var(--dim)">None found.</div>'; return; }
+  box.innerHTML = c.cuts.map(k => {
+    const borderline = /borderline/.test(k.note);
+    return `<div class="cut"><span class="at">shot at ${pad(k.after + 1)}</span>` +
+      `<span class="note ${borderline ? "borderline" : ""}">${esc(k.note)}</span>` +
+      `<span class="acts"><button data-go="${k.after}">Go</button>` +
+      (borderline ? `<button data-confirm="${k.after}">It is a cut</button>` : "") +
+      `<button data-remove="${k.after}">Not a cut</button></span></div>`;
+  }).join("");
+  for (const b of box.querySelectorAll("[data-go]")) b.onclick = () => goToCut(Number(b.dataset.go));
+  for (const b of box.querySelectorAll("[data-confirm]")) b.onclick = () =>
+    change("/api/cut", {verdict: "confirm", after: Number(b.dataset.confirm)}, "Marked: looked at, a cut");
+  for (const b of box.querySelectorAll("[data-remove]")) b.onclick = () => cutChange("remove", Number(b.dataset.remove));
+}
+
+function pad(n) { return String(n).padStart(3, "0"); }
+
+// ---- Where we are: the tick, and the source frames it's made of.
+
+function rows() {
+  const r = region(); if (!r) return [];
+  if (S.view === "orig") return [];
+  const tile = typeof S.view === "number" && compare() ? TILES[S.view] : "entry";
+  return r.tiles[tile] || r.tiles.entry || [];
+}
+
+function tick() {
+  const r = region();
+  return Math.max(0, Math.min(rows().length - 1, Math.floor(master.currentTime * r.rate + 1e-3)));
+}
+
+function sourceFrame() {
+  const times = S.clip.source.times, t = orig.currentTime + 1e-3;
+  let i = 0; while (i + 1 < times.length && times[i + 1] <= t) i++;
+  return i;
+}
+
+// Nelson thinks of a cut as the frame that starts a new shot, so the page
+// does too: "a shot starts at 075". The file keeps the frame the cut comes
+// after (074), as the schedule wants it; the page adds one.
+//
+// The cut whose new shot starts at the frame shown: in the original, the cut
+// after the frame before; in a master, a cut between the last tick's source
+// frame and this one's (from 30 to 25 some source frames are never shown,
+// and a shot starting at one of them starts at the tick that skips it).
+function cutHere() {
+  if (!S.clip || !S.clip.cuts.length) return null;
+  const at = here(); if (at == null) return null;
+  if (S.view === "orig") return S.clip.cuts.some(c => c.after === at - 1) ? at - 1 : null;
+  const rs = rows(), k = tick();
+  if (k === 0) return null;
+  const lo = rs[k - 1][0];
+  const c = S.clip.cuts.find(c => c.after >= lo && c.after < at);
+  return c ? c.after : null;
+}
+
+// The shot the frame shown is in: its first and last source frames, from the cuts.
+function shotHere() {
+  const at = here(); if (at == null) return null;
+  const n = S.clip.source.times.length;
+  const starts = [0, ...S.clip.cuts.map(c => c.after + 1)].filter(f => f < n);
+  const first = Math.max(...starts.filter(f => f <= at));
+  const next = starts.filter(f => f > at);
+  return [first, next.length ? Math.min(...next) - 1 : n - 1];
+}
+
+function here() {
+  // The source frame shown now: the original's own, or the tick's first frame.
+  if (!S.clip) return null;
+  if (S.view === "orig") return sourceFrame();
+  const rs = rows(); if (!rs.length) return null;
+  const [a, b, f] = rs[tick()];
+  return f > 0.5 ? b : a;
+}
+
+function readout() {
+  if (!S.clip) return;
+  const r = region();
+  let html;
+  if (S.view === "orig") {
+    const i = sourceFrame(), times = S.clip.source.times, period = normalGap();
+    const gap = i ? times[i] - times[i - 1] : 0, missing = Math.round(gap / period) - 1;
+    html = `<span class="big">source ${pad(i)}</span><span class="dim">${orig.currentTime.toFixed(3)} s, its own time</span>` +
+      (i ? `<span class="${missing > 0 ? "hole" : "dim"}">+${Math.round(gap * 1000)} ms since ${pad(i - 1)}` +
+           `${missing > 0 ? ` (${missing} missing${breakHoles().has(i - 1) ? ": a break, held" : ""})` : ""}</span>` : "");
+  } else if (rows().length) {
+    const k = tick(), [a, b, f, method] = rows()[k];
+    const made = f > 0 && a !== b;
+    html = `<span class="big">out ${pad(k)}</span>` +
+      `<span class="big">${pad(a)} &gt; ${made ? pad(b) : "---"}  ${made ? "." + String(Math.min(99, Math.round(f * 100))).padStart(2, "0") : "---"}</span>` +
+      `<span class="dim">${esc(method)}${made ? ", made" : ", as it is"}</span>`;
+  } else html = '<span class="dim">no schedule yet</span>';
+  $("readout").innerHTML = html;
+  const at = here();
+  // x toggles whether the frame shown starts a new shot.
+  const cut = cutHere();
+  const state = at == null ? "" : at === 0 ? "000 starts the clip" :
+    cut != null ? `${pad(cut + 1)} starts a new shot` : `${pad(at)} continues the shot`;
+  if ($("cut-state").textContent !== state) $("cut-state").textContent = state;
+  showShotButton();
+}
+
+// The long holes, where no frame is made: breaks, like cuts (DESIGN, "breaks").
+function breakHoles() { return new Set(S.clip.holes || []); }
+
+// The clip's own frame period: its commonest gap between frames.
+function normalGap() {
+  const times = S.clip.source.times;
+  if (S.clip._period) return S.clip._period;
+  const counts = {};
+  for (let i = 1; i < times.length; i++) { const g = Math.round((times[i] - times[i - 1]) * 600); counts[g] = (counts[g] || 0) + 1; }
+  const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  return (S.clip._period = best ? Number(best[0]) / 600 : 1 / 30);
+}
+
+// Under the original's timeline: a bar for each source frame, as tall as the
+// time since the frame before it. One period is a low grey bar; a hole
+// (frames the phone dropped) stands up in amber, taller the more are missing.
+function drawGaps() {
+  const cv = $("gaps"); if (!S.clip || S.view !== "orig") return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  const times = S.clip.source.times, n = times.length, period = normalGap(), bw = w / n;
+  for (let i = 1; i < n; i++) {
+    const slots = (times[i] - times[i - 1]) / period;        // 1: as it should be
+    const hole = slots > 1.5, brk = breakHoles().has(i - 1);
+    const bar = brk ? h : hole ? Math.min(h - 8, 6 + (slots - 1) * (h - 6) / 8) : Math.max(1, Math.min(4, slots * 3));
+    g.fillStyle = brk ? css.getPropertyValue("--accent").trim() : hole ? "#9a7a3a" : "#5a5a60";
+    g.fillRect(i * bw, h - bar, Math.max(bw - (bw > 3 ? 1 : 0), 1), bar);
+  }
+  g.fillStyle = "#fff"; g.fillRect(sourceFrame() * bw, 0, Math.max(1, bw / 3), h);
+}
+
+function draw() {
+  document.body.classList.toggle("orig-view", S.view === "orig");
+  drawGaps();
+  const cv = $("timeline"); if (!S.clip) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+  const colours = {"rife-4.25": col("--made"), blend: col("--blend"), "ema-vfi-small": col("--ema")};
+  const cutAfter = new Set(S.clip.cuts.map(c => c.after));
+  if (S.view === "orig") {
+    const n = S.clip.source.times.length, cur = sourceFrame();
+    g.fillStyle = "#4a4a50"; g.fillRect(0, 6, w, h - 12);
+    g.fillStyle = col("--cut");
+    for (const c of S.clip.cuts) g.fillRect((c.after + 1) / n * w - 1, 0, 2, h);
+    g.fillStyle = col("--accent");
+    for (const hb of breakHoles()) g.fillRect((hb + 1) / n * w - 1, 0, 2, h);
+    g.fillStyle = "#fff"; g.fillRect(cur / n * w, 0, Math.max(2, w / n), h);
+    return;
+  }
+  const rs = rows(), n = rs.length; if (!n) return;
+  const bw = w / n;
+  rs.forEach(([a, b, f, m], i) => {
+    const made = f > 0 && a !== b;
+    g.fillStyle = made ? (colours[m] || col("--accent")) : "#4a4a50";
+    g.fillRect(i * bw, 6, Math.max(bw - (bw > 3 ? 1 : 0), 1), h - 12);
+  });
+  g.fillStyle = col("--cut");
+  rs.forEach(([a, b], i) => { if (i && [...cutAfter].some(c => rs[i - 1][0] <= c && a > c)) g.fillRect(i * bw - 1, 0, 2, h); });
+  g.fillStyle = col("--accent");
+  const holes = [...breakHoles()];
+  rs.forEach(([a, b], i) => { if (i && holes.some(c => rs[i - 1][0] <= c && a > c)) g.fillRect(i * bw - 1, 0, 2, h); });
+  g.fillStyle = "#fff"; g.fillRect(tick() * bw, 0, Math.max(2, bw), h);
+}
+
+// Click, or press and drag to scrub: paused, each move a seek.
+function seekTo(e) {
+  const rect = $("timeline").getBoundingClientRect();
+  const x = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
+  if (S.view === "orig") {
+    const times = S.clip.source.times;
+    orig.currentTime = times[Math.floor(x * times.length)] + 0.001;
+  } else {
+    master.currentTime = (Math.floor(x * rows().length) + 0.5) / region().rate;
+  }
+  readout(); draw();
+}
+$("timeline").addEventListener("pointerdown", e => {
+  if (!S.clip) return;
+  e.preventDefault();
+  $("timeline").setPointerCapture(e.pointerId);
+  S.scrubbing = true;
+  S.playing = false; applyPlaying();
+  seekTo(e);
+});
+for (const el of [$("timeline"), $("gaps")]) {
+  if (el.id === "gaps") el.addEventListener("pointerdown", e => {
+    if (!S.clip) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    S.scrubbing = true; S.playing = false; applyPlaying(); seekTo(e);
+  });
+  el.addEventListener("pointermove", e => { if (S.scrubbing) seekTo(e); });
+  for (const end of ["pointerup", "pointercancel"]) el.addEventListener(end, () => { S.scrubbing = false; });
+}
+
+function frameLoop() {
+  readout(); draw();
+  const v = activeVideo();
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frameLoop); else requestAnimationFrame(frameLoop);
+}
+master.addEventListener("seeked", () => { readout(); draw(); });
+orig.addEventListener("seeked", () => { readout(); draw(); });
+for (const v of [master, orig]) v.addEventListener("play", () => {
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frameLoop);
+});
+setInterval(() => { readout(); draw(); }, 250);       // the fallback, and paused seeks
+
+// ---- Moving through the clip.
+
+function step(by) {
+  S.playing = false; applyPlaying();
+  if (S.view === "orig") {
+    const times = S.clip.source.times, i = Math.max(0, Math.min(times.length - 1, sourceFrame() + by));
+    orig.currentTime = times[i] + 0.001;
+  } else {
+    const r = region(), n = rows().length;
+    master.currentTime = ((tick() + by + n) % n + 0.5) / r.rate;
+  }
+}
+
+function goToCut(after) {
+  // The new shot's first frame, paused: one step back is the shot before.
+  S.playing = false; applyPlaying();
+  if (S.view === "orig") { orig.currentTime = S.clip.source.times[after + 1] + 0.001; return; }
+  const rs = rows(); const k = rs.findIndex(([a]) => a > after);
+  master.currentTime = ((k < 0 ? rs.length - 1 : k) + 0.5) / region().rate;
+}
+
+function nextCut(dir) {
+  const at = here(); if (at == null || !S.clip.cuts.length) return;
+  const starts = S.clip.cuts.map(c => c.after + 1);
+  const target = dir > 0 ? (starts.find(c => c > at) ?? starts[0]) : ([...starts].reverse().find(c => c < at) ?? starts[starts.length - 1]);
+  goToCut(target - 1);
+}
+
+function other() { return S.region === "pal" ? "ntsc" : "pal"; }
+
+// The region is the pass: switching it switches the clip's videos and the
+// list's order and ticks.
+function setRegion(r) {
+  if (S.mode === "flip") {
+    if (r === S.region) return;
+    S.region = r; store("region", r);
+    for (const x of ["pal", "ntsc"]) $("pass-" + x).classList.toggle("on", x === r);
+    showFlip(); return;
+  }
+  if (r === S.region || (S.clip && !S.clip.regions[r])) return;
+  S.region = r; store("region", r); S.confirmUse = false;
+  if (S.clip) {
+    if (S.view !== "orig") S.view = compare() ? (typeof S.view === "number" ? S.view : "grid") : 0;
+    showClip(); loadVideos(true, false);
+  }
+  loadList(S.clip && S.clip.clip);
+}
+$("pass-pal").onclick = () => setRegion("pal");
+$("pass-ntsc").onclick = () => setRegion("ntsc");
+
+// ---- Decisions.
+
+async function change(path, body, said) {
+  toast("…");
+  try {
+    S.clip = await api(path, Object.assign({clip: S.clip.clip}, body));
+    toast(said); showClip(); applyView(); pollSoon();
+    await loadList(S.clip.clip);
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+}
+
+$("accept").onclick = () => {
+  const now = !S.clip.accepted.includes(S.region), R = S.region.toUpperCase();
+  change("/api/accept", {region: S.region, accepted: now}, now ? `${R} accepted` : `${R} back to a guess`);
+};
+$("use").onclick = () => {
+  const tile = TILES[S.view];
+  if ($("use").dataset.segs && !S.confirmUse) { S.confirmUse = true; showDecide(); return; }
+  S.confirmUse = false;
+  change("/api/use", {region: S.region, method: tile}, `${S.region.toUpperCase()} is ${NAMES[tile]} now: making it again`);
+};
+$("use-shot").onclick = () => {
+  const tile = TILES[S.view], shot = shotHere(); if (!shot) return;
+  change("/api/use", {region: S.region, method: tile, shot},
+    `${S.region.toUpperCase()} frames ${pad(shot[0])}–${pad(shot[1])} are ${NAMES[tile]} now: making it again`);
+};
+$("rebuild").onclick = () => change("/api/rebuild", {}, "Making both regions again");
+$("save-note").onclick = async () => {
+  try { S.clip = await api("/api/note", {clip: S.clip.clip, note: $("note").value}); $("note-state").textContent = "saved"; }
+  catch (e) { toast(e.message, true); }
+};
+$("note").oninput = () => $("note-state").textContent = "not saved";
+$("entry-text").oninput = () => { $("entry-text").dataset.dirty = "1"; $("entry-state").textContent = "not saved"; };
+$("save-entry").onclick = async () => {
+  const box = $("entry-text");
+  delete box.dataset.dirty;
+  if (!await change("/api/entry", {text: box.value}, "Entry saved: making it again where it changed")) {
+    box.dataset.dirty = "1"; $("entry-state").textContent = "not saved";     // the edit stays, to fix
+  }
+};
+$("revert-entry").onclick = () => { delete $("entry-text").dataset.dirty; showRules(); };
+$("add-cut").onclick = () => {
+  const at = here(), cut = cutHere(); if (at == null || at === 0 && cut == null) return;
+  cutChange(cut != null ? "remove" : "add", cut != null ? cut : at - 1);
+};
+
+// A cut added or taken out. If the clip's treatment was reviewed, that
+// treatment goes back to a guess (it was drawn against the old cuts), so the
+// first press asks, and the second does it. In the cuts pass the clip isn't
+// made again each time: once, at the end.
+function cutChange(verdict, after) {
+  const key = `${verdict}:${after}`;
+  if (S.clip.reviewed && S.confirmCut !== key) {
+    S.confirmCut = key;
+    toast(`This clip's treatment was reviewed. Changing a cut sends it back to be looked at again: press again to go ahead.`, true);
+    return;
+  }
+  S.confirmCut = null;
+  const pass = S.mode === "cuts";
+  const said = verdict === "add" ? `A new shot at ${pad(after + 1)}` : `No new shot at ${pad(after + 1)}`;
+  change("/api/cut", {verdict, after, rebuild: !pass}, said + (pass ? "" : ": making both regions again"));
+}
+
+$("cuts-ok").onclick = async () => {
+  const checked = !S.clip.cuts_checked;
+  const ok = await change("/api/cuts-checked", {checked}, checked ? "Cuts checked" : "Cuts back to check");
+  if (ok && checked) {
+    // On to the next clip still to check, in date order.
+    const after = S.list.findIndex(c => !c.checked && c.clip > S.clip.clip);
+    const next = after >= 0 ? after : S.list.findIndex(c => !c.checked);
+    if (next >= 0) openClip(next); else toast("Every clip's cuts are checked.");
+  }
+};
+
+function setMode(mode) {
+  const from = S.mode;
+  S.mode = mode; store("mode", mode);
+  const name = S.clip && S.clip.clip;
+  if (from === "flip" && mode !== "flip") stopFlip();
+  loadList(name).then(() => {
+    if (mode === "flip") { master.pause(); orig.pause(); startFlip(); }
+    else if (S.index >= 0) openClip(S.index); else openClip(0);
+  });
+}
+for (const m of MODES) $("mode-" + m).onclick = () => setMode(m);
+
+// ---- Ratings (11-02): how much a clip is like Alex, 1 to 5. Rating one
+// goes on to the next not rated, in date order.
+
+async function rate(r) {
+  const was = S.clip.rating, here = S.clip.clip;
+  const ok = await change("/api/rate", {rating: r}, r ? (r === was ? `Still ${r}: ${stars(r)}` : `Rated ${r}: ${stars(r)}`) : "Not rated");
+  if (!ok || !r) return;
+  // Not rated yet: on to the next not rated. Rated already (a second pass,
+  // going through the 3s, say): on to the next clip that had the rating this
+  // one had, whatever it has now (Nelson, 11-02), so the pass stays in its group.
+  const same = c => was ? c.rating === was : !c.rating;
+  const after = S.list.findIndex(c => same(c) && c.clip > here);
+  // A second pass ends at the group's last clip, by date; the first goes round to any left.
+  const next = after >= 0 ? after : was ? -1 : S.list.findIndex(c => same(c) && c.clip !== here);
+  if (next >= 0) openClip(next);
+  else toast(was ? `That was the last clip rated ${was}.` : "Every clip is rated.");
+}
+for (const b of document.querySelectorAll("[data-rate]")) b.onclick = () => rate(b.dataset.rate ? Number(b.dataset.rate) : null);
+function showRating() {
+  for (const b of document.querySelectorAll("[data-rate]"))
+    b.classList.toggle("on", b.dataset.rate !== "" && Number(b.dataset.rate) === S.clip.rating);
+}
+
+// ---- Flip (11-02): the cart's order, made as the cart makes it (order.js),
+// played as Alex will flip through it. One seed, one order: back shows what
+// was shown. "New order" is a new seed, and a new order starts on a 5 (the
+// best rated). The order is made from the ratings and weights as they were
+// when it was made; a rating changed later counts from the next new order.
+
+const F = {seq: [], clips: [], pos: 0, seed: 0, weights: null};
+
+function flipClips() {
+  // The cart's list: every clip, in name order (date, then id).
+  return S.list.slice().sort((a, b) => a.clip.localeCompare(b.clip));
+}
+
+function weightsShown() {
+  return [...document.querySelectorAll("#flip-weights input")].map(i => Number(i.value));
+}
+
+function newOrder(seed) {
+  F.clips = flipClips();
+  const ratings = F.clips.map(c => c.rating || S.doc.default_rating);
+  F.weights = weightsShown();
+  try { F.seq = ORDER.order(ratings, F.weights, seed); }
+  catch (e) { toast(e.message, true); return false; }
+  F.seed = seed; F.pos = 0;
+  F.ratings = ratings;
+  store("flip", JSON.stringify({seed, pos: 0, weights: F.weights}));
+  return true;
+}
+
+function startFlip() {
+  const saved = (() => { try { return JSON.parse(stored("flip") || "null"); } catch (e) { return null; } })();
+  const weights = (saved && saved.weights) || S.doc.weights;
+  document.querySelectorAll("#flip-weights input").forEach((input, n) => input.value = weights[n]);
+  $("flip-weights-state").textContent = "";
+  if (saved && newOrder(saved.seed)) F.pos = saved.pos || 0;
+  else newOrder(randomSeed());
+  showFlip();
+}
+
+function stopFlip() { $("flip-video").pause(); }
+
+function randomSeed() { return (Math.random() * 2 ** 32) >>> 0; }
+
+function flip(by) {
+  if (!F.seq.length) return;
+  F.pos += by;
+  store("flip", JSON.stringify({seed: F.seed, pos: F.pos, weights: F.weights}));
+  showFlip();
+}
+
+function flipAt(pos) {
+  const n = F.seq.length;
+  return F.clips[F.seq[((pos % n) + n) % n]];
+}
+
+function showFlip() {
+  const n = F.seq.length, c = flipAt(F.pos), lapN = Math.floor(F.pos / n), at = ((F.pos % n) + n) % n;
+  const r = F.ratings[F.seq[at]];
+  $("flip-where").textContent = `${S.region.toUpperCase()} · flip ${at + 1} of ${n}` + (lapN ? ` · lap ${lapN + 1}` : "");
+  $("flip-seed").textContent = `seed ${F.seed}`;
+  $("flip-name").textContent = c.clip;
+  $("flip-what").textContent = c.what;
+  $("flip-rating").textContent = (c.rating ? stars(c.rating) : `${stars(r)} (not rated: counts as ${r})`);
+  const v = $("flip-video"), url = videoUrl(c.masters[S.region]);
+  $("flip-missing").hidden = !!url;
+  if (!url) { $("flip-missing").textContent = `No ${S.region.toUpperCase()} master for this clip yet.`; v.removeAttribute("src"); v.load(); }
+  else if (v.dataset.url !== url) {
+    v.dataset.url = url; v.src = url; v.muted = S.muted;
+    v.onloadedmetadata = () => { if (!v.videoWidth) return flipCantPlay(); };
+    v.onerror = flipCantPlay;
+    v.play().catch(() => {});
+  }
+  // The next one, fetched while this one plays, so flipping on is quick.
+  const next = flipAt(F.pos + 1), nu = videoUrl(next.masters[S.region]);
+  if (nu && $("flip-next").dataset.url !== nu) { $("flip-next").dataset.url = nu; $("flip-next").src = nu; }
+  $("flip-mute").classList.toggle("on", !S.muted);
+  drawStrip();
+  const w = F.weights, lap = n, five = w[4];
+  const fives = F.ratings.filter(x => x === 5).length;
+  const times = x => x === 1 ? "once" : x === 2 ? "twice" : `${x} times`;
+  $("flip-about").textContent = `A lap is ${lap} flips, and every clip comes up in each. ` +
+    `With weights ${w.join(", ")}, a clip rated 5 comes up ${times(five)} a lap (about every ${Math.round(lap / five)} flips); ` +
+    `one rated 1, ${times(w[0])}. ${fives} clip${fives === 1 ? " is" : "s are"} rated 5.`;
+}
+
+function flipCantPlay() {
+  const next = {null: "mp4", mp4: "webm"}[String(S.proxy)];
+  if (!next) { toast("This browser can't play these videos.", true); return; }
+  S.proxy = next; store("proxy", next); showCopies();
+  $("flip-video").dataset.url = ""; $("flip-next").dataset.url = "";
+  showFlip();
+}
+
+// The order around here: a bar a flip, as tall as its clip's rating.
+function drawStrip() {
+  const cv = $("flip-strip"), dpr = devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  const each = 8, count = Math.floor(w / each), n = F.seq.length, mid = Math.floor(count / 2);
+  for (let k = 0; k < count; k++) {
+    const p = F.pos - mid + k, i = F.seq[((p % n) + n) % n], r = F.ratings[i];
+    const bh = (h - 4) * r / 5;
+    g.fillStyle = k === mid ? getComputedStyle(document.body).getPropertyValue("--accent") : r === 5 ? "#8d8d92" : "#4a4a50";
+    g.fillRect(k * each + 1, h - bh, each - 2, bh);
+  }
+}
+
+$("flip-back").onclick = () => flip(-1);
+$("flip-fwd").onclick = () => flip(1);
+$("flip-new").onclick = () => { if (newOrder(randomSeed())) { showFlip(); toast("A new order, starting on a 5"); } };
+$("flip-mute").onclick = () => { S.muted = !S.muted; $("flip-video").muted = S.muted; showFlip(); };
+for (const input of document.querySelectorAll("#flip-weights input")) input.oninput = () => {
+  $("flip-weights-state").textContent = "a new order to use them";
+};
+$("flip-save-weights").onclick = async () => {
+  try {
+    const doc = await api("/api/weights", {weights: weightsShown()});
+    S.doc.weights = doc.weights;
+    $("flip-weights-state").textContent = "saved, in ratings.yaml";
+  } catch (e) { toast(e.message, true); }
+};
+
+// ---- The build queue: when this clip's masters are made again, show them.
+
+let pollTimer;
+function pollSoon() { clearTimeout(pollTimer); pollTimer = setTimeout(poll, 400); }
+async function poll() {
+  let st;
+  try { st = await api("/api/status"); } catch (e) { pollTimer = setTimeout(poll, 5000); return; }
+  const parts = [];
+  if (st.running) parts.push(`making ${st.running.clip} (${st.running.regions.join(", ")})…`);
+  if (st.waiting.length) parts.push(`${st.waiting.length} waiting`);
+  const fresh = st.done.filter(j => j.finished > S.seenJobs);
+  if (S.seenJobs === null) S.seenJobs = Math.max(0, ...st.done.map(j => j.finished));
+  else for (const j of fresh) {
+    S.seenJobs = Math.max(S.seenJobs, j.finished);
+    if (!j.ok) toast(`${j.clip}: ${j.message}`, true);
+    if (S.clip && j.clip === S.clip.clip) {
+      S.clip = await api("/api/clip?c=" + encodeURIComponent(S.clip.clip));
+      showClip(); loadVideos(true, false);
+      if (j.ok) toast(`${j.clip}: made again`);
+    }
+  }
+  const last = st.done[st.done.length - 1];
+  if (!parts.length && last && !last.ok) parts.push(`<span class="bad">${esc(last.clip)}: ${esc(last.message)}</span>`);
+  $("jobs").innerHTML = parts.join(" · ");
+  pollTimer = setTimeout(poll, st.running || st.waiting.length ? 1000 : 5000);
+}
+
+// ---- Keys and buttons.
+
+$("play").onclick = () => { S.playing = !S.playing; applyPlaying(); };
+$("back").onclick = () => step(-1);
+$("fwd").onclick = () => step(1);
+$("slow").onclick = () => { S.slow = !S.slow; applyPlaying(); };
+$("mute").onclick = () => { S.muted = !S.muted; applyPlaying(); };
+$("pal").onclick = () => setRegion("pal");
+$("ntsc").onclick = () => setRegion("ntsc");
+$("prev-clip").onclick = () => openClip(S.index - 1);
+$("next-clip").onclick = () => openClip(S.index + 1);
+$("show-list").onclick = () => $("app").classList.toggle("listing");
+
+// Flip's keys: back and forward, a new order, sound, the region; 1 to 5
+// rate the clip showing (counted from the next new order).
+async function flipRate(r) {
+  const c = flipAt(F.pos);
+  try {
+    await api("/api/rate", {clip: c.clip, rating: r});
+    c.rating = r; toast(`${c.clip}: rated ${r}, ${stars(r)} (counts from the next new order)`); showFlip();
+  } catch (e) { toast(e.message, true); }
+}
+function flipKeys(e) {
+  const k = e.key, act = {
+    ArrowLeft: () => flip(-1), ArrowRight: () => flip(1), k: () => flip(-1), j: () => flip(1),
+    ArrowUp: () => flip(-1), ArrowDown: () => flip(1),
+    n: () => $("flip-new").onclick(), m: () => $("flip-mute").onclick(),
+    r: () => setRegion(S.region === "pal" ? "ntsc" : "pal"),
+    " ": () => { const v = $("flip-video"); v.paused ? v.play() : v.pause(); },
+    "1": () => flipRate(1), "2": () => flipRate(2), "3": () => flipRate(3), "4": () => flipRate(4), "5": () => flipRate(5),
+  }[k];
+  if (act) { e.preventDefault(); act(); }
+}
+
+addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (S.mode === "flip") return flipKeys(e);
+  if (!S.clip) return;
+  if (S.mode === "ratings" && "12345".includes(e.key) && e.key.length === 1) { e.preventDefault(); rate(Number(e.key)); return; }
+  const k = e.key, act = {
+    " ": () => $("play").onclick(),
+    ArrowLeft: () => step(-1), ArrowRight: () => step(1), ",": () => step(-1), ".": () => step(1),
+    g: () => setView("grid"), "0": () => setView("grid"), Escape: () => setView(compare() ? "grid" : 0),
+    e: () => setView(0), "1": () => setView(1), "2": () => setView(2), "3": () => setView(3),
+    o: () => setView(S.view === "orig" ? (compare() ? "grid" : 0) : "orig"),
+    r: () => setRegion(S.region === "pal" ? "ntsc" : "pal"),
+    s: () => $("slow").onclick(), m: () => $("mute").onclick(),
+    c: () => nextCut(1), C: () => nextCut(-1), x: () => { if (S.mode === "cuts") $("add-cut").onclick(); },
+    a: () => { if (S.mode !== "cuts") $("accept").onclick(); },
+    Enter: () => { if (S.mode === "cuts") $("cuts-ok").onclick(); }, u: () => { if (!$("use").hidden && !$("use").disabled) $("use").onclick(); },
+    U: () => { if (!$("use-shot").hidden) $("use-shot").onclick(); },
+    j: () => openClip(S.index + 1), ArrowDown: () => openClip(S.index + 1),
+    k: () => openClip(S.index - 1), ArrowUp: () => openClip(S.index - 1),
+  }[k];
+  const viewKeys = ["g", "0", "1", "2", "3", "e", "o", "r", "Escape", "u", "U", "a"];
+  if (act && S.mode === "cuts" && viewKeys.includes(k)) { e.preventDefault(); return; }
+  if (act && S.mode === "ratings" && ["g", "0", "e", "Escape", "u", "U", "a", "x", "Enter", "c", "C"].includes(k)) { e.preventDefault(); return; }
+  if (act) { e.preventDefault(); act(); }
+});
+
+// ---- Start: the clip in the address, or the first to look at.
+
+addEventListener("hashchange", () => {
+  const i = S.list.findIndex(c => c.clip === decodeURIComponent(location.hash.slice(1)));
+  if (i >= 0 && i !== S.index) openClip(i);
+});
+
+(async () => {
+  try {
+    await loadList();
+    showCopies();
+    const want = decodeURIComponent(location.hash.slice(1));
+    const i = S.list.findIndex(c => c.clip === want);
+    S.playing = false;                  // nothing plays until asked: a browser wants a click first
+    if (S.mode === "flip") startFlip();
+    else await openClip(i >= 0 ? i : 0);
+    poll();
+  } catch (e) { toast(e.message, true); }
+})();
+</script>
+</body>
+</html>

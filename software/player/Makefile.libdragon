@@ -1,0 +1,310 @@
+V = 0
+# Sources are found from the project root (src/core/main.c, tests/...), and
+# each object lands at the same path under build/ (build/src/core/main.o).
+SOURCE_DIR = .
+BUILD_DIR = build
+FILESYSTEM_DIR = filesystem
+
+LIBDRAGON_PREVIEW = 2
+include $(N64_INST)/include/n64.mk
+
+# The code, by what it's for (each module's .h beside its .c):
+#   src/core/     what plays the Vines (src/core/main.c is the product's main)
+#   src/screens/  the cartridge's screens, in the order main calls them: the
+#                 logo, the title, the Vines (the product's ROMs only)
+#   src/stream/   streams of a file's bytes, and readers over them
+#   src/io/       the I/O layer: transfers from the card, lowest key first
+#   src/fat/      the walker: where a file is on a FAT32 card
+#   src/sd/       the SD device: the card's commands, its buffer, its DMA
+#   src/logging/  data leaving the implementation, to be collected elsewhere
+#   tests/        the test ROMs, each with its own main, and the sync test's
+#                 host runner (make sync-test-host, in Makefile)
+#
+# Every source is compiled once, into build/ (build/src/core/vine.o), with
+# the same flags for every ROM. A ROM is a program's main plus the parts it
+# links, and the card it talks to is picked at link time: the cart's
+# (src/sd/sd_cart.c, through the MCU mailbox) or the simulated one
+# (src/sd/sd_fake.c, for ares).
+CORE    = $(filter-out src/core/main.c,$(wildcard src/core/*.c))
+LOGGING = $(wildcard src/logging/*.c)
+CART_CARD = src/sd/cmd.c src/sd/sd_cart.c
+FAKE_CARD = src/sd/sd_fake.c
+SD      = $(filter-out $(CART_CARD) $(FAKE_CARD),$(wildcard src/sd/*.c))
+STREAM  = $(wildcard src/stream/*.c)
+IO      = $(wildcard src/io/*.c)
+FAT     = $(wildcard src/fat/*.c)
+PARTS   = $(CORE) $(STREAM) $(IO) $(FAT) $(SD) $(LOGGING)
+SCREENS = $(wildcard src/screens/*.c)
+# The screens without the controller (src/screens/input.c), for a test ROM
+# that presses for them (screens/input.h).
+SCREENS_SCRIPTED = $(filter-out src/screens/input.c,$(SCREENS))
+
+# Layout padding, linked first into the playback test only in a padded build
+# (HI_PAD_*, under "Build options").
+LAYOUT_PAD = $(if $(strip $(HI_PAD_TEXT)$(HI_PAD_TEXT_END)$(HI_PAD_DATA)$(HI_PAD_BSS)),tests/layout_pad.c)
+
+# The objects for a list of sources.
+objs = $(patsubst %.c,$(BUILD_DIR)/%.o,$(1))
+
+# Includes name the module's folder: "core/vine.h", "stream/hi_stream.h",
+# "logging/av_log.h" (from src/), "tests/sync_test.h" (from the root).
+N64_C_AND_CXX_FLAGS += -Isrc -I.
+
+# n64.mk writes dependency files with -MMD; -MP adds an empty rule for each
+# header, so removing a header doesn't break the next build ("No rule to
+# make target") while old .d files still mention it.
+CFLAGS += -MP
+
+# filesystem/ is the ROM's own assets (title screens and the like), packed
+# into every ROM, and made by the build from assets/ (so it isn't kept in
+# git). The Vines are not in it: they live on the SD card (the test card's
+# fixture, cards/fixtures/test/, see cards/scripts/encode-media.sh), and every build reads them
+# from card:/.
+#
+# The screens' sounds (DESIGN, "The front door", step 3): assets/sounds/*.wav,
+# made by scripts/placeholder-sounds.py, converted to .wav64 (VADPCM). The
+# title's music loops by itself; the effects play once.
+SOUNDS = $(patsubst assets/sounds/%.wav,$(FILESYSTEM_DIR)/%.wav64,$(wildcard assets/sounds/*.wav))
+$(FILESYSTEM_DIR)/title-loop.wav64: AUDIOCONV_FLAGS = --wav-loop true
+$(FILESYSTEM_DIR)/%.wav64: assets/sounds/%.wav
+	@mkdir -p $(dir $@)
+	@echo "    [AUDIO] $@"
+	$(N64_AUDIOCONV) $(AUDIOCONV_FLAGS) -o $(FILESYSTEM_DIR) $< >/dev/null
+
+# The title screen (DESIGN, "The front door"; 11-03: Home Invaders): drawn
+# by the art step (art/title/title.py), put in build/art/ by the Makefile.
+# The room and logo as CI8 (8 bits a pixel, its palette RGBA16: 77 KB),
+# PRESS START, which blinks, apart, RGBA16 with its see-through.
+SPRITES = $(FILESYSTEM_DIR)/title-room.sprite $(FILESYSTEM_DIR)/title-press-start.sprite
+$(FILESYSTEM_DIR)/title-room.sprite: MKSPRITE_FLAGS = --format CI8
+$(FILESYSTEM_DIR)/title-press-start.sprite: MKSPRITE_FLAGS = --format RGBA16
+$(FILESYSTEM_DIR)/%.sprite: $(BUILD_DIR)/art/%.png
+	@mkdir -p $(dir $@)
+	@echo "    [SPRITE] $@"
+	$(N64_MKSPRITE) $(MKSPRITE_FLAGS) -o $(FILESYSTEM_DIR) $< >/dev/null
+$(BUILD_DIR)/art/%.png:
+	@echo "no $@: draw it with \`make art\` at the top" >&2; exit 1
+
+DFS_FILES = $(SOUNDS) $(SPRITES)
+$(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
+
+# The ROMs live in build/. n64.mk links the ROM at <path>.z64 from
+# build/<path>.elf, so the ELFs of ROMs in build/ are in build/build/, with
+# their symbols; the link maps are build/*.map.
+ROM_DIR = $(BUILD_DIR)
+ELF_DIR = $(BUILD_DIR)/$(ROM_DIR)
+
+# The simulated card's contents, appended to every ares ROM as its own file,
+# 4 KiB aligned like the real SD buffer (DFS would only align it to 2 bytes):
+# build/test.img (the test card's, put here from the cards step), or a
+# test's own image built from it. None of them is made here: the Makefile
+# makes them before the toolchain runs (`make test-inputs`; NOTES, "The
+# restructure").
+SD_IMAGE = $(BUILD_DIR)/test.img
+STREAM_TEST_IMAGE = $(BUILD_DIR)/stream-test.img
+TWO_DEC_IMAGE = $(BUILD_DIR)/two-decoders.img
+
+$(SD_IMAGE) $(DEV_IMAGE) $(FULL_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
+	@echo "no $@: make it with \`make test-inputs\` (the Makefile does, before every ROM build)" >&2; exit 1
+
+# --- The ROMs ---------------------------------------------------------------
+#
+#   hicart.z64                the product, for the cart: plays forever
+#   hicart-fake.z64           the product in ares, on the simulated card
+#   hicart-playback.z64       the playback test in ares: HI_PASSES passes,
+#                             then the logs' summaries (tests/playback.c)
+#   hicart-playback-cart.z64  the same test on the cart, for measuring the
+#                             hardware (its output goes to the USB log)
+#   hicart-stream-test.z64    streams against FatFs, byte for byte
+#   hicart-two-decoders.z64   two decoders taking turns
+#   hicart-rewind.z64         the clip started over and played again
+#                             (tests/rewind.c; meant for HI_FRAME_HASH=1)
+#   hicart-reopen.z64         a deck taking another clip while the RDP holds
+#                             a frame of the last (tests/reopen.c)
+#   hicart-flip.z64           the crash cut, flipped by a script
+#                             (tests/flip.c)
+#   hicart-front-door.z64     the screens in main's order, pressed through
+#                             by a script (tests/front_door.c)
+#   hicart-sync-test.z64      the sync's arithmetic (no card, no boot)
+#
+# Each: its title, its card image if it runs in ares, and its objects (a main
+# plus parts).
+
+$(ROM_DIR)/hicart.z64: N64_ROM_TITLE="Home Invader 64"
+$(ROM_DIR)/hicart.z64: $(BUILD_DIR)/hicart.dfs
+$(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(CART_CARD))
+
+$(ROM_DIR)/hicart-fake.z64: N64_ROM_TITLE="Home Invader 64 SD"
+$(ROM_DIR)/hicart-fake.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-fake.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
+
+# The product on the dev card (DESIGN, "The feed: a list on the card"): the
+# test card's Vines and the egg. Built only by `make emulate-dev`, from
+# build/dev.img (the cards step's, put here), which `make card-dev` makes; never by `roms`.
+DEV_IMAGE = $(BUILD_DIR)/dev.img
+$(ROM_DIR)/hicart-dev.z64: N64_ROM_TITLE="Home Invader 64 DV"
+$(ROM_DIR)/hicart-dev.z64: N64_TOOLFILES += --align 4096 $(DEV_IMAGE)
+$(ROM_DIR)/hicart-dev.z64: $(BUILD_DIR)/hicart.dfs $(DEV_IMAGE)
+$(ELF_DIR)/hicart-dev.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
+
+# The product on the full card: all of Alex's Vines and the egg. Built only
+# by `make emulate-full`, from build/full-<region>.img (the cards step's, put
+# here), which `make card-full` makes; never by `roms`. One a region
+# (FULL_REGION, pal or ntsc): both regions are over a ROM's ~252 MB, so the
+# card's image is the region's (cards/scripts/card-images.sh, 11-03).
+FULL_REGION ?= ntsc
+FULL_IMAGE = $(BUILD_DIR)/full-$(FULL_REGION).img
+FULL_ROM = $(ROM_DIR)/hicart-full-$(FULL_REGION).z64
+$(FULL_ROM): N64_ROM_TITLE="Home Invader 64 FL"
+$(FULL_ROM): N64_TOOLFILES += --align 4096 $(FULL_IMAGE)
+$(FULL_ROM): $(BUILD_DIR)/hicart.dfs $(FULL_IMAGE)
+$(ELF_DIR)/hicart-full-$(FULL_REGION).elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-playback.z64: N64_ROM_TITLE="Home Invader 64 PB"
+$(ROM_DIR)/hicart-playback.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-playback.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-playback.elf: $(call objs,$(LAYOUT_PAD) tests/playback.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-playback-cart.z64: N64_ROM_TITLE="Home Invader 64 PC"
+$(ROM_DIR)/hicart-playback-cart.z64: $(BUILD_DIR)/hicart.dfs
+$(ELF_DIR)/hicart-playback-cart.elf: $(call objs,tests/playback.c $(PARTS) $(CART_CARD))
+
+$(ROM_DIR)/hicart-stream-test.z64: N64_ROM_TITLE="Home Invader 64 ST"
+$(ROM_DIR)/hicart-stream-test.z64: N64_TOOLFILES += --align 4096 $(STREAM_TEST_IMAGE)
+$(ROM_DIR)/hicart-stream-test.z64: $(BUILD_DIR)/hicart.dfs $(STREAM_TEST_IMAGE)
+$(ELF_DIR)/hicart-stream-test.elf: $(call objs,tests/stream_test.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-two-decoders.z64: N64_ROM_TITLE="Home Invader 64 2D"
+$(ROM_DIR)/hicart-two-decoders.z64: N64_TOOLFILES += --align 4096 $(TWO_DEC_IMAGE)
+$(ROM_DIR)/hicart-two-decoders.z64: $(BUILD_DIR)/hicart.dfs $(TWO_DEC_IMAGE)
+$(ELF_DIR)/hicart-two-decoders.elf: $(call objs,tests/two_decoders.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-rewind.z64: N64_ROM_TITLE="Home Invader 64 RW"
+$(ROM_DIR)/hicart-rewind.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-rewind.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-rewind.elf: $(call objs,$(LAYOUT_PAD) tests/rewind.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-reopen.z64: N64_ROM_TITLE="Home Invader 64 RO"
+$(ROM_DIR)/hicart-reopen.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-reopen.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-reopen.elf: $(call objs,tests/reopen.c $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-flip.z64: N64_ROM_TITLE="Home Invader 64 FL"
+$(ROM_DIR)/hicart-flip.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-flip.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-flip.elf: $(call objs,tests/flip.c tests/alloc_count.c $(PARTS) $(FAKE_CARD))
+# The flip test counts what's asked of the heap (tests/alloc_count.h).
+$(ELF_DIR)/hicart-flip.elf: LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
+
+$(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
+$(ROM_DIR)/hicart-front-door.z64: N64_ROM_TITLE="Home Invader 64 FD"
+$(ROM_DIR)/hicart-front-door.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-front-door.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-front-door.elf: $(call objs,tests/front_door.c tests/front_door_input.c $(SCREENS_SCRIPTED) $(PARTS) $(FAKE_CARD))
+
+$(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
+$(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c)
+
+# A target per ROM, by its name without hicart- (all: the cart's product).
+.PHONY: all fake dev full playback playback-cart stream-test two-decoders rewind reopen flip front-door sync-test roms
+all:           $(ROM_DIR)/hicart.z64
+fake:          $(ROM_DIR)/hicart-fake.z64
+dev:           $(ROM_DIR)/hicart-dev.z64
+full:          $(FULL_ROM)
+playback:      $(ROM_DIR)/hicart-playback.z64
+playback-cart: $(ROM_DIR)/hicart-playback-cart.z64
+stream-test:   $(ROM_DIR)/hicart-stream-test.z64
+two-decoders:  $(ROM_DIR)/hicart-two-decoders.z64
+rewind:        $(ROM_DIR)/hicart-rewind.z64
+reopen:        $(ROM_DIR)/hicart-reopen.z64
+flip:          $(ROM_DIR)/hicart-flip.z64
+front-door:    $(ROM_DIR)/hicart-front-door.z64
+sync-test:     $(ROM_DIR)/hicart-sync-test.z64
+roms: all fake playback playback-cart stream-test two-decoders rewind reopen flip front-door sync-test
+
+# *.z64: ROMs from before they moved into build/.
+.PHONY: clean
+clean:
+	rm -rf $(BUILD_DIR) $(SOUNDS) *.z64
+
+# --- Build options ----------------------------------------------------------
+#
+# Each option reaches a few files. Those objects depend on a stamp holding the
+# option's value, rewritten only when the value changes, so changing an
+# option rebuilds exactly them.
+.PHONY: FORCE
+
+# HI_CLIP: the clip to play (src/core/media.h), a name in cards/fixtures/test/ without
+# the extension. Empty means media.h's default, the hardest 30 fps clip
+# (2016-05-01), which the baselines are for.
+HI_CLIP ?=
+ifneq ($(HI_CLIP),)
+N64_C_AND_CXX_FLAGS += -DHI_CLIP='"$(HI_CLIP)"'
+endif
+CLIP_STAMP = $(BUILD_DIR)/clip.stamp
+$(CLIP_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_CLIP)' | cmp -s - $@ || echo '$(HI_CLIP)' > $@
+$(call objs,src/core/main.c tests/playback.c tests/rewind.c): $(CLIP_STAMP)
+
+# HI_PASSES: how many times the playback test plays the clip
+# (tests/playback.c). Empty means its default, 10.
+HI_PASSES ?=
+ifneq ($(HI_PASSES),)
+N64_C_AND_CXX_FLAGS += -DHI_PASSES=$(HI_PASSES)
+endif
+PASSES_STAMP = $(BUILD_DIR)/passes.stamp
+$(PASSES_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_PASSES)' | cmp -s - $@ || echo '$(HI_PASSES)' > $@
+$(call objs,tests/playback.c): $(PASSES_STAMP)
+
+# HI_FRAME_HASH=1: the frame hash (src/logging/frame_hash.h), an instrument.
+# It hashes every frame the player takes and prints "frames: N hash=H" at
+# the end.
+HI_FRAME_HASH ?=
+ifneq ($(HI_FRAME_HASH),)
+N64_C_AND_CXX_FLAGS += -DHI_FRAME_HASH
+endif
+FRAME_HASH_STAMP = $(BUILD_DIR)/frame_hash.stamp
+$(FRAME_HASH_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_FRAME_HASH)' | cmp -s - $@ || echo '$(HI_FRAME_HASH)' > $@
+$(call objs,src/logging/frame_hash.c src/core/vine.c src/core/renderer.c src/core/player.c): $(FRAME_HASH_STAMP)
+
+# The dependency files n64.mk's -MMD writes beside each object.
+-include $(wildcard $(patsubst %.o,%.d,$(call objs,$(wildcard src/*/*.c tests/*.c))))
+
+# HI_PAD_TEXT, HI_PAD_TEXT_END, HI_PAD_DATA: bytes of layout padding in the
+# playback and rewind tests (tests/layout_pad.c), for measuring how
+# placement moves timing (scripts/layout-sweep.sh). Setting any of them
+# links tests/layout_pad.c first; the others default to 0. Unset, the tests
+# are built as usual. HI_PAD_TRACE=1 (with a padding, even 0) also
+# records the heap's calls and prints them after the play, for
+# scripts/dcache-conflicts.py.
+HI_PAD_TEXT ?=
+HI_PAD_TEXT_END ?=
+HI_PAD_DATA ?=
+HI_PAD_BSS ?=
+HI_PAD_TRACE ?=
+HI_PAD_TRACE_PREROLL ?=
+ifneq ($(LAYOUT_PAD),)
+$(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TEXT=$(or $(HI_PAD_TEXT),0) -DHI_PAD_TEXT_END=$(or $(HI_PAD_TEXT_END),0) -DHI_PAD_DATA=$(or $(HI_PAD_DATA),0) -DHI_PAD_BSS=$(or $(HI_PAD_BSS),0)
+PADDED_ELFS = $(ELF_DIR)/hicart-playback.elf $(ELF_DIR)/hicart-rewind.elf
+$(PADDED_ELFS): LDFLAGS += --undefined=hi_pad_text --undefined=hi_pad_data --undefined=hi_pad_bss \
+	--wrap=player_play --wrap=vine_open --wrap=frame_log_ready
+ifneq ($(HI_PAD_TRACE_PREROLL),)
+$(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TRACE_PREROLL=1
+endif
+ifneq ($(HI_PAD_TRACE),)
+$(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TRACE=1
+$(PADDED_ELFS): LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
+endif
+endif
+PAD_STAMP = $(BUILD_DIR)/pad.stamp
+$(PAD_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_PAD_TEXT) $(HI_PAD_TEXT_END) $(HI_PAD_DATA) $(HI_PAD_BSS) $(HI_PAD_TRACE) $(HI_PAD_TRACE_PREROLL)' | cmp -s - $@ || echo '$(HI_PAD_TEXT) $(HI_PAD_TEXT_END) $(HI_PAD_DATA) $(HI_PAD_BSS) $(HI_PAD_TRACE) $(HI_PAD_TRACE_PREROLL)' > $@
+$(call objs,tests/layout_pad.c): $(PAD_STAMP)
+$(ELF_DIR)/hicart-playback.elf $(ELF_DIR)/hicart-rewind.elf: $(PAD_STAMP)

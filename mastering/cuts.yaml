@@ -1,0 +1,755 @@
+# Where each Vine's shots change: like timing.yaml, a claim about the source,
+# not a decision about it (DESIGN, "Mastering", the cuts; mastering/cuts.py).
+#
+# For each clip, the frames a cut comes after: "- 74" is a cut between frames
+# 74 and 75. An empty list: measured, no cuts. Beside each, the detector's
+# evidence: how much the two frames' coarse layouts correlate (a new shot
+# hardly does; the camera moving keeps it), and how much the picture changed.
+# "borderline": near a threshold, worth a look. Add or take out any by hand.
+#
+# No frame is made across a cut; how one is crossed is the treatment's
+# `cuts:` (nearest unless it says blend).
+#
+# Measured 10-29 by `master cuts`, with the clip study's detector.
+
+
+"2013-03-23.bDO3hZYHvwz":  # checked
+  - 37      # layouts -0.11, change 82.6
+  - 73      # layouts +0.16, change 75.6
+  - 106     # layouts +0.27, change 65.7
+  - 147     # layouts +0.07, change 84.4
+
+"2013-03-23.bDeuBr9VXI5":  # checked
+  - 21      # layouts +0.21, change 66.8
+  - 45      # layouts +0.21, change 77.5
+  - 69      # layouts -0.36, change 99.9
+  - 97      # layouts -0.48, change 107.8
+  - 126     # layouts -0.39, change 104.0
+
+"2013-03-23.bDv90B0aada":  # checked
+  - 101     # layouts +0.35, change 54.5
+
+"2013-03-23.bDvQWtWdvxq": []  # checked
+
+"2013-03-24.bDXwZelbAYp":  # checked
+  - 36      # layouts +0.30, change 22.3
+  - 38      # layouts -0.07, change 54.5
+  - 54      # layouts -0.10, change 63.9
+  - 67      # layouts +0.21, change 51.4
+  - 85      # layouts +0.15, change 51.2
+
+"2013-03-24.bDjOdaIY1x7":  # checked
+  - 78      # layouts -0.12, change 78.7
+
+"2013-03-30.bIzQallXW67": []  # checked
+
+"2013-03-30.bIzgWg35ODU":  # checked
+  - 23      # layouts +0.17, change 75.4
+  - 33      # layouts +0.11, change 72.4
+  - 49      # layouts -0.16, change 91.8
+  - 77      # layouts +0.08, change 65.8
+  - 92      # layouts +0.44, change 53.3
+
+"2013-03-31.bIhO6MFF2bO":  # checked
+  - 50      # layouts -0.17, change 78.8
+  - 81      # layouts +0.08, change 49.7
+
+"2013-03-31.bIhVVZ3i7u6":  # checked
+  - 57      # layouts +0.09, change 55.8
+  - 93      # layouts +0.25, change 45.9
+
+"2013-04-07.bTPID2UQb1l":  # checked
+  - 32      # layouts -0.25, change 50.4
+  - 49      # layouts +0.26, change 58.2
+  - 71      # layouts +0.22, change 78.9
+  - 94      # layouts +0.19, change 63.0
+  - 118     # layouts +0.21, change 70.7
+
+"2013-04-09.bthU0JiBYLh":  # checked
+  - 44      # layouts +0.26, change 79.0
+  - 69      # layouts -0.12, change 95.2
+  - 84      # layouts +0.17, change 79.3
+  - 103     # layouts -0.04, change 80.8
+  - 119     # layouts -0.28, change 92.4
+  - 129     # layouts +0.04, change 91.1
+
+"2013-04-09.bthU3VhMEgD":  # checked
+  - 19      # layouts +0.10, change 58.9
+  - 55      # layouts -0.25, change 70.9
+
+"2013-04-13.bFBFLjjnDg2":  # checked
+  - 41      # added on the review page
+  - 71      # layouts -0.02, change 41.9
+  - 98      # layouts +0.15, change 68.3
+
+"2013-04-13.bFZ12mMFKOW":  # checked
+  - 8       # layouts -0.01, change 79.2
+  - 23      # layouts +0.07, change 90.3
+  - 84      # layouts -0.25, change 100.2
+  - 108     # layouts +0.23, change 73.0
+  - 145     # layouts -0.37, change 106.7
+  - 162     # layouts -0.27, change 77.0
+
+"2013-04-16.bF2iQw1p2z3":  # checked
+  - 18      # layouts +0.24, change 13.8
+  - 34      # layouts -0.27, change 49.6
+  - 56      # layouts -0.02, change 56.7
+  - 85      # layouts +0.34, change 35.1
+  - 107     # layouts -0.25, change 40.7
+
+"2013-04-16.bFjp5t5v30x":  # checked
+  - 16      # added on the review page
+  - 30      # added on the review page
+  - 42      # added on the review page
+  - 60      # added on the review page
+  - 73      # added on the review page
+  - 96      # added on the review page
+  - 114     # added on the review page
+
+"2013-04-16.bFjxn0Xq6iZ":  # checked
+  - 37      # layouts -0.10, change 50.8
+  - 69      # layouts +0.08, change 46.9
+  - 107     # layouts +0.12, change 62.3
+
+"2013-04-21.bULKY7u7OAw":  # checked
+  - 70      # added on the review page
+
+"2013-04-21.bUVdmnXLlj6":  # checked
+  - 20      # layouts -0.07, change 52.0
+
+"2013-04-21.bUVt35xDBe5":  # checked
+  - 19      # layouts +0.42, change 54.6
+  - 41      # layouts -0.15, change 68.5
+  - 61      # layouts +0.06, change 58.5
+
+"2013-04-30.bxYPD3TJ37b": []  # checked
+
+"2013-05-01.bxLp6BlXhmB": []  # checked
+
+"2013-05-02.bQiTDPXDdOA": []  # checked
+
+"2013-05-02.bQiUQY7eQ6n": []  # checked
+
+"2013-05-02.bQqEuK6TdFq": []  # checked
+
+"2013-05-05.b2aU5VluY5H": []  # checked
+
+"2013-05-11.b05lW9wL1U9": []  # checked
+
+"2013-05-11.b0JvlF67hzK": []  # checked
+
+"2013-05-14.bEuazrzlUKu": []  # checked
+
+"2013-05-15.bEhgr7tbPbj":  # checked
+  - 26      # layouts +0.46, change 61.4, looked at
+  - 46      # layouts +0.08, change 78.4
+  - 70      # layouts +0.11, change 68.0
+  - 92      # layouts -0.05, change 81.3
+
+"2013-05-16.bEg9nFjOzqg": []  # checked
+
+"2013-05-16.bEi6e7HQKpq": []  # checked
+
+"2013-05-22.b9I0WdVhDrv":  # checked
+  - 82      # layouts -0.21, change 52.9
+
+"2013-05-22.b9jtiLrX66M": []  # checked
+
+"2013-05-25.bVrwrUlQxDF":  # checked
+  - 71      # added on the review page
+
+"2013-05-29.bYAx6BZe6qh": []  # checked
+
+"2013-05-30.bYpaIDwrBz6":  # checked
+  - 45      # layouts +0.07, change 123.5
+  - 132     # layouts -0.00, change 162.8
+
+"2013-06-01.b3B2LuAa1Pw":  # checked
+  - 89      # layouts +0.03, change 134.5
+
+"2013-06-01.bY9Ir0OELXO": []  # checked
+
+"2013-06-02.b37YV7idEzV": []  # checked
+
+"2013-06-02.b3WL7WHLOaT":  # checked
+  - 29      # layouts -0.01, change 20.5
+  - 55      # added on the review page
+  - 87      # layouts +0.29, change 81.2
+
+"2013-06-05.b33d7ILwtHt": []  # checked
+
+"2013-06-08.bL6Or5e2TJi": []  # checked
+
+"2013-06-08.bLdE1xzjmdF": []  # checked
+
+"2013-06-12.blXO7wF0uLJ":  # checked
+  - 19      # added on the review page
+  - 64      # layouts -0.03, change 68.0
+  - 105     # layouts +0.43, change 61.8
+
+"2013-06-21.huXPjbKqlra":  # checked
+  - 24      # added on the review page
+  - 103     # layouts +0.39, change 76.4
+
+"2013-06-24.hzBhIr6Lvm3":  # checked
+  - 27      # layouts +0.14, change 47.9
+  - 63      # layouts -0.02, change 55.2
+
+"2013-06-29.ha7VQrar5eE": []  # checked
+
+"2013-07-01.haPWJYzT9bl": []  # checked
+
+"2013-07-06.hW2eTaeQ6tr":  # checked
+  - 14      # added on the review page
+
+"2013-07-07.h7W1KBL6KxV":  # checked
+  - 33      # layouts -0.24, change 99.9
+  - 52      # layouts -0.03, change 67.4
+  - 91      # layouts +0.08, change 55.7
+  - 131     # layouts -0.02, change 48.8
+
+"2013-07-09.h76PKTPv3hr": []  # checked
+
+"2013-07-10.h7wUmdLYQqI": []  # checked
+
+"2013-07-14.hZD3v7npZ5l":  # checked
+  - 41      # layouts +0.35, change 44.0
+  - 65      # layouts +0.38, change 46.7
+  - 109     # layouts +0.02, change 13.3
+  - 122     # layouts -0.07, change 23.9
+
+"2013-07-14.hZI7UKp0vrV": []  # checked
+
+"2013-07-14.hZIAwaguBuY":  # checked
+  - 20      # layouts +0.39, change 61.2
+  - 42      # layouts -0.39, change 80.4
+  - 70      # layouts +0.06, change 66.4
+  - 104     # layouts -0.09, change 47.2
+  - 125     # layouts -0.04, change 39.2
+
+"2013-07-14.hZjXYWav7ig": []  # checked
+
+"2013-07-14.hZjXiI0mu5n": []  # checked
+
+"2013-07-15.hZIx6Xajpn7":  # checked
+  - 60      # layouts +0.28, change 25.5
+  - 94      # added on the review page
+  - 113     # layouts +0.07, change 26.1
+
+"2013-07-15.hZIxvbWOAFq": []  # checked
+
+"2013-07-17.hmOta6aKZgH": []  # checked
+
+"2013-07-19.hmFxhjzTTQO": []  # checked
+
+"2013-07-20.hmxHhTdFVUT": []  # checked
+
+"2013-07-21.hKBe1BdEFJj":  # checked
+  - 73      # layouts -0.02, change 75.4
+
+"2013-07-21.hKBe91EDQxq":  # checked
+  - 30      # layouts +0.24, change 104.8
+  - 49      # layouts +0.02, change 85.2
+  - 74      # layouts +0.27, change 75.2
+  - 132     # layouts -0.28, change 107.4
+
+"2013-07-21.hKBedwV6uKq":  # checked
+  - 0       # layouts +0.30, change 49.4
+  - 3       # layouts +0.36, change 51.5
+  - 84      # layouts -0.27, change 76.4
+  - 123     # layouts +0.25, change 60.1
+
+"2013-07-21.hKBetBVIm2l": []  # checked
+
+"2013-07-21.hKBiK6EmadM":  # checked
+  - 1       # layouts +0.49, change 46.0, looked at
+  - 24      # layouts -0.02, change 67.8
+  - 63      # layouts -0.12, change 83.9
+  - 114     # layouts +0.01, change 80.9
+  - 127     # layouts +0.09, change 82.0
+  - 145     # layouts -0.07, change 72.6
+
+"2013-07-22.hKiwMMzMh33":  # checked
+  - 46      # added on the review page
+  - 72      # added on the review page
+  - 93      # layouts +0.26, change 54.4
+  - 148     # layouts +0.13, change 48.8
+
+"2013-07-24.hKTgguxLPmA":  # checked
+  - 46      # layouts -0.10, change 59.7
+  - 47      # layouts -0.31, change 77.2
+
+"2013-07-28.hAtFmaQngz6": []  # checked
+
+"2013-08-04.hbmWe6ZWmLK": []  # checked
+
+"2013-08-05.hbibwDtqTFv": []  # checked
+
+"2013-08-06.hbUlpaXFMdB": []  # checked
+
+"2013-08-06.hbduex2llZA": []  # checked
+
+"2013-08-07.hbVHmFinT2h": []  # checked
+
+"2013-08-08.hh7EM01wv6X":  # checked
+  - 121     # layouts -0.05, change 72.4
+
+"2013-08-13.hMe0AvHBwb5": []  # checked
+
+"2013-08-13.hMe2YtTm25l": []  # checked
+
+"2013-08-15.hMwdpjmFzum":  # checked
+  - 61      # added on the review page
+
+"2013-08-17.hOA5BdKM5MY": []  # checked
+
+"2013-08-17.hOA5OKFIlFI": []  # checked
+
+"2013-08-18.hOn9jMeIAqX": []  # checked
+
+"2013-08-21.heutKUbQllU": []  # checked
+
+"2013-08-25.he0K5ewbOgg": []  # checked
+
+"2013-08-25.he0ODDj5K3h": []  # checked
+
+"2013-09-17.hnVi6vbttZ1": []  # checked
+
+"2013-09-17.hnViJqH3rMY": []  # checked
+
+"2013-09-23.hrnd9btbxbq":  # checked
+  - 13      # layouts +0.22, change 40.0
+
+"2013-10-05.hg3hKh0aPXU": []  # checked
+
+"2013-10-22.hdV1Qpa3iiU": []  # checked
+
+"2013-10-26.hpPTVxpBgqB": []  # checked
+
+"2013-10-29.hDrDiquDxtu":  # checked
+  - 67      # layouts +0.15, change 86.0
+
+"2013-10-30.hDjT2iniIPv": []  # checked
+
+"2013-11-16.htOmQYDp322": []  # checked
+
+"2013-11-29.hPevpiipL69": []  # checked
+
+"2013-12-01.hPpvXZbxbaL": []  # checked
+
+"2013-12-06.hx03j5HwAtQ":  # checked
+  - 127     # layouts -0.12, change 89.5
+
+"2013-12-19.h0xL5j7H3Fr":  # checked
+  - 7       # layouts +0.10, change 52.5
+  - 15      # layouts +0.28, change 39.5
+  - 18      # layouts +0.03, change 45.6
+  - 25      # layouts -0.11, change 45.2
+  - 28      # added on the review page
+  - 39      # layouts -0.23, change 65.5
+  - 49      # layouts +0.00, change 86.1
+  - 60      # layouts -0.20, change 97.7
+
+"2013-12-24.hEVQjl3YTBh": []  # checked
+
+"2014-01-06.hYPiFUwuLJO": []  # checked
+
+"2014-01-26.MubpEVIXEi5": []  # checked
+
+"2014-01-31.MzqdFtZTIzM": []  # checked
+
+"2014-02-07.MaxBYmxxnIr": []  # checked
+
+"2014-02-09.MWJ9K1PbMZW": []  # checked
+
+"2014-02-13.M7b3rVLUrMp": []  # checked
+
+"2014-02-15.M7TX7lb7D5B":  # checked
+  - 15      # added on the review page
+
+"2014-02-23.Mme1Q0n1QD3":  # checked
+  - 48      # added on the review page
+  - 96      # added on the review page
+
+"2014-02-25.MmP1IFTawlz": []  # checked
+
+"2014-03-02.MAz7jQhIt0x": []  # checked
+
+"2014-03-16.Mhmnnh90K0m": []  # checked
+
+"2014-03-20.MMuATab0Izt": []  # checked
+
+"2014-03-20.MhL9qdhL6nT": []  # checked
+
+"2014-03-26.MO5pwPjdAE0": []  # checked
+
+"2014-04-05.Mipe5graV93": []  # checked
+
+"2014-04-05.Mipm25KWTFZ":  # checked
+  - 33      # layouts +0.38, change 89.3
+  - 86      # layouts +0.32, change 67.2
+
+"2014-04-06.Mi2vePU5TtE": []  # checked
+
+"2014-04-13.MJJFeIPvUm2": []  # checked
+
+"2014-04-15.MJIQhmVv9vx": []  # checked
+
+"2014-04-22.MnewxHJPFVe": []  # checked
+
+"2014-04-26.MvOEbmHMZ6i": []  # checked
+
+"2014-04-29.MvYehJzL5p7": []  # checked
+
+"2014-05-09.MgAb7hiH1BA": []  # checked
+
+"2014-05-10.Mg1nOMQjrOe": []  # checked
+
+"2014-05-10.MgJh3b1M9Fx": []  # checked
+
+"2014-05-11.Mgd9t9xadxV": []  # checked
+
+"2014-05-11.MgpLzxVK7WH": []  # checked
+
+"2014-05-14.MXWQ9nU5Ubh": []  # checked
+
+"2014-05-15.MXX5Ft5rriD": []  # checked
+
+"2014-05-17.MXQz2IK7Wrt": []  # checked
+
+"2014-05-19.MHJBBvp5VgB": []  # checked
+
+"2014-05-24.MwXt5AnJ3ZA": []  # checked
+
+"2014-05-25.MwFXOM3MhaQ": []  # checked
+
+"2014-05-25.MwFXztXETj7": []  # checked
+
+"2014-06-08.MD0mQaIZDlm":  # checked
+  - 111     # added on the review page
+
+"2014-06-25.Mtj3awQHMqD":  # checked
+  - 74      # layouts -0.30, change 109.1
+
+"2014-07-01.MFVQEOVawPr": []  # checked
+
+"2014-07-06.MPzp0gTwK16":  # checked
+  - 76      # layouts -0.26, change 74.2
+
+"2014-07-06.MPzp3EMjd5D": []  # checked
+
+"2014-07-15.MxVJWjMvDML": []  # checked
+
+"2014-07-30.MEn9z3hibLW": []  # checked
+
+"2014-07-31.MEwwOn7t5ZF": []  # checked
+
+"2014-08-02.M9zYmXiJ2gQ": []  # checked
+
+"2014-08-06.M9YgDnPj1lq": []  # checked
+
+"2014-08-15.MYLZEbVKaIP": []  # checked
+
+"2014-08-16.M3Aj92MKUbx": []  # checked
+
+"2014-08-16.M3Ap35WJaWa": []  # checked
+
+"2014-08-16.M3qZJAdhxOO":  # checked
+  - 68      # layouts +0.10, change 53.8
+
+"2014-09-03.OuuaEQhOFIe":  # checked
+  - 18      # layouts +0.42, change 35.9
+  - 32      # layouts +0.46, change 34.6, looked at
+  - 49      # layouts +0.44, change 35.3
+  - 64      # layouts +0.10, change 43.0
+  - 78      # layouts +0.44, change 34.7
+  - 86      # layouts +0.42, change 34.7
+  - 94      # layouts +0.42, change 34.8
+  - 104     # added on the review page
+  - 113     # added on the review page
+  - 123     # added on the review page
+  - 132     # added on the review page
+  - 142     # added on the review page
+  - 153     # layouts -0.07, change 57.1
+  - 165     # added on the review page
+
+"2014-09-08.Ozi2VxP56nv": []  # checked
+
+"2014-09-09.Oz5hIUWVPqi": []  # checked
+
+"2014-10-07.OKtH3hmHvYu": []  # checked
+
+"2014-11-09.OiWQO9ieXnt": []  # checked
+
+"2014-11-11.Oi1ZIWXqKFm":  # checked
+  - 34      # added on the review page
+  - 81      # layouts +0.09, change 44.9
+
+"2015-01-03.OdivU5ZTBFJ": []  # checked
+
+"2015-01-10.OpUK2KHMMdA":  # checked
+  - 74      # layouts -0.08, change 54.2
+
+"2015-01-10.OpVUzI5TAAe": []  # checked
+
+"2015-01-10.OpVtjHpIMlU": []  # checked
+
+"2015-01-13.ODnIABHbUiO":  # checked
+  - 43      # added on the review page
+  - 71      # added on the review page
+  - 132     # added on the review page
+
+"2015-01-31.Otvw0KZMEhx":  # checked
+  - 76      # layouts -0.35, change 60.0
+  - 145     # layouts +0.17, change 66.2
+
+"2015-02-01.OtP0960FA9B":  # checked
+  - 79      # layouts +0.10, change 64.5
+
+"2015-02-05.OFT7BFKJMvE":  # checked
+  - 99      # layouts +0.21, change 13.2
+
+"2015-03-03.O01dbXwBXLF":  # checked
+  - 81      # added on the review page
+  - 142     # added on the review page
+
+"2015-03-11.O9hFOJ3gEUW": []  # checked
+
+"2015-03-12.O9v9wlFiFme": []  # checked
+
+"2015-03-15.OVmeg3wrZV6": []  # checked
+
+"2015-04-10.eB9xMPLDXOq": []  # checked
+
+"2015-04-20.eamwtlvr9d2": []  # checked
+
+"2015-04-29.e7zz1n3Dwz2":  # checked
+  - 52      # added on the review page
+  - 122     # added on the review page
+
+"2015-05-03.e7Lbl2WhVDI": []  # checked
+
+"2015-05-03.eZz0g393eiJ": []  # checked
+
+"2015-05-05.eZ6ZtaHUe95": []  # checked
+
+"2015-05-22.eqhLdFPw33u":  # checked
+  - 104     # layouts -0.17, change 54.6
+
+"2015-06-06.eMDXFIFjgHx": []  # checked
+
+"2015-06-11.eOPHYbDUqhW": []  # checked
+
+"2015-07-28.eXm57atLzPi": []  # checked
+
+"2015-08-24.ejKQUW0wpzK": []  # checked
+
+"2015-09-29.eQb73BdOY1J": []  # checked
+
+"2015-11-09.elexwJPJhqJ": []  # checked
+
+"2015-11-12.elLK0JWYqUB":  # checked
+  - 88      # added on the review page
+
+"2015-11-13.iBhvEZaDuJw": []  # checked
+
+"2015-11-13.iBqhg7TMe5j": []  # checked
+
+"2015-11-14.iBnmWuxhUP7":  # checked
+  - 115     # added on the review page
+
+"2015-11-15.iBIjv3hJItD":  # checked
+  - 72      # added on the review page
+
+"2015-11-15.iBX5uXqlwx5": []  # checked
+
+"2015-11-16.iBEK9nMiaeB": []  # checked
+
+"2015-11-16.iBEMg9gjJpi":  # checked
+  - 92      # added on the review page
+
+"2015-11-17.iuzDTwTeaQX": []  # checked
+
+"2015-11-18.iuOWuZUHueK":  # checked
+  - 9       # added on the review page
+  - 19      # added on the review page
+  - 27      # added on the review page
+  - 39      # added on the review page
+
+"2015-11-23.iz1239OEFuD": []  # checked
+
+"2015-11-23.izrBBVvWQb5": []  # checked
+
+"2015-11-25.izEMVOi7uPJ": []  # checked
+
+"2015-12-08.i7Ur5pTQ6iU": []  # checked
+
+"2015-12-09.i73p31Xm6Ae":  # checked
+  - 67      # added on the review page
+
+"2015-12-13.iZ9u3Fnu9q1": []  # checked
+
+"2015-12-15.imJgP6OxEUT":  # checked
+  - 70      # added on the review page
+
+"2015-12-19.iKhvhAPUgTB": []  # checked
+
+"2015-12-20.iK1Wr6Lbwbn":  # checked
+  - 39      # added on the review page
+
+"2015-12-29.iqMwjvA6W3K": []  # checked
+
+"2015-12-30.iqgxbaE7gvO": []  # checked
+
+"2016-01-05.ihzXMxJKXO7":  # checked
+  - 84      # layouts -0.01, change 21.3
+
+"2016-01-07.ihMVDEhQjA2": []  # checked
+
+"2016-01-12.iM1hK5w3w3X": []  # checked
+
+"2016-01-14.iOBgz2Pl7Wz": []  # checked
+
+"2016-01-15.iOqnEDapKzt": []  # checked
+
+"2016-01-17.iOIKLgwgQZ1": []  # checked
+
+"2016-01-23.iiuUzdPKAVw": []  # checked
+
+"2016-01-28.i57Q0UBUp2p": []  # checked
+
+"2016-02-03.iJvmp96PD3z": []  # checked
+
+"2016-03-08.iHBm37Q0WjA": []  # checked
+
+"2016-03-09.iHbEPMwXurW": []  # checked
+
+"2016-03-09.iHhu33DaeTh": []  # checked
+
+"2016-03-09.iHqapqzgrmb": []  # checked
+
+"2016-03-13.iwW9PX20zZe":  # checked
+  - 77      # added on the review page
+
+"2016-03-14.iwiB6gFHpdl":  # checked
+  - 77      # added on the review page
+
+"2016-03-24.ipHAYAZL0n2": []  # checked
+
+"2016-04-03.ij21YU9gppg":  # checked
+  - 64      # added on the review page
+
+"2016-04-13.itaKXQZmhdO": []  # checked
+
+"2016-04-21.iFP96IQIiFd": []  # checked
+
+"2016-04-26.iU9IHxFYw75": []  # checked
+
+"2016-04-27.iPZQQ9rVlYY": []  # checked
+
+"2016-05-01.ixWOBgjwE76":  # checked
+  - 46      # added on the review page
+
+"2016-05-06.iQW9ti6VLAp": []  # checked
+
+"2016-05-22.iETYw62iEY2": []  # checked
+
+"2016-05-27.i9QWEE7VQ07": []  # checked
+
+"2016-06-01.iV3rVUW0WHv": []  # checked
+
+"2016-06-12.iLM6zbO93pd": []  # checked
+
+"2016-06-22.5BH2Wmwi1au": []  # checked
+
+"2016-06-24.5uBgUFMPj1b": []  # checked
+
+"2016-06-24.5uunH3V6j3T": []  # checked
+
+"2016-07-02.5zxITrAjqI3": []  # checked
+
+"2016-08-13.5hqLgmzi2mH": []  # checked
+
+"2016-08-22.5OqtaK0q06Q": []  # checked
+
+"2016-08-23.5Onnh1Y6VUZ": []  # checked
+
+"2016-08-26.5eBXTIBKUPP": []  # checked
+
+"2016-09-09.5JmLXxxKHlB": []  # checked
+
+"2016-09-18.5nAEr9bPrVv": []  # checked
+
+"2016-09-19.5nnax6zLBMA":  # checked
+  - 54      # added on the review page
+  - 109     # added on the review page
+
+"2016-09-21.5n9Dv2KaY0n": []  # checked
+
+"2016-09-24.5vwFVuHXMtM": []  # checked
+
+"2016-10-05.563atYUmKBP": []  # checked
+
+"2016-10-06.5gZLhYFzZF9": []  # checked
+
+"2016-10-14.5Xlm7V2ax7g":  # checked
+  - 99      # layouts +0.31, change 76.9
+
+"2016-10-17.5HDhYiaLeYI": []  # checked
+
+"2016-11-04.5Dp93DwLWx0": []  # checked
+
+"2016-11-06.5j7XA5waa3A": []  # checked
+
+"2016-11-20.5tbzwhp7iDX": []  # checked
+
+"2016-11-28.5FLzUWDxU9I": []  # checked
+
+"2016-11-28.5Uzin0LQjQl":  # checked
+  - 35      # layouts +0.45, change 50.6, looked at
+  - 104     # layouts -0.09, change 66.7
+  - 160     # layouts +0.08, change 59.1
+
+"2016-12-03.5PZ07qMpVMA":  # checked
+  - 48      # added on the review page
+  - 97      # added on the review page
+  - 146     # added on the review page
+
+"2016-12-08.5xhaJe10Azz":  # checked
+  - 41      # added on the review page
+  - 83      # added on the review page
+  - 123     # added on the review page
+
+"2016-12-11.5xYYwLzEnbE": []  # checked
+
+"2016-12-14.5QdzhKq5gnL":  # checked
+  - 97      # added on the review page
+
+"2016-12-16.5QL6PqdbnUU": []  # checked
+
+"2016-12-20.522H1ve0H5E":  # checked
+  - 67      # added on the review page
+
+"2016-12-24.50UEK3w6uBL": []  # checked
+
+"2016-12-30.59aaxmjdijQ":  # checked
+  - 78      # added on the review page
+
+"2016-12-31.59e5v7jP9Tq": []  # checked
+
+"2017-01-02.59QXgeFWZQ0": []  # checked
+
+"2017-01-08.5VLVtmvOQm3":  # checked
+  - 164     # layouts +0.01, change 124.6
+
+"2017-01-10.5YwHYxzXZph": []  # checked
+
+"2017-01-13.53qj55jPPDj":  # checked
+  - 72      # added on the review page
+
+"2017-01-16.533p0Zx6qm0": []  # checked
+
+"2017-01-16.53EOTgtWJj0": []  # checked
+
+"2017-01-16.53VXJzJzPle":  # checked
+  - 80      # added on the review page

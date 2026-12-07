@@ -1,0 +1,15 @@
+finished: yes
+FLIP 1: to 10, its frame 0 next: yes
+FLIP 2: to 0, its frame 0 next: yes
+FLIP 3: to 1, its frame 0 next: yes
+FLIP 4: to 2, its frame 0 next: yes
+FLIP 5: to 1, its frame 0 next: yes
+FLIP 6: to 2, superseded by the next press
+FLIP 7: to 3, superseded by the next press
+FLIP 8: to 4, its frame 0 next: yes
+FLIP 9: to 5, its frame 0 next: yes
+FLIP heap asked at press 3 (from 0): 75 blocks, 2920165 bytes; at press 1: 75, 2920165; the same
+FLIP heap asked at press 6 (from 1): 75 blocks, 2920165 bytes; at press 4: 75, 2920165; the same
+FLIP heap asked at the presses from the same Vine (2 pairs): the same
+FLIP presses: 9
+FLIP TEST PASSED

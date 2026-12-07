@@ -3,7 +3,9 @@
 Home Invader 64 is Nelson's N64 cartridge: an ECP5 FPGA, its design in
 Amaranth, built with the open-source toolchain. It's a gift for his friend
 Alex: it plays Alex's old Vines from an SD card sealed inside the cart, on
-his PAL console as well as on NTSC ones.
+his PAL console as well as on NTSC ones. The Vines go from the source media
+to the cart in three steps (the top `Makefile`, and docs/DESIGN.md's "The
+repo's shape").
 
 ## What's where
 
@@ -14,21 +16,46 @@ top-level folder, change this list in the same commit.
 - `hardware/`: the boards, in KiCad.
 - `gateware/`: the FPGA design (the Python package `hicart`) and its tests.
 - `firmware/`: code for the soft cores (RISC-V).
-- `software/`: code for the N64, its programs side by side, sharing one
-  libdragon (Nelson's fork).
-- `scripts/`: the bench.
-- `docs/`: references and, once hi-player is here, the notes.
+- `software/`: code for the N64, its programs side by side (the player,
+  the bring-up), sharing one libdragon (Nelson's fork).
 - `media/`: the sources of Alex's Vines.
+- `mastering/`: step 1, the media to masters.
+- `cards/`: step 2, the masters to the SD cards.
+- `art/`: the drawn things: the title screen.
+- `music/`: sketches for the cart's music.
+- `scripts/`: the bench.
+- `docs/`: the notes, and references.
 - `roms/`: test ROMs, your own copies (not in git).
 
 ## Where the thinking is kept
 
-hi-player, the Vine player, is being moved into this repo with its whole
-history. Until it is, the plan and every decision are in hi-player's
-`docs/NOTES.md`; its top entry, "The move into hicart, planned", has the
-steps and where they stand. Once it's here, all of the notes are in
-`docs/` (its README.md is the map): read the top of `docs/NOTES.md` before
-changing anything.
+Everything we've decided, and why, is in `docs/` (its README.md is the
+map):
+
+- `docs/NOTES.md`: the working log, newest decisions near the top. Read
+  the top of it before changing anything.
+- `docs/DESIGN.md`: the player's design. Code comments cite it by name and
+  section ("DESIGN.md, 'The crash cut'"): look there.
+- `docs/GIFT-BOARD.md`: the board Alex gets.
+
+When this file, NOTES or a comment says "NOTES" or "DESIGN", it means
+those files in `docs/`. The player came from its own repo, hi-player, with
+its whole history (NOTES, "The move into hicart, planned").
+
+## Your workspace
+
+The cloud workspace can be replaced, and loses the toolchain and ares when
+it is. If `$N64_INST/bin/mips64-elf-gcc` or ares isn't there, put them back:
+
+    software/player/scripts/workspace-setup.sh   (skips what's done; ares takes a while)
+    export N64_INST=/opt/libdragon ARES=$HOME/ares148/build/ares
+
+Then the player's checks run here as on Nelson's Mac: `make verify`,
+`make verify-smoke`, `make verify-full`. Never two verify runs at once;
+kill a stray Xvfb by its PID, never `pkill -f` (it can kill your own
+shell). The ares here draws nothing: what draws is checked by Nelson's
+eyes. The setup is the N64 side only: the gateware and firmware build on
+Nelson's Mac.
 
 ## Commits and who wrote them (Nelson's)
 
@@ -46,8 +73,12 @@ changing anything.
 
 - Commit and push to feature branches; merge only on Nelson's word,
   fast-forward.
-- Refactors are proven unchanged (the same bytes, built before and after
-  against the same toolchain) before anything else changes.
+- Refactors are proven unchanged before anything else changes: for the
+  player, the same bytes with `make verify BASE=<ref>` and the frame hash;
+  elsewhere, the same bytes built before and after against the same
+  toolchain.
+- Baselines (`software/player/tests/baselines/`) change only with Nelson's
+  OK, after looking at what changed.
 - What runs on the cart is checked by Nelson, on the bench.
-- Never commit Alex's full media (or the egg's song).
+- Never commit Alex's full media (`media/full/`, the egg's song among it).
 - Commit messages say why. Simple and clear over clever.

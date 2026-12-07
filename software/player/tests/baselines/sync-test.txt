@@ -1,0 +1,28 @@
+finished: yes
+SYNC places: pass bits and the wrap both ways checked
+SYNC 30 fps on 60 Hz: 118 shown, 0 let go; held 1:0 2:118 3:0 4:0 5+:0
+SYNC 30 fps on 60 Hz: first holds 2 2 2 2 2 2 2 2 2 (want 2,2,2,...)
+SYNC 24 fps on 60 Hz: 94 shown, 0 let go; held 1:0 2:47 3:47 4:0 5+:0
+SYNC 24 fps on 60 Hz: first holds 3 2 3 2 3 2 3 2 3 (want 3,2,3,2,...)
+SYNC 30 fps on 50 Hz: 118 shown, 0 let go; held 1:39 2:79 3:0 4:0 5+:0
+SYNC 30 fps on 50 Hz: first holds 2 2 1 2 2 1 2 2 1 (want 2,2,1,...)
+SYNC 25 fps on 50 Hz: 98 shown, 0 let go; held 1:0 2:98 3:0 4:0 5+:0
+SYNC 25 fps on 50 Hz: first holds 2 2 2 2 2 2 2 2 2 (want 2,2,2,...)
+SYNC 30 fps on 59.826 Hz: 2998 shown, 0 let go; held 1:18 2:2980 3:0 4:0 5+:0
+SYNC seam, audio 21.9 ms shorter: 564 shown, 2 let go; held 1:4 2:560 3:0 4:0 5+:0
+SYNC seam, audio 21.9 ms shorter: 6 passes; away from the seam 0 held other than 2; at the seams 4 changed (longest 2 vblanks), 2 let go; last frames per seam: 1 1 1 1
+SYNC seam, audio 22.2 ms longer: 1015 shown, 0 let go; held 1:0 2:1010 3:4 4:1 5+:0
+SYNC seam, audio 22.2 ms longer: 5 passes; away from the seam 0 held other than 2; at the seams 5 changed (longest 4 vblanks), 0 let go; last frames per seam: 3 3 4 3 3
+SYNC late decoder: 138 shown, 10 let go; held 1:0 2:137 3:0 4:0 5+:1
+SYNC late decoder: frame 39 held 22 vblanks waiting; then 10 let go, frame 50 shown, then every frame held 2: yes
+SYNC first pass, audio 150 ms away: frame 0 appears at vblank 10, 16.4 ms after the first sample; held 2, then 2
+SYNC 30 fps on 60 Hz, mixer 0.3 s ahead and 3 frames queued: 232 vblanks compared, 0 differ
+SYNC 30 fps on 50 Hz, mixer 0.3 s ahead and 3 frames queued: 192 vblanks compared, 0 differ
+SYNC seam, audio 21.9 ms shorter, mixer 0.3 s ahead and 3 frames queued: 1120 vblanks compared, 0 differ
+SYNC seam, audio 22.2 ms longer, mixer 0.3 s ahead and 3 frames queued: 2032 vblanks compared, 0 differ
+SYNC first pass, audio 150 ms away, mixer 0.3 s ahead and 3 frames queued: 106 vblanks compared, 0 differ
+SYNC the start's arithmetic, NTSC: 7548 cases, 0 wrong
+SYNC the start's arithmetic, PAL: 7548 cases, 0 wrong
+SYNC the start's arithmetic, 60 Hz: 7548 cases, 0 wrong
+SYNC the start, chosen: frame 0 appears 1.00 ms after its first sample is heard; the first pass (94 frames, 30 fps on 59.826 Hz) holds 1 vblank 0 times (started at the worst phase: 1)
+SYNC TEST PASSED

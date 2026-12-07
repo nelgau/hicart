@@ -1,0 +1,14 @@
+finished: yes
+passes: 0
+skips: 0
+back: 0
+frame log held: 0:0 1:0 2:203 3:0 4+:0
+on screen held: 0:0 1:0 2:202 3:0 4+:0
+shown late: 2:0 3+:0
+heard clock steps off: 0
+av median ms: +3.2
+peak used KB: 2853
+restarts: 2
+memory across restart 1: the same
+memory across restart 2: the same
+runs played: 3

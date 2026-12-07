@@ -1,0 +1,398 @@
+# When each Vine's frames were captured: not a decision about a clip (that's
+# treatments.yaml) but a claim about it, checked against its own timestamps
+# by every build (DESIGN, "Mastering", the grid; mastering/timing.py).
+#
+# One entry per clip whose frames sit on a grid: runs of frames, each on the
+# grid of its own frame rate, anchored at its first frame ("100-" runs to the
+# end). Within a run, each gap is a whole number of slots, give or take 2 ms:
+# one slot, or more where the phone dropped frames. Beside each run, the most
+# any of its frames moved to reach its slot: the camera's clock, a hair slow.
+#
+# No entry: the clip goes by its own timestamps (the 146 steady clips, exact
+# already).
+#
+# Measured 10-29 by `master timing`, from every source's own timestamps.
+
+"2013-03-23.bDO3hZYHvwz":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-03-23.bDeuBr9VXI5":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-03-23.bDv90B0aada":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-03-23.bDvQWtWdvxq":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-03-24.bDXwZelbAYp":
+  - {frames: 0-, fps: 24}           # worst 5.0 ms
+
+"2013-03-24.bDjOdaIY1x7":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-03-30.bIzQallXW67":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-03-30.bIzgWg35ODU":
+  - {frames: 0-11, fps: 30}         # worst 0.0 ms
+  - {frames: 12-22, fps: 24}        # worst 1.7 ms
+  - {frames: 23-78, fps: 30}        # worst 1.7 ms
+  - {frames: 79-93, fps: 24}        # worst 0.0 ms
+  - {frames: 94-, fps: 30}          # worst 3.3 ms
+
+"2013-03-31.bIhO6MFF2bO":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-03-31.bIhVVZ3i7u6":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-04-07.bTPID2UQb1l":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-04-09.bthU0JiBYLh":
+  - {frames: 0-104, fps: 30}        # worst 3.3 ms
+  - {frames: 105-119, fps: 24}      # worst 1.7 ms
+  - {frames: 120-, fps: 30}         # worst 1.7 ms
+
+"2013-04-09.bthU3VhMEgD":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-04-13.bFBFLjjnDg2":
+  - {frames: 0-99, fps: 24}         # worst 3.3 ms
+  - {frames: 100-, fps: 30}         # worst 3.3 ms
+
+"2013-04-13.bFZ12mMFKOW":
+  - {frames: 0-163, fps: 30}        # worst 6.7 ms
+  - {frames: 164-, fps: 24}         # worst 0.0 ms
+
+"2013-04-16.bF2iQw1p2z3":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-04-16.bFjp5t5v30x":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-04-16.bFjxn0Xq6iZ":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-04-21.bULKY7u7OAw":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-04-21.bUVdmnXLlj6":
+  - {frames: 0-21, fps: 24}         # worst 1.7 ms
+  - {frames: 22-, fps: 30}          # worst 3.3 ms
+
+"2013-04-21.bUVt35xDBe5":
+  - {frames: 0-, fps: 24}           # worst 5.0 ms
+
+"2013-04-30.bxYPD3TJ37b":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-01.bxLp6BlXhmB":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-05-02.bQiTDPXDdOA":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-02.bQiUQY7eQ6n":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-02.bQqEuK6TdFq":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-05.b2aU5VluY5H":
+  - {frames: 0-, fps: 30}           # worst 3.3 ms
+
+"2013-05-11.b05lW9wL1U9":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-11.b0JvlF67hzK":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-14.bEuazrzlUKu":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-15.bEhgr7tbPbj":
+  - {frames: 0-71, fps: 30}         # worst 3.3 ms
+  - {frames: 72-, fps: 24}          # worst 3.3 ms
+
+"2013-05-16.bEg9nFjOzqg":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-16.bEi6e7HQKpq":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-22.b9I0WdVhDrv":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-22.b9jtiLrX66M":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-05-25.bVrwrUlQxDF":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-05-29.bYAx6BZe6qh":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-05-30.bYpaIDwrBz6":
+  - {frames: 0-108, fps: 24}        # worst 5.0 ms
+  - {frames: 109-128, fps: 24}      # worst 0.0 ms
+  - {frames: 129-133, fps: 30}      # worst 0.0 ms
+  - {frames: 134-, fps: 24}         # worst 1.7 ms
+
+"2013-06-01.b3B2LuAa1Pw":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-06-01.bY9Ir0OELXO":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-06-02.b37YV7idEzV":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-06-02.b3WL7WHLOaT":
+  - {frames: 0-88, fps: 24}         # worst 3.3 ms
+  - {frames: 89-106, fps: 30}       # worst 1.7 ms
+  - {frames: 107-, fps: 24}         # worst 1.7 ms
+
+"2013-06-05.b33d7ILwtHt":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-06-08.bL6Or5e2TJi":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-06-08.bLdE1xzjmdF":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-06-12.blXO7wF0uLJ":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-06-21.huXPjbKqlra":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-06-24.hzBhIr6Lvm3":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-06-29.ha7VQrar5eE":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-01.haPWJYzT9bl":
+  - {frames: 0-, fps: 30}           # worst 3.3 ms
+
+"2013-07-06.hW2eTaeQ6tr":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-07-07.h7W1KBL6KxV":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-09.h76PKTPv3hr":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-10.h7wUmdLYQqI":
+  - {frames: 0-119, fps: 24}        # worst 5.0 ms
+  - {frames: 120-, fps: 30}         # worst 1.7 ms
+
+"2013-07-14.hZD3v7npZ5l":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-07-14.hZI7UKp0vrV":
+  - {frames: 0-, fps: 24}           # worst 5.0 ms
+
+"2013-07-14.hZIAwaguBuY":
+  - {frames: 0-71, fps: 24}         # worst 3.3 ms
+  - {frames: 72-105, fps: 30}       # worst 1.7 ms
+  - {frames: 106-, fps: 24}         # worst 1.7 ms
+
+"2013-07-14.hZjXYWav7ig":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-14.hZjXiI0mu5n":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-07-15.hZIx6Xajpn7":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-07-15.hZIxvbWOAFq":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-07-17.hmOta6aKZgH":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-19.hmFxhjzTTQO":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-20.hmxHhTdFVUT":
+  - {frames: 0-, fps: 30}           # worst 5.0 ms
+
+"2013-07-21.hKBe1BdEFJj":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-21.hKBe91EDQxq":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-21.hKBedwV6uKq":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-21.hKBetBVIm2l":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-21.hKBiK6EmadM":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-22.hKiwMMzMh33":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-07-24.hKTgguxLPmA":
+  - {frames: 0-48, fps: 24}         # worst 1.7 ms
+  - {frames: 49-73, fps: 30}        # worst 1.7 ms
+  - {frames: 74-85, fps: 24}        # worst 0.0 ms
+  - {frames: 86-136, fps: 30}       # worst 1.7 ms
+  - {frames: 137-148, fps: 24}      # worst 1.7 ms
+  - {frames: 149-154, fps: 30}      # worst 0.0 ms
+  - {frames: 155-, fps: 30}         # worst 0.0 ms
+
+"2013-07-28.hAtFmaQngz6":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-04.hbmWe6ZWmLK":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-08-05.hbibwDtqTFv":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-08-06.hbUlpaXFMdB":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-06.hbduex2llZA":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-08-07.hbVHmFinT2h":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-08.hh7EM01wv6X":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-13.hMe0AvHBwb5":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-13.hMe2YtTm25l":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-15.hMwdpjmFzum":
+  - {frames: 0-, fps: 30}           # worst 5.0 ms
+
+"2013-08-17.hOA5BdKM5MY":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-17.hOA5OKFIlFI":
+  - {frames: 0-, fps: 30}           # worst 5.0 ms
+
+"2013-08-18.hOn9jMeIAqX":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-21.heutKUbQllU":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-08-25.he0K5ewbOgg":
+  - {frames: 0-, fps: 24}           # worst 6.7 ms
+
+"2013-08-25.he0ODDj5K3h":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-09-17.hnVi6vbttZ1":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-09-17.hnViJqH3rMY":
+  - {frames: 0-, fps: 30}           # worst 6.7 ms
+
+"2013-09-23.hrnd9btbxbq":
+  - {frames: 0-, fps: 20}           # worst 0.0 ms
+
+"2013-10-05.hg3hKh0aPXU":
+  - {frames: 0-, fps: 20}           # worst 0.0 ms
+
+"2013-10-22.hdV1Qpa3iiU":
+  - {frames: 0-, fps: 20}           # worst 0.0 ms
+
+"2013-10-26.hpPTVxpBgqB":
+  - {frames: 0-, fps: 20}           # worst 0.0 ms
+
+"2013-10-29.hDrDiquDxtu":
+  - {frames: 0-, fps: 20}           # worst 0.0 ms
+
+"2013-11-16.htOmQYDp322":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2013-11-29.hPevpiipL69":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2013-12-01.hPpvXZbxbaL":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2013-12-06.hx03j5HwAtQ":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2013-12-19.h0xL5j7H3Fr":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2013-12-24.hEVQjl3YTBh":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-01-06.hYPiFUwuLJO":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-01-26.MubpEVIXEi5":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-01-31.MzqdFtZTIzM":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-02-07.MaxBYmxxnIr":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-02-09.MWJ9K1PbMZW":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-02-13.M7b3rVLUrMp":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-02-15.M7TX7lb7D5B":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-02-23.Mme1Q0n1QD3":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-02-25.MmP1IFTawlz":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-04-06.Mi2vePU5TtE":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-05-11.Mgd9t9xadxV":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-05-17.MXQz2IK7Wrt":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-05-19.MHJBBvp5VgB":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-06-25.Mtj3awQHMqD":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-07-01.MFVQEOVawPr":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-08-16.M3qZJAdhxOO":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-09-09.Oz5hIUWVPqi":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-10-07.OKtH3hmHvYu":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-11-09.OiWQO9ieXnt":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
+
+"2014-11-11.Oi1ZIWXqKFm":
+  - {frames: 0-, fps: 30}           # worst 0.0 ms
