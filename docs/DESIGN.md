@@ -1468,7 +1468,7 @@ the owner immediately.
 **Step 1, and what follows.** Built in commits, each verified on its own,
 behavior first ("Refactors don't change behavior", rule list):
 
-1. **Structure only** (built 2026-10-19 late night, a67510a). `src/io/`: the transfer and its two parts, the
+1. **Structure only** (built 2026-10-19 late night, a87bc40). `src/io/`: the transfer and its two parts, the
    entrance, the one call, completions, cancel (today's loader's
    "Transfers" and "The loader"). `src/stream/`: reads, one step each (the
    data; the map is still made at open), each stream with at most one. The
@@ -1514,7 +1514,7 @@ behavior first ("Refactors don't change behavior", rule list):
    that make it coherent: the Vine's life ("A Vine's life"), the walker,
    async opens; then it comes with the prefetch size, judged together on
    the player (Nelson: what matters is the system, not the stream test's
-   counts). **Built with async opens** (branch `async-opens`, 2bb67dd): no
+   counts). **Built with async opens** (branch `async-opens`, 2500ff8): no
    regression on the player, the prefetch size left as it is ("Async
    opens: the story").
 
@@ -1613,7 +1613,7 @@ once the Vine is open. The pre-roll ("ready ... ms after open") and frame 0
 may move either way: the verify says. Expected in the logs: `blocking=0`
 for both streams.
 
-**Built, the first part** (branch `vine-states`, 1a4dbba: the states and
+**Built, the first part** (branch `vine-states`, 879d241: the states and
 the warm knob, the player still pre-rolling and starting): `blocking=0`
 for both streams in every run; the pre-roll about 4 ms sooner (hard clip
 106.6 to 102.3 ms) and frame 0 a vblank sooner (hard NTSC 260.9 to 244.2
@@ -2321,8 +2321,8 @@ the shape of this"; the name his: "video picture pool"):
    another at once, and the heap comes back the same.
 
 **Built** (branch `decks`; the fork's `picture-pool`; NOTES 10-20 late
-night): step 1 (37dad41, 63b57bd), step 2 (86e083d), step 3 (the reopen
-test, b40d3b0), and `VIDEO_NEED_PICTURE` with them (Nelson: now; the fork's
+night): step 1 (37dad41, d831cb0), step 2 (72f064d), step 3 (the reopen
+test, f290fdc), and `VIDEO_NEED_PICTURE` with them (Nelson: now; the fork's
 b0c5fee), checked by two decoders' (c). The reopen test found the one hole:
 the mixer's channel buffer, made during the first clip and kept, leaves 36
 KB under it when that clip closes; the next clip's allocations fill it,
@@ -2703,7 +2703,7 @@ next section.
 
 Step 4 built 2026-10-23: the front door test (`tests/front_door.c`),
 the screens asking `screens/input.h` what was pressed. Merged to main
-(74936fd) with steps 1 to 3.
+(d325b27) with steps 1 to 3.
 
 ## The easter egg (built 2026-10-24)
 

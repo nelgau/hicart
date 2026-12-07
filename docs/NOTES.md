@@ -63,7 +63,7 @@ last commit and hi-player's, and nothing deleted or rewritten.
    Moves and path fixes only (the Makefiles, the container mount, the
    scripts, verify, CLAUDE.md). *Check:* `make verify BASE=<ref>`, same
    bytes and frame hash; `make emulate` on the Mac (the CLI from a
-   subfolder). *Done, 12-06 (8889062, main):* same bytes as main (the 5
+   subfolder). *Done, 12-06 (b88bcad, main):* same bytes as main (the 5
    ROMs verify compares), verify-smoke PASS against the baselines, and
    `make emulate` on the Mac played: the container builds from
    `software/player/`.
@@ -152,7 +152,7 @@ move to hicart with hi-player.
 Written so we can stop for a while and pick up exactly here. (The last
 version was 10-21's; the 10-23 and 10-24 entries below have the detail.)
 
-**What works** (main 29bec58, and branch `emulate-full` on it; the fork's
+**What works** (main 9aff1f5, and branch `emulate-full` on it; the fork's
 `hi-player` b0c5fee), in ares on the simulated card:
 - *The front door* (DESIGN, "The front door"): a logo (100 ms of black,
   then the blip), the title with its music looping, START and the chime,
@@ -797,7 +797,7 @@ Resolved (2026-10-17 evening, frames know their decoder; see that entry):
 - `vine_picture_t` carried its decoder only because `video_frame_ref` /
   `unref` took the `video_t` too. Now a frame knows the video it came from
   and ref/unref take only the frame (fork 470c33e); `vine_picture_t` is
-  gone and `vine_head` returns a `const video_frame_t *` (11febc6).
+  gone and `vine_head` returns a `const video_frame_t *` (27fd131).
 
 Resolved (2026-10-17 late morning, eager seeks; see that entry):
 
@@ -805,12 +805,12 @@ Resolved (2026-10-17 late morning, eager seeks; see that entry):
   noticed a seek, later). Now eagerly: every read moves the reader
   (`move_reader`), and a read outside the run starts it over right there,
   abandoning a transfer under way for the old run. The reader is always in
-  the run or at its end, and `reader_distance` asserts it (6144673).
+  the run or at its end, and `reader_distance` asserts it (3e5cc4e).
 - `hi_stream_parms_t.units` counted slots: now `num_slots`, with
   `HI_STREAM_MAX_SLOTS` and the player's `PLAYER_*_SLOTS`. "Units" only
-  means pieces of the file (af8c819).
+  means pieces of the file (85cf891).
 - `transfer_step` and `hi_loader_finish` as `if`s on the state: now a
-  `switch`, three states as three cases (Nelson's nit, f0c6b0d).
+  `switch`, three states as three cases (Nelson's nit, 4000b2b).
 - The SD layer's own counter that grows forever (`sd_read_seq` in
   `src/sd/sd_card.c`): kept. It's only an equality check ("is this handle the
   latest read?"), so it survives the wrap; Nelson: "I don't see that as a
@@ -821,38 +821,38 @@ Resolved (2026-10-17 late morning, see that entry):
 - `seq_of`, and sequence numbers that grow forever: the run is now where
   it starts, `first_unit`, `first_slot`, `length` (Nelson's U, S, N),
   and everything is "how far forward from the first unit"
-  (`units_forward`). Every value has a known range (639adfb).
+  (`units_forward`). Every value has a known range (fa871f1).
 - `transfer` and `transfer_t`, `transfer.t`, `t->s`: one struct, the
   transfer, with `stream`, `first_unit`/`num_units`,
   `first_sector`/`num_sectors`; `transfer_t` is gone. The stream's units
-  are `file_units` (639adfb).
+  are `file_units` (fa871f1).
 - The room rule in two places: one function, `room()`, used by choosing,
-  by the loader's ranking and by `make_room` (639adfb).
+  by the loader's ranking and by `make_room` (fa871f1).
 - `choose_transfer` counting and replaying the room rule: one `min` of
-  named bounds (639adfb).
+  named bounds (fa871f1).
 - `neediest_stream` changing streams: it only ranks; the runs follow
-  their readers first, in `follow_readers` (639adfb). (Since eager seeks
+  their readers first, in `follow_readers` (fa871f1). (Since eager seeks
   the runs always follow their readers, and `follow_readers` is gone:
-  6144673.)
+  3e5cc4e.)
 - After a seek the run starts over at slot 0, not at the slot sequence
-  numbers gave it (64bdcdd).
+  numbers gave it (b887707).
 
 Resolved (2026-10-17 morning, see that entry):
 
 - `loader_poll` doing two jobs behind early returns: it now reads "if a
   transfer is under way, move it along; otherwise start one for the
-  neediest stream" (672f569).
+  neediest stream" (31e1ff3).
 - `plan`, `land`, `flight`: gone. The noun is **transfer**, in two parts,
   the card read and the copy; the functions are `start_transfer`,
-  `start_copy`, `end_copy` (672f569, d3cb402).
+  `start_copy`, `end_copy` (31e1ff3, ddfc9c4).
 - `plan` changing the stream: `choose_transfer` changes nothing; room is
-  made when the units arrive (6342c9e).
+  made when the units arrive (69bd7b1).
 - The read in flight touched from seven places: the transfer's state is
   one struct, touched only by the Transfers section, in story order
-  (672f569).
+  (31e1ff3).
 - The `s->open` check that couldn't fail: an assert now, and the reason
   the stream needn't know about the transfer is written where it's true
-  (the run can't move under a transfer: 6342c9e).
+  (the run can't move under a transfer: 69bd7b1).
 
 ## 2026-10-24 (afternoon, later still): the clips, from the picture's side (branch `region-study`)
 
@@ -1084,7 +1084,7 @@ waits for the cart, after Nov 18.
 
 ## 2026-10-23 (near midnight): the feed, from the card's list (branch `feed-list`)
 
-DESIGN, "The feed: a list on the card", step 2 (0d88e6f). The pipeline
+DESIGN, "The feed: a list on the card", step 2 (51ade1e). The pipeline
 writes `cards/test/feed.txt` (the 11 names, in name order) and checks
 each has its three files; boot reads it whole into one block of paths
 kept for good. On the front door ROM, by hand: a card listing three
@@ -1118,7 +1118,7 @@ media, scripts, src, tests.
 
 ## 2026-10-23 (night, last): the level built; all 266 through the pipeline
 
-**The level** (DESIGN, "The level", b8b4dd4): the 266 measured by
+**The level** (DESIGN, "The level", b060154): the 266 measured by
 ffmpeg's EBU R128 meter: median −21.3 LUFS, the middle 80% from −41 to
 −12, the quietest −62, the loudest −8.9. Ten across the range as a flip
 walk, as they are and leveled: Nelson, "The leveled one is much better".
@@ -1254,7 +1254,7 @@ sound's step measures every clip (DESIGN, "What we do to Alex's Vines").
 
 DESIGN, "The audio queue". `boot.c`'s `4` was a latency on libdragon's
 old scale, 160 ms: 10 buffers of 512 samples. A temporary probe in
-`speaker_mix` (e0b1da5, out again in ce85da0) measured the floor, at 160
+`speaker_mix` (856f4de, out again in a12ddeb) measured the floor, at 160
 ms: the queue never fell below 8 of 10 (the hard clip PAL; 9 elsewhere),
 and the loop's longest between looks at the speaker was 22.9 ms. Its
 measure stays in the A/V log: the queue's lowest as a mix began, and the
@@ -1263,7 +1263,7 @@ longest between mixes.
 (A `printf` from the player's close never reached the test log, though
 `debugf` from the same spot did. Not chased.)
 
-### 80 ms, measured (verify full at 635f3c1)
+### 80 ms, measured (verify full at 33f1f78)
 
 | | 160 ms | 80 ms |
 |---|---|---|
@@ -1306,24 +1306,24 @@ says warm-up. The real console settles it after Nov 18.
 
 Nelson, by ear: it crackles at every reset too, so not a first-run
 warm-up; a `wait_ms(100)` before the blip fixes it. Of the two changes
-tried, the screens mixing every frame (6717db6) doesn't fix it on its
-own; the beat of black before the blip (69332ba) does. Something about
+tried, the screens mixing every frame (d6f6326) doesn't fix it on its
+own; the beat of black before the blip (909b402) does. Something about
 the console's first tenth of a second after power on or reset, in ares
 at least; still unexplained, and worth hearing on the real console with
 and without the beat.
 
 The front door test's memory check now asks for the heap settled, not
-the same (5d5d6bd): from the title's third coming up, at most one move,
+the same (6626da5): from the title's third coming up, at most one move,
 of at most 256 bytes. Tested both ways with temporary allocations.
 
 ## 2026-10-23 (evening): the screen directs, the player plays (branch `screen-directs`)
 
 Built in the steps of DESIGN's story of the same name, each talked
 through: `playing` becomes `current` and the logs come out of
-`update_speaker` (5d236d4: the same bytes but the memory label's 7), the
-parms struct (29a2ea7), the two dials (3389a52). Then two of Nelson's,
-reading the loop: `renderer_try_draw` (155eb7c), and the question at the
-bottom (63d2208).
+`update_speaker` (89399bf: the same bytes but the memory label's 7), the
+parms struct (2133034), the two dials (c8777e3). Then two of Nelson's,
+reading the loop: `renderer_try_draw` (b455207), and the question at the
+bottom (5084ada).
 
 ### The question at the bottom
 
@@ -1339,7 +1339,7 @@ turn (not: one is about to).
 
 What changed: a turn that ends in a restart, a flip or a stop draws its
 frame first, one more frame of the old pass or Vine (33 to 40 ms).
-Measured by verify full at 63d2208:
+Measured by verify full at 5084ada:
 
 | Run | Before | After |
 |---|---|---|
@@ -1413,7 +1413,7 @@ for the gift directly: does memory stay bounded over hours of use.
 ## 2026-10-21 (after midnight): the decks as a conveyor
 
 Nelson: "I just want to challenge ourselves to make something simple and
-clear". 3b03f86: `behind`, `playing` and `ahead`, three pointers into the
+clear". acabe6d: `behind`, `playing` and `ahead`, three pointers into the
 three decks, and `current`; a flip turns them by one and reloads the deck
 that came round. Gone: a position in each deck, `deck_at`, `spare_deck`,
 `apart`, `along`. A feed has three Vines or more (asserts); the rewind
@@ -1423,7 +1423,7 @@ test plays its clip in the feed.
 facts as its baseline (press to frame 0: 136 to 155 ms, the burst's 236,
 as before); smoke PASS. Verify full: the rewind runs' peak memory, 2,862
 KB (three decks, as the sketch said), nothing else, memory across each
-restart still the same: their baselines updated (69ce54b). The hard clip
+restart still the same: their baselines updated (ec1ce27). The hard clip
 NTSC: LAYOUT (one frame shown a vblank late at this layout, PASS at both
 padded ones).
 
@@ -1452,7 +1452,7 @@ padded ones).
    its own lines only. The frame on screen across a flip: about 11
    vblanks (16 for the burst).
 
-**Verify full** (46c0265, 306 s): everything PASS but two, both expected:
+**Verify full** (8d6720a, 306 s): everything PASS but two, both expected:
 playback-2013-pal's peak 2,861 KB (baseline 2,827: 2013 is the feed's
 first Vine, and with the feed wrapping its Vine behind, the last, is in a
 deck now, one clip's open allocations more), and flip-ntsc (no baseline
@@ -1460,7 +1460,7 @@ yet). Both baselines wait for Nelson's OK.
 
 ## 2026-10-20 (later still): the crash cut, step 2: the feed and three decks
 
-1. **108378d, step 2a:** `player_play(feed, count, start, ...)`; a deck for
+1. **0e0436d, step 2a:** `player_play(feed, count, start, ...)`; a deck for
    each Vine it can fill around the playing one (up to three, made once):
    the one after, the one before. Only the playing Vine is active; spare
    time steps the playing Vine, then the neighbor ahead, then behind. The
@@ -1497,7 +1497,7 @@ for Nelson: rank by *active* instead of playing (the active Vine's streams
 first, before it plays), which would also serve a press that lands on a
 Vine still loading.
 
-3. **7548fc9, step 2c** (Nelson: active or playing, either): reads ranked
+3. **300a76e, step 2c** (Nelson: active or playing, either): reads ranked
    by the *active* Vine (`hi_stream_set_active`, from `vine_set_active`; a
    walking find re-keyed too). The active Vine then started sooner, and a
    neighbor's step (opening its codecs, its first picture) landed in its
@@ -1505,14 +1505,14 @@ Vine still loading.
    playing Vine's step had nothing to do. The hard clip NTSC in the feed:
    ready 105.5 ms after open, frame 0 drawn 258.3 ms (alone 102.1, 257.9);
    holds as its baseline.
-4. **4e97835, baselines** (Nelson's OK): the playback runs' peak memory
+4. **f642fcf, baselines** (Nelson's OK): the playback runs' peak memory
    (three decks), A/V medians within tolerance. Verify full against them:
    PASS (299 s), the frame hash the same (942 frames, 2fe70bd0); pre-roll
    ready 91 to 106 ms after open in every playback run.
 
 ## 2026-10-20 (late night, latest): the crash cut, step 1: asked once a turn (branch `crash-cut`)
 
-Decks merged first (main 1a6a7d5, fork `hi-player` b0c5fee). DESIGN, "The
+Decks merged first (main 70113bf, fork `hi-player` b0c5fee). DESIGN, "The
 crash cut: the story", talked through with Nelson (all five decided; the
 d-pad, down is next; one press, one flip; the feed from the first clip).
 
@@ -1520,7 +1520,7 @@ d-pad, down is next; one press, one flip; the feed from the first clip).
    display and joypad take two, and the playback test's frame log and A/V
    log the other two, so a fifth (the renderer's count) asserted "Too many
    vblank handlers".
-2. **288119d:** the player asks before each new frame, as before, and
+2. **9b7c41a:** the player asks before each new frame, as before, and
    whenever a vblank has gone by since it last asked (`renderer_vblanks`,
    counted by the renderer's own handler). The event's `PLAYER_NEW_FRAME`
    says a new frame is going up (its index, -1 otherwise, and
@@ -1541,7 +1541,7 @@ current baselines; the frame hash the same (942 frames, 2fe70bd0), peak
    every turn's world, the vblank count and its handler are gone, and the
    submodule is back at the fork's `hi-player` (b0c5fee); the fork's
    `crash-cut` (873fdbe) is dropped.
-   d5c656c. Proof: smoke PASS; verify full PASS (299 s) against the
+   78034d3. Proof: smoke PASS; verify full PASS (299 s) against the
    current baselines, the frame hash the same (942 frames, 2fe70bd0), peak
    1,492 KB the same, A/V medians within 0.3 ms. Against main, the change
    is the player's question and its callers: no renderer change, no fork
@@ -1549,7 +1549,7 @@ current baselines; the frame hash the same (942 frames, 2fe70bd0), peak
 
 ## 2026-10-20 (late night, later): decks, steps 2 and 3, and VIDEO_NEED_PICTURE
 
-1. **Step 2, 86e083d: the deck lends its pool.** `vine_deck_alloc` makes
+1. **Step 2, 72f064d: the deck lends its pool.** `vine_deck_alloc` makes
    it (`media.h`'s 224x224, `VINE_BUFFERED_FRAMES` ahead: the one place
    that says how far), `vine_deck_free` frees it, a Vine keeps its deck and
    lends the pool to its decoder. Verify full PASS against the seam's
@@ -1563,7 +1563,7 @@ current baselines; the frame hash the same (942 frames, 2fe70bd0), peak
    making room in the bitstream buffer (full of bytes not yet decoded
    meanwhile, it would then have asserted that a picture didn't fit). The
    Vine never sees it: it takes only frames already waiting.
-3. **Step 3, b40d3b0: the reopen test** (`tests/reopen.c`, in the full
+3. **Step 3, f290fdc: the reopen test** (`tests/reopen.c`, in the full
    tier; its message names the fork as "9xxxxxx": it's b0c5fee). Three
    runs in one deck: the hard clip alone, each frame drawn hashed by index;
    then twice the cut (the other clip, 2015-11-23, cut at f45: drawn, and
@@ -1594,7 +1594,7 @@ two wait for Nelson's OK.
 
 DESIGN, "Decks own the memory" (brought up to date; the API talked through
 with Nelson, his name "video picture pool"). The seam merged first (main
-0badfb8, fork `hi-player` ce53a16).
+eedbd93, fork `hi-player` ce53a16).
 
 1. **Fork `picture-pool`, 37dad41:** `video_picture_pool_t`
    (`video_picture_pool_alloc(codec, width, height, buffered_pics)`, `_free`),
@@ -1608,7 +1608,7 @@ with Nelson, his name "video picture pool"). The seam merged first (main
    keeps a `has_frame` flag. Asserts: a lent pool made for another codec,
    too small for the video, or already in use; freeing a pool still lent or
    referenced.
-2. **63b57bd, the player:** the renderer can't ask a frame's video its
+2. **d831cb0, the player:** the renderer can't ask a frame's video its
    colorspace any more, so the check moves: a Vine asserts, when its codecs
    open, that its clip is `media.h`'s 224x224 BT.601 TV, once a clip; the
    renderer's per-frame size and colorspace checks go (Nelson: "there's no
@@ -1664,7 +1664,7 @@ DESIGN, "The seam". Nelson: fine to change the tool and the fork.
    frame rate), while the MPEG-1 header says 25; the pipeline's check
    caught it (204,495 samples against 211,200). Now the rate comes from the
    MPEG-1 sequence header.
-3. **bd9ea07, 770f1a3: the media.** First re-encoded with the old tools:
+3. **c510c2f, 74b50e4: the media.** First re-encoded with the old tools:
    every output the manifest's hash, so this environment reproduces it
    (Ubuntu 24.04, ffmpeg 6.1.1-3ubuntu5, x86_64). With the flag only the
    `.wav64` files change; the pipeline's check: all 11 within a sample of
@@ -1751,7 +1751,7 @@ DESIGN, "Choosing the start, then the loop's shape". Talked through first
 brings the speaker and the renderer together; then the loop's shape, his:
 the world, then the outputs, then work for later). In commits:
 
-1. **ab65cc1, the start, chosen.** The sync answers how long the mixer
+1. **4931e96, the start, chosen.** The sync answers how long the mixer
    should wait before the first sample, so it's heard 1 ms before frame
    0's vblank (`vine_sync_start_wait`); `update_speaker` asks with the
    latencies read right then, and the speaker starts the channel on that
@@ -1761,7 +1761,7 @@ the world, then the outputs, then work for later). In commits:
    Hz, 0 wrong; in the simulation, frame 0 1.00 ms after its audio, and
    the hard clip's first pass on NTSC holds no frame 1 vblank (at the
    worst phase, one: the story's estimate, confirmed).
-2. **b5a1f58, the loop's shape.** The world (the facts, `vine_advance`,
+2. **ba25818, the loop's shape.** The world (the facts, `vine_advance`,
    the caller's answer, which can restart before anything shows it), the
    outputs (the frame, then the speaker and the mixing), spare time once a
    turn (Nelson's flag, `ran_spare_time`, renamed from `spared` in review). The video before the audio, unlike the
@@ -1782,7 +1782,7 @@ first frame taken from the decoder), which used to come after the stamp.
 (Why the first take costs 2.25 ms, against about 0.5 ms a frame after, is
 not looked into.)
 
-**Verify full** (a27eb09, 416 s): 5 FAIL, each at every layout alike, all
+**Verify full** (5e96b15, 416 s): 5 FAIL, each at every layout alike, all
 of the start's doing: rewind NTSC holds no frame 1 vblank (3); 2014 NTSC 5
 frames held 3 (7); the hard clip PAL 316 frames held 1 (319, PAL's 2,2,1)
 and rewind PAL 76 (78); the sync-test ROM's 4 new lines. Every other run
@@ -1805,21 +1805,21 @@ something sits between streams and transfers, shaped like file I/O (the I/O
 story's "reads", named before we knew their shape), so the stream needn't
 know the walker. In commits, each checked on its own:
 
-1. **6425b5c, the walker's volume mounts at boot** (`fat32_mount_start`).
+1. **e2404ea, the walker's volume mounts at boot** (`fat32_mount_start`).
    Ready about 1 ms earlier: the boot sector's read moved to boot.
-2. **280e9ea, `card_file.c`, changing nothing.** A find and a read, each
+2. **c3ad724, `card_file.c`, changing nothing.** A find and a read, each
    living like a transfer; the stream reads through them, its open still
    waiting for its find. The stream test's 29 facts the same as step 1's,
    the card's trace included. `make card-file-test-host` in tier 0, five
    mutations of `card_file.c` each caught.
-3. **7729456, the open stops waiting for its find.** `hi_stream_found`;
+3. **58b9c3a, the open stops waiting for its find.** `hi_stream_found`;
    size, read and seek wait for the find (counted in `blocking=`); the Vine
    asks `hi_stream_found` first.
-4. **2bb67dd, step 5** (e2ed6da, brought over), and **edc2b77**, its test's
+4. **2500ff8, step 5** (e2ed6da, brought over), and **a23349a**, its test's
    fake card taking time between stages.
 5. Not done: **the prefetch size.** The player's numbers don't ask for it.
 
-**The open, measured** (a temporary probe, the hard clip, main bfb495b
+**The open, measured** (a temporary probe, the hard clip, main 94ede3c
 against step 3; NTSC and PAL alike):
 
 | | main | branch |
@@ -1831,7 +1831,7 @@ Main's next-longest turn is 5.3 ms, the same decode step: the open's block
 is gone, and what's left is the decoder's. Ready the same (101.4 ms).
 (Not looked into: what 0.39 ms of `vine_open` is.)
 
-**A correction to 7729456's message.** It says frame 0 is a vblank later
+**A correction to 58b9c3a's message.** It says frame 0 is a vblank later
 because the first sample lands in the next audio buffer. Both wrong: frame
 0 is *drawn* a vblank later (257.9 ms against 241.2) but *appears* at the
 same vblank as on main; what moved is the audio, heard about 10 ms sooner
@@ -1848,7 +1848,7 @@ against 2,253, the same bytes): its random pass seeks all the time, and a
 prefetch already on the card is discarded. Its sequential reads stopped
 blocking (1 each, the find, against 208, 39, 61).
 
-**Verify full** (5c1dab6, 362 s): 3 FAIL, the ones expected, every other
+**Verify full** (1a611a7, 362 s): 3 FAIL, the ones expected, every other
 run PASS (the hard clip's 10 passes NTSC and PAL, 2013 PAL, 2014 NTSC, two
 decoders, rewind PAL, the sync test), the frame hash the same:
 
@@ -1871,7 +1871,7 @@ clip 2x NTSC +9.9 to +4.8, rewind NTSC +9.3 to +4.4, 2013 PAL +11.1 to
 DESIGN, "The walker: the story". FAT32 only, complaining about anything
 else (Nelson). In commits:
 
-1. **466a1bc, the walker and its host test.** `src/fat/fat32.c`: a find
+1. **ab4f4f1, the walker and its host test.** `src/fat/fat32.c`: a find
    asks for one sector at a time and is stepped with it. `make
    fat32-test-host`, in tier 0 (about 1.5 s): FatFs built for the host is
    the oracle; on 7 generated card images every file is mapped by both
@@ -1880,9 +1880,9 @@ else (Nelson). In commits:
    cards must each say why (blank, exFAT, FAT16 alone and in an MBR, GPT,
    4096-byte sectors). The test fails if the images stop covering a file
    in 32 pieces, one in more (refused), or a refused card.
-2. **df145db, extents.** The walker's runs are the stream's extents: the
+2. **8d62cf4, extents.** The walker's runs are the stream's extents: the
    stream's "run" is its cache.
-3. **cabfaeb, the switch.** `map_file` asks the walker through
+3. **75a41d7, the switch.** `map_file` asks the walker through
    `card_disk_find`, blocking: a transfer with key 0 and its wait per
    sector, as FatFs's reads. The card comes up on whichever read is first.
 
@@ -1916,7 +1916,7 @@ the product reads through FatFs now (it's only mounted); the stream test's
 reference bytes still do, so every byte through the walker's extents is
 checked against FatFs's (STREAM TEST PASSED).
 
-**Verify full** (cabfaeb, 332 s): every run PASS but the stream test,
+**Verify full** (75a41d7, 332 s): every run PASS but the stream test,
 whose card-wide totals moved by one read: `reads=2252 → 2253`, one more
 single-sector read and DMA, so a new card trace. Its other 26 facts, every
 stream's own transfers and trace, are the same, and STREAM TEST PASSED.
@@ -1926,7 +1926,7 @@ reference reads mount FatFs too, so both read it (the probe: the maps read
 reads through FatFs, so only the walker mounts. Waiting for Nelson's OK to
 record the stream test's new baseline.
 
-**The card comes up at boot** (Nelson, 15:42; f393154): `card_disk_mount`
+**The card comes up at boot** (Nelson, 15:42; 85c45f1): `card_disk_mount`
 brings it up, `boot` asserts it did (it's sealed in the cart). Quick check:
 ready about 1 ms earlier; the hard clip PAL's A/V median +9.0 against
 +11.2, with both paddings too. Not a regression: the steady offsets span
@@ -1952,23 +1952,23 @@ talked through, waiting for async opens).
 
 DESIGN, "A Vine's life". In commits, each checked on its own:
 
-1. **1a4dbba, the states and the warm knob.** `vine_open` opens the two
+1. **879d241, the states and the warm knob.** `vine_open` opens the two
    streams; `vine_work` opens the codecs once both have
    `VINE_*_WARM_BYTES` (4096) cached from the start. `blocking=0` for both
    streams in every run since: the codecs' header reads find their bytes.
-2. **7365e58, the Vine manages itself** (Nelson: Vines self-manage as far
+2. **0c5a472, the Vine manages itself** (Nelson: Vines self-manage as far
    as possible; the main loop stays simple, no state machine in it). Its
    active mark (`vine_set_active`), `vine_restart`, and `vine_work` moving
    it warming, open, playing; `vine_advance` says no frame is due while it
    isn't playing, so the loop's turn is the same in every state.
-3. **12b2ee2, the renderer opens once** before the loop, for what every
+3. **42ba5b3, the renderer opens once** before the loop, for what every
    Vine is (`media.h`: 224x224, BT.601 TV), asserting on a frame that
    isn't (Nelson); the A/V log starts watching before the loop and gets the
    clip's numbers when its audio starts. `follow` became `update_speaker`
    (Nelson: the name confused).
-4. **949cc35, the measurement.** The frame log's clock for a clip's open
+4. **f3bde3a, the measurement.** The frame log's clock for a clip's open
    starts after the renderer's setup (below).
-5. **e0777b1, spare time: the I/O's step, then the Vine's** (Nelson: so a
+5. **82f8c2c, spare time: the I/O's step, then the Vine's** (Nelson: so a
    read that lands is there for the Vine; and the card gets its next job
    before the decode). Neutral in the quick check.
 
@@ -1999,12 +1999,12 @@ DESIGN (trim the audio's loop to the video's length).
 before merging): verify smoke plus the 2014 clip NTSC, about 90 s.
 
 **New baselines** (Nelson, 14:23): recorded after step 5, full and smoke
-(379ca0d). Then verify full against them: **PASS in 336 s**, every run, no
+(1e5027d). Then verify full against them: **PASS in 336 s**, every run, no
 layout label, the frame hash the same.
 
 ## 2026-10-20 (afternoon): I/O step 5 tried, not merged; a Vine's life next
 
-Branch `io-rounds`: 9981a3a (the stream test's waits after a cancel become
+Branch `io-rounds`: a67a915 (the stream test's waits after a cancel become
 `while (!io_poll()) {}`, which holds either way; it passes in ares, and is
 on `vine-life` too), e2ed6da (`io_poll` goes round until nothing changes;
 host tests pass).
@@ -2057,18 +2057,18 @@ end with `io_poll`, which does one thing per call).
   bytes into `FATFS`, which is malloc'd), and the stream test's reference
   reads, 64 sectors into aligned memory. Several sectors into unaligned
   memory: never. Both cases make the same card reads as before.
-- **Verify full** (ebb17f1): PASS (1 layout) in 378 s. stream-test PASS, so
+- **Verify full** (7c91ce1): PASS (1 layout) in 378 s. stream-test PASS, so
   the card's trace is the same; the frame hash the same; rewind-pal LAYOUT
   (2 skips; `HI_PAD_BSS=4096` passes, `HI_PAD_TEXT=4096` fails on A/V
   median +11.3); 2014 NTSC passes outright now (its late frame moved with
   layout).
-- **The move** (e3e2ca5, `src/sd/sdhi.c` to `src/io/card_disk.c`): not the
+- **The move** (c5172d5, `src/sd/sdhi.c` to `src/io/card_disk.c`): not the
   same bytes as BASE, because the link goes folder by folder (core, stream,
   io, sd, logging), so the object lands elsewhere in the ROM. Checked
   instead object by object, built with `__LINE__` and `__FILE__`
   neutralized: 26 objects, 447 allocated sections, all identical. Only
   their order differs.
-- **The rename** (68db04b): `card_disk_mount`, `card_disk_volume`,
+- **The rename** (6e05bb1): `card_disk_mount`, `card_disk_volume`,
   `CARD_DISK_PREFIX` (`card:/`), Nelson's pick; `sdhi` was a placeholder
   from the first version. Verify full on it: PASS (1 layout) in 375 s,
   stream-test PASS, rewind-pal LAYOUT (2 skips; both paddings pass).
@@ -2095,7 +2095,7 @@ A padded build's emux lines read nothing without ares's homebrew mode
 
 ## 2026-10-20 (overnight, 3:20 to 3:50): the three homes, swept
 
-Nelson (3:19): merge, then run the sweeps overnight. Main 04a6e32 (fork
+Nelson (3:19): merge, then run the sweeps overnight. Main 62c56dd (fork
 d27a5d47d), with the layout tools from `layout-rewind` applied uncommitted
 and removed after (the tree clean). The rewind ROM, NTSC, 64 placements
 per sweep (0 to 8064 by 128); both sweeps took 29 minutes.
@@ -2135,7 +2135,7 @@ Nelson (2:46): write the fix that was agreed, build it, check the frame
 hash, run the full verify, so the morning starts fresh. DESIGN D has the
 design. Fork `decoder-block` (9aa84977e n64.ld, d27a5d47d mpeg1 and
 pl_mpeg), from main's fork (dc67791); hi-player `decoder-block` from main
-(b3cc49a).
+(91c55af).
 
 **Why** (the traces on branch `layout-rewind`, NOTES there, 2026-10-20
 from midnight to 2:30; with the 10-19 layout hunt here): the decoder's two
@@ -2348,7 +2348,7 @@ a sweep around them) all fast, and decode_block's misses down in all.
 
 ## 2026-10-20 (just after midnight): step 3, keys are "runs out at", held
 
-Branch `runs-out-at` (63aaa7f). Verify full: everything passes but two
+Branch `runs-out-at` (4a894e1). Verify full: everything passes but two
 rewind runs' A/V median: NTSC +12.8 ms (baseline +4.5), PAL +11.4 (+9.2).
 Not merged; not chased tonight.
 
@@ -2378,7 +2378,7 @@ Not merged; not chased tonight.
 
 | build | pre-roll ready | NTSC median | verify |
 |---|---|---|---|
-| step 3 (63aaa7f) | 112.5 ms | +12.8 | FAIL |
+| step 3 (4a894e1) | 112.5 ms | +12.8 | FAIL |
 | ticks per byte worked out at open (a multiply) | 111.2 | +12.6 | FAIL |
 | no clock read at all (key = runway in ticks) | 107.7 | +4.5 | PASS |
 | the multiply, plus three counters (no behavior change) | 106.6 | +4.5 | PASS |
@@ -2395,7 +2395,7 @@ tools out.
 
 ## 2026-10-19 (late night): step 2, cancel waits for a copy
 
-Branch `cancel-waits` (d1a331d). `io_cancel` on a copy under way waits for
+Branch `cancel-waits` (82cd917). `io_cancel` on a copy under way waits for
 that one DMA and frees the slot; close is a cancel. Nelson: "Amazing. Yes,
 please!"
 
@@ -2430,7 +2430,7 @@ instead of a constructor, and `io_move_admitted` for open and close
 that finishes when told. Two deliberate breaks (the tie rule; freeing the
 slot after the callback instead of before) each failed the right test.
 
-**Verify full** (490b9b8): everything passes but the stream test's case 4,
+**Verify full** (6aef7de): everything passes but the stream test's case 4,
 changed by design. The proof that step 1 chooses as today, beyond the
 facts:
 
@@ -2462,7 +2462,7 @@ decoders.
 Talked through with Nelson before building the I/O layer; DESIGN's I/O
 story now says it. Who moved what:
 
-- **Folders** (merged, 2fa994c): `src/stream/` for streams, with
+- **Folders** (merged, 8d7cfd0): `src/stream/` for streams, with
   `stream_reader` renamed `readers` (Nelson: the old name is awkward);
   `src/sd/` the device alone; `src/io/` arrives with step 1.
 - **Streams, reads, transfers** (Nelson, correcting Claude's draft, which
@@ -2499,7 +2499,7 @@ story now says it. Who moved what:
 
 ## 2026-10-19 (night): rewinding through the readers; wav64_rewind
 
-Branch `restart-readers` (on `restart`, fd975df; fork `wav64-rewind`, on
+Branch `restart-readers` (on `restart`, 2fe5624; fork `wav64-rewind`, on
 `rewind`). Nelson, reviewing `restart`: the Vine recorded `audio_start`
 (the audio stream's read position once wav64 had read its header) and
 seeked both streams by hand, which ties the Vine to how wav64 lays out its
@@ -2548,13 +2548,13 @@ also fail: these facts are layout-sensitive on that clip. Also seen:
 two-decoders, one clip twice, 21.20 ms a picture against the baseline's
 18.66 (passes).
 
-**Then (aec20fa): a seek lands inside the file.** Nelson, reading
+**Then (869623a): a seek lands inside the file.** Nelson, reading
 `sr_move`: why skip the stream at offset == size? Only that case got
 there, and wav64 ignores what a seek returns, so a bad seek would read
 from the old position silently. Now the reader always moves its stream,
 and `hi_stream_seek`'s assert stops a seek outside the file. Smoke PASS.
 
-**The old code at seven layouts (Claude, by hand).** `restart` (fd975df),
+**The old code at seven layouts (Claude, by hand).** `restart` (2fe5624),
 2014 clip, NTSC: plain, `HI_PAD_DATA` 16/32/48, `HI_PAD_TEXT_END`
 16/32/48. All seven PASS against `playback-2014-ntsc`, holds identical in
 every one (`1:11 2:1679 3:5 4+:4`, shown late `2:0`), decode ("ahead")
@@ -2568,19 +2568,19 @@ to look: the player's switch, the one change that runs every frame of a
 normal play.
 
 **Then, commit by commit (Nelson: "let's run the check").** Same 2014
-run, plain layout: the rewind change alone (ab1ef24) PASS, the switch
-alone (a7c3959 on fd975df) PASS, the branch's tip (aec20fa) PASS. The
-exact commit verify failed on (6bdd6a6, the same ROM as verify's) FAIL,
+run, plain layout: the rewind change alone (ebdc842) PASS, the switch
+alone (1db16c6 on 2fe5624) PASS, the branch's tip (869623a) PASS. The
+exact commit verify failed on (113533d, the same ROM as verify's) FAIL,
 one frame shown late, so the method reproduces it. Holds are `3:5 4+:4`
-in all four. So the late frame needs both changes at 6bdd6a6's placement,
+in all four. So the late frame needs both changes at 113533d's placement,
 and the seek fix (a few bytes of code) makes it go: it moves with code
 placement, not with what the code does. Layout.
 
-Branch `restart` (from main 98444aa; fork `rewind`, 9a53354da). Nelson
+Branch `restart` (from main 13a2605; fork `rewind`, 9a53354da). Nelson
 approved finishing stop and rewind as he headed out for a walk.
 
 **The carry.** The `rewind` branch's two commits, cherry-picked: the code
-(066b6ce, was fa83128) applied cleanly; NOTES (6ede585, was adf4049)
+(cc84283, was fa83128) applied cleanly; NOTES (123d287, was adf4049)
 conflicted only on where its entry goes. It's under 2026-10-18 late night,
 where the commit times and DESIGN's references put it. In DESIGN, the
 open that doesn't block now points at "Decks own the memory", open item 2,
@@ -2757,11 +2757,11 @@ includes only when the profiler is on (an upstream bug, small).
   off a command line is whatever the last run used. The first verify-full
   after the fix failed its three NTSC runs: they booted PAL (49.92 Hz),
   left over from a PAL run. `scripts/ares-test.sh` now passes the region
-  and homebrew mode every time, defaults too (b0ab5da).
+  and homebrew mode every time, defaults too (50c30d4).
 - `scripts/ares-test.sh` could find the last run's `DONE` in its log
   before ares had opened (and emptied) it, and call a run that never
   happened finished: 0 s, an empty log. Four of today's sweep runs
-  (reruns into old logs). It empties the log first now (3459a8d).
+  (reruns into old logs). It empties the log first now (72f3ea7).
 - Two `ares-test.sh` started at once without `DISPLAY` share one Xvfb,
   and the first to finish kills it under the other. The sweep and verify
   bring their own X server, so only hand-run parallel runs meet it. Not
@@ -3282,7 +3282,7 @@ fake ROM" is `build/hicart-playback.z64` (`make ares-test`).
 With PLAYER_FOREVER the player counts no passes (nothing grows forever),
 so the frame log gets no loop markers; nobody reads them in the product.
 
-Shown unchanged against main (9f184db), the full set in ares: the frame
+Shown unchanged against main (7375075), the full set in ares: the frame
 hash (942, 2fe70bd0), the sync test, the stream test's traces and two
 decoders identical; the playback runs differ as layout does (a near-tie
 or two, PAL hard clip skips 3 -> 4, A/V medians within 0.8 ms). Those
@@ -3351,7 +3351,7 @@ collected elsewhere.
   (`src/vine.c` is now `src/core/vine.c`, and so on); the cleanup list
   above uses the new ones.
 
-Shown unchanged, against main (767ac71):
+Shown unchanged, against main (0ab60c1):
 
 - **The code is the same, byte for byte.** Built with the old link order
   (the old `src/*.c` alphabetical order) and the old `__FILE__` names
@@ -3420,7 +3420,7 @@ Shown unchanged:
   wrapped mixer, the first sample, and the latencies (a mixer 0.3 s ahead
   and three frames queued put the same frame on screen at every vblank as
   0.1 s and one: cadences, both seams, the first pass).
-- ares against 1d808d9 (hard clip NTSC and PAL, 2013 PAL, 2014-05-11
+- ares against fc6317f (hard clip NTSC and PAL, 2013 PAL, 2014-05-11
   NTSC, hash build): frame-log summaries and hold histograms identical,
   frame hash identical (942 frames, 2fe70bd0), ares sync test identical
   line for line (plus the new lines); A/V pass starts within 0.1 ms, steady
@@ -3431,28 +3431,28 @@ Shown unchanged:
 which each frame appeared) shows what the hold histograms can't: on the
 NTSC hard clip, the frames held 1 (30 fps drifting against 59.826 Hz: one
 in ~80, where a frame's time crosses a vblank's) move by a frame or two
-between builds. 1d808d9 against da856ec, at 6 of the 12; this step
-against 1d808d9, at the same 6, the other way. The frame's time is within
+between builds. fc6317f against 6e9acbc, at 6 of the 12; this step
+against fc6317f, at the same 6, the other way. The frame's time is within
 about 0.1 ms of the target there (the drift is 0.1 ms a frame), so reading
 the latencies a few µs or a scanline (63 µs) differently tips it. The
 shadow build above shows the arithmetic agrees on identical readings;
 what moves is when the readings are taken. Every other frame appears at
 the same vblank.
 
-**The 936 of 937** (the latency switch, 1d808d9): it's the last frame of
-the run. f93 of the tenth pass appeared at vblank 1876 at da856ec; at
-1d808d9 the run stops before it appears (the harness ends the run when
+**The 936 of 937** (the latency switch, fc6317f): it's the last frame of
+the run. f93 of the tenth pass appeared at vblank 1876 at 6e9acbc; at
+fc6317f the run stops before it appears (the harness ends the run when
 the next pass's frame 0 comes due, which now happens a vblank sooner).
 
 ## 2026-10-18 (afternoon): the latency pair
 
-Branch `clock`; fork 9d668dd, 8e077cd; 0ff5567. The two questions the
+Branch `clock`; fork 9d668dd, 8e077cd; d97f4d7. The two questions the
 clock asks libdragon, in seconds, as a pair:
 
 - `audio_get_output_latency()`: until a sample written now is heard. It
   replaces `audio_get_unplayed_samples` (same count, divided by the output
   frequency). The speaker and the A/V log use it. Shown unchanged against
-  38a5e9b: frame holds, frame hash and sync test identical; A/V within the
+  269bb53: frame holds, frame hash and sync test identical; A/V within the
   noise floor (PAL pass starts all 0.2 ms earlier, as the vine_sync commit
   also moved them: the start lands at a slightly different moment). The
   float arithmetic differs from the integer one by under 0.002 samples.
@@ -3486,7 +3486,7 @@ taken. Nelson's call.
 `display_get_output_latency()`; `renderer_lead` and `vblank_period` are
 gone, and the renderer's two-framebuffer assert now gives only the U/V
 buffer's reason. When the previous frame hasn't flipped yet, the decision
-is now taken a vblank earlier; no visible effect against da856ec: frame
+is now taken a vblank earlier; no visible effect against 6e9acbc: frame
 log, frame hash (942, 2fe70bd0) and sync test identical on every run. The
 A/V log saw one frame fewer appear on the NTSC hard clip (936 of 937, one
 fewer held 2, the seams and first frames the same; most likely the last
@@ -3500,12 +3500,12 @@ Nelson's review of `clock` (Sunday morning, from the Waymo and the gate)
 left a list; this is that list, except the player's shape, which is
 proposed first and not built yet. Branch `clock`; fork branch `clock`.
 
-- **Words** (cb7f9da): audio and video; the unit of video is a frame
+- **Words** (705ff2f): audio and video; the unit of video is a frame
   (libdragon's `video_frame_t`); "picture" only inside the decoder; the
   renderer counts draws. DESIGN's Vine story says the same, with a
   paragraph naming them. The picture hash is the frame hash
   (`HI_FRAME_HASH=1`, "frames: N hash=H").
-- **The Vine's sync** (ed98a91): `src/vine_sync.c` replaces `vine_rule.c`.
+- **The Vine's sync** (9243aea): `src/vine_sync.c` replaces `vine_rule.c`.
   The Vine tells it where the audio and the video have reached and asks
   whether the next frame is due (`vine_sync_audio_reached`,
   `vine_sync_frame_due`, `vine_sync_video_reached`). Both pass bits
@@ -3514,18 +3514,18 @@ proposed first and not built yet. Branch `clock`; fork branch `clock`.
   The test drives those three operations as `vine_advance` does, and runs
   on the host: `make sync-test-host` (milliseconds); `make sync-test` is
   the ROM.
-- **`vine_advance` top to bottom** (7b06e75): no single-caller helpers, no
+- **`vine_advance` top to bottom** (7d6c142): no single-caller helpers, no
   side effect in a condition.
-- **The renderer** (1db9ca4): `renderer_lead`'s comment says what it does
+- **The renderer** (82e8529): `renderer_lead`'s comment says what it does
   and that it assumes two framebuffers; `renderer_open` asserts two (the
   lead and the blit's one U/V buffer); `vblank_period`;
   `renderer_release_drawn`.
-- **`audio_get_unplayed_samples`** (fork 1183757; 99299d2): libdragon
+- **`audio_get_unplayed_samples`** (fork 1183757; 6de197b): libdragon
   counts the samples the AI hasn't played, leaving out a buffer it just
   finished exactly as its interrupt handler does (FULL clear: one slot
   done; BUSY clear: the other). The speaker and the A/V log call it; the
   register addresses and the "just switched" guess are gone.
-- **DESIGN rule 6** (417d709): the project is application code; anything
+- **DESIGN rule 6** (fbdc256): the project is application code; anything
   generic goes in the fork, in its subsystem, upstream-shaped.
 
 **How "no behavior change" was shown.** Byte-identical ares logs aren't
@@ -3533,7 +3533,7 @@ on offer: the pure rename alone moves emulated timing by a sample or two
 (code and strings move), so each commit was compared with that rename as
 the noise floor, on the hard clip NTSC and PAL, 2013 on PAL (25 fps on 50
 Hz), 2014-05-11 on NTSC (audio 22 ms longer), the hash build and the sync
-test. Final against the baseline (fa06378):
+test. Final against the baseline (347b17e):
 
 | run | held (base) | held (final) | A/V median, p95 | self-check |
 |---|---|---|---|---|
@@ -3574,7 +3574,7 @@ the sync's shape, for Nelson to decide.
 
 ## 2026-10-17 (night): step 4: the heard clock
 
-Branch `clock` (hi-player 358a396, off main 150e7e2; fork `clock`
+Branch `clock` (hi-player d2118da, off main 912aa3c; fork `clock`
 06608f5, off `hi-player` e6604ba). Built as in the story shown to Nelson
 (20:32), with his two changes: there's no separate must(v), since `vine_advance` takes
 what it needs itself, never waits, and says whether a newer picture is now
@@ -3773,7 +3773,7 @@ is longer, which is the case that needs it), or pad/trim at encode.
 
 ## 2026-10-17 (night): poll-room: decoding ahead makes its own room
 
-Branch `poll-room` (hi-player 877e780 and 449794c; fork `poll-room`
+Branch `poll-room` (hi-player 9f48f13 and 72f1cae; fork `poll-room`
 e6604ba, on step 3's 42797e2, off `hi-player` 87f6de8). Nelson approved
 (20:00) the three follow-ups to step 3's open question, after reading
 42797e2: make `mpeg1_poll` readable, add the assert it was missing, and
@@ -3825,12 +3825,12 @@ buffer held last time), and hashes in the order taken (display order,
 skipped pictures too), with the same FNV-1a, so the numbers stay
 comparable. Hooks: the Vine (a picture taken), the renderer (a frame
 queued, frames drawn), the loop (finish after `renderer_close`).
-- *Proof against the old instrument*, the same code (main 2551d5e, fork
+- *Proof against the old instrument*, the same code (main 3d30477, fork
   87f6de8, no poll-room), hard clip, NTSC: old 941/1d600477, new
   941/1d600477.
 - *Compiled out it costs nothing:* the normal build's .text is the same
   size and differs in six instructions, all assert line numbers (`li
-  a1,N`) moved by the added `#include`s. (877e780's message says four;
+  a1,N`) moved by the added `#include`s. (9f48f13's message says four;
   it's six.)
 - Without poll-room the new hash build held 0:5:933:1:0 (old instrument:
   0:5:934:0:0); the 1 is frame 0's log "held 3", on screen 2 (it appeared
@@ -3877,7 +3877,7 @@ appearance dump, HI_AV_DUMP):
 
 ## 2026-10-17 (evening): step 3: pre-roll
 
-Branch `pre-roll` (hi-player e200156; fork `pre-roll` 87f6de8, off
+Branch `pre-roll` (hi-player 94441cb; fork `pre-roll` 87f6de8, off
 `hi-player` 470c33e). Built as in the story Nelson approved (18:29): the
 Vine is started only when it's ready. Before the loop, the player makes
 it ready (`while (!vine_ready(v)) { pump(); work(v); }`), with nothing
@@ -4005,7 +4005,7 @@ Nelson, reading step 2: `picture->video, &picture->frame` is a code smell;
 `frame-owner`): `video_next_frame` stamps each frame with the video it came
 from (`video_frame_t::video`, next to `picture_id`), and
 `video_frame_ref(frame)` / `video_frame_unref(frame)` take only the frame.
-In hi-player (11febc6, on `vine`): `vine_picture_t` is gone, `vine_head`
+In hi-player (27fd131, on `vine`): `vine_picture_t` is gone, `vine_head`
 returns a `const video_frame_t *`, the renderer lends plain frames, and
 `renderer.h` no longer includes `vine.h`. The fork's videoplayer example
 still compiles (its sample video can't be downloaded here).
@@ -4035,7 +4035,7 @@ still compiles (its sample video can't be downloaded here).
 
 ## 2026-10-17 (evening): step 2, the player as one Vine
 
-Branch `vine`, on main dc5db4a (fork 3dbaa98, unchanged). Built as Nelson
+Branch `vine`, on main 26d7d92 (fork 3dbaa98, unchanged). Built as Nelson
 approved the story (17:46): today's behavior in the shape DESIGN's Vine
 story describes. No behavior change: same clock (the mixed position),
 same libdragon `video_sync`, same "frame 0 restarts the sound" (now in the
@@ -4100,7 +4100,7 @@ loop), same fps limiter, same wait, step 1's lending to the RDP.
 
 **Proof** (ares, fake SD, 2016-05-01, against step 1's runs):
 
-| | step 1 (dc5db4a) | step 2 |
+| | step 1 (26d7d92) | step 2 |
 |---|---|---|
 | NTSC frame events | 29136540 | 29136540 |
 | NTSC held | 0:5:934:0:0 | 0:5:934:0:0 |
@@ -4139,7 +4139,7 @@ new clock (step 4), then flipping (step 5).
 ## 2026-10-17 (evening): step 1, pictures with references
 
 Branches `peek-pop` (fork, 85b7b7f, off `hi-player`) and `peek-pop`
-(hi-player, 7e16f92), for review. Step 1 of the Vine plan (DESIGN, "The
+(hi-player, dadaf93), for review. Step 1 of the Vine plan (DESIGN, "The
 Vine: the story"): "a picture has two holders; whoever lets go last sends
 it back to the decoder." Nelson is reconsidering the API's shape (peek and
 pop, or take and release), so this builds the mechanism, which is needed
@@ -4250,7 +4250,7 @@ and with it `HI_STREAM_MAX_SLOTS` and the default cache size: a stream's
 size is its owner's decision. `HI_STREAM_MAX` is 6, three Vines (the
 stream structs are small: 1 KB of heap went to the two new ones).
 
-**Same behavior** (ares, fake SD, against main eb1a7fb):
+**Same behavior** (ares, fake SD, against main 74d22e8):
 - 2016-05-01, NTSC: stream traces (544a37ca, 9c13e482), frame events
   (29136540), held counts (0:5:934:0:0) and card set (80c05c4a)
   identical. The card trace differs: the order audio and video reads
@@ -4433,8 +4433,8 @@ within the pass.
 (Negative: when the picture appears, the sound coming out of the DAC is
 from that much earlier in the clip.)
 
-How it's measured: a new, permanent A/V log (`src/av_log.c`, 1682cf6,
-7919430). At every vblank a handler sees which framebuffer the VI will
+How it's measured: a new, permanent A/V log (`src/av_log.c`, 8a0da61,
+fab14eb). At every vblank a handler sees which framebuffer the VI will
 scan out next (`vi_read(VI_ORIGIN)`: display.c's handler ran first and
 picked it; the register is written after all handlers), and when it holds
 a new picture, records the picture's index and the audio as the console
@@ -4594,7 +4594,7 @@ before decoding would work too, but makes the RSP spin.
 Branch `hard-clip`, for review. Two small things Nelson asked for after
 merging `async-loader`.
 
-**The default clip is 2016-05-01.ixWOBgjwE76** (bd625ff), the hardest 30
+**The default clip is 2016-05-01.ixWOBgjwE76** (e424638), the hardest 30
 fps clip (a landscape filmed from a moving car, sped up). Why it's the
 benchmark and not the 2013 clip: the 2013 clip is 25 fps, which a 60 Hz
 screen can only show as a 2, 3, 2, 3, 2 cadence, so frames held 3 are
@@ -4603,11 +4603,11 @@ be held exactly 2 vblanks: a frame held 3 is a late frame. The stream test
 keeps the 2013 files; they're its fixtures, not the benchmark.
 
 Proof it changes nothing but the default: the default build plays exactly
-what `HI_CLIP=2016-05-01.ixWOBgjwE76` played on main (e443d57): stream
+what `HI_CLIP=2016-05-01.ixWOBgjwE76` played on main (3c3fa86): stream
 traces, frame events, held counts, card traces, and with every picture
 hashed, pictures; NTSC and PAL.
 
-**The picture is shown pixel for pixel** (a175982). The blitter zoomed the
+**The picture is shown pixel for pixel** (e954fc8). The blitter zoomed the
 224×224 picture to fit the screen keeping its aspect ratio: 240×240,
 filtered. Nelson: "I would hate to continue to filter them." Now
 `.zoom = YUV_ZOOM_NONE`: centered on the 320×240 screen, unscaled, with a
@@ -4638,7 +4638,7 @@ and the decoder got faster: `ahead` 19.94 → 17.70 ms per frame, `idle`
 its model of the command stream, not the hardware's fill rate; the real
 number needs the cart.
 
-**Baselines** (a175982, fake SD, 10 loops, 950 frames):
+**Baselines** (e954fc8, fake SD, 10 loops, 950 frames):
 
 | | NTSC | PAL |
 |---|---|---|
@@ -4655,7 +4655,7 @@ number needs the cart.
 | loader polls | 2748 worked (28 µs), idle 1 µs | 2743 (28 µs), 1 µs |
 
 The decoded pictures didn't change (the hash is of the decoded Y planes,
-before the blit). The video stream's trace differs from bd625ff's
+before the blit). The video stream's trace differs from e424638's
 (779 → 780 transfers): the player closes at the same place, with the
 loader one transfer further ahead, because there's more idle time. The
 frame events in the normal builds are identical to before.
@@ -4682,21 +4682,21 @@ the effect sit together (the reader moves, the run follows, in one place);
 and the state tells the truth. "This makes sense to me. Please implement
 eager." Two small things from the same review came first.
 
-**Three states, three cases** (f0c6b0d). `transfer_step` switches on the
+**Three states, three cases** (4000b2b). `transfer_step` switches on the
 transfer's state; `hi_loader_finish` waits for the part it's in, then the
 next, until none is under way (Nelson's nit).
 
-**`num_slots`** (af8c819). `hi_stream_parms_t.units`,
+**`num_slots`** (85cf891). `hi_stream_parms_t.units`,
 `HI_STREAM_MAX_UNITS` and the player's and stream test's `*_UNITS` cache
 sizes counted slots, places in memory; now they're `num_slots`,
 `HI_STREAM_MAX_SLOTS`, `*_SLOTS`. "Units" only means pieces of the file.
 
-Both proved together (base c91f902): stream test identical; 2013 and
+Both proved together (base d1fd96d): stream test identical; 2013 and
 2016-05-01 stream traces, frame events, held counts, card sets and, with
 every picture hashed, pictures identical. Only the card trace (the
 interleaving of audio and video reads) differs, from timing, as before.
 
-**Eager seeks** (6144673). Every read moves the reader (`move_reader`).
+**Eager seeks** (3e5cc4e). Every read moves the reader (`move_reader`).
 A read outside the run starts it over right there, empty, at the reader.
 `follow_reader`, `follow_readers` and the blocking read's call are gone;
 the ranking is pure; `reader_distance` asserts the invariant. A transfer
@@ -4718,7 +4718,7 @@ fills with the right bytes. The copy test stops between the two parts by
 polling until the poll does something (the card read ends, the copy
 starts), so which part the seek lands in doesn't depend on timing.
 
-Proof (base c91f902): stream tests 1-4, per-stream traces identical
+Proof (base d1fd96d): stream tests 1-4, per-stream traces identical
 (tests 5 and 6 add reads, so the card's own trace changes); 5 and 6 pass
 on all three files. Playback has no seeks (the loop is reading on), and
 reads the same: 2013 and 2016-05-01 in NTSC, 2016-05-01 in PAL, stream
@@ -4752,7 +4752,7 @@ He worked out himself why the sequence numbers were there (reading the
 start of the file again after its end), and his test for the code is
 ownership: could he explain it with a straight face, and extend it.
 
-**The run is where it starts** (639adfb). Three numbers, Nelson's U, S, N:
+**The run is where it starts** (fa871f1). Three numbers, Nelson's U, S, N:
 `first_unit` (the file unit it starts at), `first_slot` (the slot holding
 it), `length`. Everything is measured as "how far forward from the first
 unit, going round the file" (`units_forward`): a unit is cached if that's
@@ -4770,7 +4770,7 @@ With it, the rest of the list: one function for the room rule (`room()`),
 with one name, and `neediest_stream` only ranking (the runs follow their
 readers first, in `follow_readers`).
 
-**Proved like a refactor** (ares, fake SD, base 04ba3e8): 2013 and
+**Proved like a refactor** (ares, fake SD, base eb110c8): 2013 and
 2016-05-01 in NTSC, 2016-05-01 in PAL, identical stream traces, frame
 events, held counts and card traces; with every picture hashed, pictures,
 frame events, stream traces and card sets identical, and the card trace's
@@ -4781,7 +4781,7 @@ That's timing: an idle poll now takes about 1.7 µs instead of 5.8 (the
 ranking no longer divides by the file's units several times per stream);
 a poll that works, about 26 µs instead of 30. Stream test identical.
 
-**After a seek, slot 0** (64bdcdd). An empty run can sit anywhere in the
+**After a seek, slot 0** (b887707). An empty run can sit anywhere in the
 slots. It used to restart where sequence numbers put it; now it starts at
 slot 0, simpler to say, and the first transfer after a seek isn't cut
 short at the slots' end. Only the stream test's random reads change: the
@@ -4813,24 +4813,24 @@ saying which part it's in, touched only by the Transfers section of
 `hi_loader_finish` waits through both parts (a blocking read, open,
 close). A blocking read is a transfer started and finished on the spot.
 
-**1. Restructure (672f569).** No behavior change: identical stream and
+**1. Restructure (31e1ff3).** No behavior change: identical stream and
 card traces and pictures; the stream test identical. (Its frame events
 once differed: "The frame held 3", below.) First, two stream-test fixes
-(54e7a59, d4a8ffd): its random sizes made each test depend on the
+(88eaa7e, a1f58b0): its random sizes made each test depend on the
 previous one's timing, so a layout-only change looked like a behavior
 change. Each test is now seeded, and a missed `try_read` is retried with
 the same size.
 
-**2. Room is made when the units arrive (6342c9e),** not when the
+**2. Room is made when the units arrive (69bd7b1),** not when the
 transfer is chosen: choosing changes nothing. Same results as step 1.
 Moving it showed the run can't move under a transfer (it starts over
 only when none is under way), so the old check is an assert. What can
 happen: the reader goes back inside the run while the card reads, and
 there's no room without dropping what it now needs; then the units are
-dropped (`dropped` in the loader stats). Stream test 4 (fd7da16) does
+dropped (`dropped` in the loader stats). Stream test 4 (d25aa0b) does
 exactly that and checks the cache still holds the start, byte for byte.
 
-**3. The copy in the background (d3cb402).** `sd_read_dma_start` /
+**3. The copy in the background (ddfc9c4).** `sd_read_dma_start` /
 `_ready` / `_wait` in both backends, shaped like the read; libdragon's
 PI ticket says when it's done. Nothing touches the PI under the DMA:
 starting a card read, init or status asserts (it would overwrite the
@@ -4854,7 +4854,7 @@ video stream ends with 779 transfers instead of 782: the same transfers
 in the same order through the 779th; the player closes at the same read
 position, with the run 2 units less far ahead.
 
-**Accounting (4d6f086).** A mixer call with nothing to mix (every buffer
+**Accounting (24410b7).** A mixer call with nothing to mix (every buffer
 queued) is charged to the phase it came from, like the other no-work
 polls. The spin called the mixer more often as polls got cheaper, and
 "audio" had grown into "idle"'s time: 2016-05-01 audio 2.48 -> 0.85,
