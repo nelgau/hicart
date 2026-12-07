@@ -3,6 +3,29 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07: the build, an inventory
+
+The next step after the move: a less insane build, for the whole cart
+(the gateware, the firmware, the bring-up, the player, the bench), with
+one front door. Before designing anything, an inventory of the build as
+it is, at 1d00bca: every Makefile, script, environment variable, magic
+constant and pdm setting, each marked used, cruft? or ask.
+It's `docs/build-inventory-2026-12-07.md`: a snapshot, not the design.
+Nothing in it is decided.
+
+What it found, briefly: the firmware isn't rebuilt when its sources
+change (the gateware's rules make the `.bin`s only when they're missing);
+`make run` at the top falls through to the player's `run`, which sends
+the bitstream committed in hi-player's first commit (2026-10-14), not
+the gateware's; the ecpprog device string has seven copies in five files;
+the design reads the firmware by a path relative to `gateware/`; pdm's
+version pins and yowasp tool variables live in pdm-only tables.
+
+Next: Nelson answers the inventory's questions, then the cleanup is
+planned. The design starts with step zero: write down the commands that
+work today and confirm them, so the new targets wrap the same commands
+and the old way stays until the new one is proven on the bench.
+
 ## 2026-12-06, evening: the move into hicart, done
 
 hi-player is in hicart, with its whole history: master ac8174f, the merge
