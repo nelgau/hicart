@@ -71,11 +71,28 @@ last commit and hi-player's, and nothing deleted or rewritten.
    submodule stays at `software/libdragon`; then its pin moves from
    `hicart` to `hi-player`. *Check:* bring-up builds on the Mac, before and
    after the pin. (On the cart, the soak: optional.)
+   *Done, 12-06 (hicart master e8729b0), three commits:* the move (built
+   against the hicart branch's libdragon before and after, in a second
+   toolchain here: the ROM the same, byte for byte); the pin to
+   `hi-player` with the video loop ported, since the fork's 37 commits
+   reshaped the video API (`video_take_frame` and frame references in
+   place of `video_next_frame`/`video_get_frame`: two call sites); and the
+   stock image, the same `.libdragon` config as hi-player's, with the
+   build making the empty `filesystem/` itself so a fresh clone builds.
+   On the cart (Nelson, 12-06): the ported loop plays from the card.
 3. **hicart's CLAUDE.md:** hi-player's, widened to the whole cart (what
    hardware/, gateware/, firmware/, software/ are), Nelson's standing
    rules, and the authorship rule: commits are authored and committed by
    Nelson; Claude's carry the `Co-Authored-By: Claude` trailer. *Check:*
-   Nelson reads it.
+   Nelson reads it. *Done, 12-06 (hicart master bb03794):* written fresh
+   for hicart rather than copied: what the cart is, a map one level deep
+   on purpose (Nelson: a deep map stops things moving; each folder's
+   README has the detail, and moving a top-level folder changes the list
+   in the same commit), where the thinking is kept, the authorship rule
+   with the two `git config` lines, and the standing rules. hi-player's
+   "Your workspace" section folds into it at the merge, with the setup
+   script it names. Every new hicart commit since 12-06 is Nelson's, with
+   the trailer (GitHub: "nelgau and claude committed").
 4. **hi-player's history rewritten, on a throwaway copy.** `git
    filter-repo`: Nelson as author and committer, the dates kept, the
    trailer added where it's missing. Then the hashes NOTES names, fixed
@@ -100,13 +117,21 @@ then done for real.
 - *`.gitmodules` says https* (anyone can clone it); a machine that pushes
   over SSH says so in its own git config (Nelson's has
   `url."git@github.com:nelgau/".insteadOf https://github.com/nelgau/`).
-- *No ffmpeg container for the bring-up:* its test clip is encoded once
-  and committed, a fixture, as hi-player's test card is. Then
-  `software/.libdragon` names the stock image only.
+- *No ffmpeg container for the bring-up.* (Decided as "encode the test
+  clip once and commit it"; then found it needs neither: the line that
+  packed the clip into the ROM was long off, `DFS_FILES` empty, and the
+  loop plays the `.m1v` from the card. So `Dockerfile.ffmpeg` went, and
+  `software/.libdragon` names the stock image only.)
 - *The old program's paths* (`make -C ..`, `../scripts/`) become `../..`.
   hicart's scripts/ (the iBoot power cycle, run_in_ares) stay as they are
   for now: the build and its automation are looked at after the merge.
 - hicart's old branches are left alone.
+- *Later, with the build:* the workspace setup does the N64 side only;
+  the gateware and firmware toolchains (Yosys, nextpnr, PDM, RISC-V GCC)
+  run on Nelson's Mac.
+- *For the merge (step 5):* the top-level CLAUDE.md, Makefile, .gitignore
+  and .gitmodules are merged by hand; `software/.libdragon/config.json` is
+  already the same on both sides, and so is the libdragon pin.
 
 **Open, not for now:** the fork as a separate repo or a subtree (the
 integration works with it as it is); what bring-up should keep (it should
