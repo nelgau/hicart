@@ -3,6 +3,41 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07, evening: the gateware from pdm to uv
+
+The gateware's Python environment is uv's now, like mastering's and the
+art's: `gateware/pyproject.toml` and `uv.lock`; `pdm.lock` is gone.
+Exactly the same packages: the Amaranth family from git at the same
+revisions (`[tool.uv.sources]`), every other package pinned to the
+version pdm had locked (`constraint-dependencies`), so the toolchain
+(yowasp's yosys and nextpnr, which decide the bitstream) moves only on
+purpose. Compared lock to lock: 28 packages, every version and revision
+the same.
+
+What pdm did beyond installing, carried over:
+- *The override:* `amaranth-stdio` at its revision asks for amaranth
+  < 0.5; the design needs 0.5.10, so it's overridden
+  (`override-dependencies`, as pdm's `resolution.overrides`), with the
+  `builtin-yosys` extra (without it `amaranth-yosys` dropped out).
+- *The toolchain's variables* (`YOSYS`, `NEXTPNR_ECP5`, `ECPPACK`,
+  pointing Amaranth at yowasp's tools): pdm set them for `pdm run` only;
+  now `platform/rev_a.py` sets them (if not set already), so they hold
+  however the design runs, the debug designs by hand included
+  (`uv run python -m hicart.design.ila`).
+- The package builds with hatchling now, not pdm-backend.
+
+Proof, in Claude's workspace (which can build the gateware now): the
+bitstream built with pdm from `pdm.lock`, then with uv from a fresh
+environment: the same bytes. The tests: 58 passed, 2 skipped (the CIC
+tests), and one failed only because `tests/integration/test_read.py`
+reads `roms/sm64.z64`, which isn't in the workspace: the gateware's tests
+need Mario too (not in the inventory). Then on Nelson's Mac: the same
+bytes as his pdm-built bitstream, and the tests.
+
+Learned in passing: building the design requires `ecpprog` on the PATH
+(`rev_a.py` lists it among the required tools), though only the debug
+designs run it. In the workspace a stand-in does.
+
 ## 2026-12-07, evening: skipping a flash (step 4), and the firmware's sources (step 3)
 
 *Step 3:* the bitstream is rebuilt when the firmware's sources change.

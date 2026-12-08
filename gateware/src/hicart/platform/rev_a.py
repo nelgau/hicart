@@ -16,6 +16,16 @@ from hicart.vendor.ecp5pll import ECP5PLL, ECP5PLLConfig
 __all__ = ["HomeInvaderRevAPlatform"]
 
 
+# The FPGA toolchain is yowasp's (WebAssembly builds of yosys and nextpnr,
+# installed by uv from pyproject.toml), not one on the system. Amaranth
+# finds each tool by these variables; set here so it does however the
+# design is run (make, `uv run python -m hicart.design.ila`, a test). One
+# set before still wins. (pdm used to set them, for `pdm run` only.)
+os.environ.setdefault("YOSYS", "yowasp-yosys")
+os.environ.setdefault("NEXTPNR_ECP5", "yowasp-nextpnr-ecp5")
+os.environ.setdefault("ECPPACK", "yowasp-ecppack")
+
+
 class HomeInvaderRevADomainGenerator(Elaboratable):
 
     def elaborate(self, platform):

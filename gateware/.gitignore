@@ -1,4 +1,4 @@
-# Witness that PDM-install completed successfully
+# Witness that uv sync completed successfully
 .install.stamp
 
 # Byte-compiled / optimized / DLL files
@@ -7,10 +7,8 @@ __pycache__/
 *$py.class
 *.egg-info/
 
-# PDM
-.pdm.toml
-.pdm-python
-.pdm-build/
+# uv's environment
+.venv/
 
 # Pytest
 .pytest_cache/

@@ -1,5 +1,5 @@
 INSTALL_STAMP := .install.stamp
-PDM := $(shell command -v pdm 2> /dev/null)
+UV := $(shell command -v uv 2> /dev/null)
 
 PACKAGE_ROOT := src/hicart
 BITSTREAM := build/top.bit
@@ -21,18 +21,17 @@ help:
 	@echo ""
 	@echo "To put the bitstream on the cart: make send or flash-gateware, at the top."
 
-PDM_NOT_FOUND = "PDM could not be found. See https://pdm.fming.dev/latest/"
+UV_NOT_FOUND = "uv could not be found. See https://docs.astral.sh/uv/ (brew install uv)"
 
 install: $(INSTALL_STAMP)
-$(INSTALL_STAMP): pyproject.toml pdm.lock
-	@if [ -z $(PDM) ]; then echo $(PDM_NOT_FOUND); exit 2; fi
-	$(PDM) install
+$(INSTALL_STAMP): pyproject.toml uv.lock
+	@if [ -z $(UV) ]; then echo $(UV_NOT_FOUND); exit 2; fi
+	$(UV) sync --locked
 	touch $(INSTALL_STAMP)
 
 .PHONY: uninstall
 uninstall:
-	$(PDM) venv remove -y in-project
-	rm -rf .pdm-build
+	rm -rf .venv
 	rm -rf $(INSTALL_STAMP)
 
 .PHONY: clean
@@ -45,10 +44,10 @@ build: $(BITSTREAM)
 
 .PHONY: test
 test: $(INSTALL_STAMP)
-	$(PDM) run pytest
+	$(UV) run --locked pytest
 
 $(BITSTREAM): $(INSTALL_STAMP) $(SRCS) $(FIRMWARE_BINS)
-	$(PDM) run python -m hicart.design.cart
+	$(UV) run --locked python -m hicart.design.cart
 
 # The firmware goes into the bitstream, so the bitstream depends on it. The
 # firmware's own Makefiles know what it's made from (its sources, headers,
