@@ -3,6 +3,60 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07, evening: step zero, the bench's commands as they are
+
+Before any of the bench changes, every command that works today, run by
+Nelson on the Mac at the bench, from master c270044, and confirmed. The
+new targets will wrap these same commands; this is what they must still
+do. All from the top of the repo.
+
+*The Mac:* Apple Silicon; ecpprog, pdm, the RISC-V gcc (16.1.0) and npx
+from Homebrew (`/opt/homebrew/bin`), Docker Desktop. `IBOOT_N64` is set
+in `~/.zshenv` (`iboot-g2-a1c0`): the one file every zsh reads, scripts
+and Make's shells included, so it reaches them.
+
+| Command | What it did | Time |
+|---|---|---|
+| `make -C firmware/cic`, `make -C firmware/mcu` (after a `clean`) | both built | seconds |
+| `make -C gateware build` | the bitstream, with the new firmware | 48 s |
+| `make program-testrom` | Mario 64 to flash at 8M | 6 min |
+| `make n64-up` | the bitstream sent, the console cycled: Mario boots | |
+| `make program-software` | the bring-up built (in the container) and flashed at 8M | 21 s |
+| `make n64-up` | the bring-up's video loop plays | |
+| `make program-gateware` | the bitstream to flash at 0 | 13 s |
+| USB unplugged and back, then `scripts/set_power_state.sh --state 1` | the cart starts from its own flash, no computer: the loop plays | |
+| `make -C gateware test` | all pass | 3 s |
+| `HICART_TEST_CIC=1 make -C gateware test` | all pass | 2 min 36 s |
+
+**Learned:**
+
+- *After the flash is written, the FPGA is blank until it reloads.*
+  Writing flash over JTAG wipes the running design; cycling the console
+  doesn't reload it, since USB keeps the FPGA powered. After
+  `program-gateware`, a bare power-on showed nothing (the config LED
+  dark); unplugging the cart's USB and plugging it back made the FPGA
+  load from flash, and the cart came up alone, as Alex's will. (The
+  same thing was behind yesterday's bench lesson.) To make it a command:
+  the YKUSH Nelson has (switchable USB power, `ykushcmd`), or a JTAG
+  reload if ecpprog has one (to check).
+- *`make -C firmware/cic clean all` does nothing:* Make reads `build/*.d`
+  before `clean` runs, still believes `build/cic.bin` is there, and
+  builds nothing. Clean and build in separate runs.
+- *The linker warns on every firmware build:* `orphan section
+  '.rela.init' ... placed in section '.rela.dyn'` (cic and mcu both;
+  maybe new with GCC 16). Very likely harmless (a fully linked bare-metal
+  program has no relocations left); `riscv64-unknown-elf-objdump -h
+  firmware/cic/build/cic.elf` showing no `.rela.dyn`, or size 0, would
+  say so, and one line in `link.ld` would quiet it.
+- *Flashing time goes with the ROM's size:* 6 minutes for Mario's 8 MB,
+  seconds for the bring-up. Why "flash only if the bytes changed" matters.
+
+**For the design:** `set_power_state.sh --silent` exits quietly when
+`IBOOT_N64` isn't set, as if it had worked: a missing iBoot host should
+stop with an error. The CIC test gets its own target (seconds vs.
+minutes). A command to cold-boot the cart (YKUSH). Not covered here: the
+player on the cart (it needs its SD card first) and `make emulate`.
+
 ## 2026-12-07, afternoon: the inventory's questions, answered
 
 Nelson's answers to the questions at the end of
