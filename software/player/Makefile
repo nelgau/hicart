@@ -8,6 +8,9 @@ ARES ?= ares
 # Applications or its path.
 ARES_APP ?= ares
 ECPPROG ?= ecpprog
+# The bench's hardware (../../bench.env): the JTAG adapter, the flash's
+# layout, for `program`.
+include ../../bench.env
 HOST_CC ?= cc
 NPX ?= npx
 
@@ -338,7 +341,7 @@ verify-baseline: test-inputs
 
 .PHONY: program
 program: build
-	$(ECPPROG) -d s:0x0403:0x6010:FT5YLSVU -I B -o 8M $(OUT_Z64)
+	$(ECPPROG) -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE) -o $(ROM_OFFSET) $(OUT_Z64)
 
 .PHONY: libdragon-install
 libdragon-install:

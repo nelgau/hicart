@@ -8,6 +8,9 @@ LIBDRAGON_MAKE := $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
 
 OUT_Z64 := hicart.z64
 
+# The bench's hardware (../../bench.env): the JTAG adapter, the flash's layout.
+include ../../bench.env
+
 .DEFAULT_GOAL := build
 
 .PHONY: clean
@@ -20,7 +23,7 @@ build:
 
 .PHONY: program
 program: build
-	ecpprog -d s:0x0403:0x6010:FT5YLSVU -I B -o 8M $(OUT_Z64)
+	ecpprog -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE) -o $(ROM_OFFSET) $(OUT_Z64)
 
 .PHONY: run
 run: program

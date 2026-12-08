@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
 set -eufo pipefail
 
+# The console's power, through the iBoot. Its host comes from --host, or
+# else from bench.env at the top of the repo (found from this script's own
+# place, so it runs from anywhere).
+
 state=""
 silent=""
+host=""
 
 while [[ $# -gt 0 ]] ; do
   case $1 in
     -n|--state)
       state="$2"
+      shift
+      shift
+      ;;
+    -h|--host)
+      host="$2"
       shift
       shift
       ;;
@@ -26,9 +36,14 @@ while [[ $# -gt 0 ]] ; do
   esac
 done
 
-if [[ -z ${IBOOT_N64:-} ]] ; then
+if [[ -z $host ]] ; then
+    bench="$(dirname "$0")/../bench.env"
+    host=$(sed -n 's/^IBOOT_HOST=//p' "$bench" 2>/dev/null || true)
+fi
+
+if [[ -z $host ]] ; then
     if [[ -z $silent ]] ; then
-        echo "No hostname given. Please set IBOOT_N64 env var."
+        echo "No hostname given. Please give --host, or set IBOOT_HOST in bench.env."
         exit 1
     else
         exit 0
@@ -40,4 +55,4 @@ if [[ -z $state ]] ; then
     exit 1
 fi
 
-curl -sS "http://${IBOOT_N64}/?s=${state}" > /dev/null
+curl -sS "http://${host}/?s=${state}" > /dev/null

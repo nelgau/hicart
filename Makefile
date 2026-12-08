@@ -31,6 +31,11 @@
 
 .DEFAULT_GOAL := build
 
+# The bench's hardware: the JTAG adapter, the flash's layout, the iBoot.
+include bench.env
+ECPPROG_DEVICE = -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE)
+POWER = scripts/set_power_state.sh --silent --host $(IBOOT_HOST)
+
 TESTROM ?= roms/sm64.z64
 
 .PHONY: send-gateware
@@ -47,16 +52,16 @@ program-software:
 
 .PHONY: program-testrom
 program-testrom: $(TESTROM)
-	ecpprog -d s:0x0403:0x6010:FT5YLSVU -I B -o 8M $(TESTROM)
+	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(TESTROM)
 
 .PHONY: n64-up
 n64-up: send-gateware
-	scripts/set_power_state.sh --silent --state 0
-	scripts/set_power_state.sh --silent --state 1
+	$(POWER) --state 0
+	$(POWER) --state 1
 
 .PHONY: n64-down
 n64-down:
-	scripts/set_power_state.sh --silent --state 0
+	$(POWER) --state 0
 
 .PHONY: masters
 masters:
@@ -80,7 +85,7 @@ $(CARDS_TARGETS):
 # Everything else is the player's, after the test card and the title screen.
 # (FORCE: a name that's also a folder here, like build, still runs. The
 # test ROM is a source too: never made, so the catch-all leaves it be.)
-Makefile: ;
+Makefile bench.env: ;
 $(TESTROM): ;
 %: FORCE
 	$(MAKE) -C cards card-test

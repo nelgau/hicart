@@ -7,6 +7,11 @@ BITSTREAM := build/top.bit
 SRCS := $(shell find $(PACKAGE_ROOT) -name "*.py")
 FIRMWARE_BINS := ../firmware/cic/build/cic.bin ../firmware/mcu/build/mcu.bin
 
+# The bench's hardware (../bench.env): the JTAG adapter, the iBoot.
+include ../bench.env
+ECPPROG_DEVICE = -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE)
+POWER = ../scripts/set_power_state.sh --silent --host $(IBOOT_HOST)
+
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -46,16 +51,16 @@ build: $(BITSTREAM)
 
 .PHONY: send
 send: $(BITSTREAM)
-	ecpprog -d s:0x0403:0x6010:FT5YLSVU -I B -S $(BITSTREAM)
+	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
 
 .PHONY: program
 program: $(BITSTREAM)
-	ecpprog -d s:0x0403:0x6010:FT5YLSVU -I B $(BITSTREAM)
+	ecpprog $(ECPPROG_DEVICE) $(BITSTREAM)
 
 .PHONY: run
 run: send
-	../scripts/set_power_state.sh --silent --state 0
-	../scripts/set_power_state.sh --silent --state 1
+	$(POWER) --state 0
+	$(POWER) --state 1
 
 .PHONY: test
 test: $(INSTALL_STAMP)

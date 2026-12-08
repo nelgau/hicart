@@ -3,6 +3,32 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07, evening: bench.env (the build's step 1)
+
+`bench.env` at the top holds the bench's hardware: the JTAG adapter
+(`JTAG_DEVICE`, `JTAG_INTERFACE`), the board's FT2232H (`BOARD_SERIAL`,
+`BOARD_BAUD`), the ROM's offset in flash (`ROM_OFFSET`) and the iBoot
+(`IBOOT_HOST`), each with a note on how to find it again. The four
+Makefiles with bench targets include it; `scripts/set_power_state.sh`
+takes `--host`, or else reads `bench.env` from the repo's top (found from
+its own place, so it runs from anywhere). Left as they were, as decided:
+`rev_a.py` and the debug designs, which have the serials written in.
+
+*Changed from the afternoon's plan:* the environment doesn't override
+`bench.env`; only a make argument does (`make n64-up IBOOT_HOST=…`), or
+`--host` for the script. `IBOOT_N64` lived in Nelson's `~/.zshenv`, and
+an environment that wins would let a stale line there quietly beat the
+file. The script no longer reads `IBOOT_N64`, so the `~/.zshenv` line can
+go.
+
+Proof: `make -n` of every bench target (`program-testrom`, `n64-up`,
+`n64-down`, `send-gateware`, `program-gateware`, `program-software`, the
+player's `program`, the gateware's `run`) prints the same ecpprog
+commands as before; the power script's lines gain `--host
+iboot-g2-a1c0`, and with `curl` stubbed it calls the same URL. The
+player's ROMs the same bytes (`make verify BASE=master`). Then on the
+bench, by Nelson: `make n64-up`.
+
 ## 2026-12-07, evening: the top level's names, decided
 
 The names for the new top Makefile, agreed with Nelson (the design, not
