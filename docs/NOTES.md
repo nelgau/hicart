@@ -48,6 +48,23 @@ decided when the logging is built); whether the debug designs read the
 serials from `bench.env` (decided when it's made); the bring-up becoming
 a soak test or a suite of tests.
 
+*The direction for the bench (Nelson likes it; the names and details
+wait for the design):* the subprojects make files, and only the top
+level touches hardware. `gateware/` makes the bitstream,
+`software/player/` and `software/bringup/` their ROMs; none of them knows
+a serial, an offset or the iBoot. The top Makefile alone puts things on
+the cart: it knows the bench (`bench.env`) and the order (flash a ROM,
+which drops the FPGA's config; send the bitstream again; power-cycle).
+Calls only go down: the top calls into a subproject to build, never the
+other way (today the bring-up's `run` calls back up to the top's
+`n64-up`, the knot that copied the ecpprog string around). At the top,
+in the end: flash a ROM (the player, the bring-up, or a test ROM like
+Mario 64), built if needed and skipped if the flash already has those
+bytes; send the bitstream, built if needed, firmware included; run, the
+whole sequence, for any ROM; later, the gift image (bitstream and ROM,
+written once). Then the subprojects' `program`, `send` and `run` go,
+and each keeps only build and test.
+
 Next: step zero, the commands that work today, written down and
 confirmed, before any of the bench changes.
 
