@@ -3,6 +3,44 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07, evening: the top level's names, decided
+
+The names for the new top Makefile, agreed with Nelson (the design, not
+built yet). One rule for all of them:
+
+- *What's done to the cart is a verb, at the top:* `send`,
+  `flash-player`, `flash-bringup`, `flash-testrom` (`TESTROM`, Mario 64 by
+  default), `flash-gateware`, `power-on`, `power-off`, `power-cycle`,
+  `run-player`, `run-bringup`, `run-testrom`; later `cold-boot` (the
+  YKUSH) and `gift` (bitstream and ROM in one image).
+- *What happens inside a project is prefixed by its name:* `player`,
+  `bringup`, `firmware`, `gateware` build each; `gateware-test`,
+  `gateware-test-full` (with the CIC test: 3 s vs. 2½ min);
+  `player-<anything>` passes `<anything>` to the player's Makefile
+  (`player-verify`, `player-emulate-full`, `player-ares-test-flip`), so
+  its targets never have to be listed at the top, and a name without a
+  prefix that isn't one of these fails with "no rule". `masters`,
+  `card-*` and `art` stay as they are.
+- A bare `make` prints the help (`make help`), and builds nothing.
+
+Why: *flash*, not *program*: it says where it goes, now that sending and
+flashing are different things. *Separate targets*, not `ROM=`: easier to
+remember and listed by `make help`; underneath they share one rule.
+*`full`*, not *`long`*: long is the reason it isn't run every time, not
+what it is (and the player says `verify-full`). *`player`*, not
+*`build`*: names say what they make (and the bring-up may become a soak
+test). If the cart's verbs and the projects' names ever need telling
+apart more plainly, a prefix on the verbs; not for now.
+
+How Make makes `run-player` the "do everything" target: it depends on
+`flash-player` and `send`, `send` on the bitstream, the bitstream on the
+firmware's sources; so it rebuilds only what changed, skips a flash
+whose bytes the flash already holds (six minutes saved for a full ROM),
+sends, and power-cycles.
+
+The cost: `make verify` becomes `make player-verify`; CLAUDE.md, NOTES'
+newer instructions and the player's comments change with it.
+
 ## 2026-12-07, evening: step zero, the bench's commands as they are
 
 Before any of the bench changes, every command that works today, run by
