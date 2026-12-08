@@ -52,9 +52,22 @@ length mod 4, padding never sent, 512 bytes; a drop when nothing reads,
 the waiting message intact after; the flat-out sizing) and the whole
 suite pass; the bitstream builds and meets timing (97.8 MHz against 80;
 37% of the logic, 44% of the block RAM). The bring-up prints a first line
-at boot ("bring-up: hello from the cart"). Not yet: the bench (the line
-arriving on the Mac, read through pyftdi as the debug designs did), and
-the player.
+at boot ("bring-up: hello from the cart").
+
+*On the bench, 12-08, 12:53:* it worked. With a reader on the Mac
+(pyftdi, `ftdi://ftdi:2232h:FT5RTNBA/1`, as the debug designs read it)
+and `make run-bringup`, "bring-up: hello from the cart" arrived as the
+console booted, and again on a second run: the first line ever out of
+the real N64 through the cart. Nelson: "Wow. It worked." Not yet: the
+player on the cart.
+
+Next (Nelson's question): list the registers in ISViewer's memory map.
+The way: the register side as amaranth-soc CSRs (MAGIC, DROPPED, LENGTH)
+behind `csr_ext.WishboneCSRBridge(byteorder="big")`, as the mailbox does,
+joined to the buffer by a small Wishbone decoder inside; the CSRs commit a
+32-bit register when its last byte is written, so LENGTH's "the low half
+sends" stops being hand-written. Proven by the same tests, and the same
+hello on the bench.
 
 ## 2026-12-07, evening: the gateware from pdm to uv
 
