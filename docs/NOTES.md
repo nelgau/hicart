@@ -49,7 +49,20 @@ Found:
   heard at all. Their `.wav64` streams are read in full (`blocking=0`),
   so the data arrives: the cause is more likely the mixer's levels or
   the capture chain (the HDMI converter, the Cam Link) than the card.
-  Not yet looked into.
+  Later the same afternoon, listening longer (Nelson): the static starts
+  as the cart boots, already at the title screen; a tone that starts
+  high, sweeps down, breaks up, goes quiet, comes back like popcorn,
+  grows to a roar, fades, and starts again, over minutes. That's how a
+  beat sounds: two clocks at nearly the same frequency, drifting against
+  each other. And the board's cart audio pins, pads 24 and 49 (AUDIO_L,
+  AUDIO_R, into the console's audio mix), are connected to nothing
+  (KiCad: `unconnected-(J3-AUDIO_L-Pad24)`, `-Pad49`): floating beside
+  80 MHz clocks, they could be the antennas. A hypothesis. To tell the
+  suspects apart: Mario 64 on the cart (the same static means not the
+  player's code); a retail cartridge through the same console, converter
+  and Cam Link (clean means the board, static means the capture chain).
+  If it's the board, the gift board ties them to something quiet, after
+  checking what a retail cart does with pads 24 and 49.
 - *Only the d-pad flips;* the analog stick could too.
 - *The log reader one-liner held its output in a pipe* (my `write() or
   flush()` never flushed: `write` returns 1); `python -u` fixed it. Now a
