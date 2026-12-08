@@ -50,8 +50,15 @@ test: $(INSTALL_STAMP)
 $(BITSTREAM): $(INSTALL_STAMP) $(SRCS) $(FIRMWARE_BINS)
 	$(PDM) run python -m hicart.design.cart
 
-../firmware/cic/build/cic.bin:
+# The firmware goes into the bitstream, so the bitstream depends on it. The
+# firmware's own Makefiles know what it's made from (its sources, headers,
+# linker scripts), so they're always asked (FORCE); they rebuild only what
+# changed, and the bitstream is rebuilt only if a .bin did.
+../firmware/cic/build/cic.bin: FORCE
 	$(MAKE) -C ../firmware/cic
 
-../firmware/mcu/build/mcu.bin:
+../firmware/mcu/build/mcu.bin: FORCE
 	$(MAKE) -C ../firmware/mcu
+
+.PHONY: FORCE
+FORCE: ;
