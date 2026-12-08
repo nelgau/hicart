@@ -3,6 +3,35 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07, evening: skipping a flash (step 4), and the firmware's sources (step 3)
+
+*Step 3:* the bitstream is rebuilt when the firmware's sources change.
+The gateware's rules made each `.bin` only when it was missing, so a
+firmware edit went to the cart as the old firmware. Now the firmware's
+own Makefiles are always asked (FORCE), and the bitstream is rebuilt only
+if a `.bin` changed. On Nelson's Mac: `make gateware` with nothing
+changed didn't rebuild; after `touch firmware/mcu/src/main.c` the
+firmware and the bitstream did, and the bitstream came out the same
+bytes (so the build is deterministic too).
+
+*Step 4:* a flash is written only if the flash doesn't already hold those
+bytes. `scripts/flash-if-changed.sh` checks first (`ecpprog -c`: reads,
+writes nothing), and writes only if they differ. First drafted as a
+record of what was last written (a fingerprint in `build/bench/`, branch
+`flash-records`, never merged); Nelson asked to measure reading the flash
+first, since if it's quick, better not to keep derived state elsewhere.
+Measured on the bench: the bring-up's 384 KB checked in 0.6 s, start-up
+included (so about 10 s for a full 8 MB ROM, against 6 minutes to write
+it); a difference found in 0.05 s (it stops at the first block that
+differs). So the flash itself is compared, and nothing is remembered that
+could go stale. `ecpprog -c` exits 0 on a match and 3 on a difference;
+anything else is a failure to check, shown as it is. A check wipes the
+FPGA's running design, as a write does (DONE in the status register went
+from 1 to 0): after any `flash-*` the FPGA is blank, written or not, and
+`run-*` sends after. Tested with a stand-in ecpprog: an empty flash, the
+same file again, another file, a failed write (make fails), the next
+after it, and no ecpprog at all.
+
 ## 2026-12-07, evening: the new names, and the old ones retired (step 2)
 
 The top Makefile has the names decided earlier (`make help` lists them),

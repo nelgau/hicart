@@ -55,6 +55,8 @@ help:
 	@echo "  make flash-bringup      the bring-up's ROM, the same way"
 	@echo "  make flash-testrom      a test ROM (TESTROM=$(TESTROM))"
 	@echo "  make flash-gateware     the bitstream to flash at 0, for the cart to start alone"
+	@echo "                          (each flash-* checks the flash first, and writes only"
+	@echo "                          if it differs)"
 	@echo "  make power-on, power-off, power-cycle"
 	@echo "                          the console, through the iBoot"
 	@echo "  make run-player         flash the player, send the bitstream, power-cycle;"
@@ -100,17 +102,24 @@ player-%: FORCE
 # zero"), so a run sends the bitstream after the flash, then cycles the
 # console.
 
+#
+# A flash is written only if the flash doesn't already hold those bytes:
+# it's checked first (scripts/flash-if-changed.sh: about 10 s for a full
+# ROM, against 6 minutes to write one).
+
+FLASH = scripts/flash-if-changed.sh
+
 .PHONY: send flash-gateware flash-player flash-bringup flash-testrom
 send: gateware
 	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
 flash-gateware: gateware
-	ecpprog $(ECPPROG_DEVICE) $(BITSTREAM)
+	$(FLASH) $(BITSTREAM) ecpprog $(ECPPROG_DEVICE)
 flash-player: player
-	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(PLAYER_ROM)
+	$(FLASH) $(PLAYER_ROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
 flash-bringup: bringup
-	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(BRINGUP_ROM)
+	$(FLASH) $(BRINGUP_ROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
 flash-testrom: $(TESTROM)
-	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(TESTROM)
+	$(FLASH) $(TESTROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
 
 .PHONY: power-on power-off power-cycle
 power-on:
