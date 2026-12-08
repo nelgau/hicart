@@ -58,6 +58,8 @@ int main(void)
 {
     debug_init_emulog();
     debug_init_usblog();
+    // The first line through the cart's ISViewer, out the FT245 (NOTES, "ISViewer").
+    debugf("bring-up: hello from the cart\n");
 
     dfs_init(DFS_DEFAULT_LOCATION);
     sdhi_init();

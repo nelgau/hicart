@@ -6,7 +6,8 @@ from amaranth_soc.wishbone.sram import WishboneSRAM
 
 from hicart.n64 import cart
 from hicart.n64.pi import PISeqBridge
-from hicart.controller import flash
+from hicart.controller import flash, ft245
+from hicart.host.isviewer import ISViewer
 from hicart.soc import csr_ext, seqbus
 from hicart.soc.wishbone import WindowMapper
 
@@ -14,6 +15,7 @@ from hicart.soc.wishbone import WindowMapper
 class HostSubsystem(wiring.Component):
     cart_pi: Out(cart.PISignature)
     flash: Out(flash.FlashSignature)
+    ft245: Out(ft245.FT245Signature)
 
     access: Out(1)
 
@@ -58,6 +60,19 @@ class HostSubsystem(wiring.Component):
         m.submodules.wb_decoder = wb_decoder
         m.submodules.wb_bridge = wb_bridge
 
+        # ISViewer: libdragon's log, out over the FT245 (NOTES, "ISViewer")
+
+        isviewer = ISViewer()
+        isviewer_bridge = seqbus.WishboneBridge(isviewer.wb_bus)
+        ft245_ctrl = ft245.FT245Controller()
+
+        m.submodules.isviewer = isviewer
+        m.submodules.isviewer_bridge = isviewer_bridge
+        m.submodules.ft245_ctrl = ft245_ctrl
+
+        wiring.connect(m, isviewer.stream, ft245_ctrl.tx)
+        wiring.connect(m, ft245_ctrl.bus, flipped(self.ft245))
+
         # PI-SeqBus Bridge and Decoder
 
         seq_decoder = seqbus.Decoder(addr_width=31, data_width=16, granularity=8)
@@ -65,6 +80,7 @@ class HostSubsystem(wiring.Component):
 
         seq_decoder.add(fetcher.seq, addr=0x10000000)
         seq_decoder.add(wb_bridge.seq, addr=0x1FF00000)
+        seq_decoder.add(isviewer_bridge.seq, addr=0x13FF0000)
 
         m.submodules.seq_decoder = seq_decoder
         m.submodules.seq_bridge = seq_bridge

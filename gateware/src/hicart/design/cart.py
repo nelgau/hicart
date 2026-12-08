@@ -19,11 +19,13 @@ class Top(Elaboratable):
         cart_io = platform.cart_io()
         flash_io = platform.flash_io()
         card_io = platform.card_io()
+        ft245_io = platform.ft245_io()
 
         m.submodules.cdg = cdg
         m.submodules.cart_io = cart_io
         m.submodules.flash_io = flash_io
         m.submodules.card_io = card_io
+        m.submodules.ft245_io = ft245_io
 
         # Subsystems
 
@@ -43,6 +45,7 @@ class Top(Elaboratable):
 
         wiring.connect(m, host_subsystem.cart_pi, cart_io.pi)
         wiring.connect(m, host_subsystem.flash, flash_io.bus)
+        wiring.connect(m, host_subsystem.ft245, ft245_io.bus)
 
         wiring.connect(m, sys_subsystem.cart_cic, cart_io.cic)
         wiring.connect(m, sys_subsystem.cart_ctl, cart_io.ctl)

@@ -3,6 +3,59 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-08: ISViewer, the console's log out over the FT245
+
+The first piece of the hardware loop (a Claude reading the real console's
+logs as it read ares's): libdragon's ISViewer, as emulators implement it,
+in the gateware, its bytes out through the FT2232H's FIFO channel.
+`gateware/src/hicart/host/isviewer.py`; its docstring has the register map.
+
+The protocol (libdragon `src/debug.c`, `isviewer_init`, `isviewer_write`):
+the console detects it by writing a value at `0x13FF0000` and reading it
+back (`~0x12345678`, then `0x12345678`); for each message, up to 512 bytes
+as 32-bit big-endian words from `0x13FF0020`, then the length to
+`0x13FF0014`, which sends it. A real ISViewer is a 64 KB ring with read
+and write pointers; libdragon starts every message at 0, so its "write
+pointer" is a length, which is all emulators read. The player and the
+bring-up already call `debug_init_emulog()`: no software change needed.
+(Before this, the probe got 0 back from the decoder's `err`, and libdragon
+concluded there was no ISViewer.)
+
+Decided with Nelson:
+- *No back pressure on the console's side* (the PI bus has none: its
+  timing is fixed, the cart can't make it wait). Two banks of 512 bytes:
+  the console fills one while the other drains to the stream; a message
+  committed while the other is still draining is dropped and counted
+  (DROPPED, at `0x004`, readable by the console). The FT245 drains faster
+  than the console can fill a bank (a 512-byte message is ~128 PI writes,
+  ~20,000 cycles at 80 MHz; draining it ~10,000), so a drop means nothing
+  is reading on the Mac. The sizing argument is a test
+  (`test_flat_out`), not a spreadsheet.
+- *A plain byte stream out*: framing, if the link ever carries more than
+  the log, goes between ISViewer and the FT245, not in it.
+- *The FT245 stays in asynchronous mode*: tested, fast enough, no clock
+  crossing (it runs in `host`, at 80 MHz, the clock its cycle timings were
+  tuned at). Its timings as nanoseconds from the datasheet: a cleanup for
+  later. Synchronous mode (the EEPROM, the host software, a crossing, and
+  channel B) only if the bandwidth is ever needed.
+- *Where it sits*: a Wishbone peripheral in `host/`, behind its own
+  `WishboneBridge` on the seq decoder at `0x13FF0000` (a 1 KB window,
+  clear of the ROM at `0x10000000`-`0x107FFFFF` and the registers from
+  `0x1FF00000`); `cart.Top` owns the FT245 pins (`platform.ft245_io()`) and
+  hands them to the host subsystem, like the other IO components.
+- The console's 16 bits arrive as they are (the PI bridge passes `AD`
+  through, both lanes on), so the buffer keeps them as written and the
+  drain sends bits 15-8 first. No lanes to swap, unlike the SD buffer.
+
+Checked in Claude's workspace: the tests (detection; messages of every
+length mod 4, padding never sent, 512 bytes; a drop when nothing reads,
+the waiting message intact after; the flat-out sizing) and the whole
+suite pass; the bitstream builds and meets timing (97.8 MHz against 80;
+37% of the logic, 44% of the block RAM). The bring-up prints a first line
+at boot ("bring-up: hello from the cart"). Not yet: the bench (the line
+arriving on the Mac, read through pyftdi as the debug designs did), and
+the player.
+
 ## 2026-12-07, evening: the gateware from pdm to uv
 
 The gateware's Python environment is uv's now, like mastering's and the
