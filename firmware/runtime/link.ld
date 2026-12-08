@@ -22,6 +22,14 @@ SECTIONS
 
     _data_load = LOADADDR(.data);
 
+    /* Relocations. A fully linked bare-metal program has none left: ld
+       resolves them all. Named here so ld doesn't warn about placing
+       them itself (the input .rela.init that crt0's .init gives each
+       object), and asserted empty so that one ever appearing is an
+       error, not a silent surprise. The Linux kernel does the same. */
+    .rela.dyn : { *(.rela.*) } > ROM
+    ASSERT(SIZEOF(.rela.dyn) == 0, "link.ld: unexpected relocations in the firmware")
+
     .fill : {
         FILL(0x00);
         . = ORIGIN(ROM) + LENGTH(ROM) - 1;
