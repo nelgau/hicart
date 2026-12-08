@@ -3,6 +3,54 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07, afternoon: the inventory's questions, answered
+
+Nelson's answers to the questions at the end of
+`docs/build-inventory-2026-12-07.md`, and what they decide.
+
+- *Two FTDI chips, two serials.* `FT5YLSVU` is the little JTAG adapter
+  on the bench, for programming only: it belongs to the bench, not the
+  board. `FT5RTNBA` is the board's own FT2232H (its second channel was
+  once meant for JTAG; never done): the dev board's serial port, where
+  the logging will come out. The gift board has no FTDI (no HyperRAM, no
+  power mux either).
+- *The bench's settings go in one committed file,* `bench.env` at the
+  top: the two serials, the baud rate, the flash offsets, the iBoot host
+  (`iboot-g2-a1c0`; nothing to hide). Committed, not ignored: the project
+  will be archived one day and should mostly just work, and none of it is
+  secret. Plain `KEY=value` lines, so Make, the shell scripts and the
+  Python all read the same file; each value with a note on how to find it
+  again (pyftdi's `ftdi_urls.py` lists FTDI serials). Any value can be
+  overridden for one run, by the environment or a make argument. Tools
+  find the file from the repo's root, not the folder they're run in.
+- *The debug designs* (`flash`, `ila`, `remote`, `uart`, `uart_write`):
+  kept, run by hand, no targets. Used for debugging once; maybe again.
+- *HyperRAM:* kept (from Luna, lightly changed, its test restyled;
+  never used on hardware). Later, `gateware/README.md` (empty now) says
+  what `cart` is and that these are kept, not supported.
+- *The player's `program`:* stays for now. The player hasn't been on the
+  cart yet; it goes to flash at 8M, which `program` does.
+- *Removed (the first cleanup, its own branch):* the player's `run` and
+  `software/player/fpga/top.bit` (an October bitstream `make run` at the
+  top would send: a footgun); `firmware/TOOLCHAIN.md` (GCC 11.1.0; the
+  Mac's is 16.1.0 now); `media/Makefile` (mp4 → MPEG-1 by ffmpeg, from
+  before mastering and the cards, which make the `.m1v`s now; git keeps
+  its recipe).
+- *Kept as history:* `media/vines/fetch.sh` and `protocol.md` (the
+  archive they fetched from is gone). And the bring-up's mp4: the video
+  loop plays that Vine from the SD card.
+- *Not a constraint:* `setuptools>=67.0` in the gateware's dependencies
+  (no one remembers why).
+
+Open, not urgent: how the log reader starts (a program printing to
+stdout that a Claude can run on its own, or a `make log` that calls it;
+decided when the logging is built); whether the debug designs read the
+serials from `bench.env` (decided when it's made); the bring-up becoming
+a soak test or a suite of tests.
+
+Next: step zero, the commands that work today, written down and
+confirmed, before any of the bench changes.
+
 ## 2026-12-07: the build, an inventory
 
 The next step after the move: a less insane build, for the whole cart

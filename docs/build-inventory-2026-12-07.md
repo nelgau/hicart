@@ -46,6 +46,7 @@ The questions are collected at the end.
 | ROM offset `-o 8M` | Top `Makefile`, `bringup/Makefile`, `player/Makefile` | used; duplicated |
 | Bitstream offset | Implicit: `program` writes at 0 (no `-o`) | used; worth writing down |
 | `-S` | "send to SRAM" (vs. writing flash) | used |
+| `ftdi://ftdi:2232h:FT5RTNBA/1` at 3,000,000 baud (the board's own FT2232H: its serial port, where the logging will come out) | **5 copies**, all Python: `debug/serial.py`, `debug/wishbone.py`, `debug/ila.py`, `design/uart.py`, `design/uart_write.py` | used by the debug designs (missed at first; added the same day, from Nelson's answer) |
 | `IBOOT_N64` (env var, the iBoot hostname) | `scripts/set_power_state.sh`; also read **raw** by `player/Makefile` `run` with `curl` (no check: if unset, it curls `http:///?s=0`) | used (the script); the raw copy is cruft? |
 | `ECPPROG` (env var) | `rev_a.py` reads it; `player/Makefile` has `ECPPROG ?= ecpprog`; the other Makefiles ignore it and call `ecpprog` directly | used, inconsistent |
 | nextpnr `--seed 0` | `rev_a.py` `toolchain_prepare` | used (this is the seed the seed-sweep would vary) |
@@ -98,7 +99,7 @@ The questions are collected at the end.
 | `software/bringup/Makefile` `build`, `program`, `emulate` | Builds `hicart.z64` always in the container (no `N64_INST` path, unlike the player) | used |
 | `bringup` `run` | `program`, then `make -C ../.. n64-up` | used |
 | `bringup` `libdragon-install/start/stop` | CLI housekeeping (also in the player: two copies) | used, duplicated |
-| `bringup/media/2013-06-21.huXPjbKqlra.mp4` + the mp4→mp1 rules in `Makefile.libdragon` | `DFS_FILES` is empty, so neither is used | cruft? |
+| `bringup/media/2013-06-21.huXPjbKqlra.mp4` + the mp4→mp1 rules in `Makefile.libdragon` | `DFS_FILES` is empty, so the build packs neither. But the program plays the same Vine from the SD card (`main.c`: `sdhi:/2013-06-21.huXPjbKqlra.m1v`), so the mp4 is the source of what the video loop plays | the mp4: used (Nelson); the mp1 rules: cruft? (corrected the same day) |
 | `software/player/Makefile` (its build, emulate, tests, verify tiers, host tests) | The player's own world, careful and working | used; **leave as is** |
 | Player knobs | `ARES`, `ARES_APP`, `ARES_REGION`, `BASE`, `TIER`, `HOST_CC`, `NPX`, `DOCKER`, `V` | used |
 | Player images | `hi-player-tools` (Dockerfile.tools); the cards' `hi-player-media` | used (names from the old repo; harmless) |
