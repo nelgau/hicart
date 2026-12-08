@@ -61,6 +61,8 @@ help:
 	@echo "                          the console, through the iBoot"
 	@echo "  make run-player         flash the player, send the bitstream, power-cycle;"
 	@echo "                          run-bringup, run-testrom the same"
+	@echo "  make log                the console's log, as it arrives (scripts/log.py);"
+	@echo "                          LOG_ARGS=\"--save FILE --until TEXT --seconds N\""
 	@echo ""
 	@echo "Inside the projects:"
 	@echo "  make firmware           the soft cores' firmware (firmware/cic, firmware/mcu)"
@@ -129,6 +131,10 @@ power-off:
 power-cycle:
 	$(IBOOT) --state 0
 	$(IBOOT) --state 1
+
+.PHONY: log
+log:
+	uv run --project gateware --locked python scripts/log.py --serial $(BOARD_SERIAL) --baud $(BOARD_BAUD) $(LOG_ARGS)
 
 .PHONY: run-player run-bringup run-testrom
 run-player run-bringup run-testrom: run-%:

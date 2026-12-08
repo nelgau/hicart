@@ -30,7 +30,10 @@ top-level folder, change this list in the same commit.
 The front door is the top `Makefile`: `make help` lists everything. Only
 it touches the cart (flashing, sending, the console's power), reading the
 bench's hardware from `bench.env`; the projects below it only make files
-and run their tests (NOTES, "the top level's names, decided").
+and run their tests (NOTES, "the top level's names, decided"). On the
+cart, the console's log (libdragon's `debugf`, through ISViewer) comes out
+of the board's FT2232H: `make log`, with `--until`/`--seconds` for a run
+that has to end on its own.
 
 ## Where the thinking is kept
 

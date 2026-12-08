@@ -3,6 +3,62 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-08, afternoon: the player on the real cart
+
+MILESTONE: the player runs on the real console. The full card copied to
+the SD card (`cp -R cards/build/full/. /Volumes/<card>/`: Nelson's `cp`
+is GNU's, which ignores a trailing `/` on the source, so `/.` for the
+contents; the bring-up's `.m1v` stays beside it), `make flash-gateware`
+(the flash still held step zero's bitstream, without ISViewer: a cold
+boot would have lost the log), then `make run-player`. The title screen
+on the Cam Link, then Alex's Vines off the SD card, flipped with the
+d-pad, every flip logged on the Mac through ISViewer. Nelson: "It feels
+really good to flip through them. There's a small but not so significant
+delay. The video looks good."
+
+From the log (a full one, from boot, kept by Nelson as `player-run-1.log`):
+- `TV: NTSC, 59.826 Hz`: the real console's field rate, measured.
+- Every stream `blocking=0`: playback never waited on the SD card, on
+  real hardware (the async reads from Montreal, proven). `try_misses`
+  in the thousands on the video streams, as the polling expects.
+- Pre-roll (a Vine's open to ready): 587 ms on the first run; 292 and
+  352 ms on the next (frame 0 drawn 50-60 ms after ready). The delay
+  Nelson feels, with numbers; it varies.
+- The RDP: 6.9-7.1 ms a draw on average, 17.3-17.6 at the most.
+
+Found:
+- *"WARNING: Allocations beyond 4 MiB: this ROM requires the expansion
+  pak"* (libdragon, `system.c`: printed once, when the heap's end first
+  crosses 4 MiB less the stack). Nelson found the trigger: enter the
+  player, leave, start the egg, leave, enter the player again. So memory
+  isn't coming back, or what's left is too fragmented for the player's
+  big blocks the second time. On Nelson's console (an Expansion Pak in)
+  the heap just grows; without one, that second entry could fail. The
+  ares tests at 4 MB never take that path, and DESIGN's budget was
+  measured on the test card (the full card's 758 Vines never ran at
+  4 MB). Next: a heap line (used, free, largest block) at each screen's
+  entry and exit; the same path in ares at 4 MB; then on the cart, with
+  the Jumper Pak Nelson has found.
+- *One null byte at the start of a log:* one per `make send` (Nelson
+  confirmed). While the FPGA is wiped or reconfigured its pins aren't
+  driven, WR dips, and the FT2232H takes a byte (0x00) from the idle
+  data lines. Harmless; the reader drops nulls. The gift board has no
+  FTDI.
+- *Audio:* the egg's music heard briefly through the Cam Link and
+  QuickTime, very quiet, under a lot of static; the Vines' audio not
+  heard at all. Their `.wav64` streams are read in full (`blocking=0`),
+  so the data arrives: the cause is more likely the mixer's levels or
+  the capture chain (the HDMI converter, the Cam Link) than the card.
+  Not yet looked into.
+- *Only the d-pad flips;* the analog stick could too.
+- *The log reader one-liner held its output in a pipe* (my `write() or
+  flush()` never flushed: `write` returns 1); `python -u` fixed it. Now a
+  proper reader in the repo: `make log` (`scripts/log.py`; the board's
+  serial from `bench.env`), printing as it arrives, nulls dropped;
+  `--save FILE`; for experiments, `--until TEXT` (stop at the end of the
+  first line holding it, exit 0) and `--seconds N` (exit 1 if the text
+  never came). Tested against a stand-in that plays back a scripted log.
+
 ## 2026-12-08: ISViewer, the console's log out over the FT245
 
 The first piece of the hardware loop (a Claude reading the real console's
