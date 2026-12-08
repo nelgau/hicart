@@ -76,6 +76,16 @@ Found:
   RCA-to-3.5 mm adapter, into headphones or an audio input on the Mac.
   (Learned on the way: a retail board without its shell can be pushed in
   too far, and then shows nothing.)
+  *And heard, the same afternoon:* through a cheap composite-to-USB
+  capture adapter (the N64's ordinary A/V cable, in place of the HDMI
+  converter: the console has one A/V port), the cart's audio is clean:
+  the Vines' sound "perfect" (Nelson), the title screen's and the egg's
+  too. The picture is better than through the converter, and it keeps
+  capturing through a power cycle. It works only in some of the Mac's USB
+  ports (a USB 2.0 device, 500 mA: likely the fixed bus slice its video
+  stream reserves, which some hubs and docks can't give, not power). This
+  is the capture path from now on, and the more predictable one for
+  checking held frames.
 - *Only the d-pad flips;* the analog stick could too.
 - *The log reader one-liner held its output in a pipe* (my `write() or
   flush()` never flushed: `write` returns 1); `python -u` fixed it. Now a
