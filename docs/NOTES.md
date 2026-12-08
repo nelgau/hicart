@@ -63,6 +63,19 @@ Found:
   and Cam Link (clean means the board, static means the capture chain).
   If it's the board, the gift board ties them to something quiet, after
   checking what a retail cart does with pads 24 and 49.
+  *Settled the same afternoon: it's the capture chain, not the cart.*
+  SummerCart64 leaves the same two pads unconnected
+  (`unconnected-(J_N1-AUDIO_L-Pad24)`, `-Pad49`, in its `hw/pcb`), and
+  Mario 64 on Nelson's cart had the same static over its music. Then a
+  retail Mario board in the same console, through the same converter and
+  Cam Link: the same hiss and popcorn, the music heard only faintly, and
+  only while the static is there (as with the Vines: the sound and the
+  static come and go together, as a path losing and finding the signal
+  would). So the HDMI converter, the Cam Link, or how QuickTime takes
+  the audio. To hear the cart: the A/V cable's red and white, through an
+  RCA-to-3.5 mm adapter, into headphones or an audio input on the Mac.
+  (Learned on the way: a retail board without its shell can be pushed in
+  too far, and then shows nothing.)
 - *Only the d-pad flips;* the analog stick could too.
 - *The log reader one-liner held its output in a pipe* (my `write() or
   flush()` never flushed: `write` returns 1); `python -u` fixed it. Now a
