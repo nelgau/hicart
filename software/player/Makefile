@@ -20,7 +20,6 @@ else
 LIBDRAGON_MAKE = $(MAKE) --no-print-directory -f $(LIBDRAGON_MAKEFILE)
 endif
 
-BITSTREAM = fpga/top.bit
 # The ROMs, all in build/ (Makefile.libdragon lists what each one is);
 # build/hicart.z64 is the one for the cart.
 OUT_Z64 = build/hicart.z64
@@ -340,12 +339,6 @@ verify-baseline: test-inputs
 .PHONY: program
 program: build
 	$(ECPPROG) -d s:0x0403:0x6010:FT5YLSVU -I B -o 8M $(OUT_Z64)
-
-.PHONY: run
-run: program
-	$(ECPPROG) -d s:0x0403:0x6010:FT5YLSVU -I B -S $(BITSTREAM)
-	curl -sS "http://${IBOOT_N64}/?s=0" > /dev/null
-	curl -sS "http://${IBOOT_N64}/?s=1" > /dev/null
 
 .PHONY: libdragon-install
 libdragon-install:
