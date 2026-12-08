@@ -15,3 +15,4 @@ Install the following packages:
 
     $ brew install --HEAD nelgau/fpga/ecpprog
     $ brew install riscv-software-src/riscv/riscv-tools
+    $ brew install uv node

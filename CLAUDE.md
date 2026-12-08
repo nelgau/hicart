@@ -59,8 +59,18 @@ Then the player's checks run here as on Nelson's Mac, from the top:
 `make player-verify`, `make player-verify-smoke`, `make player-verify-full`.
 Never two verify runs at once; kill a stray Xvfb by its PID, never `pkill -f` (it can kill your own
 shell). The ares here draws nothing: what draws is checked by Nelson's
-eyes. The setup is the N64 side only: the gateware and firmware build on
-Nelson's Mac.
+eyes. The setup is the N64 side only. The gateware builds here too, with
+uv (`make gateware`; uv fetches Python 3.10 and the packages, the FPGA
+toolchain among them), but `platform/rev_a.py` requires an `ecpprog` on
+the PATH even to build: put a stand-in there (a link to `/bin/false`).
+The firmware builds with apt's `gcc-riscv64-unknown-elf` (an older GCC
+than Nelson's). What goes on the cart is built and checked on his Mac.
+
+What a Mac needs, beyond the README's Homebrew lines: Docker Desktop (the
+libdragon CLI, through `npx`, and the cards' encoding run in containers),
+the ares app (`make player-emulate`), and test ROMs in `roms/`, his own
+copies, not in git: `make flash-testrom` and a gateware test
+(`tests/integration/test_read.py`) read `roms/sm64.z64`.
 
 ## Commits and who wrote them (Nelson's)
 
