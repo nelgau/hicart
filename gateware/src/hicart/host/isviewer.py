@@ -2,8 +2,10 @@ from amaranth import *
 from amaranth.lib import stream, wiring
 from amaranth.lib.memory import Memory, MemoryData
 from amaranth.lib.wiring import In, Out
-from amaranth_soc import wishbone
+from amaranth_soc import csr, wishbone
 from amaranth_soc.memory import MemoryMap
+
+from hicart.soc import csr_ext
 
 
 class ISViewer(wiring.Component):
@@ -25,23 +27,52 @@ class ISViewer(wiring.Component):
 
         0x000  MAGIC    read/write, 32 bits
         0x004  DROPPED  read: messages dropped, 16 bits, saturating
-        0x014  LENGTH   write: the low half (at 0x016, written last) sends
+        0x014  LENGTH   write, 32 bits: sends the message
         0x020  BUFFER   write: 512 bytes
+
+    The registers are CSRs, as in the mailbox, so a 32-bit register takes
+    effect when its last byte is written: LENGTH sends once, with the whole
+    length. They and the buffer are listed in the memory map.
     """
 
     BUFFER_SIZE = 512
+    BUFFER_ADDR = 0x020             # in bytes; below it, the registers
 
-    # In 16-bit words, as the bus addresses them.
-    MAGIC_HI    = 0x000 >> 1
-    MAGIC_LO    = 0x002 >> 1
-    DROPPED_HI  = 0x004 >> 1
-    DROPPED_LO  = 0x006 >> 1
-    LENGTH_LO   = 0x016 >> 1
-    BUFFER      = 0x020 >> 1
+    class Value(csr.Register, access="rw"):
+        def __init__(self, shape):
+            super().__init__({
+                "value": csr.Field(csr.action.RW, shape)
+            })
+
+    class Count(csr.Register, access="r"):
+        def __init__(self, shape):
+            super().__init__({
+                "count": csr.Field(csr.action.R, shape),
+                "_0":    csr.Field(csr.action.R, unsigned(32 - shape.width))
+            })
+
+    class Send(csr.Register, access="w"):
+        def __init__(self, shape):
+            super().__init__({
+                "length": csr.Field(csr.action.W, shape)
+            })
 
     def __init__(self):
-        # Two banks of BUFFER_SIZE bytes, in 16-bit words. A word holds two
-        # bytes as the console wrote them: the earlier byte in bits 15-8.
+        # The registers, at libdragon's offsets.
+
+        regs = csr.Builder(addr_width=5, data_width=8)
+
+        self._magic_reg   = regs.add("magic",   self.Value(unsigned(32)), offset=0x00)
+        self._dropped_reg = regs.add("dropped", self.Count(unsigned(16)), offset=0x04)
+        self._length_reg  = regs.add("length",  self.Send(unsigned(32)),  offset=0x14)
+
+        self._csr_bridge = csr_ext.Bridge(regs.as_memory_map(), byteorder="big")
+        self._wb_csr_bridge = csr_ext.WishboneCSRBridge(self._csr_bridge.bus, data_width=16,
+                                                        byteorder="big")
+
+        # The buffer: two banks of BUFFER_SIZE bytes, in 16-bit words. A word
+        # holds two bytes as the console wrote them: the earlier in bits 15-8.
+
         self._mem_data = MemoryData(depth=2 * self.BUFFER_SIZE // 2,
                                     shape=unsigned(16), init=())
         self._mem = Memory(self._mem_data)
@@ -53,82 +84,96 @@ class ISViewer(wiring.Component):
             "stream": Out(stream.Signature(8)),
         })
         self.wb_bus.memory_map = MemoryMap(addr_width=10, data_width=8)
+        self.wb_bus.memory_map.add_window(self._wb_csr_bridge.wb_bus.memory_map, addr=0x000)
         self.wb_bus.memory_map.add_resource(self._mem, name=("buffer",),
-                                            size=self.BUFFER_SIZE, addr=self.BUFFER << 1)
+                                            size=self.BUFFER_SIZE, addr=self.BUFFER_ADDR)
         self.wb_bus.memory_map.freeze()
 
     def elaborate(self, platform):
         m = Module()
-        m.submodules.mem = self._mem
 
-        bus = self.wb_bus
+        m.submodules.csr_bridge    = self._csr_bridge
+        m.submodules.wb_csr_bridge = self._wb_csr_bridge
+        m.submodules.mem           = self._mem
 
-        magic   = Signal(32)
-        dropped = Signal(16)
+        bus     = self.wb_bus
+        csr_bus = self._wb_csr_bridge.wb_bus
 
-        fill_bank  = Signal()           # the bank the console writes into
-        drain_bank = Signal()           # the bank going out on the stream
-        send       = Signal()           # a message is committed: start sending
-        sending    = Signal()           # the drain is busy with a message
-        length     = Signal(range(self.BUFFER_SIZE + 1))
+        # Below BUFFER_ADDR, the registers; above, the buffer. (By hand: the
+        # buffer's window starts at 0x20, not at a multiple of its size, so
+        # it can't be a window on amaranth-soc's decoder, which matches each
+        # by one address pattern.)
 
-        # One acknowledgement per access. The PI bridge holds stb until it
-        # sees ack and drops it before its next access, so `start` is the
-        # one cycle where each access takes effect.
+        to_registers = Signal()
+        m.d.comb += to_registers.eq(bus.adr < (self.BUFFER_ADDR >> 1))
+
+        m.d.comb += [
+            csr_bus.adr  .eq(bus.adr),
+            csr_bus.dat_w.eq(bus.dat_w),
+            csr_bus.sel  .eq(bus.sel),
+            csr_bus.we   .eq(bus.we),
+            csr_bus.cyc  .eq(bus.cyc & to_registers),
+            csr_bus.stb  .eq(bus.stb & to_registers),
+        ]
+
+        buffer_ack = Signal()
+
+        with m.If(to_registers):
+            m.d.comb += [
+                bus.dat_r.eq(csr_bus.dat_r),
+                bus.ack  .eq(csr_bus.ack),
+            ]
+        with m.Else():
+            m.d.comb += bus.ack.eq(buffer_ack)
+
+        # The buffer's side: one acknowledgement per access. The PI bridge
+        # holds stb until it sees ack and drops it before its next access, so
+        # `start` is the one cycle where each write takes effect.
 
         busy  = Signal()
         start = Signal()
-        m.d.comb += start.eq(bus.cyc & bus.stb & ~busy)
+        m.d.comb += start.eq(bus.cyc & bus.stb & ~to_registers & ~busy)
 
-        m.d.sync += bus.ack.eq(0)
+        m.d.sync += buffer_ack.eq(0)
         with m.If(start):
-            m.d.sync += [bus.ack.eq(1), busy.eq(1)]
+            m.d.sync += [buffer_ack.eq(1), busy.eq(1)]
         with m.Elif(~(bus.cyc & bus.stb)):
             m.d.sync += busy.eq(0)
 
-        in_buffer   = (bus.adr >= self.BUFFER) & (bus.adr < self.BUFFER + self.BUFFER_SIZE // 2)
+        fill_bank   = Signal()          # the bank the console writes into
         buffer_word = Signal(range(self.BUFFER_SIZE // 2))
-        m.d.comb += buffer_word.eq(bus.adr - self.BUFFER)
-
-        # Reads: the registers, as the console wrote them (no lanes to swap:
-        # the bus carries the console's 16 bits as they are).
-
-        with m.Switch(bus.adr):
-            with m.Case(self.MAGIC_HI):
-                m.d.comb += bus.dat_r.eq(magic[16:32])
-            with m.Case(self.MAGIC_LO):
-                m.d.comb += bus.dat_r.eq(magic[0:16])
-            with m.Case(self.DROPPED_LO):
-                m.d.comb += bus.dat_r.eq(dropped)
-
-        # Writes: MAGIC, LENGTH, and the buffer.
-
-        with m.If(start & bus.we):
-            with m.Switch(bus.adr):
-                with m.Case(self.MAGIC_HI):
-                    m.d.sync += magic[16:32].eq(bus.dat_w)
-                with m.Case(self.MAGIC_LO):
-                    m.d.sync += magic[0:16].eq(bus.dat_w)
-                with m.Case(self.LENGTH_LO):
-                    with m.If(sending | send):
-                        with m.If(dropped != 0xFFFF):
-                            m.d.sync += dropped.eq(dropped + 1)
-                    with m.Elif(bus.dat_w != 0):
-                        m.d.sync += [
-                            drain_bank.eq(fill_bank),
-                            fill_bank.eq(~fill_bank),
-                            length.eq(Mux(bus.dat_w > self.BUFFER_SIZE,
-                                          self.BUFFER_SIZE, bus.dat_w)),
-                            send.eq(1),
-                        ]
+        m.d.comb += buffer_word.eq(bus.adr - (self.BUFFER_ADDR >> 1))
 
         fill_port = self._mem.write_port(granularity=8)
         m.d.comb += [
             fill_port.addr.eq(Cat(buffer_word, fill_bank)),
             fill_port.data.eq(bus.dat_w),
         ]
-        with m.If(start & bus.we & in_buffer):
+        with m.If(start & bus.we):
             m.d.comb += fill_port.en.eq(bus.sel)
+
+        # LENGTH: send the bank, unless the other is still going out.
+
+        drain_bank = Signal()           # the bank going out on the stream
+        send       = Signal()           # a message is committed: start sending
+        sending    = Signal()           # the drain is busy with a message
+        length     = Signal(range(self.BUFFER_SIZE + 1))
+        dropped    = Signal(16)
+
+        m.d.comb += self._dropped_reg.f.count.r_data.eq(dropped)
+
+        new_length = self._length_reg.f.length.w_data
+        with m.If(self._length_reg.f.length.w_stb):
+            with m.If(sending | send):
+                with m.If(dropped != 0xFFFF):
+                    m.d.sync += dropped.eq(dropped + 1)
+            with m.Elif(new_length != 0):
+                m.d.sync += [
+                    drain_bank.eq(fill_bank),
+                    fill_bank.eq(~fill_bank),
+                    length.eq(Mux(new_length > self.BUFFER_SIZE, self.BUFFER_SIZE, new_length)),
+                    send.eq(1),
+                ]
 
         # The drain: each word out as two bytes, the earlier (bits 15-8)
         # first, until `length` bytes have gone.

@@ -69,6 +69,14 @@ joined to the buffer by a small Wishbone decoder inside; the CSRs commit a
 sends" stops being hand-written. Proven by the same tests, and the same
 hello on the bench.
 
+*Done, the same day:* the map now names them (magic `0x00`-`0x03`,
+dropped `0x04`-`0x07`, length `0x14`-`0x17`, buffer `0x20`-`0x21F`). The
+buffer and the registers are split by hand, one comparison at `0x20`: the
+buffer's window doesn't start at a multiple of its size, so it can't be a
+window on amaranth-soc's decoder, which matches each by one address
+pattern (it accepted one, but it couldn't route it right). The four tests
+pass unchanged; the bitstream meets timing (92.4 MHz against 80).
+
 ## 2026-12-07, evening: the gateware from pdm to uv
 
 The gateware's Python environment is uv's now, like mastering's and the
