@@ -6,7 +6,6 @@ set -eufo pipefail
 # place, so it runs from anywhere).
 
 state=""
-silent=""
 host=""
 
 while [[ $# -gt 0 ]] ; do
@@ -19,10 +18,6 @@ while [[ $# -gt 0 ]] ; do
     -h|--host)
       host="$2"
       shift
-      shift
-      ;;
-    -l|--silent)
-      silent=true
       shift
       ;;
     -*|--*)
@@ -42,12 +37,8 @@ if [[ -z $host ]] ; then
 fi
 
 if [[ -z $host ]] ; then
-    if [[ -z $silent ]] ; then
-        echo "No hostname given. Please give --host, or set IBOOT_HOST in bench.env."
-        exit 1
-    else
-        exit 0
-    fi
+    echo "No hostname given. Please give --host, or set IBOOT_HOST in bench.env."
+    exit 1
 fi
 
 if [[ -z $state ]] ; then

@@ -11,36 +11,34 @@
 #   software/    step 3: the N64 program          (software/player/build/)
 #   art/         the drawn things: the title screen (art/build/)
 #
+#   make help                everything below, and the cart's commands; also what a
+#                            bare `make` does
 #   make masters             the masters (mastering: uv run master build)
 #   make card-test           the test card (its fixture, copied); card-dev, card-full
 #   make card-full-feed      the full card's feed again from the ratings (after make masters),
 #                            and its images: no encoding
-#   make <anything else>     the player's: build, verify, emulate, ares-test, ...
-#                            (the test card made first, since the ROMs read it)
+#   make player              the player's ROM; make player-<target> runs any of the
+#                            player's own targets (player-verify, player-emulate, ...),
+#                            the test card and the title screen made first, since the
+#                            ROMs read them
 #
 # The player's targets are listed in software/player/Makefile, the cards' in
 # cards/Makefile, mastering's in mastering/README.md.
 #
-# The bench (the gateware, the bring-up program, the console's power):
-#
-#   make send-gateware       the bitstream to the FPGA (gateware/)
-#   make program-gateware    the bitstream to the config flash
-#   make program-software    the bring-up program to the config flash (software/bringup/)
-#   make program-testrom     a test ROM (TESTROM, roms/sm64.z64 by default) to the flash
-#   make n64-up, n64-down    the console on (after the bitstream) or off, by the iBoot
+# The bench (the cart, the console's power) is the rest: `make help`. Only
+# this Makefile touches the hardware; the projects below it make files
+# (NOTES, "the top level's names, decided").
 
-.DEFAULT_GOAL := build
+.DEFAULT_GOAL := help
 
 # The bench's hardware: the JTAG adapter, the flash's layout, the iBoot.
 include bench.env
 ECPPROG_DEVICE = -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE)
-POWER = scripts/set_power_state.sh --silent --host $(IBOOT_HOST)
 
 TESTROM ?= roms/sm64.z64
 
-# --- The new names (NOTES, "the top level's names, decided") ---------------
+# --- The names (NOTES, "the top level's names, decided") -------------------
 #
-# Beside the old ones below until they've run on the bench; then the old go.
 # What's done to the cart is a verb; what happens inside a project is
 # prefixed by its name. `make help` lists them.
 
@@ -129,33 +127,6 @@ run-player run-bringup run-testrom: run-%:
 	$(MAKE) send
 	$(MAKE) power-cycle
 
-# --- The old names ---------------------------------------------------------
-
-.PHONY: send-gateware
-send-gateware:
-	$(MAKE) -C gateware send
-
-.PHONY: program-gateware
-program-gateware:
-	$(MAKE) -C gateware program
-
-.PHONY: program-software
-program-software:
-	$(MAKE) -C software/bringup program
-
-.PHONY: program-testrom
-program-testrom: $(TESTROM)
-	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(TESTROM)
-
-.PHONY: n64-up
-n64-up: send-gateware
-	$(POWER) --state 0
-	$(POWER) --state 1
-
-.PHONY: n64-down
-n64-down:
-	$(POWER) --state 0
-
 .PHONY: masters
 masters:
 	cd mastering && uv run master build
@@ -168,21 +139,12 @@ ART_SOURCES = art/title/title.py art/fonts/Bungee-Regular.ttf art/pyproject.toml
 art/build/.title: $(ART_SOURCES)
 	cd art && uv run title/title.py
 	touch $@
-$(ART_SOURCES): ;       # sources: never made, so the catch-all below leaves them be
 
 CARDS_TARGETS = card-test card-dev card-full card-test-encode card-test-feed card-dev-feed card-full-feed media-image
 .PHONY: $(CARDS_TARGETS)
 $(CARDS_TARGETS):
 	$(MAKE) -C cards $@
 
-# Everything else is the player's, after the test card and the title screen.
-# (FORCE: a name that's also a folder here, like build, still runs. The
-# test ROM is a source too: never made, so the catch-all leaves it be.)
-Makefile bench.env: ;
-$(TESTROM): ;
-%: FORCE
-	$(MAKE) -C cards card-test
-	$(MAKE) art
-	$(MAKE) -C software/player $@
+# FORCE: player-<target> runs even if a file of that name is here.
 .PHONY: FORCE
 FORCE: ;

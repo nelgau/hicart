@@ -3,6 +3,35 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-07, evening: the new names, and the old ones retired (step 2)
+
+The top Makefile has the names decided earlier (`make help` lists them),
+run on the bench by Nelson beside the old ones first: `make help`,
+`run-bringup` (flashed, sent, cycled: the loop plays), `power-off`,
+`gateware-test` and `gateware-test-full` (the CIC tests ran, not
+skipped). Then the old ones went:
+
+- *At the top:* `send-gateware`, `program-gateware`, `program-software`,
+  `program-testrom`, `n64-up`, `n64-down`, and the catch-all that sent
+  every other name to the player. A bare `make` prints the help; a typo,
+  or an old name, stops with "no rule"; a missing test ROM stops with
+  "no rule to make target 'roms/sm64.z64'".
+- *In the projects:* the gateware's `send`, `program` and `run`, the
+  bring-up's `program` and `run`, the player's `program`. Only the top
+  touches the cart now, and only it reads `bench.env`.
+- *The power script's `--silent`:* gone; a missing iBoot host is an
+  error.
+- *The instructions typed at the top* say the new names: CLAUDE.md (and
+  a line there on the front door), DESIGN's tiers and card table, the
+  cards' table: `make player-verify`, `make player-emulate-full`, ...
+  The player's own files keep its own names (`make verify` inside
+  `software/player/` still works); older NOTES entries keep the names of
+  their day.
+
+Proof: the new cart targets run the same ecpprog commands as the old
+ones did (`make -n`); the player's ROMs the same bytes
+(`make player-verify BASE=master`).
+
 ## 2026-12-07, evening: bench.env (the build's step 1)
 
 `bench.env` at the top holds the bench's hardware: the JTAG adapter

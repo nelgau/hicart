@@ -7,10 +7,6 @@ ARES ?= ares
 # On macOS, the ares app that `make emulate` opens (open -a), by its name in
 # Applications or its path.
 ARES_APP ?= ares
-ECPPROG ?= ecpprog
-# The bench's hardware (../../bench.env): the JTAG adapter, the flash's
-# layout, for `program`.
-include ../../bench.env
 HOST_CC ?= cc
 NPX ?= npx
 
@@ -339,9 +335,7 @@ verify-full: test-inputs
 verify-baseline: test-inputs
 	$(VERIFY) baseline $(TIER)
 
-.PHONY: program
-program: build
-	$(ECPPROG) -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE) -o $(ROM_OFFSET) $(OUT_Z64)
+# To put it on the cart: make flash-player or run-player, at the top.
 
 .PHONY: libdragon-install
 libdragon-install:

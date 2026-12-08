@@ -7,11 +7,6 @@ BITSTREAM := build/top.bit
 SRCS := $(shell find $(PACKAGE_ROOT) -name "*.py")
 FIRMWARE_BINS := ../firmware/cic/build/cic.bin ../firmware/mcu/build/mcu.bin
 
-# The bench's hardware (../bench.env): the JTAG adapter, the iBoot.
-include ../bench.env
-ECPPROG_DEVICE = -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE)
-POWER = ../scripts/set_power_state.sh --silent --host $(IBOOT_HOST)
-
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -22,10 +17,9 @@ help:
 	@echo "  uninstall  Delete environement"
 	@echo "  clean      Remove all temporary files"
 	@echo "  build      Build design"
-	@echo "  send       Send bitstream to device"
-	@echo "  program    Write bitstream to flash"
-	@echo "  run        Send bitstream to device and cycle power"
-	@echo "  test       Run all the tests"
+	@echo "  test       Run all the tests (HICART_TEST_CIC=1 for the CIC's too)"
+	@echo ""
+	@echo "To put the bitstream on the cart: make send or flash-gateware, at the top."
 
 PDM_NOT_FOUND = "PDM could not be found. See https://pdm.fming.dev/latest/"
 
@@ -48,19 +42,6 @@ clean:
 
 .PHONY: build
 build: $(BITSTREAM)
-
-.PHONY: send
-send: $(BITSTREAM)
-	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
-
-.PHONY: program
-program: $(BITSTREAM)
-	ecpprog $(ECPPROG_DEVICE) $(BITSTREAM)
-
-.PHONY: run
-run: send
-	$(POWER) --state 0
-	$(POWER) --state 1
 
 .PHONY: test
 test: $(INSTALL_STAMP)

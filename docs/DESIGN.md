@@ -92,16 +92,16 @@ passes and stops. The rules that keep it small:
 
 **Checks in tiers, by what a change can break** (`scripts/verify.sh`):
 
-- **Tier 0, `make verify`, seconds:** every ROM builds, the host tests pass.
+- **Tier 0, `make player-verify`, seconds:** every ROM builds, the host tests pass.
   For refactors, moves, renames and comments, add `BASE=<ref>`: every ROM's
   code must be the same bytes as BASE's, built with `__LINE__` and
   `__FILE__` neutralized so comments and moves don't count. Same bytes end
   the argument; no emulator needed.
-- **Tier 1, `make verify-smoke`, under a minute:** the playback test (two
+- **Tier 1, `make player-verify-smoke`, under a minute:** the playback test (two
   passes of the hard clip: both directions of the pass bit, NTSC and PAL),
   the rewind test (NTSC) and the sync-test ROM in ares. For ordinary
   changes.
-- **Tier 2, `make verify-full`, a few minutes:** everything in ares, in
+- **Tier 2, `make player-verify-full`, a few minutes:** everything in ares, in
   parallel. For anything that touches timing: the sync, the decoder, the
   loop.
 
@@ -111,7 +111,7 @@ exactly (frames held 3 or more, the frame hash, the tests' own lines);
 some may move by stated amounts, because where the code sits in memory
 moves near-ties by a vblank and A/V by a millisecond or two
 (`scripts/verify_facts.py` has the rules and why). The baselines change
-only with `make verify-baseline TIER=smoke|full`, after a change of
+only with `make player-verify-baseline TIER=smoke|full`, after a change of
 behavior Nelson approved.
 
 **A failure that moves with layout is labelled, not counted** (2026-10-20,
@@ -495,7 +495,7 @@ decoding each get a home whose slots don't move:
   2026-10-20).
 
 Checked like any change: the frame hash is the same (942 frames, 2fe70bd0)
-and `make verify-full` passes, or fails only on known layout effects.
+and `make player-verify-full` passes, or fails only on known layout effects.
 Sweeps aren't part of the check.
 
 ## Memory budget (4 MB, measured)
@@ -1699,7 +1699,7 @@ rename that didn't know them, or with a part from another); superfloppy
 and MBR. And the cards it must refuse, each with what it must say: blank,
 exFAT, FAT16 alone and in an MBR, GPT, 4096-byte sectors. The test fails
 if the images stop covering 32 pieces, more, or a refused card. The host
-test is in tier 0 (`make verify`, `make fat32-test-host`), next to the
+test is in tier 0 (`make player-verify`, `make player-fat32-test-host`), next to the
 I/O layer's.
 
 **On the console, the switch.** `map_file` asks the walker instead of
@@ -3797,9 +3797,9 @@ Nothing switches on its own: a card always holds exactly its row.
 
 | Card | Made from | Built by | Played by | In git |
 |---|---|---|---|---|
-| *test* | `media/test/vines` | `make card-test` | `make emulate`, and every check | yes |
-| *dev* | `media/test/vines`, `media/full/egg` | `make card-dev` | `make emulate-dev` | no |
-| *full* | `media/full/vines`, `media/full/egg` | `make card-full` | `make emulate-full`; `cards/full/` copied to the SD card | no |
+| *test* | `media/test/vines` | `make card-test` | `make player-emulate`, and every check | yes |
+| *dev* | `media/test/vines`, `media/full/egg` | `make card-dev` | `make player-emulate-dev` | no |
+| *full* | `media/full/vines`, `media/full/egg` | `make card-full` | `make player-emulate-full`; `cards/full/` copied to the SD card | no |
 
 - *No conditions.* A card whose sources aren't there isn't built: the
   build stops and says what to put where ("put egg.gif and egg.mp3 in

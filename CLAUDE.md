@@ -27,6 +27,11 @@ top-level folder, change this list in the same commit.
 - `docs/`: the notes, and references.
 - `roms/`: test ROMs, your own copies (not in git).
 
+The front door is the top `Makefile`: `make help` lists everything. Only
+it touches the cart (flashing, sending, the console's power), reading the
+bench's hardware from `bench.env`; the projects below it only make files
+and run their tests (NOTES, "the top level's names, decided").
+
 ## Where the thinking is kept
 
 Everything we've decided, and why, is in `docs/` (its README.md is the
@@ -50,9 +55,9 @@ it is. If `$N64_INST/bin/mips64-elf-gcc` or ares isn't there, put them back:
     software/player/scripts/workspace-setup.sh   (skips what's done; ares takes a while)
     export N64_INST=/opt/libdragon ARES=$HOME/ares148/build/ares
 
-Then the player's checks run here as on Nelson's Mac: `make verify`,
-`make verify-smoke`, `make verify-full`. Never two verify runs at once;
-kill a stray Xvfb by its PID, never `pkill -f` (it can kill your own
+Then the player's checks run here as on Nelson's Mac, from the top:
+`make player-verify`, `make player-verify-smoke`, `make player-verify-full`.
+Never two verify runs at once; kill a stray Xvfb by its PID, never `pkill -f` (it can kill your own
 shell). The ares here draws nothing: what draws is checked by Nelson's
 eyes. The setup is the N64 side only: the gateware and firmware build on
 Nelson's Mac.
@@ -74,8 +79,8 @@ Nelson's Mac.
 - Commit and push to feature branches; merge only on Nelson's word,
   fast-forward.
 - Refactors are proven unchanged before anything else changes: for the
-  player, the same bytes with `make verify BASE=<ref>` and the frame hash;
-  elsewhere, the same bytes built before and after against the same
+  player, the same bytes with `make player-verify BASE=<ref>` and the frame
+  hash; for the Makefiles, the same commands from `make -n`; elsewhere, the same bytes built before and after against the same
   toolchain.
 - Baselines (`software/player/tests/baselines/`) change only with Nelson's
   OK, after looking at what changed.

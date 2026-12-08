@@ -4,10 +4,10 @@
 # in it. Nothing switches on its own; a card whose sources aren't there
 # isn't made.
 #
-#   card       made from (mastering/build/masters/)   played by                in git
-#   test       test/                                  make emulate, the checks  its fixture
-#   dev        test/, and media/full/egg              make emulate-dev          no
-#   full       full/, and media/full/egg              make emulate-full,        no
+#   card       made from (mastering/build/masters/)   played by                        in git
+#   test       test/                                  make player-emulate, the checks  its fixture
+#   dev        test/, and media/full/egg              make player-emulate-dev          no
+#   full       full/, and media/full/egg              make player-emulate-full,        no
 #                                                     and the SD card
 #
 # On the card: vines/feed.txt (the weights, and each Vine's name and rating),

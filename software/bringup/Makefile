@@ -8,9 +8,6 @@ LIBDRAGON_MAKE := $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
 
 OUT_Z64 := hicart.z64
 
-# The bench's hardware (../../bench.env): the JTAG adapter, the flash's layout.
-include ../../bench.env
-
 .DEFAULT_GOAL := build
 
 .PHONY: clean
@@ -21,13 +18,7 @@ clean:
 build:
 	$(LIBDRAGON_MAKE) all
 
-.PHONY: program
-program: build
-	ecpprog -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE) -o $(ROM_OFFSET) $(OUT_Z64)
-
-.PHONY: run
-run: program
-	$(MAKE) -C ../.. n64-up
+# To put it on the cart: make flash-bringup or run-bringup, at the top.
 
 .PHONY: emulate
 emulate: build
