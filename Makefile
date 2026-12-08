@@ -38,6 +38,99 @@ POWER = scripts/set_power_state.sh --silent --host $(IBOOT_HOST)
 
 TESTROM ?= roms/sm64.z64
 
+# --- The new names (NOTES, "the top level's names, decided") ---------------
+#
+# Beside the old ones below until they've run on the bench; then the old go.
+# What's done to the cart is a verb; what happens inside a project is
+# prefixed by its name. `make help` lists them.
+
+BITSTREAM = gateware/build/top.bit
+PLAYER_ROM = software/player/build/hicart.z64
+BRINGUP_ROM = software/bringup/hicart.z64
+IBOOT = scripts/set_power_state.sh --host $(IBOOT_HOST)
+
+.PHONY: help
+help:
+	@echo "To the cart (the bench's hardware is in bench.env):"
+	@echo "  make send               the bitstream to the FPGA (built first if needed)"
+	@echo "  make flash-player       the player's ROM to flash at $(ROM_OFFSET) (built first if needed)"
+	@echo "  make flash-bringup      the bring-up's ROM, the same way"
+	@echo "  make flash-testrom      a test ROM (TESTROM=$(TESTROM))"
+	@echo "  make flash-gateware     the bitstream to flash at 0, for the cart to start alone"
+	@echo "  make power-on, power-off, power-cycle"
+	@echo "                          the console, through the iBoot"
+	@echo "  make run-player         flash the player, send the bitstream, power-cycle;"
+	@echo "                          run-bringup, run-testrom the same"
+	@echo ""
+	@echo "Inside the projects:"
+	@echo "  make firmware           the soft cores' firmware (firmware/cic, firmware/mcu)"
+	@echo "  make gateware           the bitstream"
+	@echo "  make gateware-test      the gateware's tests (seconds)"
+	@echo "  make gateware-test-full ...with the CIC test too (minutes)"
+	@echo "  make bringup            the bring-up's ROM"
+	@echo "  make player             the player's ROM"
+	@echo "  make player-<target>    any of the player's own targets: player-verify,"
+	@echo "                          player-emulate, player-emulate-full, ..."
+	@echo ""
+	@echo "The Vines: make masters, card-test, card-dev, card-full, art (see the top of this file)."
+
+# Inside the projects.
+
+.PHONY: firmware gateware gateware-test gateware-test-full bringup player
+firmware:
+	$(MAKE) -C firmware/cic
+	$(MAKE) -C firmware/mcu
+gateware:
+	$(MAKE) -C gateware build
+gateware-test:
+	$(MAKE) -C gateware test
+gateware-test-full:
+	HICART_TEST_CIC=1 $(MAKE) -C gateware test
+bringup:
+	$(MAKE) -C software/bringup build
+# The player's, after the test card and the title screen it reads.
+player:
+	$(MAKE) -C cards card-test
+	$(MAKE) art
+	$(MAKE) -C software/player build
+player-%: FORCE
+	$(MAKE) -C cards card-test
+	$(MAKE) art
+	$(MAKE) -C software/player $*
+
+# To the cart. Writing the flash leaves the FPGA blank (NOTES, "step
+# zero"), so a run sends the bitstream after the flash, then cycles the
+# console.
+
+.PHONY: send flash-gateware flash-player flash-bringup flash-testrom
+send: gateware
+	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
+flash-gateware: gateware
+	ecpprog $(ECPPROG_DEVICE) $(BITSTREAM)
+flash-player: player
+	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(PLAYER_ROM)
+flash-bringup: bringup
+	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(BRINGUP_ROM)
+flash-testrom: $(TESTROM)
+	ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET) $(TESTROM)
+
+.PHONY: power-on power-off power-cycle
+power-on:
+	$(IBOOT) --state 1
+power-off:
+	$(IBOOT) --state 0
+power-cycle:
+	$(IBOOT) --state 0
+	$(IBOOT) --state 1
+
+.PHONY: run-player run-bringup run-testrom
+run-player run-bringup run-testrom: run-%:
+	$(MAKE) flash-$*
+	$(MAKE) send
+	$(MAKE) power-cycle
+
+# --- The old names ---------------------------------------------------------
+
 .PHONY: send-gateware
 send-gateware:
 	$(MAKE) -C gateware send
