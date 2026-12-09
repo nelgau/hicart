@@ -9,6 +9,7 @@
 
 #include "core/boot.h"
 #include "core/media.h"
+#include "core/speaker.h"
 #include "io/card_disk.h"
 #include "logging/mem_probe.h"
 
@@ -52,6 +53,17 @@ void boot(void) {
     int queue_ms = (queue_samples * 1000 + audio_get_frequency() / 2) / audio_get_frequency();
     assertf(queue_ms == AUDIO_QUEUE_MS, "boot: the audio queue is %d ms (%d buffers of %d samples), not %d",
         queue_ms, audio_get_num_buffers(), audio_get_buffer_length(), AUDIO_QUEUE_MS);
+
+    // The Vines' mixer channel: its buffers made now and kept, not the first
+    // time a Vine plays, wherever the heap has room then (DESIGN, rule 5;
+    // NOTES, "the heap across the egg"). Sized for the Vines' sound, mono
+    // VADPCM that doesn't loop, by a file in that shape: the chime. (Its rate
+    // doesn't matter: the mixer sizes a channel's buffers by the channel's
+    // limit, the output's 32 kHz. A looping file would need 16 bytes more.)
+    // The screens' channels are reserved in sound_init.
+    wav64_t *like = wav64_load("rom:/chime.wav64", NULL);
+    mixer_ch_reserve(SPEAKER_MIXER_CH, &like->wave);
+    wav64_close(like);
 
     video_register_codec(&mpeg1_codec);
     video_register_codec(&h264_codec);

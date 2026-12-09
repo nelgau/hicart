@@ -84,7 +84,7 @@ static int output_samples(int ms) {
 // The song's own clock: how far into it the mixer has played, in seconds.
 // It loops by itself; the motion only needs its first 4 s.
 static float song_seconds(void) {
-    return mixer_ch_get_pos(SOUND_MUSIC_CH) / song->wave.frequency;
+    return mixer_ch_get_pos(SOUND_EGG_CH) / song->wave.frequency;
 }
 
 // Where the song is as this frame will be seen, in beats since its first:
@@ -191,7 +191,7 @@ static void egg_open(void) {
 }
 
 static void egg_close(void) {
-    mixer_ch_stop(SOUND_MUSIC_CH);
+    mixer_ch_stop(SOUND_EGG_CH);
     wav64_close(song);
     for (int i = 0; i < EGG_LOOP_FRAMES; i++) {
         sprite_free(frames[i]);
@@ -203,8 +203,8 @@ static void egg_close(void) {
 // out together, one last frame of black, everything closed.
 void egg_play(void) {
     egg_open();
-    mixer_ch_set_vol(SOUND_MUSIC_CH, 1.0f, 1.0f);
-    wav64_play(song, SOUND_MUSIC_CH);
+    mixer_ch_set_vol(SOUND_EGG_CH, 1.0f, 1.0f);
+    wav64_play(song, SOUND_EGG_CH);
 
     uint64_t began_at = get_ticks_ms();
     uint64_t moving_since = 0;          // when the copies began to move; 0: not yet
@@ -222,7 +222,7 @@ void egg_play(void) {
 
         if (!leaving && input_pressed().b) {
             out = fade_out(EGG_FADE_OUT_MS);
-            mixer_ch_set_vol_ramp(SOUND_MUSIC_CH, 0.0f, 0.0f, output_samples(EGG_FADE_OUT_MS));
+            mixer_ch_set_vol_ramp(SOUND_EGG_CH, 0.0f, 0.0f, output_samples(EGG_FADE_OUT_MS));
             leaving = true;
         }
         if (leaving && fade_done(&out)) {

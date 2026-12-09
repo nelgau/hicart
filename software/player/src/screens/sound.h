@@ -2,17 +2,25 @@
 #define __SOUND_H
 
 // The screens' sounds (DESIGN, "The front door", step 3): two effects on
-// one mixer channel, the title's music on another. The Vines keep channel
-// 0 (core/speaker.h). A sound keeps playing after the screen that played it
-// returns: every screen's loop keeps the mixer fed (screens/screen.h), so
-// its tail plays out under whichever screen is running.
+// one mixer channel, the title's music on another, the egg's song on a pair
+// of its own. The Vines keep channel 0 (core/speaker.h). A sound keeps
+// playing after the screen that played it returns: every screen's loop
+// keeps the mixer fed (screens/screen.h), so its tail plays out under
+// whichever screen is running.
+//
+// No channel ever changes its format: the egg's song is stereo, the title's
+// music mono, and a channel moving between them has its buffers freed and
+// made again, in the middle of the heap (NOTES, "the heap across the egg").
 
 #define SOUND_EFFECTS_CH    1
 #define SOUND_MUSIC_CH      2
+#define SOUND_EGG_CH        4   // and 5: stereo VADPCM plays on two channels
 
 // Load the effects, once (screens_init): whole and decoded in memory, so
 // nothing reads the ROM while they play on into the Vines (the card's
-// reads are the PI's).
+// reads are the PI's). And reserve the music's and the egg's mixer
+// channels: their buffers made now, for good (DESIGN, rule 5), not the
+// first time each plays. The effects, whole in memory, need none.
 void sound_init(void);
 
 // The effects: the logo's blip, START's chime.
