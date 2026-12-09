@@ -56,14 +56,10 @@ void boot(void) {
 
     // The Vines' mixer channel: its buffers made now and kept, not the first
     // time a Vine plays, wherever the heap has room then (DESIGN, rule 5;
-    // NOTES, "the heap across the egg"). Sized for the Vines' sound, mono
-    // VADPCM that doesn't loop, by a file in that shape: the chime. (Its rate
-    // doesn't matter: the mixer sizes a channel's buffers by the channel's
-    // limit, the output's 32 kHz. A looping file would need 16 bytes more.)
-    // The screens' channels are reserved in sound_init.
-    wav64_t *like = wav64_load("rom:/chime.wav64", NULL);
-    mixer_ch_reserve(SPEAKER_MIXER_CH, &like->wave);
-    wav64_close(like);
+    // NOTES, "the heap across the egg"). The Vines' sound is mono VADPCM
+    // (cards/scripts/vine-sound.py), at up to the output's 32 kHz. The
+    // screens' channels are reserved in sound_init.
+    mixer_ch_reserve_vadpcm(SPEAKER_MIXER_CH, 1);
 
     video_register_codec(&mpeg1_codec);
     video_register_codec(&h264_codec);

@@ -66,12 +66,6 @@ CFLAGS += -MP
 # title's music loops by itself; the effects play once.
 SOUNDS = $(patsubst assets/sounds/%.wav,$(FILESYSTEM_DIR)/%.wav64,$(wildcard assets/sounds/*.wav))
 $(FILESYSTEM_DIR)/title-loop.wav64: AUDIOCONV_FLAGS = --wav-loop true
-# Not a sound: the shape the egg's song is (32 kHz, stereo, VADPCM,
-# looping), for reserving its mixer channels at boot (screens/sound.c).
-# A tenth of a second of two faint tones and a little noise, about -50 dBFS,
-# made with Python's wave module. Never played; silence or pure tones give
-# audioconv64's VADPCM compression too few values to build its tables.
-$(FILESYSTEM_DIR)/reserve-stereo.wav64: AUDIOCONV_FLAGS = --wav-loop true
 $(FILESYSTEM_DIR)/%.wav64: assets/sounds/%.wav
 	@mkdir -p $(dir $@)
 	@echo "    [AUDIO] $@"

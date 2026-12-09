@@ -17,21 +17,13 @@ static int output_samples(int ms) {
     return ms * audio_get_frequency() / 1000;
 }
 
-// A channel's buffers, made now and kept (mixer_ch_reserve), sized for the
-// largest waveform it will play: one like the file at like_path.
-static void reserve_channel(int ch, const char *like_path) {
-    wav64_t *like = wav64_load(like_path, NULL);
-    mixer_ch_reserve(ch, &like->wave);
-    wav64_close(like);
-}
-
 void sound_init(void) {
     wav64_loadparms_t whole = { .streaming_mode = WAV64_STREAMING_NONE };
     blip = wav64_load("rom:/blip.wav64", &whole);
     chime = wav64_load("rom:/chime.wav64", &whole);
 
-    reserve_channel(SOUND_MUSIC_CH, "rom:/title-loop.wav64");     // mono, 32 kHz
-    reserve_channel(SOUND_EGG_CH, "rom:/reserve-stereo.wav64");   // stereo, 32 kHz
+    mixer_ch_reserve_vadpcm(SOUND_MUSIC_CH, 1);   // the title's music: mono
+    mixer_ch_reserve_vadpcm(SOUND_EGG_CH, 2);     // the egg's song: stereo (and SOUND_EGG_CH + 1)
 }
 
 void sound_blip(void) {

@@ -45,17 +45,26 @@ libdragon's 64 KB stack). So:
   next entry they don't fit, and the heap grows past the line.
 
 *The fix (Nelson chose it):* the mixer's buffers made once, at boot, and
-kept: rule 5's forever memory. In the fork (branch `mixer-reserve`,
-d91c12be2), `mixer_ch_reserve(ch, like)`: the buffers `mixer_ch_play`
-would make for `like`, made now (stereo VADPCM: `ch` and `ch+1`), never
-freed or remade until `mixer_close`; a waveform that doesn't fit stops
-with an assertion naming the channel. Its sizing is `mixer_ch_play`'s own,
-moved into one function, so there's no second copy of the margins; the
-reservation sits beside the channel's limits, not in its flags (the RSP
-ucode reads those). Chosen over making the lazy allocation go away for
-every user (the fork is the project's own, Nelson: do what's best for
-it) and over playing a silent sound at boot (it would depend on the mixer
+kept: rule 5's forever memory. In the fork (branch `mixer-reserve`),
+`mixer_ch_reserve_vadpcm(ch, channels)`: the buffers `mixer_ch_play` would
+make for VADPCM (as audioconv64 makes it, 9-byte frames, with wav64's
+VADPCM state) with 1 or 2 channels, at up to the channel's frequency limit,
+made now (stereo: `ch` and `ch+1`), never freed or remade until
+`mixer_close`; a waveform that doesn't fit stops with an assertion naming
+the channel. One copy of the sizing: it works from a waveform's shape,
+which `mixer_ch_play` takes from the waveform and the reservation states.
+The reservation sits beside the channel's limits, not in its flags (the
+RSP ucode reads those). Chosen over making lazy allocation go away for
+every user (the fork is the project's own, Nelson: do what's best for it)
+and over playing a silent sound at boot (it would depend on the mixer
 happening to keep buffers, the behavior that surprised us).
+
+A first version took a waveform as a template (`mixer_ch_reserve(ch,
+like)`): the chime for the Vines' channel, the title's music, and a made-up
+stereo file for the egg. Nelson asked why not say what we want; every
+sound being VADPCM, the explicit form is clearer, needs no made-up file,
+and opens no ROM file at boot (which, it turned out, grew something by 16
+bytes, once: the flip test's baseline would have moved).
 
 Every sound is VADPCM, 16-bit; they differ in rate and mono or stereo:
 the Vines, channel 0, mono 32 kHz (`cards/scripts/vine-sound.py`: every
@@ -63,26 +72,28 @@ Vine "32 kHz mono, VADPCM"); the effects, channel 1, mono 16 kHz, whole
 in memory (they play without sample buffers: nothing to reserve); the
 title's music, channel 2, mono 32 kHz; the egg's song, stereo 32 kHz,
 which played on channel 2 too, so the channel changed format every time:
-now on a pair of its own, 4 and 5. The player reserves at boot: 0 (in
-`boot()`), sized by the chime (mono, not looping, as a Vine: measured,
-4,032 bytes and 48 of state, exactly a Vine's; the mixer sizes by the
-channel's limit, 32 kHz, not the file's rate); 2 by the title's music; 4
-and 5 by `reserve-stereo.wav64`, a tenth of a second in the egg's shape
-(32 kHz, stereo, VADPCM, looping) made for it, faint tones and a little
-noise (silence or pure tones give audioconv64's VADPCM compression too
-few values for its tables: it asserts).
+now on a pair of its own, 4 and 5. The player reserves 0 (in `boot()`),
+2 and 4-5 (in `sound_init`). Measured: channel 0's reservation is 4,032
+bytes and 48 of state, exactly what each Vine needs.
 
 Checked in Claude's workspace (libdragon built from the branch): `make
-player-verify-full` all pass but one baselined fact, the flip test's
-"heap asked", 16 bytes more (2,920,165 to 2,920,181, the same 75 blocks).
-Not the mixer's block (the same size as before): opening a `rom:` file
-at boot, which the flip test never did, grows something by 16 bytes,
-once (proven: with no reservation, only `fopen`/`fclose` of the same file
-at boot, the same 16 bytes). Forever memory, as rule 5 allows; the
-baseline waits for Nelson's OK. The front-door test passes (the title's
-music on its reserved channel); the egg's path can't run in ares (the
-test card has no egg): it's checked on the cart, with the heap lines.
+player-verify-full` PASS (1 layout: the padded-heap probe of
+playback-hard-pal showed one frame late; DESIGN, "A failure that moves
+with layout"), no baseline changed; the front-door test passes (the
+title's music on its reserved channel); the flip test's heap the same as
+its baseline.
 
+*On the cart (Nelson, 17:39, the template version; the explicit one
+reserves the same sizes):* the same path, logo, Vines, Vines, egg, Vines:
+no warning. Used 871 KB from the logo, then 896 KB, fragmented 2,012 KB,
+top 3,736 KB every time the title came up, after the Vines and after the
+egg alike: the egg leaves nothing behind and nothing grows. The egg's
+song sounds right on its new channels. Not as predicted: fragmentation
+didn't drop. The first Vines still leave 25 KB behind, high in the heap,
+made on first use and kept (not the lap or the order lists: freed); the
+2 MB below it is the Vines' own space, refilled on each entry, so the top
+holds. A known leftover, found when there's a reason to; the Vines' peak
+(about 300 KB under the line) is the real limit.
 
 ## 2026-12-08, afternoon: the player on the real cart
 
