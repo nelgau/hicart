@@ -3,6 +3,33 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-08, evening: the heap across the egg
+
+The 4 MB warning's path (Nelson's: the player, the egg, the player
+again), read in the code. No test ever reached the egg: it lives only on
+the dev and full cards, and the tests run on the test card
+(`egg_here()` is false there), so the front-door test's rule-5 check
+(DESIGN, rule 5: a screen frees everything it allocated) only ever went
+title, Vines, title.
+
+The suspect: the egg's song is 32 kHz *stereo* VADPCM; the title's music
+is 32 kHz *mono*; both play on `SOUND_MUSIC_CH`. In libdragon's mixer
+(`src/audio/mixer.c`, around lines 1040-1100), a channel's sample
+buffers are made lazily when it plays: going to stereo VADPCM, it closes
+the mono buffer and allocates a stereo pair, during the egg, wherever the
+heap has room then; leaving stereo (the title's mono music again), it
+frees the pair's second half but keeps the primary buffer, which is big
+enough. So a block made during the egg outlives it, in the middle of the
+heap: the lazy, first-use allocation rule 5 warns about, and enough to
+leave the Vines' big blocks no longer fitting where they were. Read in
+the code; not yet measured.
+
+To measure it: the cart's `main.c` (only the product's: the test ROMs have
+mains of their own, so no test or baseline moves) prints a line each time
+the title comes up, saying from which screen: used, fragmented (free but
+stranded between blocks), and the heap's top (how far it reaches into
+RAM: past 4 MB less the stack is what the warning reports).
+
 ## 2026-12-08, afternoon: the player on the real cart
 
 MILESTONE: the player runs on the real console. The full card copied to
