@@ -29,12 +29,19 @@ the bit-rate headroom (SD, decode, drawing).
 
 ### 1. Order what takes time to arrive
 
-- [ ] A PAL N64 (for Alex's region; the bench console stays as it is)
+- [x] A PAL N64 (for Alex's region; the bench console stays as it is):
+      bought 12-10 on eBay, by offer, with its Jumper Pak installed and a
+      few PAL games to check it with; plus a tested US power supply (the
+      European one stays unplugged)
 - [ ] A multi-standard CRT monitor (the PAL cadence and the colors, seen
-      over composite the way Alex will)
-- [ ] A Jumper Pak, so both whole consoles have one
-- [ ] Region-free shells from the Etsy seller: five carts plus one to
-      sacrifice in testing (two bought so far)
+      over composite the way Alex will): a local pickup by preference;
+      watching Craigslist (a PVM-14N5U in Berkeley, 12-10); the M or L
+      series are the nicer ones
+- [x] A Jumper Pak, so both whole consoles have one (12-10)
+- [x] Region-free shells from the Etsy seller: five carts plus one to
+      sacrifice in testing (12-10), and spare shielding for them
+- [x] For the second NTSC console: a composite cable and a controller
+      (12-10)
 - [ ] An I2C EEPROM (24C02-class) and what's needed for the PMOD adapter
       (region switching, below)
 
