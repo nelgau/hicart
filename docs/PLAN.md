@@ -4,6 +4,8 @@ Started 2026-12-10, with Nelson. No date: done is enough ("in April this
 will have been seven years, on and off"). The top is meant to be read at a
 glance; the detail below is only for when an item is being worked on. Tick
 items off here as they're done; what's decided and learned goes in NOTES.
+It's an outline, not a spec: items will change, split, appear and go away
+as we learn, and the wording below is a description, not a commitment.
 
 ## At a glance
 
@@ -89,8 +91,8 @@ platform) wait for Nelson first.
       firmware's compile-time `GET_REGION()`; a flag when the handshake
       fails
 - [ ] The MCU: see the failure, flip the region, write it to the EEPROM
-- [ ] The starting region as a build choice, to start wrong on purpose
-      (something like `make send REGION=pal`)
+- [ ] A way to choose the starting region from the bench, to start wrong
+      on purpose
 - [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the
       EEPROM too)
@@ -107,10 +109,9 @@ platform) wait for Nelson first.
 
 - [ ] Talk the concept through: "Ferkovian Brainworms", the spinning
       rainbow umbrella, and other of Alex's images as very simple 3D
-- [ ] Memory: the title takes everything from one arena and gives it back
-      whole when it leaves, so it can't fragment the Vines' heap; prove it
-      on the cart with the heap lines (the Vines' top, 3,736 KB, must not
-      move)
+- [ ] Memory: the title and the Vines have to live together under 4 MB
+      without fragmenting; understand how each allocates, and check it on
+      the cart with the heap lines
 - [ ] The music
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
