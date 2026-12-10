@@ -1,0 +1,117 @@
+# The plan: what's left until the cart is done
+
+Started 2026-12-10, with Nelson. No date: done is enough ("in April this
+will have been seven years, on and off"). The top is meant to be read at a
+glance; the detail below is only for when an item is being worked on. Tick
+items off here as they're done; what's decided and learned goes in NOTES.
+
+## At a glance
+
+1. **Order what takes time to arrive.** Let it ship while everything else
+   happens.
+2. **Measure the shell, then lay out the gift board.** The calm work, and
+   the first part of the cart that can be called finished.
+3. **The hardware Claude, phase 1.** A Claude Code agent at the bench that
+   checks the emulator's work on the real console.
+4. **Region switching.** The last piece of RTL, so the cart plays on
+   Alex's PAL console and on NTSC ones.
+5. **The title screen and the label.** One concept, about Alex and his
+   Vines. For days that want a change of pace.
+
+Small things, any spare hour: the repeat's timing, the pre-roll delay,
+the bit-rate headroom (SD, decode, drawing).
+
+---
+
+## The detail
+
+### 1. Order what takes time to arrive
+
+- [ ] A PAL N64 (for Alex's region; the bench console stays as it is)
+- [ ] A multi-standard CRT monitor (the PAL cadence and the colors, seen
+      over composite the way Alex will)
+- [ ] A Jumper Pak, so both whole consoles have one
+- [ ] Region-free shells from the Etsy seller: five carts plus one to
+      sacrifice in testing (two bought so far)
+- [ ] An I2C EEPROM (24C02-class) and what's needed for the PMOD adapter
+      (region switching, below)
+
+### 2. Measure the shell, then lay out the gift board
+
+GIFT-BOARD.md has the design; this is the order.
+
+- [ ] Find the posts: a dab of marker on each post's tip, a bare board in
+      the shell, close it, open it; calipers from the board's edges to
+      the marks
+- [ ] The keepout in KiCad on both sides; print it at 1:1 and test-fit it
+      in the shell
+- [ ] Run v1's BOM through JLC's own BOM tool: what it can place, and
+      from where. That one check answers most of what follows
+- [ ] Decide single-sided or not, with that answer in hand (JLC assembles
+      both sides, so double-sided is now a cost, not an ordeal)
+- [ ] Lay out the gift board: move the FPGA, add the EEPROM and the IRQ
+      line, keep the DNP power pad and the Tag-Connect pads
+- [ ] Order: five gift boards, and two or three v1 dev boards with them,
+      so the original can retire and a damaged dev board is a reorder
+- [ ] Counterfeits: decide part by part from the BOM tool's answer; the
+      risk is in the FPGA and the FT2232H. Every board is soak-tested
+      before it goes near a shell
+- [ ] Swap the 12 MHz oscillator for one JLC stocks, if needed
+
+### 3. The hardware Claude, phase 1
+
+A Claude Code agent on the Mac mini, under its own user, that runs the
+bench and reports. Phase 1 runs only what's built from master: it doesn't
+change the gateware.
+
+- [ ] Its user account, Claude Code under it, a clone of hicart (public,
+      so no credentials)
+- [ ] The mailbox: a plain folder (not git), numbered messages never
+      edited or deleted (`0001-to-bench.md`, `0001-from-bench.md`),
+      archived by renaming; connected to the main thread's chat
+- [ ] Its section in CLAUDE.md: what's different on the bench, what it
+      may do (anything in `make help`; `power-cycle` first, `cold-boot`
+      only when JTAG can't reach the board), and why clarity matters here
+- [ ] First job: validate something the emulator already passed, by its
+      log (`make log`)
+- [ ] Later, if needed: the capture device and the Saleae from its
+      account (both untested)
+
+Phase 2, once a spare dev board exists: it may change the gateware too;
+changes to pins, directions and output enables (`io/`, `phy/`, the
+platform) wait for Nelson first.
+
+### 4. Region switching
+
+- [ ] Logic-analyzer traces of the CIC handshake, region right and region
+      wrong
+- [ ] The CIC's region from a register the MCU sets, in place of the
+      firmware's compile-time `GET_REGION()`; a flag when the handshake
+      fails
+- [ ] The MCU: see the failure, flip the region, write it to the EEPROM
+- [ ] The starting region as a build choice, to start wrong on purpose
+      (something like `make send REGION=pal`)
+- [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
+      other six passed through to the logic analyzer (which can watch the
+      EEPROM too)
+- [ ] The platform as a shared base with a pin map per board (Rev A, the
+      gift board): the gift board's EEPROM gets pins of its own
+- [ ] Simulate from the traces; then on the bench, watch a wrong start
+      correct itself across a console power cycle (`power-cycle`), and
+      the EEPROM path across `cold-boot`
+- [ ] Check whether anything in the ROM's header changes by region
+- [ ] Settle the EEPROM's part and pins before the gift board's layout is
+      final
+
+### 5. The title screen and the label
+
+- [ ] Talk the concept through: "Ferkovian Brainworms", the spinning
+      rainbow umbrella, and other of Alex's images as very simple 3D
+- [ ] Memory: the title takes everything from one arena and gives it back
+      whole when it leaves, so it can't fragment the Vines' heap; prove it
+      on the cart with the heap lines (the Vines' top, 3,736 KB, must not
+      move)
+- [ ] The music
+- [ ] The label: one concept with the title; its size from the shell's
+      recess; how to print and cut it (templates for N64 labels and
+      cut-to-shape print services exist: to look into together)

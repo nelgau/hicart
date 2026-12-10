@@ -3,6 +3,8 @@
 What we decided and why, kept beside the code so it's never lost. Start
 here, then read the top of NOTES.md.
 
+- **PLAN.md**: what's left until the cart is done: five lines at the
+  top, the detail below.
 - **NOTES.md**: the lab notebook. What we tried, what we measured, what
   we decided, newest at the top. The top entries say where things stand;
   read them before changing anything.
