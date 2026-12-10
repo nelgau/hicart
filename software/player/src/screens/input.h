@@ -15,4 +15,8 @@ joypad_buttons_t input_pressed(void);
 // for what's done by holding, like L and R together on the title.
 joypad_buttons_t input_held(void);
 
+// The stick held up (+1), down (-1) or neither (0), past half its range,
+// as of the last input_pressed.
+int input_stick_y(void);
+
 #endif

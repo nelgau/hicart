@@ -75,3 +75,8 @@ uint64_t front_door_pressed_at(int i) {
 joypad_buttons_t input_held(void) {
     return (joypad_buttons_t){0};
 }
+
+// Nor is the stick ever pushed.
+int input_stick_y(void) {
+    return 0;
+}

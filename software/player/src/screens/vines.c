@@ -15,17 +15,63 @@
 #define VINES_FADE_IN_MS    200     // the first Vine's picture, from its frame 0 (its sound starts at full)
 #define VINES_LEAVE_MS      300     // B: the picture and the sound fade out together
 
+// Held up or down, the flips repeat, gently (DESIGN, "Input and the feed":
+// "holding repeats at a capped rate"): the first at the push, the next after
+// the first wait, then one each interval. Slower than pre-roll on the cart
+// (100-480 ms, NOTES), so each Vine is seen going by; hammering can't hurt
+// the player (DESIGN, "Hammering stops being a special case"), so these are
+// about feel only.
+#define VINES_REPEAT_FIRST_MS   700
+#define VINES_REPEAT_EVERY_MS   1000
+
 typedef struct {
     bool first_frame_drawn;
     fade_t fading_in;       // from the first Vine's frame 0
     bool leaving;
     fade_t fading_out;      // from B
+    int way;                // the way held last asked: +1 up, -1 down, 0 neither
+    uint64_t repeat_at_ms;  // when, still held, it flips again
 } vines_t;
 
+// The way Alex is asking to flip: up (+1, the Vine before) or down (-1, the
+// next), on the d-pad, C or the stick, whichever he reaches for first
+// (Nelson); neither (0) if nothing is held, or both ways are.
+static int way_held(void)
+{
+    joypad_buttons_t held = input_held();
+    int stick = input_stick_y();
+    bool up = held.d_up || held.c_up || stick > 0;
+    bool down = held.d_down || held.c_down || stick < 0;
+    if (up == down) {
+        return 0;
+    }
+    return up ? +1 : -1;
+}
+
+// A flip each time a way is newly held, then again while it stays held,
+// gently. A let go or a change of way starts the wait over; a repeat is
+// timed from when it flips, so a gap between askings never makes a burst.
+static int flip_asked(vines_t *vines)
+{
+    int way = way_held();
+    uint64_t now = get_ticks_ms();
+    if (way != vines->way) {
+        vines->way = way;
+        vines->repeat_at_ms = now + VINES_REPEAT_FIRST_MS;
+        return way;
+    }
+    if (way != 0 && now >= vines->repeat_at_ms) {
+        vines->repeat_at_ms = now + VINES_REPEAT_EVERY_MS;
+        return way;
+    }
+    return 0;
+}
+
 // The player's question, every turn (player.h): what next? What was
-// pressed says (screens/input.h: each press reported once). While leaving,
-// presses aren't asked for (nothing pressed changes a leaving), and the
-// answer is to stop once the fade is done.
+// pressed says (screens/input.h: each press reported once), and which way
+// is held (flip_asked). While leaving, presses aren't asked for (nothing
+// pressed changes a leaving), and the answer is to stop once the fade is
+// done.
 static player_next_t flip_or_leave(void *ctx, player_event_t event)
 {
     vines_t *vines = ctx;
@@ -44,10 +90,11 @@ static player_next_t flip_or_leave(void *ctx, player_event_t event)
         vines->leaving = true;
         return PLAYER_KEEP_PLAYING;
     }
-    if (pressed.d_down) {
+    int flip = flip_asked(vines);
+    if (flip < 0) {
         return PLAYER_FLIP_NEXT;
     }
-    if (pressed.d_up) {
+    if (flip > 0) {
         return PLAYER_FLIP_PREVIOUS;
     }
     return PLAYER_KEEP_PLAYING;
@@ -93,6 +140,8 @@ void vines_play(void) {
         .fading_in = fade_none(),
         .leaving = false,
         .fading_out = fade_none(),
+        .way = 0,
+        .repeat_at_ms = 0,
     };
     player_parms_t parms = {
         .clips = clips,
