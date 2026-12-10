@@ -31,7 +31,8 @@
 
 .DEFAULT_GOAL := help
 
-# The bench's hardware: the JTAG adapter, the flash's layout, the iBoot.
+# The bench's hardware: the JTAG adapter, the flash's layout, the iBoot,
+# the YKUSH.
 include bench.env
 ECPPROG_DEVICE = -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE)
 
@@ -46,6 +47,7 @@ BITSTREAM = gateware/build/top.bit
 PLAYER_ROM = software/player/build/hicart.z64
 BRINGUP_ROM = software/bringup/hicart.z64
 IBOOT = scripts/set_power_state.sh --host $(IBOOT_HOST)
+YKUSH = ykushcmd ykushxs -s $(YKUSH_SERIAL)
 
 .PHONY: help
 help:
@@ -59,6 +61,12 @@ help:
 	@echo "                          if it differs)"
 	@echo "  make power-on, power-off, power-cycle"
 	@echo "                          the console, through the iBoot"
+	@echo "  make board-power-on, board-power-off"
+	@echo "                          the board's USB power, through the YKUSH (the board"
+	@echo "                          stays on while the console is: see cold-boot)"
+	@echo "  make cold-boot          everything off, then back: console off, board off and"
+	@echo "                          on, the bitstream sent, console on. For a board JTAG"
+	@echo "                          can't reach; power-cycle is enough for the rest"
 	@echo "  make run-player         flash the player, send the bitstream, power-cycle;"
 	@echo "                          run-bringup, run-testrom the same"
 	@echo "  make log                the console's log, as it arrives (scripts/log.py);"
@@ -130,6 +138,28 @@ power-off:
 	$(IBOOT) --state 0
 power-cycle:
 	$(IBOOT) --state 0
+	$(IBOOT) --state 1
+
+# The board's own power (bench.env, YKUSH_SERIAL). The board runs from the
+# console's 3.3 V when the console is on, so the board is really off only
+# with both off: cold-boot does it in that order. Coming back, the FPGA
+# loads whatever bitstream the flash holds; cold-boot sends the build's,
+# so what runs never depends on what was left there.
+BOARD_OFF_SECONDS = 2
+
+.PHONY: board-power-on board-power-off cold-boot
+board-power-on:
+	$(YKUSH) -u
+	scripts/wait_for_usb.sh $(BOARD_SERIAL)
+board-power-off:
+	$(YKUSH) -d
+cold-boot: gateware
+	$(IBOOT) --state 0
+	$(YKUSH) -d
+	sleep $(BOARD_OFF_SECONDS)
+	$(YKUSH) -u
+	scripts/wait_for_usb.sh $(BOARD_SERIAL)
+	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
 	$(IBOOT) --state 1
 
 .PHONY: log

@@ -71,8 +71,9 @@ than Nelson's). What goes on the cart is built and checked on his Mac.
 
 What a Mac needs, beyond the README's Homebrew lines: Docker Desktop (the
 libdragon CLI, through `npx`, and the cards' encoding run in containers),
-the ares app (`make player-emulate`), and test ROMs in `roms/`, his own
-copies, not in git: `make flash-testrom` and a gateware test
+the ares app (`make player-emulate`), `ykushcmd` in `/usr/local/bin` for
+the board's power (NOTES, "the board's power, through the YKUSH"), and
+test ROMs in `roms/`, his own copies, not in git: `make flash-testrom` and a gateware test
 (`tests/integration/test_read.py`) read `roms/sm64.z64`.
 
 ## Commits and who wrote them (Nelson's)

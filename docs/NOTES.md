@@ -3,6 +3,45 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-09: the board's power, through the YKUSH
+
+`make cold-boot` (the name from "the top level's names, decided"), with
+`board-power-on` and `board-power-off` beneath it, for a hardware Claude
+to have the whole bench: most trouble needs only `power-cycle`, but the
+board has latched up once or twice, and JTAG can't reach it then.
+
+*Why the order matters:* the dev board's 3.3 V comes through a TPS2111A
+power mux (`hardware/cart-ecp5/Power.kicad_sch`), from the console or
+from USB, the console first. So cutting USB while the console is on does
+nothing, and the board is off only with both off. USB is there so the
+FPGA can be programmed with the console off; the gift board has neither.
+
+*The sequence:* console off, board off, 2 s, board on, wait for the
+board's FT2232H to show up again (`scripts/wait_for_usb.sh`, through
+`system_profiler`), the bitstream sent, console on. Coming back on, the
+FPGA loads whatever the flash holds; that's stateful (it may be an old
+bitstream, or another design's), so cold-boot always sends the build's,
+as `run-*` do (Nelson's).
+
+*Checked by hand (Nelson, at the bench):* the YKUSH XS is `YKD9180`
+(now in bench.env). `ykushcmd` only finds an XS when told the board's
+kind first: `ykushcmd ykushxs -l`, then `-d`, `-u`, `-g`, with no port
+number (one port). With the console off, `-d` turned off the YKUSH's
+LED and the board's config-good LED; `-u` brought both back, the FPGA
+loading from flash by itself.
+
+*Installing ykushcmd:* from Yepkit's repo, branch `development` (where
+macOS support is). Its `install-macos.sh` puts hidapi's dylib beside the
+binary in `/usr/local/bin`; instead, hidapi linked in statically, one
+binary and nothing beside it: `cmake -S . -B build-static
+-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF`, build, check
+`otool -L` shows no libhidapi, `sudo install -m 755
+build-static/src/ykushcmd /usr/local/bin/`. In `/usr/local/bin` so every
+user's PATH has it, the hardware Claude's account included.
+
+*Not yet run:* the Makefile targets themselves (`make -n` shows the
+commands; every target that was there prints the same as before).
+
 ## 2026-12-08, evening: the heap across the egg
 
 The 4 MB warning's path (Nelson's: the player, the egg, the player
