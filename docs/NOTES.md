@@ -18,7 +18,9 @@ FPGA can be programmed with the console off; the gift board has neither.
 
 *The sequence:* console off, board off, 2 s, board on, wait for the
 board's FT2232H to show up again (`scripts/wait_for_usb.sh`, through
-`system_profiler`), the bitstream sent, console on. Coming back on, the
+`system_profiler SPUSBHostDataType`: on Nelson's Mac the older
+`SPUSBDataType` lists nothing, which the first run found), the bitstream
+sent, console on. Coming back on, the
 FPGA loads whatever the flash holds; that's stateful (it may be an old
 bitstream, or another design's), so cold-boot always sends the build's,
 as `run-*` do (Nelson's).

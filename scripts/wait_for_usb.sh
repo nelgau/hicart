@@ -3,8 +3,8 @@ set -eufo pipefail
 
 # Waits for a USB device to appear, by its serial: after the board's power
 # comes back (make board-power-on), its FT2232H showing up again is the
-# sign the board is alive. On a Mac, through system_profiler, the same
-# place bench.env says to look for a serial by hand.
+# sign the board is alive. On a Mac, through system_profiler's
+# SPUSBHostDataType: on Nelson's, the older SPUSBDataType lists nothing.
 #
 #   scripts/wait_for_usb.sh SERIAL [SECONDS]
 #
@@ -21,7 +21,7 @@ fi
 
 deadline=$((SECONDS + seconds))
 while (( SECONDS < deadline )) ; do
-    if system_profiler SPUSBDataType 2>/dev/null | grep -q "Serial Number: ${serial}\$" ; then
+    if system_profiler SPUSBHostDataType 2>/dev/null | grep -q "Serial Number: ${serial}\$" ; then
         exit 0
     fi
     sleep 1
