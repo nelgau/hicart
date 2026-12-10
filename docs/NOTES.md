@@ -3,6 +3,36 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-09, evening: the heap across the egg, on a true 4 MB console
+
+The fix from "the heap across the egg" (the explicit reservation,
+`mixer_ch_reserve_vadpcm`), on the cart with the Jumper Pak in: a console
+with exactly 4 MB, nothing beyond it to hide a heap that grows. Nelson
+took the path that used to fail: the title, the Vines, the title, the
+Vines, the title, the egg, the title, the Vines, the title. `make log`,
+the heap lines:
+
+| The title, from | Used | Fragmented | Top |
+|---|---|---|---|
+| the logo | 871 KB | 0 KB | 1,652 KB |
+| the Vines | 896 KB | 2,012 KB | 3,736 KB |
+| the Vines | 896 KB | 2,012 KB | 3,736 KB |
+| the egg | 896 KB | 2,012 KB | 3,736 KB |
+| the Vines | 896 KB | 2,012 KB | 3,736 KB |
+
+No warning; the top never moves after the first Vines, egg or not, and
+stays 296 KB under the line (4,032 KB). The same figures as the template
+version's run, to the KB: the two reserve the same. The first Vines'
+25 KB left behind, and the Vines' peak, are as before (both for later).
+
+Also in the log, three entries into the Vines:
+- `TV: NTSC, 59.826 Hz`, as before.
+- Every stream `blocking=0`; `try_misses` 0 or 1.
+- Pre-roll (open to ready, then frame 0 drawn): 100 ms and 157; 407 and
+  477; 312 and 377. The first entry's first Vine came up fastest of any
+  measured so far; the spread is still 100-480 ms.
+- The RDP: 7.9-8.3 ms a draw on average, 18.0 at the most.
+
 ## 2026-12-09: the board's power, through the YKUSH
 
 `make cold-boot` (the name from "the top level's names, decided"), with
