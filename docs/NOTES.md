@@ -3,6 +3,36 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-09, evening: flipping with the stick, C, and a gentle repeat
+
+How Alex flips, widened (DESIGN, "Input and the feed", which had the
+stick and a capped repeat as "later"):
+
+- *The stick, and C-up and C-down,* flip like the d-pad, "so it doesn't
+  matter which button he reaches for first" (Nelson). The stick counts
+  past half its range (libdragon's axis, 45 of 90).
+- *Held, it repeats:* the first flip at the push, one more after 700 ms
+  held, then one a second while still held. Slower than pre-roll on the
+  cart (100-480 ms), so each Vine is seen going by; hammering can't hurt
+  the player (DESIGN, "Hammering stops being a special case"), so the
+  numbers are only about feel. A let go or a change of way starts the wait
+  over; a repeat is timed from when it flips, so a gap between askings
+  never makes a burst.
+
+*Where it lives:* the Vines screen, the director, which DESIGN gives the
+feel (held buttons, rate limits): `way_held` and `flip_asked` in
+`screens/vines.c`, the two waits beside the fades at its top. The input
+layer gained one fact and no policy, `input_stick_y` (the stick held up,
+down or neither); the front door script never pushes it. A first version
+put all of it in `input.c`, folding the stick and C into the d-pad's
+presses; Nelson found it messy, and it was policy in the wrong layer
+(branch `player-stick`, superseded).
+
+*On the bench (Nelson, the first version, same behavior):* the stick "I
+like this a lot. Feels good"; the repeat "works great", 700 ms for now,
+maybe a touch slower once he's lived with it. A dead zone (flip past 45,
+re-arm below about 20) waits, in case a loose stick ever flips twice.
+
 ## 2026-12-09, evening: the heap across the egg, on a true 4 MB console
 
 The fix from "the heap across the egg" (the explicit reservation,
