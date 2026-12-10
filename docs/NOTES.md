@@ -41,8 +41,10 @@ binary and nothing beside it: `cmake -S . -B build-static
 build-static/src/ykushcmd /usr/local/bin/`. In `/usr/local/bin` so every
 user's PATH has it, the hardware Claude's account included.
 
-*Not yet run:* the Makefile targets themselves (`make -n` shows the
-commands; every target that was there prints the same as before).
+*On the bench (Nelson, 16:59):* `make board-power-off`, then
+`board-power-on`, which returned once the board's FTDI was back; then
+`make cold-boot`, the whole sequence: it works. Every target that was
+there prints the same commands as before (`make -n`).
 
 ## 2026-12-08, evening: the heap across the egg
 
