@@ -90,6 +90,12 @@ Nelson put a bare v1 board in one of the shells, back in SF:
   board in the shell, close it, open it; the marks are where the posts
   touch, on both sides. Then calipers from the board's edges to the marks
   give the keepout's place for KiCad.
+- **The SD card moves inward (2026-12-11).** The board fits the shield
+  exactly, edge to edge, so v1's microSD socket, right at the board's
+  edge, leaves no room for the card itself. The gift board's socket moves
+  toward the middle, far enough that the whole inserted card lies on the
+  board, inside the shield. Draw the inserted card's outline in KiCad
+  (on a documentation layer) so the check is by eye.
 
 ## The clock domains stay as they are (decided 11-06)
 
