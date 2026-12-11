@@ -58,8 +58,8 @@ GIFT-BOARD.md has the design; this is the order.
       from where. That one check answers most of what follows
 - [ ] Decide single-sided or not, with that answer in hand (JLC assembles
       both sides, so double-sided is now a cost, not an ordeal)
-- [ ] Lay out the gift board: move the FPGA, add the EEPROM and the IRQ
-      line, keep the DNP power pad and the Tag-Connect pads
+- [ ] Lay out the gift board: move the FPGA and the SD socket, add the
+      EEPROM, keep the DNP power pad and the Tag-Connect pads
 - [ ] Order: five gift boards, and two or three v1 dev boards with them,
       so the original can retire and a damaged dev board is a reorder
 - [ ] Counterfeits: decide part by part from the BOM tool's answer; the

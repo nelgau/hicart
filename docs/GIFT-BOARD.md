@@ -58,7 +58,8 @@ changes only what the shell and the gift require; the design as it stands
   the config flash could brick the gift, which Alex couldn't recover; a bug
   writing the EEPROM only loses the region, and the cart detects it again.
   Pick something JLC stocks as a basic part (a 24C02-class part).
-- **The cart IRQ line** to the FPGA: one trace, unused for now.
+- **No cart IRQ (decided 12-11).** The player polls by design, and an
+  interrupt wouldn't make it faster. Edge pin 44 stays unconnected, as on v1.
 
 ## Debug access, without spending area
 
