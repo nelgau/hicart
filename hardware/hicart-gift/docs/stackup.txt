@@ -1,0 +1,27 @@
+**
+*   JLCPCB 4-Layer Impedance Control Stackup (JLC2313)
+**
+
+Stackup:
+
+    Layer           Material    Thickness 
+
+    Top Layer1      Copper      35 um  
+    Prepreg         2313*1      100 um  
+    Inner Layer2    Copper      17.5 um
+    Core            Core        1265 um
+    Inner Layer3    Copper      17.5 um
+    Prepreg         2313*1      100 um  
+    Bottom Layer4   Copper      35 um
+
+Impedances:
+
+    Type            Width                   Space                   Commment
+
+    50 ohms SE      5.78 mil (~150 um)      -
+    55 ohms SE      4.73 mil (~120 um)      -
+
+    90 ohms Diff    5.55 mil (~140 um)      6.00 mil (~150 um)      ~51 ohms SE
+    100 ohms Diff   4.81 mil (~110 um)      6.00 mil (~150 um)      ~54.5 ohms SE
+
+N.B., the geometry was given exactly in mils and was rounded to the nearest 5 um. 
