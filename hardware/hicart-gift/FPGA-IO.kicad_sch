@@ -6419,17 +6419,6 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "NB. In FT245 Sync FIFO mode, the AC5 signal is CLKOUT"
-		(exclude_from_sim no)
-		(at 129.54 245.11 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "8dde9516-52e9-4919-b4c9-3a64fd651442")
-	)
 	(text "Pull-ups on the configuration flash CSn and CLK signals are likely unnecessary\nThe Butterstick omits pull-ups on CSn, CLK, IO2, and IO3\nThe latter are likely unnecessary for a QSPI part with fixed QE=1"
 		(exclude_from_sim no)
 		(at 283.21 29.21 0)
@@ -6508,8 +6497,524 @@
 		(uuid "d782160b-f10a-49c2-a8da-978bc3b68591")
 	)
 	(no_connect
+		(at 259.08 73.66)
+		(uuid "01775eed-8159-43d3-8ae7-3f2e8b95e753")
+	)
+	(no_connect
+		(at 170.18 187.96)
+		(uuid "0351d880-3c25-433d-8419-bc94e25aa067")
+	)
+	(no_connect
+		(at 347.98 187.96)
+		(uuid "03f3f826-7303-419e-8335-ed874b6b4a50")
+	)
+	(no_connect
+		(at 81.28 218.44)
+		(uuid "04c1c129-9c66-430f-843c-527cfcf3b80d")
+	)
+	(no_connect
+		(at 170.18 93.98)
+		(uuid "06d4754d-d719-4075-92f5-a1a6f5bc7b24")
+	)
+	(no_connect
+		(at 347.98 200.66)
+		(uuid "09a69c3b-4bae-4c54-a9d6-6872e15cfa4e")
+	)
+	(no_connect
+		(at 81.28 190.5)
+		(uuid "0e17916b-3277-4cc8-84e1-bdd79b97e971")
+	)
+	(no_connect
+		(at 170.18 172.72)
+		(uuid "0f8ffc65-03e0-4cd8-a4fa-eea8a66845e9")
+	)
+	(no_connect
+		(at 170.18 45.72)
+		(uuid "1244e18f-30ca-4254-830e-25d01c525c31")
+	)
+	(no_connect
+		(at 170.18 157.48)
+		(uuid "1291daf7-ace0-4e5f-8d43-2b2bec26bbee")
+	)
+	(no_connect
+		(at 170.18 53.34)
+		(uuid "1425ac2b-8596-4b95-8a20-4c3439f18315")
+	)
+	(no_connect
+		(at 170.18 175.26)
+		(uuid "186cbc50-325d-4ddc-8884-ac945b450948")
+	)
+	(no_connect
+		(at 259.08 218.44)
+		(uuid "18da67da-e13f-4e70-ba1e-dbaf5b354009")
+	)
+	(no_connect
+		(at 347.98 228.6)
+		(uuid "1d64fb10-cba5-46b2-8bd4-435e2df09799")
+	)
+	(no_connect
+		(at 259.08 160.02)
+		(uuid "1ecd64f6-467f-4386-8eee-d73465e8683a")
+	)
+	(no_connect
+		(at 170.18 147.32)
+		(uuid "213cc3c3-95a6-4306-a571-c88b993e5794")
+	)
+	(no_connect
+		(at 81.28 203.2)
+		(uuid "22133814-92ab-42e0-86f8-98d5f170f6cd")
+	)
+	(no_connect
+		(at 259.08 68.58)
+		(uuid "235adffb-ae00-4e7f-af12-6bedbf9d67c3")
+	)
+	(no_connect
+		(at 259.08 142.24)
+		(uuid "256ebc0c-8e73-4d61-9f96-288517f6bf57")
+	)
+	(no_connect
+		(at 170.18 160.02)
+		(uuid "25feec6e-5adf-4989-acce-8c2197110629")
+	)
+	(no_connect
+		(at 170.18 149.86)
+		(uuid "2675362d-7668-447c-8215-220c5536175c")
+	)
+	(no_connect
+		(at 347.98 210.82)
+		(uuid "28dbaca4-196e-435e-b737-1ffb0a98bb6c")
+	)
+	(no_connect
+		(at 170.18 182.88)
+		(uuid "29cb289b-08df-4e44-ae90-610f4c8562d0")
+	)
+	(no_connect
+		(at 81.28 86.36)
+		(uuid "29ce0cbd-b505-4b50-bdac-37b3964e3bb4")
+	)
+	(no_connect
+		(at 170.18 106.68)
+		(uuid "2a17e36f-eb4e-4b5d-a534-f728c2234bd3")
+	)
+	(no_connect
+		(at 170.18 226.06)
+		(uuid "2cbf5ac9-8379-4eca-b1c5-b144dc255dc2")
+	)
+	(no_connect
+		(at 259.08 162.56)
+		(uuid "2cfc07f8-2671-40d5-8251-9ea374b6708f")
+	)
+	(no_connect
+		(at 170.18 198.12)
+		(uuid "2d6d59a3-ccd0-4f80-af66-e12a82df3d76")
+	)
+	(no_connect
+		(at 170.18 81.28)
+		(uuid "2e8c2489-7a8a-4479-898d-c0f26ab42890")
+	)
+	(no_connect
+		(at 259.08 205.74)
+		(uuid "2f5eea7d-88ec-47fd-b406-6e233985f631")
+	)
+	(no_connect
+		(at 81.28 180.34)
+		(uuid "37ee649b-33c8-4b54-958a-96c9024e2d27")
+	)
+	(no_connect
+		(at 259.08 228.6)
+		(uuid "38ccca77-853e-4601-8702-7c047cd440cf")
+	)
+	(no_connect
+		(at 81.28 50.8)
+		(uuid "39746166-092b-4269-8712-ad2af285b228")
+	)
+	(no_connect
+		(at 81.28 205.74)
+		(uuid "3bb7c3a8-7db2-405c-af85-b19dd981504b")
+	)
+	(no_connect
+		(at 81.28 187.96)
+		(uuid "428ea3db-e60d-403e-ab2d-26ce88ec5973")
+	)
+	(no_connect
+		(at 170.18 180.34)
+		(uuid "45f96b1d-4d27-4d0d-93bc-ae9938981e9e")
+	)
+	(no_connect
+		(at 259.08 213.36)
+		(uuid "488f7cb9-104e-4c8c-b11a-8cfe5cdfb147")
+	)
+	(no_connect
+		(at 170.18 152.4)
+		(uuid "49f1b411-a96a-4d5e-90f3-836f22604447")
+	)
+	(no_connect
+		(at 259.08 210.82)
+		(uuid "4a903435-0c25-4c37-951e-37bd69f428ad")
+	)
+	(no_connect
+		(at 170.18 208.28)
+		(uuid "4e3ffcfe-3876-407d-9149-d345b2150347")
+	)
+	(no_connect
+		(at 259.08 66.04)
+		(uuid "52eb7335-074a-4d95-898c-ebb26853687d")
+	)
+	(no_connect
+		(at 170.18 119.38)
+		(uuid "542b5b58-95a2-44e7-986c-5e039df54cf1")
+	)
+	(no_connect
+		(at 170.18 96.52)
+		(uuid "56e79602-948b-4758-92c7-be6427941550")
+	)
+	(no_connect
+		(at 170.18 71.12)
+		(uuid "57733e2c-6a9a-4d59-ab68-6dab776d0f4f")
+	)
+	(no_connect
+		(at 170.18 55.88)
+		(uuid "5ad5889a-4240-406b-9e5b-67a8e6fd7225")
+	)
+	(no_connect
+		(at 81.28 200.66)
+		(uuid "5dfe5342-eef6-4606-b488-aa7cdca441f2")
+	)
+	(no_connect
+		(at 259.08 154.94)
+		(uuid "5e88ffd0-06a6-48e6-bdc2-b516dbc0c682")
+	)
+	(no_connect
+		(at 170.18 162.56)
+		(uuid "5ef0aac8-3374-4d67-9f68-f1afd7a4a475")
+	)
+	(no_connect
+		(at 170.18 78.74)
+		(uuid "605d9381-d061-4a62-a3aa-63d9522dd03d")
+	)
+	(no_connect
+		(at 170.18 205.74)
+		(uuid "60c7d887-2254-4c7f-8e2d-4f1fe338ecbf")
+	)
+	(no_connect
+		(at 170.18 73.66)
+		(uuid "61d7fbb2-300a-4cb0-8fbb-671fdec08896")
+	)
+	(no_connect
+		(at 81.28 160.02)
+		(uuid "64c04ec8-151e-489d-b59a-76ba88427e0b")
+	)
+	(no_connect
+		(at 259.08 88.9)
+		(uuid "67326e18-b7d8-46fd-bf92-75444fb317d2")
+	)
+	(no_connect
+		(at 170.18 203.2)
+		(uuid "687d1168-a0d9-484e-aa88-4060aea1f026")
+	)
+	(no_connect
+		(at 347.98 226.06)
+		(uuid "68f1e392-ee73-4380-aafc-66ef986da56c")
+	)
+	(no_connect
+		(at 170.18 40.64)
+		(uuid "690e5a36-adb5-4e3f-a343-f4a9514c014b")
+	)
+	(no_connect
+		(at 170.18 200.66)
+		(uuid "6bfeb4b3-0906-4f2e-af9b-3aa822fe7aa1")
+	)
+	(no_connect
+		(at 259.08 220.98)
+		(uuid "7242c31f-62d3-4073-8472-4ef923c9c849")
+	)
+	(no_connect
+		(at 259.08 190.5)
+		(uuid "73124917-a5c4-4bb4-8179-fd63755c5337")
+	)
+	(no_connect
+		(at 170.18 228.6)
+		(uuid "740cae22-c2f0-4a5a-8d9f-9beb14815876")
+	)
+	(no_connect
+		(at 347.98 208.28)
+		(uuid "74ff68b0-dddb-4e30-8823-b4af9ee1a645")
+	)
+	(no_connect
+		(at 81.28 210.82)
+		(uuid "75ccd013-27b1-4be0-9a90-a7c4a71fc2ed")
+	)
+	(no_connect
+		(at 347.98 195.58)
+		(uuid "7650ea71-2114-42a4-9199-5076dcb60de4")
+	)
+	(no_connect
+		(at 347.98 198.12)
+		(uuid "7ab694f9-c558-42e0-b706-c64534ca4d59")
+	)
+	(no_connect
+		(at 259.08 157.48)
+		(uuid "7b43de03-047a-414e-a534-f3629b5e1ff2")
+	)
+	(no_connect
+		(at 170.18 58.42)
+		(uuid "7cebc1a9-5817-4d97-9903-068cbb7a1c8b")
+	)
+	(no_connect
+		(at 81.28 220.98)
+		(uuid "7dbe1da5-75ef-40d3-9da1-2c0656e88f3d")
+	)
+	(no_connect
 		(at 259.08 50.8)
 		(uuid "7ed32a4b-8166-48e1-a42f-f58a9e031deb")
+	)
+	(no_connect
+		(at 347.98 154.94)
+		(uuid "8156dff9-fd32-4778-b367-86e6152f9ab5")
+	)
+	(no_connect
+		(at 81.28 172.72)
+		(uuid "82caa44c-02d0-43d7-8730-a44a892e85b5")
+	)
+	(no_connect
+		(at 347.98 167.64)
+		(uuid "83f7bedc-2334-40f6-8081-0db3186b1f4d")
+	)
+	(no_connect
+		(at 259.08 172.72)
+		(uuid "84c162c3-0b60-4d7a-a47c-98c12b7c322f")
+	)
+	(no_connect
+		(at 81.28 170.18)
+		(uuid "862a8e43-0881-4faf-b345-d0d4c70b4145")
+	)
+	(no_connect
+		(at 170.18 210.82)
+		(uuid "870bebf5-65d6-4c79-99b5-7fb0566fc752")
+	)
+	(no_connect
+		(at 347.98 170.18)
+		(uuid "8c582740-db3e-46fe-911a-6e4535615995")
+	)
+	(no_connect
+		(at 170.18 99.06)
+		(uuid "8cf575d5-abd2-47f4-a1b0-ee6ea47bd3ec")
+	)
+	(no_connect
+		(at 81.28 175.26)
+		(uuid "91fe4c68-8173-4b0c-9613-965b9afa9fba")
+	)
+	(no_connect
+		(at 81.28 162.56)
+		(uuid "9351f64d-f267-4282-af53-5436be4e3e85")
+	)
+	(no_connect
+		(at 170.18 190.5)
+		(uuid "93bdb764-f960-426d-82ca-5a42cd991686")
+	)
+	(no_connect
+		(at 259.08 203.2)
+		(uuid "94c9a185-f11d-4908-9c75-f0846822a805")
+	)
+	(no_connect
+		(at 170.18 68.58)
+		(uuid "9854322c-e353-490a-9ca1-8a0d837ebf29")
+	)
+	(no_connect
+		(at 170.18 165.1)
+		(uuid "9ddf8a54-8359-4f49-86b5-91daf3604525")
+	)
+	(no_connect
+		(at 81.28 167.64)
+		(uuid "a0272a24-650e-4b80-9592-975900533f69")
+	)
+	(no_connect
+		(at 170.18 43.18)
+		(uuid "a2a00c21-ef49-4551-a182-5ddc0da36123")
+	)
+	(no_connect
+		(at 170.18 213.36)
+		(uuid "a5528586-f305-4c5b-aeb6-17bb33d5c942")
+	)
+	(no_connect
+		(at 81.28 215.9)
+		(uuid "a5867675-0e18-4305-8bd0-84986551ec78")
+	)
+	(no_connect
+		(at 259.08 71.12)
+		(uuid "aa772981-6f83-4ce8-a51d-941d03fd52dd")
+	)
+	(no_connect
+		(at 347.98 190.5)
+		(uuid "aad0185f-2a48-4ddb-8cf1-78057ef5ba7f")
+	)
+	(no_connect
+		(at 259.08 198.12)
+		(uuid "ac4d95b5-181d-4faa-94d4-5c175b37656a")
+	)
+	(no_connect
+		(at 170.18 154.94)
+		(uuid "ae2e011d-b529-434b-a0e2-5376450a9439")
+	)
+	(no_connect
+		(at 259.08 193.04)
+		(uuid "b1870efd-fc6c-409f-9921-d8596f12e177")
+	)
+	(no_connect
+		(at 81.28 228.6)
+		(uuid "b47a7866-2441-442b-bcfd-dd22342a7183")
+	)
+	(no_connect
+		(at 81.28 60.96)
+		(uuid "b65fe703-c918-4707-8944-8c48b60eb7e3")
+	)
+	(no_connect
+		(at 347.98 162.56)
+		(uuid "b9703325-c20b-443e-b520-dbd037e2db74")
+	)
+	(no_connect
+		(at 170.18 170.18)
+		(uuid "bad8aa6b-e1e9-4b48-984e-a78712877da7")
+	)
+	(no_connect
+		(at 259.08 93.98)
+		(uuid "bc34e530-b13a-4cde-9323-d9808e881bf2")
+	)
+	(no_connect
+		(at 170.18 215.9)
+		(uuid "bcdde75a-3e11-41bf-81a5-4aeaff22aed8")
+	)
+	(no_connect
+		(at 81.28 195.58)
+		(uuid "bf4e051a-633b-456c-a1ac-441088809fd1")
+	)
+	(no_connect
+		(at 81.28 76.2)
+		(uuid "c1731e8d-17fd-4a78-836e-243e9f494d3b")
+	)
+	(no_connect
+		(at 170.18 109.22)
+		(uuid "c1f33678-347a-4780-9e7a-6e8cb10ce21c")
+	)
+	(no_connect
+		(at 170.18 167.64)
+		(uuid "c24b059e-9a89-40a5-b092-1d9162a8d69d")
+	)
+	(no_connect
+		(at 170.18 142.24)
+		(uuid "c2571866-9dcb-4194-a186-68f7e5f189d9")
+	)
+	(no_connect
+		(at 259.08 195.58)
+		(uuid "c6d87614-7ccd-4621-85f6-cf22602db9b4")
+	)
+	(no_connect
+		(at 170.18 195.58)
+		(uuid "c7c2447c-f63b-4a98-9e27-d9beba95980b")
+	)
+	(no_connect
+		(at 259.08 96.52)
+		(uuid "ca998d53-f7be-4c59-8b7d-29a507aa6ef4")
+	)
+	(no_connect
+		(at 347.98 182.88)
+		(uuid "cb1ebb76-2362-49e3-8181-dc607eb37749")
+	)
+	(no_connect
+		(at 81.28 208.28)
+		(uuid "ce6c0c85-ab71-49ec-963b-55e7172fe037")
+	)
+	(no_connect
+		(at 259.08 144.78)
+		(uuid "cfc94c18-384a-473e-8d61-ccfac3672ecb")
+	)
+	(no_connect
+		(at 259.08 226.06)
+		(uuid "d256f820-690d-4fd4-bc43-c3cff760a98b")
+	)
+	(no_connect
+		(at 347.98 165.1)
+		(uuid "d5361fa4-f9ed-4cfc-823e-687899ac5bc0")
+	)
+	(no_connect
+		(at 81.28 226.06)
+		(uuid "d6e35a63-39e2-412f-95c4-c53a4dc47fb4")
+	)
+	(no_connect
+		(at 347.98 157.48)
+		(uuid "d885e341-ea55-4ee2-b211-350e04f16cc7")
+	)
+	(no_connect
+		(at 259.08 165.1)
+		(uuid "dbb45e24-3900-4cd0-83f3-38fcde99e0e4")
+	)
+	(no_connect
+		(at 81.28 198.12)
+		(uuid "dff82cd8-3a3e-463a-9f0a-bc1b2bd0216c")
+	)
+	(no_connect
+		(at 81.28 193.04)
+		(uuid "e6b26e06-ece9-42c5-ad9c-65669a59674a")
+	)
+	(no_connect
+		(at 170.18 193.04)
+		(uuid "eb1b5d6e-ff51-41a3-a6c5-4669fe1c0793")
+	)
+	(no_connect
+		(at 259.08 86.36)
+		(uuid "eb47cf3a-a116-48fb-9c07-0b22399ea8af")
+	)
+	(no_connect
+		(at 347.98 193.04)
+		(uuid "ec401b5b-0f9f-4d43-8bd6-6df2dd0998b4")
+	)
+	(no_connect
+		(at 259.08 200.66)
+		(uuid "f0e70911-11fb-4437-be2e-6772dc40cac7")
+	)
+	(no_connect
+		(at 347.98 203.2)
+		(uuid "f2b69745-e220-4eb0-a15c-16a14db13adb")
+	)
+	(no_connect
+		(at 170.18 83.82)
+		(uuid "f2c1da1d-24b4-460f-8016-6a807191cec4")
+	)
+	(no_connect
+		(at 259.08 208.28)
+		(uuid "f2d9bf55-0e0e-4524-bd87-ddd49e4be36c")
+	)
+	(no_connect
+		(at 170.18 218.44)
+		(uuid "f3f9c650-5439-4995-8961-b0e44677829b")
+	)
+	(no_connect
+		(at 347.98 205.74)
+		(uuid "f5068d58-43d7-42a4-b250-c48cb0001780")
+	)
+	(no_connect
+		(at 170.18 220.98)
+		(uuid "f62dd161-b874-470e-bfcf-50f78e553dad")
+	)
+	(no_connect
+		(at 170.18 144.78)
+		(uuid "f6778f85-6e5a-4228-a462-4daf5b7ef145")
+	)
+	(no_connect
+		(at 259.08 187.96)
+		(uuid "f838e8bf-31d1-40d4-9e8f-50513cf7eaea")
+	)
+	(no_connect
+		(at 259.08 215.9)
+		(uuid "fa862b70-c252-4755-b43c-9740db568739")
+	)
+	(no_connect
+		(at 259.08 152.4)
+		(uuid "fbe6e7b0-5ba0-46fc-8cda-9eec78877f4d")
+	)
+	(no_connect
+		(at 81.28 165.1)
+		(uuid "feb6a409-673d-466e-a352-98c7299dd0e2")
 	)
 	(wire
 		(pts
@@ -7523,28 +8028,6 @@
 			)
 		)
 	)
-	(global_label "USB_AD4"
-		(shape bidirectional)
-		(at 170.18 175.26 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "0174f477-574e-42de-8244-a5c0003a3548")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 175.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "LED_D6"
 		(shape output)
 		(at 81.28 149.86 0)
@@ -7601,72 +8084,6 @@
 		(uuid "09f33ac9-a3a2-4fac-a6d7-0c7c6cbc95ee")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 81.28 63.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AC6"
-		(shape bidirectional)
-		(at 170.18 228.6 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "0ce99c04-49aa-4868-8d7e-80dd2f1408d0")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 228.6 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AC0"
-		(shape bidirectional)
-		(at 170.18 193.04 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "0dc194ed-264d-4c94-a967-fe2b15592343")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 193.04 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AC7"
-		(shape bidirectional)
-		(at 170.18 226.06 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "0e0625c6-f361-4b80-a87f-571a948f6bb0")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 226.06 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7755,28 +8172,6 @@
 		(uuid "139eb332-a23b-4fd1-9e4b-4d75ebfd2cee")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 259.08 167.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AC1"
-		(shape bidirectional)
-		(at 170.18 195.58 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "1b132695-584f-432e-b43c-5a45423d978c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 195.58 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7919,28 +8314,6 @@
 			)
 		)
 	)
-	(global_label "USB_AC2"
-		(shape bidirectional)
-		(at 170.18 200.66 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "2cc705ce-6602-4fdc-b1d6-4aa177b1ef75")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 200.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "N64_COLD_RESET#"
 		(shape input)
 		(at 170.18 114.3 0)
@@ -7975,28 +8348,6 @@
 		(uuid "2d59a1b4-87d1-4e1f-b735-108c1a592dd0")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 81.28 157.48 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AD1"
-		(shape bidirectional)
-		(at 170.18 147.32 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "33687df2-b6b5-4e07-8ba8-7e7a22664ae5")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 147.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8161,28 +8512,6 @@
 			)
 		)
 	)
-	(global_label "USB_AD7"
-		(shape bidirectional)
-		(at 170.18 170.18 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "528b8b3d-2992-495a-9c5c-adc6930d11d6")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 170.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "HRAM_DQ6"
 		(shape bidirectional)
 		(at 347.98 175.26 0)
@@ -8195,28 +8524,6 @@
 		(uuid "5394ac96-2c52-4e5c-8b82-a67f2fdd373b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 347.98 175.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AD2"
-		(shape bidirectional)
-		(at 170.18 149.86 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "548a7a63-13a7-425c-9b13-ba2c02e2c71b")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8315,28 +8622,6 @@
 			)
 		)
 	)
-	(global_label "USB_DET"
-		(shape input)
-		(at 170.18 190.5 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "5de648da-440c-46d4-8394-e90f7b2bf482")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 190.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "P3V3"
 		(shape passive)
 		(at 379.73 49.53 0)
@@ -8403,28 +8688,6 @@
 			)
 		)
 	)
-	(global_label "USB_AD3"
-		(shape bidirectional)
-		(at 170.18 180.34 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "644b7c03-3ff6-4a8a-90d2-fdb07019d91e")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 180.34 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "N64_AD1"
 		(shape input)
 		(at 81.28 45.72 0)
@@ -8469,28 +8732,6 @@
 			)
 		)
 	)
-	(global_label "USB_AC4"
-		(shape bidirectional)
-		(at 170.18 203.2 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "66e0dc45-1875-4f3e-9026-1c205d197670")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 203.2 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "SD_DAT1"
 		(shape bidirectional)
 		(at 259.08 147.32 0)
@@ -8525,28 +8766,6 @@
 		(uuid "733b84c9-eb45-4871-9ff8-c08f854191aa")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 170.18 91.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AD0"
-		(shape bidirectional)
-		(at 170.18 144.78 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "780c0f68-33cc-48de-bdef-f1d7d6a99ee8")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 144.78 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8701,28 +8920,6 @@
 		(uuid "8cea843d-c12a-476f-9b68-033c69f328df")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 81.28 78.74 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AC5"
-		(shape bidirectional)
-		(at 170.18 142.24 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "8e13658d-ed1d-4b77-871b-01dff5306ffb")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 142.24 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8975,50 +9172,6 @@
 			)
 		)
 	)
-	(global_label "USB_AD5"
-		(shape bidirectional)
-		(at 170.18 167.64 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "c0727014-ca88-459c-ad49-84b7e1325bbc")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 167.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AD6"
-		(shape bidirectional)
-		(at 170.18 182.88 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "c1aee3ec-8fdb-43fa-be85-00283dce3b46")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 182.88 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "N64_ALE_H"
 		(shape input)
 		(at 81.28 96.52 0)
@@ -9229,28 +9382,6 @@
 		(uuid "d6ec77f3-aaae-4e09-be0d-95e9c8c0283e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 81.28 99.06 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "USB_AC3"
-		(shape bidirectional)
-		(at 170.18 205.74 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "d8651dae-1840-4a15-86cc-d8a9663264cc")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.18 205.74 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
