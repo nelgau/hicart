@@ -2036,7 +2036,7 @@
         "uuid": "d0de5b81-cadf-4377-8c13-b4d382700369"
       }
     ],
-    "used_designators": "",
+    "used_designators": "#PWR30-32,C5-6,C9",
     "variants": []
   },
   "sheets": [
