@@ -1593,12 +1593,28 @@
 		(uuid "2facd9a9-b75d-48bc-8ae4-de9bfcc994ac")
 	)
 	(no_connect
+		(at 219.71 120.65)
+		(uuid "56d5f129-5c95-4540-a4e2-468c7988ee27")
+	)
+	(no_connect
+		(at 229.87 123.19)
+		(uuid "74c2c191-a026-423f-a40b-aaf4fc20c02b")
+	)
+	(no_connect
+		(at 219.71 123.19)
+		(uuid "79a6a3d9-c9e5-41f8-a00b-4b398e1a4cd7")
+	)
+	(no_connect
 		(at 97.79 143.51)
 		(uuid "93e7e1aa-081b-442c-be51-3eb43a2c5fde")
 	)
 	(no_connect
 		(at 62.23 74.93)
 		(uuid "b0389318-1f36-4c20-88ad-31ee981d7d56")
+	)
+	(no_connect
+		(at 229.87 120.65)
+		(uuid "c62f4609-fce3-44c2-9e54-29569b07a35c")
 	)
 	(wire
 		(pts
@@ -2960,7 +2976,7 @@
 		)
 		(uuid "fd71400e-694c-46ee-8355-7b0198371056")
 	)
-	(global_label "N64_3V3"
+	(global_label "P3V3"
 		(shape passive)
 		(at 57.15 62.23 180)
 		(effects
