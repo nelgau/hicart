@@ -91,6 +91,15 @@ Nelson put a bare v1 board in one of the shells, back in SF:
   board in the shell, close it, open it; the marks are where the posts
   touch, on both sides. Then calipers from the board's edges to the marks
   give the keepout's place for KiCad.
+- **The posts, found (2026-12-11).** The two posts are coaxial: one
+  mark, the same place on both sides, at **(144.31, 101.32)** in KiCad. The
+  mark's center was measured from a photo, against the via inside it at
+  (143.40, 100.60), with the scale taken from the edge fingers' 2.5 mm
+  pitch; calipers from the board's edges agreed. The back post is 3.85 mm
+  across, the front about 3.6 mm. In hicart-gift: the post drawn on
+  User.Drawings (3.85 mm), and a rule area keeping footprints out (5 mm
+  radius, about 3 mm clear of the post) on both copper layers, so DRC
+  flags any part placed there. Tracks, vias and pours may cross it.
 - **The SD card moves inward (2026-12-11).** The board fits the shield
   exactly, edge to edge, so v1's microSD socket, right at the board's
   edge, leaves no room for the card itself. The gift board's socket moves

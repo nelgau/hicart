@@ -49,11 +49,11 @@ the bit-rate headroom (SD, decode, drawing).
 
 GIFT-BOARD.md has the design; this is the order.
 
-- [ ] Find the posts: a dab of marker on each post's tip, a bare board in
+- [x] Find the posts: a dab of marker on each post's tip, a bare board in
       the shell, close it, open it; calipers from the board's edges to
-      the marks
-- [ ] The keepout in KiCad on both sides; print it at 1:1 and test-fit it
-      in the shell
+      the marks (12-11)
+- [x] The keepout in KiCad on both sides (12-11)
+- [ ] Print it at 1:1 and test-fit it in the shell
 - [ ] Run v1's BOM through JLC's own BOM tool: what it can place, and
       from where. That one check answers most of what follows
 - [ ] Decide single-sided or not, with that answer in hand (JLC assembles
