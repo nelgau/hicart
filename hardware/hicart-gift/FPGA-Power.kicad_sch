@@ -7466,7 +7466,7 @@
 			)
 		)
 	)
-	(global_label "P1V8"
+	(global_label "P3V3"
 		(shape passive)
 		(at 182.88 194.31 0)
 		(effects
