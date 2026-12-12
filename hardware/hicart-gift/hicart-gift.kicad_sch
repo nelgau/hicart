@@ -190,52 +190,6 @@
 		)
 	)
 	(sheet
-		(at 203.2 68.58)
-		(size 39.37 24.13)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "00000000-0000-0000-0000-00005f5bd87f")
-		(property "Sheetname" "Display"
-			(at 203.2 67.8684 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "Display.kicad_sch"
-			(at 203.2 93.2946 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project "hicart-gift"
-				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
-					(page "9")
-				)
-			)
-		)
-	)
-	(sheet
 		(at 99.06 36.83)
 		(size 44.45 22.86)
 		(exclude_from_sim no)
