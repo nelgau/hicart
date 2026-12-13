@@ -9704,7 +9704,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 38.1 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -10568,7 +10568,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 127 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -11432,7 +11432,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 38.1 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -12296,7 +12296,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 127 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -13160,7 +13160,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 215.9 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -14024,7 +14024,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 304.8 139.7 0)
 			(hide yes)
 			(show_name no)

@@ -7542,7 +7542,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 132.08 77.47 0)
 			(hide yes)
 			(show_name no)
@@ -8406,7 +8406,7 @@
 				(justify right)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "ECP5 FPGA, 25K LUTs, 1.1V, BGA-256"
 			(at 292.1 121.92 0)
 			(hide yes)
 			(show_name no)
