@@ -20078,6 +20078,30 @@
 			)
 		)
 	)
+	(gr_circle
+		(center 144.31 101.32)
+		(end 146.235 101.32)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill no)
+		(locked yes)
+		(layer "F.SilkS")
+		(uuid "64026b5a-c5f7-44fa-b93e-98fc16152560")
+	)
+	(gr_circle
+		(center 144.31 101.32)
+		(end 146.235 101.32)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill no)
+		(locked yes)
+		(layer "B.SilkS")
+		(uuid "79602023-e74b-49dd-a6d2-2b40cc51c7a3")
+	)
 	(gr_line
 		(start 112.8 121.9)
 		(end 112.8 134.5)
