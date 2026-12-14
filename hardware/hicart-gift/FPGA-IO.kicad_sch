@@ -7147,10 +7147,6 @@
 		(uuid "3bb7c3a8-7db2-405c-af85-b19dd981504b")
 	)
 	(no_connect
-		(at 347.98 144.78)
-		(uuid "3faeb1a0-18e6-46b8-ba16-190f30b3c4f7")
-	)
-	(no_connect
 		(at 81.28 142.24)
 		(uuid "41e340a1-f7b3-49e0-acd1-f4542043a082")
 	)
@@ -7529,10 +7525,6 @@
 	(no_connect
 		(at 81.28 198.12)
 		(uuid "dff82cd8-3a3e-463a-9f0a-bc1b2bd0216c")
-	)
-	(no_connect
-		(at 347.98 142.24)
-		(uuid "e23dd8d5-2d9c-4ec9-8b5d-8967279eb586")
 	)
 	(no_connect
 		(at 81.28 193.04)
@@ -8594,6 +8586,30 @@
 			)
 		)
 	)
+	(global_label "EEPROM_SCL"
+		(shape input)
+		(at 347.98 142.24 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "02500fa4-3bf0-4959-a6c1-ad887fc23298")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 362.4061 142.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(global_label "P3V3"
 		(shape passive)
 		(at 266.7 43.18 0)
@@ -9581,6 +9597,30 @@
 				(font
 					(size 1.27 1.27)
 				)
+			)
+		)
+	)
+	(global_label "EEPROM_SDA"
+		(shape bidirectional)
+		(at 347.98 144.78 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "f03d6903-ad98-4002-bbd2-009c4ecddff9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 363.4191 144.78 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 			)
 		)
 	)
