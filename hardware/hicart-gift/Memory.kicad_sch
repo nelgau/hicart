@@ -2627,6 +2627,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 90.17 81.28 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "d56ca88d-4059-441c-98f7-f6c45b9533f6")
 		)
@@ -2807,6 +2818,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 119.38 102.87 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "676be779-db57-4e79-aee5-270c9e18acd3")
 		)
@@ -2937,6 +2959,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 92.71 81.28 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "f542772c-7967-41d0-bdda-6f125353bb33")
 		)
@@ -3030,6 +3063,17 @@
 			)
 		)
 		(property "MFR" "Yageo"
+			(at 101.6 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 101.6 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -3162,6 +3206,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 73.66 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "302a4733-642e-4646-9c2f-566256051777")
 		)
@@ -3256,6 +3311,17 @@
 			)
 		)
 		(property "MFR" "Samsung"
+			(at 81.28 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 81.28 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -3523,6 +3589,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 212.09 88.9 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "f26b2994-1cf2-48e0-8f0d-c0605768533e")
 		)
@@ -3781,6 +3858,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 194.31 102.87 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "4"
 			(uuid "c381db51-f543-48ff-90b2-213956e0e433")
 		)
@@ -3971,6 +4059,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 209.55 88.9 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "00ab995c-37b5-447a-bbe0-83d16cdfcc20")
 		)
@@ -4065,6 +4164,17 @@
 			)
 		)
 		(property "MFR" "Samsung"
+			(at 172.72 106.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 172.72 106.68 0)
 			(hide yes)
 			(show_name no)

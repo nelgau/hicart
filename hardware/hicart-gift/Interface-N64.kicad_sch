@@ -3823,6 +3823,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 177.8 67.31 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "d56fc4e3-4d9b-405c-b26b-ba19c29d8493")
 		)
@@ -3933,6 +3944,17 @@
 		)
 		(property "MFR" "Yageo"
 			(at 177.8 85.09 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
+			(at 177.8 85.09 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4061,6 +4083,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 177.8 102.87 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "cb4866a3-7874-4faf-b02f-6067acfc749d")
 		)
@@ -4171,6 +4204,17 @@
 		)
 		(property "MFR" "Yageo"
 			(at 224.79 67.31 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
+			(at 224.79 67.31 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4299,6 +4343,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 224.79 85.09 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "e2ea9bf1-8dc4-4dab-8609-d756ba0639db")
 		)
@@ -4418,6 +4473,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 224.79 102.87 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "ad7eb52b-f565-4c82-9c00-dda92de484ac")
 		)
@@ -4457,7 +4523,7 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
@@ -4506,6 +4572,17 @@
 			)
 		)
 		(property "Description" "N64 Nintendo 64 Cartridge Card Edge Connector"
+			(at 80.01 102.87 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 80.01 102.87 0)
 			(hide yes)
 			(show_name no)
@@ -4829,6 +4906,17 @@
 		)
 		(property "MFR" "Yageo"
 			(at 224.79 120.65 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
+			(at 224.79 120.65 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

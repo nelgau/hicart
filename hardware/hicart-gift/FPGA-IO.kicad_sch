@@ -9711,7 +9711,7 @@
 				)
 			)
 		)
-		(property "Value" "LFE5U-25F-xBG256x"
+		(property "Value" "LFE5U-25F-7BG256I"
 			(at 57.15 35.56 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9755,7 +9755,7 @@
 				)
 			)
 		)
-		(property "MPN" "LFE5U-25F-xBG256x"
+		(property "MPN" "LFE5U-25F-7BG256I"
 			(at 57.15 138.43 0)
 			(hide yes)
 			(show_name no)
@@ -9767,6 +9767,17 @@
 			)
 		)
 		(property "MFR" "Lattice"
+			(at 38.1 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1550762"
 			(at 38.1 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -10575,7 +10586,7 @@
 				)
 			)
 		)
-		(property "Value" "LFE5U-25F-xBG256x"
+		(property "Value" "LFE5U-25F-7BG256I"
 			(at 146.05 35.56 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10619,7 +10630,7 @@
 				)
 			)
 		)
-		(property "MPN" "LFE5U-25F-xBG256x"
+		(property "MPN" "LFE5U-25F-7BG256I"
 			(at 146.05 138.43 0)
 			(hide yes)
 			(show_name no)
@@ -10631,6 +10642,17 @@
 			)
 		)
 		(property "MFR" "Lattice"
+			(at 127 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1550762"
 			(at 127 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -11439,7 +11461,7 @@
 				)
 			)
 		)
-		(property "Value" "LFE5U-25F-xBG256x"
+		(property "Value" "LFE5U-25F-7BG256I"
 			(at 57.15 137.16 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11483,7 +11505,7 @@
 				)
 			)
 		)
-		(property "MPN" "LFE5U-25F-xBG256x"
+		(property "MPN" "LFE5U-25F-7BG256I"
 			(at 57.15 240.03 0)
 			(hide yes)
 			(show_name no)
@@ -11495,6 +11517,17 @@
 			)
 		)
 		(property "MFR" "Lattice"
+			(at 38.1 139.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1550762"
 			(at 38.1 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -12303,7 +12336,7 @@
 				)
 			)
 		)
-		(property "Value" "LFE5U-25F-xBG256x"
+		(property "Value" "LFE5U-25F-7BG256I"
 			(at 146.05 137.16 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12347,7 +12380,7 @@
 				)
 			)
 		)
-		(property "MPN" "LFE5U-25F-xBG256x"
+		(property "MPN" "LFE5U-25F-7BG256I"
 			(at 146.05 240.03 0)
 			(hide yes)
 			(show_name no)
@@ -12359,6 +12392,17 @@
 			)
 		)
 		(property "MFR" "Lattice"
+			(at 127 139.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1550762"
 			(at 127 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -13167,7 +13211,7 @@
 				)
 			)
 		)
-		(property "Value" "LFE5U-25F-xBG256x"
+		(property "Value" "LFE5U-25F-7BG256I"
 			(at 234.95 137.16 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13211,7 +13255,7 @@
 				)
 			)
 		)
-		(property "MPN" "LFE5U-25F-xBG256x"
+		(property "MPN" "LFE5U-25F-7BG256I"
 			(at 234.95 240.03 0)
 			(hide yes)
 			(show_name no)
@@ -13223,6 +13267,17 @@
 			)
 		)
 		(property "MFR" "Lattice"
+			(at 215.9 139.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1550762"
 			(at 215.9 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -14031,7 +14086,7 @@
 				)
 			)
 		)
-		(property "Value" "LFE5U-25F-xBG256x"
+		(property "Value" "LFE5U-25F-7BG256I"
 			(at 323.85 137.16 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14075,7 +14130,7 @@
 				)
 			)
 		)
-		(property "MPN" "LFE5U-25F-xBG256x"
+		(property "MPN" "LFE5U-25F-7BG256I"
 			(at 323.85 240.03 0)
 			(hide yes)
 			(show_name no)
@@ -14087,6 +14142,17 @@
 			)
 		)
 		(property "MFR" "Lattice"
+			(at 304.8 139.7 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1550762"
 			(at 304.8 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -14895,7 +14961,7 @@
 				)
 			)
 		)
-		(property "Value" "LFE5U-25F-xBG256x"
+		(property "Value" "LFE5U-25F-7BG256I"
 			(at 234.95 35.56 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14939,7 +15005,7 @@
 				)
 			)
 		)
-		(property "MPN" "LFE5U-25F-xBG256x"
+		(property "MPN" "LFE5U-25F-7BG256I"
 			(at 234.95 138.43 0)
 			(hide yes)
 			(show_name no)
@@ -14951,6 +15017,17 @@
 			)
 		)
 		(property "MFR" "Lattice"
+			(at 215.9 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1550762"
 			(at 215.9 38.1 0)
 			(hide yes)
 			(show_name no)
@@ -15902,6 +15979,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 278.13 101.6 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "1e190f91-73b9-46f9-91ea-f49d87c5f807")
 		)
@@ -15923,7 +16011,7 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
@@ -15981,7 +16069,7 @@
 				)
 			)
 		)
-		(property "MFR" "Samtec"
+		(property "MFR" ""
 			(at 321.31 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -15992,7 +16080,18 @@
 				)
 			)
 		)
-		(property "MPN" "FTSH-105-01-L-DV-K"
+		(property "MPN" ""
+			(at 321.31 106.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 321.31 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -16208,6 +16307,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 339.09 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "fc6e7a0e-bba9-40c0-a124-3ac9f896d62f")
 		)
@@ -16390,6 +16500,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 303.53 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "0571e993-e0b4-4256-b426-4521e1e2d293")
 		)
@@ -16483,6 +16604,17 @@
 			)
 		)
 		(property "MPN" "DMG1012UW-7"
+			(at 375.92 109.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 375.92 109.22 0)
 			(hide yes)
 			(show_name no)
@@ -16589,6 +16721,17 @@
 			)
 		)
 		(property "MFR" "Yageo"
+			(at 378.46 97.79 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 378.46 97.79 0)
 			(hide yes)
 			(show_name no)
@@ -16790,6 +16933,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 378.46 87.63 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "b32531fd-40f5-4728-b4a2-cd3c867b7991")
 		)
@@ -16892,6 +17046,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 334.01 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "3"
 			(uuid "3258ace8-4b31-4c0b-8847-e70e2a1b21b9")
 		)
@@ -16934,7 +17099,7 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
@@ -16985,6 +17150,17 @@
 			)
 		)
 		(property "Description" ""
+			(at 346.71 73.66 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 346.71 73.66 0)
 			(hide yes)
 			(show_name no)
@@ -17095,6 +17271,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 378.46 44.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "6e6fe073-fb8e-4358-b778-27435f2c8e43")
 		)
@@ -17188,6 +17375,17 @@
 			)
 		)
 		(property "MPN" "CL05B104KO5NNNC"
+			(at 378.46 57.15 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
 			(at 378.46 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -17621,6 +17819,17 @@
 				)
 			)
 		)
+		(property "LCSC" ""
+			(at 332.74 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "eb211015-3e5d-41c1-ac89-53e22743f69d")
 		)
@@ -17722,6 +17931,17 @@
 		)
 		(property "MPN" "RC0402FR-0710KL"
 			(at 314.96 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
+			(at 314.96 81.28 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
