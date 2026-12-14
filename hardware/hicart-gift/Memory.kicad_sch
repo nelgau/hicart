@@ -3759,7 +3759,7 @@
 				)
 			)
 		)
-		(property "MPN" "AT24C02C-STUM-T"
+		(property "MPN" "AT24C02D-STUM-T"
 			(at 194.31 102.87 0)
 			(hide yes)
 			(show_name no)
