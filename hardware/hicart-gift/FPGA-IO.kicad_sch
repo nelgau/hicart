@@ -6613,7 +6613,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "ng_osc:SiT2001B"
+		(symbol "ng_osc:SiT8008Bx-2x"
 			(pin_names
 				(offset 0.254)
 			)
@@ -6633,7 +6633,7 @@
 					(justify left)
 				)
 			)
-			(property "Value" "SiT2001B"
+			(property "Value" "SiT8008Bx-2x"
 				(at -8.89 6.35 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -6644,7 +6644,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "Package_TO_SOT_SMD:SOT-23-5"
+			(property "Footprint" "Oscillator:Oscillator_SMD_SiT_PQFN-4Pin_3.2x2.5mm"
 				(at 0 -7.62 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -6655,7 +6655,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://www.mouser.com/datasheet/2/371/SiT2001B-datasheet_0-1369642.pdf"
+			(property "Datasheet" "https://www.mouser.com/datasheet/3/708/1/SiT8008B_datasheet.pdf"
 				(at -1.27 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -6688,7 +6688,7 @@
 					)
 				)
 			)
-			(property "ki_fp_filters" "Oscillator*SMD*EuroQuartz*XO32*3.2x2.5mm*"
+			(property "ki_fp_filters" "Oscillator*SiT*PQFN*"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -6699,7 +6699,7 @@
 					)
 				)
 			)
-			(symbol "SiT2001B_0_1"
+			(symbol "SiT8008Bx-2x_0_1"
 				(rectangle
 					(start -8.89 5.08)
 					(end 8.89 -5.08)
@@ -6712,11 +6712,11 @@
 					)
 				)
 			)
-			(symbol "SiT2001B_1_1"
-				(pin power_in line
-					(at 11.43 -2.54 180)
+			(symbol "SiT8008Bx-2x_1_1"
+				(pin input line
+					(at -11.43 -2.54 0)
 					(length 2.54)
-					(name "GND"
+					(name "OE/~{ST}/NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6731,11 +6731,10 @@
 						)
 					)
 				)
-				(pin no_connect line
-					(at 11.43 0 180)
+				(pin power_in line
+					(at 11.43 -2.54 180)
 					(length 2.54)
-					(hide yes)
-					(name "NC"
+					(name "GND"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6750,10 +6749,10 @@
 						)
 					)
 				)
-				(pin input line
-					(at -11.43 -2.54 0)
+				(pin output line
+					(at 11.43 2.54 180)
 					(length 2.54)
-					(name "OE/~{ST}/NC"
+					(name "OUT"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6779,24 +6778,6 @@
 						)
 					)
 					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin output line
-					(at 11.43 2.54 180)
-					(length 2.54)
-					(name "OUT"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "5"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -17721,7 +17702,7 @@
 		)
 	)
 	(symbol
-		(lib_id "ng_osc:SiT2001B")
+		(lib_id "ng_osc:SiT8008Bx-2x")
 		(at 332.74 78.74 0)
 		(unit 1)
 		(body_style 1)
@@ -17742,7 +17723,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "SiT2001B"
+		(property "Value" "SiT8008B"
 			(at 323.85 72.39 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17753,7 +17734,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-5"
+		(property "Footprint" "Oscillator:Oscillator_SMD_SiT_PQFN-4Pin_3.2x2.5mm"
 			(at 332.74 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -17764,7 +17745,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.mouser.com/datasheet/2/371/SiT2001B-datasheet_0-1369642.pdf"
+		(property "Datasheet" "https://www.mouser.com/datasheet/3/708/1/SiT8008B_datasheet.pdf"
 			(at 331.47 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -17786,7 +17767,7 @@
 				)
 			)
 		)
-		(property "Frequency" "12 MHz"
+		(property "Frequency" "25 MHz"
 			(at 341.63 72.39 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17808,7 +17789,7 @@
 				)
 			)
 		)
-		(property "MPN" "SiT2001BI-S2-33E-12.000000G"
+		(property "MPN" "SiT8008BI-21-33E-25.000000"
 			(at 332.74 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -17819,7 +17800,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C818511"
 			(at 332.74 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -17841,9 +17822,6 @@
 		)
 		(pin "4"
 			(uuid "6505d485-04fe-474a-a892-79ce48e0ead5")
-		)
-		(pin "5"
-			(uuid "c177f737-8352-470a-95e1-fb2288cea656")
 		)
 		(instances
 			(project "hicart-gift"
