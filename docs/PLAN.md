@@ -58,8 +58,8 @@ GIFT-BOARD.md has the design; this is the order.
       from where. That one check answers most of what follows
 - [ ] Decide single-sided or not, with that answer in hand (JLC assembles
       both sides, so double-sided is now a cost, not an ordeal)
-- [ ] Lay out the gift board: move the FPGA and the SD socket, add the
-      EEPROM, keep the DNP power pad and the Tag-Connect pads
+- [x] Lay out the gift board: move the FPGA and the SD socket, add the
+      EEPROM, keep the DNP power pad and the Tag-Connect pads (12-14)
 - [ ] Order: five gift boards, and two or three v1 dev boards with them,
       so the original can retire and a damaged dev board is a reorder
 - [ ] Counterfeits: decide part by part from the BOM tool's answer; the
@@ -103,14 +103,19 @@ platform) wait for Nelson first.
 - [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the
       EEPROM too)
-- [ ] The platform as a shared base with a pin map per board (Rev A, the
-      gift board): the gift board's EEPROM gets pins of its own
+- [ ] The platform as a shared base with a subclass per board (Rev A, the
+      gift board): each board has its own pin map and its own FPGA. Rev A
+      is an LFE5U-12F; the gift board is an LFE5U-25F (JLC stocks the
+      LFE5U-25F-7BG256I, not the 12F), so its bitstream is built for the
+      25F. The gift board's EEPROM is on B1 (SCL) and B2 (SDA). If the
+      boards need different behavior, not just different pins, the design
+      gets the configuration too
 - [ ] Simulate from the traces; then on the bench, watch a wrong start
       correct itself across a console power cycle (`power-cycle`), and
       the EEPROM path across `cold-boot`
 - [ ] Check whether anything in the ROM's header changes by region
-- [ ] Settle the EEPROM's part and pins before the gift board's layout is
-      final
+- [x] Settle the EEPROM's part and pins before the gift board's layout is
+      final: an AT24C02D-STUM, SCL on B1 and SDA on B2, 10k pull-ups (12-14)
 
 ### 5. The title screen and the label
 
