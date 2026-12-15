@@ -1,0 +1,67 @@
+# The gift board's fabrication outputs, from the board and schematic, with
+# every setting written here rather than remembered by a KiCad dialog (the
+# plot dialog keeps its choices only if the board is saved after plotting:
+# PLAN, "The fab outputs from one command").
+#
+#   make fab      gerbers, drill files, BOM and placement into build/fab/,
+#                 and the gerbers' zip for JLC
+#   make check    the same outputs compared with production/$(REV)/, the
+#                 files sent for that revision (timestamps aside)
+#   make clean
+#
+# Needs kicad-cli on the PATH (KiCad 10: Homebrew's on the Mac, the KiCad
+# PPA in Claude's workspace). build/ is derived and never committed; what
+# was sent to the fab is kept in production/<rev>/.
+
+KICAD_CLI ?= kicad-cli
+BOARD := hicart-gift
+PCB := $(BOARD).kicad_pcb
+SCH := $(BOARD).kicad_sch
+REV ?= rev-a
+OUT := build/fab
+
+# The layers JLC needs, in the order of the stackup (four copper layers).
+LAYERS := F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts
+
+# Gerbers as rev A's were plotted: 4.6 in mm, Protel extensions, X2 only
+# as comments, no netlist attributes, zones checked, and the mask's
+# openings cut out of the silkscreen.
+GERBER_FLAGS := --layers $(LAYERS) --precision 6 --no-x2 --no-netlist \
+	--check-zones --subtract-soldermask
+
+# Drill files: Excellon in mm, decimal, PTH and NPTH apart, absolute origin.
+DRILL_FLAGS := --format excellon --excellon-units mm \
+	--excellon-zeros-format decimal --excellon-separate-th \
+	--drill-origin absolute
+
+# The BOM: one line per value and footprint, every reference spelled out
+# (no "C1-C5" ranges: JLC reads each one), DNP parts left out. Parts
+# marked "exclude from BOM" (J1, J3, H1, H2, the test points) are left out
+# by KiCad itself.
+BOM_FLAGS := --fields 'Reference,Value,Footprint,$${QUANTITY},MFR,MPN,LCSC' \
+	--labels 'Reference,Value,Footprint,Qty,MFR,MPN,LCSC' \
+	--group-by 'Value,Footprint' --ref-range-delimiter '' --exclude-dnp
+
+# Placement: both sides in one CSV, mm, every coordinate as seen from the
+# top, DNP parts left out. Footprints marked "exclude from position
+# files" are left out by KiCad itself.
+POS_FLAGS := --format csv --units mm --side both --exclude-dnp
+
+.PHONY: fab check clean
+fab: $(OUT)/.done
+
+$(OUT)/.done: $(PCB) $(wildcard *.kicad_sch) $(BOARD).kicad_pro
+	rm -rf $(OUT) && mkdir -p $(OUT)
+	$(KICAD_CLI) pcb export gerbers $(GERBER_FLAGS) -o $(OUT)/ $(PCB)
+	$(KICAD_CLI) pcb export drill $(DRILL_FLAGS) -o $(OUT)/ $(PCB)
+	$(KICAD_CLI) sch export bom $(BOM_FLAGS) -o $(OUT)/$(BOARD)-bom.csv $(SCH)
+	$(KICAD_CLI) pcb export pos $(POS_FLAGS) -o $(OUT)/$(BOARD)-all-pos.csv $(PCB)
+	rm -f $(OUT)/*.gbrjob
+	cd $(OUT) && zip -q -X $(BOARD)-$(REV).zip *.g* *.drl
+	touch $@
+
+check: fab
+	./check-fab.sh $(OUT) production/$(REV)
+
+clean:
+	rm -rf build
