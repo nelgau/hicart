@@ -13,3 +13,10 @@ Deviations:
 
     For silkscreen labels throughout
     Adjusted to 0.75mm, from 1.0mm (JLCPCB)
+
+Outputs:
+
+- Made by `make fab` in hardware/hicart-gift/ (kicad-cli, every setting
+  in the Makefile), into build/fab/. What was sent for a revision is
+  copied to production/<rev>/, and `make check REV=<rev>` compares a
+  fresh run with it.

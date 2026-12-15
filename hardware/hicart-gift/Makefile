@@ -61,7 +61,7 @@ $(OUT)/.done: $(PCB) $(wildcard *.kicad_sch) $(BOARD).kicad_pro
 	touch $@
 
 check: fab
-	./check-fab.sh $(OUT) production/$(REV)
+	scripts/check-fab.sh $(OUT) production/$(REV)
 
 clean:
 	rm -rf build
