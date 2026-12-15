@@ -7,6 +7,10 @@
 		(legacy_teardrops no)
 	)
 	(paper "A4")
+	(title_block
+		(title "hicart-gift")
+		(rev "A")
+	)
 	(layers
 		(0 "F.Cu" signal)
 		(4 "In1.Cu" power "In1.Cu(GND)")
@@ -109,6 +113,7 @@
 		)
 		(capping no)
 		(filling no)
+		(zone_defaults)
 		(pcbplotparams
 			(layerselection 0x00000000_00000000_55555555_5755f5ff)
 			(plot_on_all_layers_selection 0x00000000_00000000_00000000_00000000)
@@ -21210,6 +21215,18 @@
 				(size 0.75 0.75)
 				(thickness 0.15)
 			)
+		)
+	)
+	(gr_text "${TITLE}\nrev. ${REVISION}"
+		(at 194.9 122 0)
+		(layer "B.SilkS")
+		(uuid "b858186c-7fa4-41ac-aa5d-b24a87cadec7")
+		(effects
+			(font
+				(size 0.75 0.75)
+				(thickness 0.15)
+			)
+			(justify left bottom mirror)
 		)
 	)
 	(gr_text "25"
