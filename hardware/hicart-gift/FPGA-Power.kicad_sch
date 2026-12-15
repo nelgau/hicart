@@ -9557,7 +9557,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15195"
 			(at 116.84 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -9671,7 +9671,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 109.22 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -9785,7 +9785,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15195"
 			(at 101.6 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -9899,7 +9899,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 93.98 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -10013,7 +10013,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 116.84 109.22 0)
 			(hide yes)
 			(show_name no)
@@ -10127,7 +10127,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 109.22 109.22 0)
 			(hide yes)
 			(show_name no)
@@ -10318,7 +10318,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15195"
 			(at 180.34 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -10432,7 +10432,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 172.72 109.22 0)
 			(hide yes)
 			(show_name no)
@@ -10623,7 +10623,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 172.72 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -10737,7 +10737,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 172.72 177.8 0)
 			(hide yes)
 			(show_name no)
@@ -10928,7 +10928,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 172.72 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -11042,7 +11042,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 172.72 223.52 0)
 			(hide yes)
 			(show_name no)
@@ -11233,7 +11233,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15195"
 			(at 180.34 154.94 0)
 			(hide yes)
 			(show_name no)
@@ -11424,7 +11424,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 172.72 154.94 0)
 			(hide yes)
 			(show_name no)
@@ -11538,7 +11538,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15195"
 			(at 180.34 177.8 0)
 			(hide yes)
 			(show_name no)
@@ -11729,7 +11729,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C15195"
 			(at 180.34 200.66 0)
 			(hide yes)
 			(show_name no)
@@ -11843,7 +11843,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 172.72 200.66 0)
 			(hide yes)
 			(show_name no)
