@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compare freshly made fab outputs with the ones sent for a revision.
 #
-#   ./check-fab.sh build/fab production/rev-a
+#   scripts/check-fab.sh build/fab production/rev-a
 #
 # Lines that only record when or by which KiCad a file was written are
 # ignored; everything else must match. The zip is compared by what it
