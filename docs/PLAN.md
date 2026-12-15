@@ -65,7 +65,12 @@ GIFT-BOARD.md has the design; this is the order.
 - [ ] Counterfeits: decide part by part from the BOM tool's answer; the
       risk is in the FPGA and the FT2232H. Every board is soak-tested
       before it goes near a shell
-- [ ] Swap the 12 MHz oscillator for one JLC stocks, if needed
+- [x] Swap the 12 MHz oscillator for one JLC stocks: a SiT8008, 25 MHz
+      (12-14); the gift board's platform needs the 25 MHz clock
+- [ ] Later, not for this order: build the BGA's solder mask opening
+      into its footprint (0.05 mm, non-solder-mask-defined), not the
+      board's global expansion. The opening is part of the BGA's design;
+      a board with another global setting would quietly change it
 
 ### 3. The hardware Claude, phase 1
 
