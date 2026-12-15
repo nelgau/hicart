@@ -53,13 +53,32 @@ GIFT-BOARD.md has the design; this is the order.
       the shell, close it, open it; calipers from the board's edges to
       the marks (12-11)
 - [x] The keepout in KiCad on both sides (12-11)
-- [ ] Print it at 1:1 and test-fit it in the shell
-- [ ] Run v1's BOM through JLC's own BOM tool: what it can place, and
-      from where. That one check answers most of what follows
+- [x] Print it at 1:1 and test-fit it in the shell: not needed, the
+      outline is the dev board's, which fits; only the post was new,
+      and it's marked and kept clear (12-15)
+- [x] Run the BOM through JLC's own BOM tool: every part matched; the
+      4k7 (R3, R26) pointed at an empty LCSC listing and moved to
+      C105871, the same Yageo part (12-14, 12-15)
 - [ ] Decide single-sided or not, with that answer in hand (JLC assembles
       both sides, so double-sided is now a cost, not an ordeal)
 - [x] Lay out the gift board: move the FPGA and the SD socket, add the
       EEPROM, keep the DNP power pad and the Tag-Connect pads (12-14)
+- [ ] The fab outputs from one command (`make`), so a reorder or a
+      change gives the same files every time: `kicad-cli` for the
+      gerbers, drill, BOM and placement (native on the Mac and in
+      Claude's workspace, both KiCad 10); a small script for JLC's
+      column names and a correction table of rotations and offsets,
+      kept beside the board, not in the library; KiKit only to
+      panelize. Why a script: the plot dialog's choices aren't kept
+      unless the board is saved after plotting (rev A's silkscreen
+      was plotted with "subtract mask", the board file still says no)
+- [ ] Rails on the short sides only, with mouse bites placed by us:
+      JLC's own rails go on the long sides, one of which is the edge
+      connector. Keep tabs off the SD opening, the notch and the
+      shield strips
+- [ ] At JLC: "Confirm parts placement" and photo confirmation on,
+      with a remark naming the parts that have no 3D model (Q1, L2);
+      record each correction in the table so a reorder needs none
 - [ ] Order: five gift boards, and two or three v1 dev boards with them,
       so the original can retire and a damaged dev board is a reorder
 - [ ] Counterfeits: decide part by part from the BOM tool's answer; the
