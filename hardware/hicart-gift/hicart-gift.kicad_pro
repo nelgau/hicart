@@ -152,9 +152,9 @@
         "allow_blind_buried_vias": false,
         "allow_microvias": false,
         "max_error": 0.005,
-        "min_clearance": 0.0,
+        "min_clearance": 0.09,
         "min_connection": 0.0,
-        "min_copper_edge_clearance": 0.05,
+        "min_copper_edge_clearance": 0.2,
         "min_groove_width": 0.0,
         "min_hole_clearance": 0.225,
         "min_hole_to_hole": 0.25,
@@ -164,10 +164,10 @@
         "min_silk_clearance": 0.0,
         "min_text_height": 0.75,
         "min_text_thickness": 0.08,
-        "min_through_hole_diameter": 0.2,
-        "min_track_width": 0.1,
-        "min_via_annular_width": 0.1,
-        "min_via_diameter": 0.45,
+        "min_through_hole_diameter": 0.15,
+        "min_track_width": 0.09,
+        "min_via_annular_width": 0.05,
+        "min_via_diameter": 0.25,
         "solder_mask_clearance": 0.05,
         "solder_mask_min_width": 0.0,
         "solder_mask_to_copper_clearance": 0.0,
@@ -2054,7 +2054,7 @@
         "uuid": "d0de5b81-cadf-4377-8c13-b4d382700369"
       }
     ],
-    "used_designators": "#FLG1-3,#PWR9,#PWR14-15,#PWR30-32,C5-7,C9,R1-2,R6-7,U3",
+    "used_designators": "#FLG1-3,#PWR9,#PWR14-15,#PWR17,#PWR30-32,C5-7,C9,H1-2,R1-2,R6-7,U3",
     "variants": []
   },
   "sheets": [
