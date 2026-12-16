@@ -8,9 +8,10 @@ rules, the outputs) are in ../docs/manufacturing.txt.
   the board goes to them in a frame, held by mouse-bite tabs. The bites
   follow JLC's guide (jlcpcb.com/blog/mouse-bite-panelization-guide):
   0.6 mm holes, 0.35-0.4 mm between them, a third of each hole inside the
-  board, a 2 mm gap. Four fiducials on the frame, as in JLC's examples. The frame
-  is one solid ring (no cuts at its corners): the conveyor holds the top
-  and bottom rails, which reach the board only through the corners.
+  board, a 2 mm gap. Four fiducials on the frame, as in JLC's examples. The frame's
+  side rails are cut across (mouse bites) at the board's top and bottom
+  edges, and nowhere else: the top and bottom rails snap off first, then
+  each side rail comes away at its two tabs.
 - `tabs.json`: where the tabs go, where the shell has room for what a tab
   leaves (docs/GIFT-BOARD.md, "The shield's gaps, for panel tabs").
 - `fiducials.json`: one of the four fiducials moved 5 mm along the rail,
