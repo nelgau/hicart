@@ -1,10 +1,9 @@
 {
-  "why": "Where the shell has room for what a tab leaves: docs/GIFT-BOARD.md, 'The shield's gaps, for panel tabs'. x, y on the board's edge in KiCad mm; angle is the direction the tab reaches out of the board.",
   "width_mm": 5,
   "tabs": [
-    { "x": 100.0, "y": 83.75, "angle": 0,   "where": "left, upper window (3 to 16.5 from the top)" },
-    { "x": 100.0, "y": 111.0, "angle": 0,   "where": "left, lower window, between the gold strips" },
-    { "x": 199.5, "y": 83.25, "angle": 180, "where": "right, upper window (2.5 to 16)" },
-    { "x": 200.0, "y": 111.0, "angle": 180, "where": "right, lower window, between the gold strips" }
+    { "x": 100.0, "y": 83.75, "angle": 0 },
+    { "x": 100.0, "y": 111.0, "angle": 0 },
+    { "x": 199.5, "y": 83.25, "angle": 180 },
+    { "x": 200.0, "y": 111.0, "angle": 180 }
   ]
 }
