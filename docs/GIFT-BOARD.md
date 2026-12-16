@@ -106,6 +106,31 @@ Nelson put a bare v1 board in one of the shells, back in SF:
   toward the middle, far enough that the whole inserted card lies on the
   board, inside the shield. Draw the inserted card's outline in KiCad
   (on a documentation layer) so the check is by eye.
+- **The shield's gaps, for panel tabs (2026-12-15).** JLC assembles
+  nothing under 70 mm a side, so the board goes to them in a frame, held
+  by mouse-bite tabs, and whatever a tab leaves on the edge must land
+  where the shell has room for it. Most of the edge has none: the board
+  fills the shield exactly. Measured with the outline printed 1:1, rulers
+  inside each edge, cut out and closed into the shell with the shield.
+  All in mm, conservative (there is a little more room at each):
+  - Sides, from the top edge, where the two shield halves stand a board's
+    thickness apart (between their contact dimples): upper left 3 to
+    16.5; upper right about 2.5 to 16; lower left 28 to 43; lower right
+    about 29.5 to 43.
+  - Top, from the left edge, the shield's two gaps: 11 to 21 and 79 to 89.
+  - The lower side windows lie on the shield's ground strips: bare gold
+    at 30 to 36 and 38 to 44 on both sides, the outer-layer ground from
+    29.5 down, all to 0.2 mm of the edge. Nintendo's Mario 64 board has a
+    tab right beside its lower shield pad, but its pads stop short of the
+    edge, and ours don't.
+  - The inner planes (In1 ground, In2 3.3 V) also run to 0.2 mm of the
+    edge, all the way round.
+  - Open: holes inside the outline (a clean edge, but small copper
+    keepouts at each tab) or just outside it (no board change, a small
+    stub left in each gap); and whether four tabs (the two top gaps and
+    the two upper side windows) hold the board well enough, or it wants
+    the lower windows too. KiKit's `millradius` rounds the board's own
+    keyways: leave it off, and check JLC's router radius instead.
 
 ## The clock domains stay as they are (decided 11-06)
 
