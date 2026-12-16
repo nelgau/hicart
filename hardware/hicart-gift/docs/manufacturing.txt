@@ -14,6 +14,11 @@ Deviations:
     For silkscreen labels throughout
     Adjusted to 0.75mm, from 1.0mm (JLCPCB)
 
+- Copper to board edge clearance
+
+    So mouse bites can go anywhere on the edge, clear of copper
+    Adjusted to 0.5mm, from 0.2mm (JLCPCB)
+
 Outputs:
 
 - Made by `make fab` in hardware/hicart-gift/ (kicad-cli, every setting
