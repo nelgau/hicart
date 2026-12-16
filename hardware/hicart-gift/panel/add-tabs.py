@@ -1,19 +1,13 @@
 # Draft: put KiKit's tab markers into a COPY of the board, for `kikit panelize`.
 # Usage: python3.12 add-tabs.py <board> <out board> <kikit.pretty dir>
-# Tabs are where the shell has room for what a tab leaves (GIFT-BOARD.md,
-# "The shield's gaps, for panel tabs"): two per side, none on top or bottom.
-# The angle is the direction the tab reaches out of the board.
-import sys, pcbnew
+# Where the tabs go is in tabs.json, beside this file.
+import json, os, sys, pcbnew
 
-TABS = [  # (x, y) on the edge, in KiCad mm; angle
-    (100.0, 83.75, 0),     # left, upper window (3 to 16.5 from the top)
-    (100.0, 111.0, 0),     # left, lower window, between the gold strips
-    (199.5, 83.25, 180),   # right, upper window (2.5 to 16)
-    (200.0, 111.0, 180),   # right, lower window, between the gold strips
-]
+TABS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tabs.json")))
 
 board = pcbnew.LoadBoard(sys.argv[1])
-for i, (x, y, a) in enumerate(TABS, 1):
+for i, t in enumerate(TABS["tabs"], 1):
+    x, y, a = t["x"], t["y"], t["angle"]
     fp = pcbnew.FootprintLoad(sys.argv[3], "Tab")
     fp.SetFPID(pcbnew.LIB_ID("kikit", "Tab"))
     fp.SetReference(f"KT{i}")
@@ -21,6 +15,6 @@ for i, (x, y, a) in enumerate(TABS, 1):
     fp.SetOrientationDegrees(a)
     for item in fp.GraphicalItems():
         if isinstance(item, pcbnew.PCB_TEXT) and item.GetText().startswith("KIKIT:"):
-            item.SetText("KIKIT: width: 5mm")
+            item.SetText(f"KIKIT: width: {TABS['width_mm']}mm")
     board.Add(fp)
 board.Save(sys.argv[2])

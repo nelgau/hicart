@@ -7,9 +7,12 @@ a frame, held by mouse-bite tabs. Not settled yet: see docs/GIFT-BOARD.md,
 - `kikit.json`: KiKit's settings. The mouse bites follow JLC's guide
   (jlcpcb.com/blog/mouse-bite-panelization-guide): 0.6 mm holes, 0.35 mm
   between them, a third of each hole inside the board, a 2 mm gap.
-- `add-tabs.py`: where the tabs go, put into a copy of the board.
+  Four fiducials on the frame, as in JLC's examples.
+- `tabs.json`: where the tabs go, read by both scripts below.
+- `add-tabs.py`: puts the tabs into a copy of the board, for KiKit.
 - `outline-template.py`: the outline at 1:1 with rulers, to print, cut out
-  and fit in the shell.
+  and fit in the shell; with `--tabs`, the tabs and their holes drawn on,
+  placed as KiKit places them (checked against a panel it made).
 
 By hand, for now (KiKit 1.8, with KiCad's Python):
 

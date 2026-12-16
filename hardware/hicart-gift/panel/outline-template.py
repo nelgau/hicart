@@ -2,9 +2,11 @@
 # to print (at 100%), cut out and fit in the shell.
 # Usage: kicad-cli pcb export svg --layers Edge.Cuts --exclude-drawing-sheet \
 #            --page-size-mode 2 -o edge.svg ../hicart-gift.kicad_pcb
-#        python3 outline-template.py edge.svg template.svg
+#        python3 outline-template.py edge.svg template.svg [--tabs]
+# With --tabs, the tabs from tabs.json are drawn on, with the mouse-bite
+# holes as kikit.json places them, to check they land in the shell's gaps.
 #        rsvg-convert -f pdf -o template.pdf template.svg
-import sys
+import json, os, sys
 
 X0, Y0, X1, Y1 = 100, 74, 200, 130   # the board's corners in KiCad, mm (y to the sides' end)
 SCREWS = ((102.6, 126.6), (197.4, 126.6))
@@ -35,9 +37,29 @@ for hx, hy in SCREWS:
     x, y = P(hx, hy)
     o.append(f'<circle cx="{x}" cy="{y}" r="1.25" fill="none" stroke="#000" stroke-width="0.15"/>')
     line(x - 2, y, x + 2, y, 0.08); line(x, y - 2, x, y + 2, 0.08)
-text(W / 2, 25, "hicart-gift rev A, outline template, 1:1", 4)
+if "--tabs" in sys.argv:
+    here = os.path.dirname(os.path.abspath(__file__))
+    tabs = json.load(open(os.path.join(here, "tabs.json")))
+    cuts = json.load(open(os.path.join(here, "kikit.json")))["cuts"]
+    mm = lambda v: float(v.removesuffix("mm"))
+    drill, pitch, offset = mm(cuts["drill"]), mm(cuts["spacing"]), mm(cuts["offset"])
+    w = tabs["width_mm"]
+    n = int(w / pitch) + 1                 # KiKit spreads them end to end across
+    pitch = w / (n - 1)                    # the tab (checked against its panel)
+    for t in tabs["tabs"]:
+        inward = 1 if t["angle"] == 0 else -1          # left edge: board is to +x
+        x, y = P(t["x"], t["y"])
+        o.append(f'<rect x="{x if inward > 0 else x - 1.2:.3f}" y="{y - w / 2:.3f}" width="1.2" height="{w}" '
+                 f'fill="#1a6" fill-opacity="0.5"/>')
+        hx = x + inward * offset           # a positive offset is into the board
+        for k in range(n):
+            hy = y + (k - (n - 1) / 2) * pitch
+            o.append(f'<circle cx="{hx:.3f}" cy="{hy:.3f}" r="{drill / 2}" fill="#000"/>')
+text(W / 2, 25, "hicart-gift rev A, outline template, 1:1" + (", with the panel's tabs" if "--tabs" in sys.argv else ""), 4)
 text(W / 2, 31, "Print at 100% / Actual size. Check the 50 mm bar below with a ruler first.", 2.6)
 text(W / 2, 35, "Side numbers: mm down from the top edge. Top numbers: mm right from the left edge.", 2.6)
+if "--tabs" in sys.argv:
+    text(W / 2, 39, "Green: the panel's tabs, 5 mm along the edge. Black dots: the mouse-bite holes.", 2.6)
 bx, by = W / 2 - 25, 128
 o.append(f'<rect x="{bx}" y="{by}" width="50" height="3" fill="none" stroke="#000" stroke-width="0.2"/>')
 for i in range(0, 51, 5):
