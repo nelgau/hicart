@@ -13,12 +13,7 @@ rules, the outputs) are in ../docs/manufacturing.txt.
   edges, and nowhere else: the top and bottom rails snap off first, then
   each side rail comes away at its two tabs.
 - `tabs.json`: where the tabs go, where the shell has room for what a tab
-  leaves (docs/GIFT-BOARD.md, "The shield's gaps, for panel tabs"). Each
-  tab is a point on the board's edge, in KiCad's mm, and the direction it
-  reaches out of the board (0: out of the left edge, 180: out of the
-  right). In order: left upper window (3 to 16.5 mm from the top), left
-  lower window (between the gold strips), right upper window (2.5 to 16),
-  right lower window (between the gold strips).
+  leaves (docs/GIFT-BOARD.md, "The shield's gaps, for panel tabs").
 - `fiducials.json`: how far one of the four fiducials moves along the
   rail. Four symmetric fiducials match a panel loaded the wrong way round
   as well as the right one; with one moved, the machine refuses a wrong
