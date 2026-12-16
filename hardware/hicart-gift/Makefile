@@ -44,10 +44,11 @@ PANEL := $(PANEL_DIR)/$(PCB)
 LAYERS := F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts
 
 # Gerbers as rev A's were plotted: 4.6 in mm, Protel extensions, X2 only
-# as comments, no netlist attributes, zones checked, and the mask's
-# openings cut out of the silkscreen.
+# as comments, no netlist attributes, and the mask's openings cut out of
+# the silkscreen. The zones are plotted as the panel has them, filled on
+# the board alone (scripts/make-panel.py), never refilled here.
 GERBER_FLAGS := --layers $(LAYERS) --precision 6 --no-x2 --no-netlist \
-	--check-zones --subtract-soldermask
+	--subtract-soldermask
 
 # Drill files: Excellon in mm, decimal, PTH and NPTH apart, absolute origin.
 DRILL_FLAGS := --format excellon --excellon-units mm \

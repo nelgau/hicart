@@ -1,15 +1,22 @@
 # The board in its frame for JLC: python3 scripts/make-panel.py <board> <panel>
 # Runs with KiCad's Python and KiKit (in KiKit's container, by `make panel`).
 #
+#   0. Fill the board's zones, on the board alone and by its own rules, so
+#      the panel carries the copper the board's DRC sees. Nothing refills
+#      them later: a refill on the panel keeps copper off the mouse-bite
+#      holes instead of off the board's edge, and so brings it closer to
+#      the edge at the tabs (the Makefile plots without --check-zones).
 #   1. Put KiKit's tab markers into a copy of the board, where
-#      manufacturing/tabs.json
-#      says (the copy is kept beside the panel, to look at).
+#      manufacturing/tabs.json says (the copy is kept beside the panel,
+#      to look at).
 #   2. Panelize it with KiKit, as manufacturing/kikit.json says.
 #   3. Move one fiducial (front and back) along the rail, as
 #      manufacturing/fiducials.json says, so the four aren't symmetric.
 #   4. Mark KiKit's own footprints (fiducials, tooling holes) as "not in
 #      the position files": they aren't parts, and JLC's placement file
 #      should list only parts.
+#   5. Give the panel the board's design rules (its .kicad_pro), so DRC
+#      on the panel checks what the board's DRC checks.
 #
 # KiKit gives every item on the panel a new id, and KiCad orders what it
 # plots by those ids, so with random ids each panel's gerbers came out
@@ -33,6 +40,7 @@ tabbed = os.path.join(os.path.dirname(panel_out), "tabbed.kicad_pcb")
 
 # 1. The tab markers. The angle is the direction the tab reaches out.
 board = pcbnew.LoadBoard(board_in)
+pcbnew.ZONE_FILLER(board).Fill(board.Zones())       # 0.
 for i, t in enumerate(TABS["tabs"], 1):
     fp = pcbnew.FootprintLoad(KIKIT_FP, "Tab")
     fp.SetFPID(pcbnew.LIB_ID("kikit", "Tab"))
@@ -67,3 +75,8 @@ for fp in panel.GetFootprints():
     if fp.GetReference().startswith("KiKit_"):
         fp.SetExcludedFromPosFiles(True)
 panel.Save(panel_out)
+
+# 5. The board's rules for the panel.
+import shutil
+shutil.copyfile(os.path.splitext(board_in)[0] + ".kicad_pro",
+                os.path.splitext(panel_out)[0] + ".kicad_pro")
