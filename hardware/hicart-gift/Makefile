@@ -73,6 +73,7 @@ $(PANEL): $(PCB) $(BOARD).kicad_pro panel/kikit.json panel/tabs.json panel/add-t
 	rm -rf $(PANEL_DIR) && mkdir -p $(PANEL_DIR)
 	$(KIKIT_PYTHON) panel/add-tabs.py $(PCB) $(PANEL_DIR)/tabbed.kicad_pcb
 	$(KIKIT) panelize -p panel/kikit.json $(PANEL_DIR)/tabbed.kicad_pcb $@
+	rm -f $(PANEL_DIR)/~*.lck   # KiKit's locks, left when its container exits
 
 fab: $(OUT)/.done $(OUT)/$(BOARD)-all-pos.csv
 
