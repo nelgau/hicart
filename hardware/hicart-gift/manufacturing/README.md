@@ -14,8 +14,13 @@ rules, the outputs) are in ../docs/manufacturing.txt.
   each side rail comes away at its two tabs.
 - `tabs.json`: where the tabs go, where the shell has room for what a tab
   leaves (docs/GIFT-BOARD.md, "The shield's gaps, for panel tabs").
-- `fiducials.json`: one of the four fiducials moved 5 mm along the rail,
-  so a panel loaded the wrong way round can't match them.
+- `fiducials.json`: how far one of the four fiducials moves along the
+  rail. Four symmetric fiducials match a panel loaded the wrong way round
+  as well as the right one; with one moved, the machine refuses a wrong
+  panel. JLC asks for exactly this: four 1 mm fiducials, 3.85 mm from the
+  edge, one offset by 5 mm for error prevention. The one that moves is
+  the fiducial nearest the panel's top right corner, front and back,
+  toward the middle of the rail.
 - `jlc-corrections.csv`: corrections to JLC's placement, per LCSC part,
   for where JLC's part orientation differs from KiCad's.
 

@@ -1,5 +1,3 @@
 {
-  "why": "Four fiducials sit symmetrically, so a panel loaded the wrong way round still matches them. Moving one breaks the symmetry: the machine then refuses a wrong panel. JLC asks for exactly this (four 1 mm fiducials, 3.85 mm from the edge, one offset by 5 mm for error prevention).",
-  "offset_mm": 5,
-  "which": "the fiducial nearest the panel's top right corner, front and back, moved along the rail toward the middle"
+  "offset_mm": 5
 }
