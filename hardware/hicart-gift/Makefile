@@ -71,7 +71,7 @@ POS_FLAGS := --format csv --units mm --side both --exclude-dnp
 panel: $(PANEL)
 
 $(PANEL): $(PCB) $(BOARD).kicad_pro scripts/make-panel.py \
-		manufacturing/kikit.json manufacturing/tabs.json
+		manufacturing/kikit.json manufacturing/tabs.json manufacturing/fiducials.json
 	rm -rf $(PANEL_DIR) && mkdir -p $(PANEL_DIR)
 	$(KIKIT_PYTHON) scripts/make-panel.py $(PCB) $@
 	rm -f $(PANEL_DIR)/~*.lck   # KiKit's locks, left when its container exits

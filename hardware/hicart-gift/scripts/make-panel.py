@@ -5,7 +5,9 @@
 #      manufacturing/tabs.json
 #      says (the copy is kept beside the panel, to look at).
 #   2. Panelize it with KiKit, as manufacturing/kikit.json says.
-#   3. Mark KiKit's own footprints (fiducials, tooling holes) as "not in
+#   3. Move one fiducial (front and back) along the rail, as
+#      manufacturing/fiducials.json says, so the four aren't symmetric.
+#   4. Mark KiKit's own footprints (fiducials, tooling holes) as "not in
 #      the position files": they aren't parts, and JLC's placement file
 #      should list only parts.
 #
@@ -23,6 +25,7 @@ from kikit.ui import cli
 
 SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "manufacturing")
 TABS = json.load(open(os.path.join(SETTINGS, "tabs.json")))
+FIDS = json.load(open(os.path.join(SETTINGS, "fiducials.json")))
 KIKIT_FP = os.path.join(os.path.dirname(kikit.__file__), "resources", "kikit.pretty")
 
 board_in, panel_out = sys.argv[1], sys.argv[2]
@@ -46,8 +49,20 @@ board.Save(tabbed)
 cli.main(args=["panelize", "-p", os.path.join(SETTINGS, "kikit.json"), tabbed, panel_out],
          standalone_mode=False)
 
-# 3. KiKit's footprints out of the position files.
 panel = pcbnew.LoadBoard(panel_out)
+
+# 3. One fiducial off the symmetry: on each side, the one nearest the top
+#    right corner moves toward the middle (found by place, not by the name
+#    KiKit happens to give it).
+edges = panel.GetBoardEdgesBoundingBox()
+corner = pcbnew.VECTOR2I(edges.GetRight(), edges.GetTop())
+fids = [fp for fp in panel.GetFootprints() if fp.GetReference().startswith("KiKit_FID")]
+for flipped in (False, True):
+    side = [fp for fp in fids if fp.IsFlipped() == flipped]
+    fp = min(side, key=lambda f: (f.GetPosition() - corner).EuclideanNorm())
+    fp.Move(pcbnew.VECTOR2I(-pcbnew.FromMM(FIDS["offset_mm"]), 0))
+
+# 4. KiKit's footprints out of the position files.
 for fp in panel.GetFootprints():
     if fp.GetReference().startswith("KiKit_"):
         fp.SetExcludedFromPosFiles(True)

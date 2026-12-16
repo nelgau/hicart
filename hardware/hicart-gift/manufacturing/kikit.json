@@ -1,6 +1,6 @@
 {
   "layout":    { "type": "grid", "rows": 1, "cols": 1 },
-  "framing":   { "type": "frame", "width": "5mm", "space": "2mm" },
+  "framing":   { "type": "frame", "width": "5mm", "space": "2mm", "cuts": "none" },
   "tabs":      { "type": "annotation" },
   "cuts":      { "type": "mousebites", "drill": "0.6mm", "spacing": "0.95mm", "offset": "-0.1mm" },
   "fiducials": { "type": "4fid", "hoffset": "10mm", "voffset": "3.85mm", "coppersize": "1mm", "opening": "2mm" },
