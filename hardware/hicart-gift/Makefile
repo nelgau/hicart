@@ -4,7 +4,8 @@
 # PLAN, "The fab outputs from one command").
 #
 #   make fab      gerbers, drill files, BOM and placement into build/fab/,
-#                 and the gerbers' zip for JLC
+#                 the gerbers' zip, and the placement in JLC's form (its
+#                 column names, and the corrections in jlc-corrections.csv)
 #   make check    the same outputs compared with production/$(REV)/, the
 #                 files sent for that revision (timestamps aside)
 #   make clean
@@ -19,6 +20,7 @@ PCB := $(BOARD).kicad_pcb
 SCH := $(BOARD).kicad_sch
 REV ?= rev-a
 OUT := build/fab
+KICAD_OUT := build/kicad
 
 # The layers JLC needs, in the order of the stackup (four copper layers).
 LAYERS := F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts
@@ -48,17 +50,23 @@ BOM_FLAGS := --fields 'Reference,Value,Footprint,$${QUANTITY},MFR,MPN,LCSC' \
 POS_FLAGS := --format csv --units mm --side both --exclude-dnp
 
 .PHONY: fab check clean
-fab: $(OUT)/.done
+fab: $(OUT)/.done $(OUT)/$(BOARD)-all-pos.csv
 
 $(OUT)/.done: $(PCB) $(wildcard *.kicad_sch) $(BOARD).kicad_pro
-	rm -rf $(OUT) && mkdir -p $(OUT)
+	rm -rf $(OUT) $(KICAD_OUT) && mkdir -p $(OUT) $(KICAD_OUT)
 	$(KICAD_CLI) pcb export gerbers $(GERBER_FLAGS) -o $(OUT)/ $(PCB)
 	$(KICAD_CLI) pcb export drill $(DRILL_FLAGS) -o $(OUT)/ $(PCB)
 	$(KICAD_CLI) sch export bom $(BOM_FLAGS) -o $(OUT)/$(BOARD)-bom.csv $(SCH)
-	$(KICAD_CLI) pcb export pos $(POS_FLAGS) -o $(OUT)/$(BOARD)-all-pos.csv $(PCB)
+	$(KICAD_CLI) pcb export pos $(POS_FLAGS) -o $(KICAD_OUT)/$(BOARD)-pos.csv $(PCB)
 	rm -f $(OUT)/*.gbrjob
 	cd $(OUT) && zip -q -X $(BOARD)-$(REV).zip *.g* *.drl
 	touch $@
+
+# The placement in JLC's form, from KiCad's: on its own, so changing a
+# correction redoes only this file (KiCad isn't run again).
+$(OUT)/$(BOARD)-all-pos.csv: $(OUT)/.done jlc-corrections.csv scripts/jlc-cpl.py
+	python3 scripts/jlc-cpl.py $(KICAD_OUT)/$(BOARD)-pos.csv \
+		$(OUT)/$(BOARD)-bom.csv jlc-corrections.csv $@
 
 check: fab
 	scripts/check-fab.sh $(OUT) production/$(REV)

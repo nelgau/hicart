@@ -1,0 +1,15 @@
+# Corrections for JLC's assembly, per LCSC part number: what JLC's model of
+# the part needs that KiCad's footprint doesn't give it. rot (degrees) is
+# added to KiCad's rotation; x and y (mm) move the part in its own frame.
+# Parts with no line are placed as KiCad has them. Read by
+# scripts/jlc-cpl.py; confirmed against JLC's placement preview, line by
+# line, with the date it was seen.
+#
+lcsc,     rot, x,   y,   note
+#
+# To confirm at the next upload (seen 12-14, numbers not written down):
+#   the semiconductors looked turned, the SOT-23-5s by 180
+#     (C79996 AT24C02D, C163219 TLV62568, C882825 TLV73325);
+#   the 33R arrays (C309681) by about 270, and the 10k array (C110924)
+#     is its own part, to check separately;
+#   the microSD socket (C585350) the right way round, but shifted.

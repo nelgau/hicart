@@ -31,6 +31,8 @@ fp-info-cache
 # Exported BOM files
 *.xml
 *.csv
+# ...but not the corrections for JLC's placement, which are written by hand
+!**/jlc-corrections.csv
 
 # KiCad's local history (newer KiCad keeps it beside the project)
 .history/
