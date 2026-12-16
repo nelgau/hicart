@@ -1,9 +1,10 @@
-# The board in its frame for JLC: python3 make-panel.py <board> <panel>
+# The board in its frame for JLC: python3 scripts/make-panel.py <board> <panel>
 # Runs with KiCad's Python and KiKit (in KiKit's container, by `make panel`).
 #
-#   1. Put KiKit's tab markers into a copy of the board, where tabs.json
+#   1. Put KiKit's tab markers into a copy of the board, where
+#      manufacturing/tabs.json
 #      says (the copy is kept beside the panel, to look at).
-#   2. Panelize it with KiKit, as kikit.json says.
+#   2. Panelize it with KiKit, as manufacturing/kikit.json says.
 #   3. Mark KiKit's own footprints (fiducials, tooling holes) as "not in
 #      the position files": they aren't parts, and JLC's placement file
 #      should list only parts.
@@ -20,8 +21,8 @@ pcbnew.KIID.SeedGenerator(1)
 import kikit
 from kikit.ui import cli
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-TABS = json.load(open(os.path.join(HERE, "tabs.json")))
+SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "manufacturing")
+TABS = json.load(open(os.path.join(SETTINGS, "tabs.json")))
 KIKIT_FP = os.path.join(os.path.dirname(kikit.__file__), "resources", "kikit.pretty")
 
 board_in, panel_out = sys.argv[1], sys.argv[2]
@@ -42,7 +43,7 @@ for i, t in enumerate(TABS["tabs"], 1):
 board.Save(tabbed)
 
 # 2. The panel.
-cli.main(args=["panelize", "-p", os.path.join(HERE, "kikit.json"), tabbed, panel_out],
+cli.main(args=["panelize", "-p", os.path.join(SETTINGS, "kikit.json"), tabbed, panel_out],
          standalone_mode=False)
 
 # 3. KiKit's footprints out of the position files.

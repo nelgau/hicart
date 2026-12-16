@@ -3,18 +3,22 @@
 # plot dialog keeps its choices only if the board is saved after plotting:
 # PLAN, "The fab outputs from one command").
 #
-#   make panel    the board in its frame for JLC, with KiKit (panel/), into
+#   make panel    the board in its frame for JLC, with KiKit, into
 #                 build/panel/; the outputs below are made from it
 #   make fab      gerbers, drill files, BOM and placement into build/fab/,
 #                 the gerbers' zip, and the placement in JLC's form (its
-#                 column names, and the corrections in jlc-corrections.csv)
+#                 column names, and the corrections in
+#                 manufacturing/jlc-corrections.csv)
 #   make check    the same outputs compared with production/$(REV)/, the
 #                 files sent for that revision (timestamps aside)
 #   make clean
 #
 # Needs kicad-cli on the PATH (KiCad 10: Homebrew's on the Mac, the KiCad
-# PPA in Claude's workspace), and Docker for the panel. build/ is derived
-# and never committed; what was sent to the fab is kept in production/<rev>/.
+# PPA in Claude's workspace), and Docker for the panel.
+#
+# The folder: the design (hicart-gift.kicad_*); scripts/, every program
+# run here; manufacturing/, every decision about making it (its README);
+# build/, derived and never committed; production/<rev>/, what was sent.
 
 KICAD_CLI ?= kicad-cli
 BOARD := hicart-gift
@@ -66,9 +70,10 @@ POS_FLAGS := --format csv --units mm --side both --exclude-dnp
 .PHONY: panel fab check clean
 panel: $(PANEL)
 
-$(PANEL): $(PCB) $(BOARD).kicad_pro panel/make-panel.py panel/kikit.json panel/tabs.json
+$(PANEL): $(PCB) $(BOARD).kicad_pro scripts/make-panel.py \
+		manufacturing/kikit.json manufacturing/tabs.json
 	rm -rf $(PANEL_DIR) && mkdir -p $(PANEL_DIR)
-	$(KIKIT_PYTHON) panel/make-panel.py $(PCB) $@
+	$(KIKIT_PYTHON) scripts/make-panel.py $(PCB) $@
 	rm -f $(PANEL_DIR)/~*.lck   # KiKit's locks, left when its container exits
 
 fab: $(OUT)/.done $(OUT)/$(BOARD)-all-pos.csv
@@ -85,9 +90,9 @@ $(OUT)/.done: $(PANEL) $(wildcard *.kicad_sch) $(BOARD).kicad_pro
 
 # The placement in JLC's form, from KiCad's: on its own, so changing a
 # correction redoes only this file (KiCad isn't run again).
-$(OUT)/$(BOARD)-all-pos.csv: $(OUT)/.done jlc-corrections.csv scripts/jlc-cpl.py
+$(OUT)/$(BOARD)-all-pos.csv: $(OUT)/.done manufacturing/jlc-corrections.csv scripts/jlc-cpl.py
 	python3 scripts/jlc-cpl.py $(KICAD_OUT)/$(BOARD)-pos.csv \
-		$(OUT)/$(BOARD)-bom.csv jlc-corrections.csv $@
+		$(OUT)/$(BOARD)-bom.csv manufacturing/jlc-corrections.csv $@
 
 check: fab
 	scripts/check-fab.sh $(OUT) production/$(REV)

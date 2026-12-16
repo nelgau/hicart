@@ -2,9 +2,9 @@
 # to print (at 100%), cut out and fit in the shell.
 # Usage: kicad-cli pcb export svg --layers Edge.Cuts --exclude-drawing-sheet \
 #            --page-size-mode 2 -o edge.svg ../hicart-gift.kicad_pcb
-#        python3 outline-template.py edge.svg template.svg [--tabs]
-# With --tabs, the tabs from tabs.json are drawn on, with the mouse-bite
-# holes as kikit.json places them, to check they land in the shell's gaps.
+#        python3 scripts/outline-template.py edge.svg template.svg [--tabs]
+# With --tabs, the tabs from manufacturing/tabs.json are drawn on, with
+# the mouse-bite holes as manufacturing/kikit.json places them, to check they land in the shell's gaps.
 #        rsvg-convert -f pdf -o template.pdf template.svg
 import json, os, sys
 
@@ -38,7 +38,7 @@ for hx, hy in SCREWS:
     o.append(f'<circle cx="{x}" cy="{y}" r="1.25" fill="none" stroke="#000" stroke-width="0.15"/>')
     line(x - 2, y, x + 2, y, 0.08); line(x, y - 2, x, y + 2, 0.08)
 if "--tabs" in sys.argv:
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "manufacturing")
     tabs = json.load(open(os.path.join(here, "tabs.json")))
     cuts = json.load(open(os.path.join(here, "kikit.json")))["cuts"]
     mm = lambda v: float(v.removesuffix("mm"))

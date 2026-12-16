@@ -1,0 +1,23 @@
+# Manufacturing: every decision about making the board
+
+The programs that use these are in ../scripts/, and the Makefile runs
+them: `make panel`, then `make fab`. The notes (the deviations from JLC's
+rules, the outputs) are in ../docs/manufacturing.txt.
+
+- `kikit.json`: the panel. JLC assembles nothing under 70 mm a side, so
+  the board goes to them in a frame, held by mouse-bite tabs. The bites
+  follow JLC's guide (jlcpcb.com/blog/mouse-bite-panelization-guide):
+  0.6 mm holes, 0.35-0.4 mm between them, a third of each hole inside the
+  board, a 2 mm gap. Four fiducials on the frame, as in JLC's examples.
+- `tabs.json`: where the tabs go, where the shell has room for what a tab
+  leaves (docs/GIFT-BOARD.md, "The shield's gaps, for panel tabs").
+- `jlc-corrections.csv`: corrections to JLC's placement, per LCSC part,
+  for where JLC's part orientation differs from KiCad's.
+
+The panel comes from scripts/make-panel.py: the tabs into a copy of the
+board, KiKit, then KiKit's own footprints out of the placement file. The
+same board makes the same panel, byte for byte: it seeds KiCad's id
+generator (without that, KiKit's random ids shuffled the gerbers).
+scripts/outline-template.py draws the outline at 1:1 to print and fit in
+the shell; with `--tabs`, the tabs and their holes, placed as KiKit
+places them.
