@@ -207,6 +207,12 @@
 		(path "/00000000-0000-0000-0000-00005f43b1fd/92ae68da-2512-407f-9314-1501006be641")
 		(sheetname "/Interface-N64/")
 		(sheetfile "Interface-N64.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1")
+			)
+		)
 		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
@@ -313,6 +319,12 @@
 		(path "/00000000-0000-0000-0000-00005f43b1fd/a140a14c-e624-4013-a1af-a40ab2ab32b1")
 		(sheetname "/Interface-N64/")
 		(sheetfile "Interface-N64.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1")
+			)
+		)
 		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
@@ -7092,7 +7104,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2935240"
+		(property "LCSC" "C105871"
 			(at 0 0 270)
 			(unlocked yes)
 			(layer "F.Fab")
@@ -10378,7 +10390,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2935240"
+		(property "LCSC" "C105871"
 			(at 0 0 90)
 			(unlocked yes)
 			(layer "F.Fab")
