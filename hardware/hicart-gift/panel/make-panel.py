@@ -1,0 +1,53 @@
+# The board in its frame for JLC: python3 make-panel.py <board> <panel>
+# Runs with KiCad's Python and KiKit (in KiKit's container, by `make panel`).
+#
+#   1. Put KiKit's tab markers into a copy of the board, where tabs.json
+#      says (the copy is kept beside the panel, to look at).
+#   2. Panelize it with KiKit, as kikit.json says.
+#   3. Mark KiKit's own footprints (fiducials, tooling holes) as "not in
+#      the position files": they aren't parts, and JLC's placement file
+#      should list only parts.
+#
+# KiKit gives every item on the panel a new id, and KiCad orders what it
+# plots by those ids, so with random ids each panel's gerbers came out
+# shuffled. KiCad's id generator is seeded first, so the same board makes
+# the same panel, byte for byte, and `make check` can compare it.
+import json, os, sys
+import pcbnew
+
+pcbnew.KIID.SeedGenerator(1)
+
+import kikit
+from kikit.ui import cli
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TABS = json.load(open(os.path.join(HERE, "tabs.json")))
+KIKIT_FP = os.path.join(os.path.dirname(kikit.__file__), "resources", "kikit.pretty")
+
+board_in, panel_out = sys.argv[1], sys.argv[2]
+tabbed = os.path.join(os.path.dirname(panel_out), "tabbed.kicad_pcb")
+
+# 1. The tab markers. The angle is the direction the tab reaches out.
+board = pcbnew.LoadBoard(board_in)
+for i, t in enumerate(TABS["tabs"], 1):
+    fp = pcbnew.FootprintLoad(KIKIT_FP, "Tab")
+    fp.SetFPID(pcbnew.LIB_ID("kikit", "Tab"))
+    fp.SetReference(f"KT{i}")
+    fp.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(t["x"]), pcbnew.FromMM(t["y"])))
+    fp.SetOrientationDegrees(t["angle"])
+    for item in fp.GraphicalItems():
+        if isinstance(item, pcbnew.PCB_TEXT) and item.GetText().startswith("KIKIT:"):
+            item.SetText(f"KIKIT: width: {TABS['width_mm']}mm")
+    board.Add(fp)
+board.Save(tabbed)
+
+# 2. The panel.
+cli.main(args=["panelize", "-p", os.path.join(HERE, "kikit.json"), tabbed, panel_out],
+         standalone_mode=False)
+
+# 3. KiKit's footprints out of the position files.
+panel = pcbnew.LoadBoard(panel_out)
+for fp in panel.GetFootprints():
+    if fp.GetReference().startswith("KiKit_"):
+        fp.SetExcludedFromPosFiles(True)
+panel.Save(panel_out)

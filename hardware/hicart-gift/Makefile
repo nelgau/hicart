@@ -28,13 +28,10 @@ KICAD_OUT := build/kicad
 # 1.8.1 on KiCad 10; built for Intel only, so Rosetta runs it on an
 # Apple Mac). It makes only the panel: every file JLC gets is made from
 # it below, by our own kicad-cli. Where KiKit is installed natively (as in
-# Claude's workspace), point these at it:
-#   make panel KIKIT=kikit KIKIT_PYTHON=python3.12
+# Claude's workspace), point KIKIT_PYTHON at a Python that has it.
 KIKIT_IMAGE := yaqwsx/kikit@sha256:eb6804a47de879c8854d702a5566da4dd48167e44a0d341f364dea007587c12e
-KIKIT_DOCKER = docker run --rm --platform linux/amd64 -v "$(CURDIR)":/work -w /work \
-	--entrypoint $(1) $(KIKIT_IMAGE)
-KIKIT ?= $(call KIKIT_DOCKER,kikit)
-KIKIT_PYTHON ?= $(call KIKIT_DOCKER,python3)
+KIKIT_PYTHON ?= docker run --rm --platform linux/amd64 -v "$(CURDIR)":/work -w /work \
+	--entrypoint python3 $(KIKIT_IMAGE)
 PANEL_DIR := build/panel
 # Named as the board is, so the files made from it keep the board's names.
 PANEL := $(PANEL_DIR)/$(PCB)
@@ -69,10 +66,9 @@ POS_FLAGS := --format csv --units mm --side both --exclude-dnp
 .PHONY: panel fab check clean
 panel: $(PANEL)
 
-$(PANEL): $(PCB) $(BOARD).kicad_pro panel/kikit.json panel/tabs.json panel/add-tabs.py
+$(PANEL): $(PCB) $(BOARD).kicad_pro panel/make-panel.py panel/kikit.json panel/tabs.json
 	rm -rf $(PANEL_DIR) && mkdir -p $(PANEL_DIR)
-	$(KIKIT_PYTHON) panel/add-tabs.py $(PCB) $(PANEL_DIR)/tabbed.kicad_pcb
-	$(KIKIT) panelize -p panel/kikit.json $(PANEL_DIR)/tabbed.kicad_pcb $@
+	$(KIKIT_PYTHON) panel/make-panel.py $(PCB) $@
 	rm -f $(PANEL_DIR)/~*.lck   # KiKit's locks, left when its container exits
 
 fab: $(OUT)/.done $(OUT)/$(BOARD)-all-pos.csv
