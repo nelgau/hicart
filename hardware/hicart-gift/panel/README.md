@@ -14,7 +14,11 @@ a frame, held by mouse-bite tabs. Not settled yet: see docs/GIFT-BOARD.md,
   and fit in the shell; with `--tabs`, the tabs and their holes drawn on,
   placed as KiKit places them (checked against a panel it made).
 
-By hand, for now (KiKit 1.8, with KiCad's Python):
+`make panel` (in hardware/hicart-gift/) runs both, with KiKit in Docker.
 
-    python3.12 add-tabs.py ../hicart-gift.kicad_pcb /tmp/tabbed.kicad_pcb <kikit.pretty>
-    kikit panelize -p kikit.json /tmp/tabbed.kicad_pcb build/panel/panel.kicad_pcb
+Open, not yet solved:
+- KiKit gives the panel's parts new random ids on every run, and KiCad
+  orders what it plots by them, so the gerbers from two runs hold the same
+  shapes in a different order: `make check` can't compare them byte for
+  byte yet.
+- KiKit's fiducials and tooling holes come out in the placement file.

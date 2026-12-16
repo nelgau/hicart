@@ -3,6 +3,8 @@
 # plot dialog keeps its choices only if the board is saved after plotting:
 # PLAN, "The fab outputs from one command").
 #
+#   make panel    the board in its frame for JLC, with KiKit (panel/), into
+#                 build/panel/; the outputs below are made from it
 #   make fab      gerbers, drill files, BOM and placement into build/fab/,
 #                 the gerbers' zip, and the placement in JLC's form (its
 #                 column names, and the corrections in jlc-corrections.csv)
@@ -11,8 +13,8 @@
 #   make clean
 #
 # Needs kicad-cli on the PATH (KiCad 10: Homebrew's on the Mac, the KiCad
-# PPA in Claude's workspace). build/ is derived and never committed; what
-# was sent to the fab is kept in production/<rev>/.
+# PPA in Claude's workspace), and Docker for the panel. build/ is derived
+# and never committed; what was sent to the fab is kept in production/<rev>/.
 
 KICAD_CLI ?= kicad-cli
 BOARD := hicart-gift
@@ -21,6 +23,21 @@ SCH := $(BOARD).kicad_sch
 REV ?= rev-a
 OUT := build/fab
 KICAD_OUT := build/kicad
+
+# The panel. KiKit runs in its own container, pinned by digest (KiKit
+# 1.8.1 on KiCad 10; built for Intel only, so Rosetta runs it on an
+# Apple Mac). It makes only the panel: every file JLC gets is made from
+# it below, by our own kicad-cli. Where KiKit is installed natively (as in
+# Claude's workspace), point these at it:
+#   make panel KIKIT=kikit KIKIT_PYTHON=python3.12
+KIKIT_IMAGE := yaqwsx/kikit@sha256:eb6804a47de879c8854d702a5566da4dd48167e44a0d341f364dea007587c12e
+KIKIT_DOCKER = docker run --rm --platform linux/amd64 -v "$(CURDIR)":/work -w /work \
+	--entrypoint $(1) $(KIKIT_IMAGE)
+KIKIT ?= $(call KIKIT_DOCKER,kikit)
+KIKIT_PYTHON ?= $(call KIKIT_DOCKER,python3)
+PANEL_DIR := build/panel
+# Named as the board is, so the files made from it keep the board's names.
+PANEL := $(PANEL_DIR)/$(PCB)
 
 # The layers JLC needs, in the order of the stackup (four copper layers).
 LAYERS := F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts
@@ -49,15 +66,22 @@ BOM_FLAGS := --fields 'Reference,Value,Footprint,$${QUANTITY},MFR,MPN,LCSC' \
 # files" are left out by KiCad itself.
 POS_FLAGS := --format csv --units mm --side both --exclude-dnp
 
-.PHONY: fab check clean
+.PHONY: panel fab check clean
+panel: $(PANEL)
+
+$(PANEL): $(PCB) $(BOARD).kicad_pro panel/kikit.json panel/tabs.json panel/add-tabs.py
+	rm -rf $(PANEL_DIR) && mkdir -p $(PANEL_DIR)
+	$(KIKIT_PYTHON) panel/add-tabs.py $(PCB) $(PANEL_DIR)/tabbed.kicad_pcb
+	$(KIKIT) panelize -p panel/kikit.json $(PANEL_DIR)/tabbed.kicad_pcb $@
+
 fab: $(OUT)/.done $(OUT)/$(BOARD)-all-pos.csv
 
-$(OUT)/.done: $(PCB) $(wildcard *.kicad_sch) $(BOARD).kicad_pro
+$(OUT)/.done: $(PANEL) $(wildcard *.kicad_sch) $(BOARD).kicad_pro
 	rm -rf $(OUT) $(KICAD_OUT) && mkdir -p $(OUT) $(KICAD_OUT)
-	$(KICAD_CLI) pcb export gerbers $(GERBER_FLAGS) -o $(OUT)/ $(PCB)
-	$(KICAD_CLI) pcb export drill $(DRILL_FLAGS) -o $(OUT)/ $(PCB)
+	$(KICAD_CLI) pcb export gerbers $(GERBER_FLAGS) -o $(OUT)/ $(PANEL)
+	$(KICAD_CLI) pcb export drill $(DRILL_FLAGS) -o $(OUT)/ $(PANEL)
 	$(KICAD_CLI) sch export bom $(BOM_FLAGS) -o $(OUT)/$(BOARD)-bom.csv $(SCH)
-	$(KICAD_CLI) pcb export pos $(POS_FLAGS) -o $(KICAD_OUT)/$(BOARD)-pos.csv $(PCB)
+	$(KICAD_CLI) pcb export pos $(POS_FLAGS) -o $(KICAD_OUT)/$(BOARD)-pos.csv $(PANEL)
 	rm -f $(OUT)/*.gbrjob
 	cd $(OUT) && zip -q -X $(BOARD)-$(REV).zip *.g* *.drl
 	touch $@
