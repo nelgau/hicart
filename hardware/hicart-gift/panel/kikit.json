@@ -1,0 +1,9 @@
+{
+  "layout":    { "type": "grid", "rows": 1, "cols": 1 },
+  "framing":   { "type": "frame", "width": "5mm", "space": "2mm" },
+  "tabs":      { "type": "annotation" },
+  "cuts":      { "type": "mousebites", "drill": "0.6mm", "spacing": "0.95mm", "offset": "-0.1mm" },
+  "fiducials": { "type": "3fid", "hoffset": "10mm", "voffset": "3.85mm", "coppersize": "1mm", "opening": "2mm" },
+  "tooling":   { "type": "4hole", "hoffset": "2.5mm", "voffset": "2.5mm", "size": "2mm", "paste": false },
+  "post":      { "millradius": "0mm" }
+}
