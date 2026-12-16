@@ -27,13 +27,18 @@ import sys
 
 
 def read_corrections(path):
-    rows = []
+    """{lcsc: (rot, x, y)}. The note is everything after y, commas and all."""
+    corrections = {}
     with open(path, newline="") as f:
         lines = [l for l in f if l.strip() and not l.lstrip().startswith("#")]
-    for row in csv.DictReader(lines, skipinitialspace=True):
-        row = {k.strip(): (v or "").strip() for k, v in row.items()}
-        rows.append(row)
-    return {r["lcsc"]: (float(r["rot"]), float(r["x"]), float(r["y"])) for r in rows}
+    rows = list(csv.reader(lines, skipinitialspace=True))
+    for number, row in enumerate(rows[1:], start=2):  # rows[0] is the header
+        fields = [field.strip() for field in row]
+        if len(fields) < 4:
+            sys.exit(f"jlc-cpl: {path}: line {number} needs lcsc, rot, x, y: {row}")
+        lcsc, rot, x, y = fields[:4]
+        corrections[lcsc] = (float(rot), float(x), float(y))
+    return corrections
 
 
 def read_lcsc_by_reference(bom_path):
