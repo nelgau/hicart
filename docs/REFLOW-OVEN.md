@@ -170,11 +170,14 @@ the thermocouple board soldered to the controller's pads.
   options.
 - **One connection to the controller: its ISP header.** UART0, reset
   and ISP. Over UART0 the link is framed (packets with a checksum and a
-  stream field); our microcontroller unpacks it into two USB serial
-  ports on the computer, a plain-text console for the shell and a data
-  port for telemetry and commands. The controller asks our board for
-  temperatures over the same link. No soldering onto the controller's
-  parts, and the mod unplugs.
+  type), end to end: one USB serial port on the computer, and a program
+  there (the remote) that sends commands and receives telemetry and log
+  messages. No shell: anything typed by hand goes through the remote.
+  Our microcontroller passes frames through, and answers the ones meant
+  for it, the controller's requests for temperatures among them. No
+  soldering onto the controller's parts, and the mod unplugs.
+- **Until the framing exists**, the rebuild keeps Helmut's text shell
+  for bring-up; the framed link replaces it.
 - **Flashing through it.** Our board drives reset and ISP, so it knows
   when the controller is being programmed, and passes the bootloader's
   bytes straight through.
