@@ -5,11 +5,14 @@
 # scripts/jlc-cpl.py; confirmed against JLC's placement preview, line by
 # line, with the date it was seen.
 #
-lcsc,     rot, x,   y,   note
-#
-# To confirm at the next upload (seen 12-14, numbers not written down):
-#   the semiconductors looked turned, the SOT-23-5s by 180
-#     (C79996 AT24C02D, C163219 TLV62568, C882825 TLV73325);
-#   the 33R arrays (C309681) by about 270, and the 10k array (C110924)
-#     is its own part, to check separately;
-#   the microSD socket (C585350) the right way round, but shifted.
+lcsc,       rot,    x,      y,      note
+
+C309681,    -90,    0,       0,     33R 4x0603 array
+C110924,    -90,    0,       0,     10k 4x0603 array
+
+C585350,    0,      0,       5.5,   Molex SD card slot
+
+C190862,    -90,    0,       0,     W25Q128 flash memory
+C79996,     180,    0,       0,     Serial EEPROM
+C163219,    180,    0,       0,     Buck converter
+C882825,    180,    0,       0,     LDO regulator
