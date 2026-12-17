@@ -130,12 +130,92 @@ air; the aim is to make it more of a convection oven.
   the baffles and the deflector change it. Adding them means taking the
   chamber's insulation apart.
 - **Better firmware**, written with Claude: telemetry, and an oven that
-  takes commands. Perhaps not over USB.
+  takes commands (below, "The firmware, redone").
 - **The port hole**, with a knockout (chassis) punch or a step drill bit
   rather than a ring of holes and a file.
 - **Profiles sent over serial**, so none are hard-coded: the shell's
   `save` command already takes one; the program on the computer just
   has to send it.
+
+## The firmware, redone
+
+The 2020 work stays as it is, under a name that says so; the rebuild
+starts clean beside it:
+
+- On GitHub, `master` is renamed `mods-2020`, and a new `master` starts
+  at `00ba609`, Helmut Raiger's last commit (his fork brought the serial
+  shell, which we keep). The mods come back one at a time, each tested.
+- **A preheat of its own.** The walls reaching equilibrium is a fact
+  about the oven, not about the profile: the preheat gets its own
+  temperature, and holds until the probes stop changing (for example,
+  under half a degree a minute for a few minutes), not for a fixed time.
+  Then every profile starts from the same state.
+- **Profiles sent over serial**, never hard-coded.
+
+## The board
+
+A board of our own, on standoffs on the side wall of the electronics
+compartment (away from the chamber), held by a small sheet-metal
+bracket. It replaces the loose USB-serial adapter of the first oven and
+the thermocouple board soldered to the controller's pads.
+
+- **A microcontroller** between USB and the oven's controller: an RP2040
+  or an STM32, not yet chosen. (The RP2040: a ROM bootloader, and Raspberry
+  Pi's debug-probe firmware already bridges USB to serial. An STM32 with
+  USB: fewer parts, its flash on the chip.)
+- **The thermocouple chips on our board**, read by our microcontroller,
+  so any chip will do. Four channels at least: two for the oven's
+  probes, two on panel-mount jacks for probes from outside. The
+  MAX31850K is sufficient; better chips (MAX31856, MCP9600/9601) are
+  options.
+- **One connection to the controller: its ISP header.** UART0, reset
+  and ISP. Over UART0 the link is framed (packets with a checksum and a
+  stream field); our microcontroller unpacks it into two USB serial
+  ports on the computer, a plain-text console for the shell and a data
+  port for telemetry and commands. The controller asks our board for
+  temperatures over the same link. No soldering onto the controller's
+  parts, and the mod unplugs.
+- **Flashing through it.** Our board drives reset and ISP, so it knows
+  when the controller is being programmed, and passes the bootloader's
+  bytes straight through.
+- **Power.** Some versions of the header have a sixth pin with 3.3 V;
+  the traced schematic shows five. If there's no power on the header,
+  or the controller's regulator (an LM2575 to 5 V, then an AMS1117 to
+  3.3 V) can't spare it, one wire to the 5 V rail and our own regulator.
+  The oven must work without a computer, so the board is powered by the
+  oven, not by USB.
+- **Other mods it could carry**, to choose before rev A: the system fan
+  control, ...
+- **The smarts stay outside the oven.** USB on the back panel; anything
+  networked (a Raspberry Pi, the Mac) sits beside it. The protocol is
+  the same over any wire.
+
+Considered and set aside: MAX31850Ks on the controller's 1-wire pad (no
+firmware change, but locked to that chip), and our microcontroller on
+the controller's I²C bus, where its EEPROM is (its own wire, but
+soldered to the pull-ups). The controller's second UART isn't free: its
+pins, P0.8 and P0.9, drive the fan and the heater.
+
+## Safety
+
+- **Reflow control stays on the controller.** Our board measures,
+  relays and reports; nothing it does can turn the heater on.
+- **Losing the thermocouples is a panic.** If readings stop, after a
+  very short timeout: lamps off, fan on, the error on the display, and
+  it stays that way. No button clears it, only cutting the power.
+- **Check before heating.** At power-on, the controller confirms it can
+  reach every thermocouple, or refuses to heat at all.
+- Check the reset pull-up (above, "The guides followed") on the new
+  oven before trusting it unattended.
+
+## Making the parts
+
+Sheet metal from a service (SendCutSend, or JLC's), drawn in Fusion 360
+(its sheet-metal tools export the flat pattern): the board's bracket,
+the baffles, the fan deflector, a plate for the USB port. Stainless 304,
+with stainless screws, so dissimilar metals never come up. A simple
+part first, to learn the service before the real ones. The new oven gets
+bought when the work is ready for it; it can wait in its box.
 
 ## Other ovens
 
