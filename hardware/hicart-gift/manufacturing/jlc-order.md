@@ -15,7 +15,7 @@
 - PCB Thickness: 1.2 mm
 - PCB Color: Green
 - Silkscreen: White
-- Material Type: FR4 TG135
+- Material Type: FR4 TG155
 - Surface Finish: ENIG
 - Gold Thickness: 1 U"
 
