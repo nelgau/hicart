@@ -83,7 +83,7 @@
 - Special Stencil: No
 - Solder Paste: High temp.
 - Nitrogen Reflow Soldering: No
-- Assembly Remark: No
+- Assembly Remark: Yes
 
 - Remark: Please check the placement and orientation of Q1 (C2940609) and L2 (C711165). Your preview has no 3D model for them, so we couldn't confirm them ourselves. Q1's pin 1 follows the silkscreen mark.
 
