@@ -44,6 +44,8 @@ the bit-rate headroom (SD, decode, drawing).
       (12-10)
 - [ ] An I2C EEPROM (24C02-class) and what's needed for the PMOD adapter
       (region switching, below)
+- [ ] A composite-to-USB capture adapter that takes PAL, to check the PAL
+      N64 works (still boxed) while it can still go back
 
 ### 2. Measure the shell, then lay out the gift board
 
@@ -63,8 +65,9 @@ GIFT-BOARD.md has the design; this is the order.
       both sides, so double-sided is now a cost, not an ordeal)
 - [x] Lay out the gift board: move the FPGA and the SD socket, add the
       EEPROM, keep the DNP power pad and the Tag-Connect pads (12-14)
-- [ ] The fab outputs from one command (`make`), so a reorder or a
-      change gives the same files every time: `kicad-cli` for the
+- [x] The fab outputs from one command (`make fab`; `make check`
+      compares against the recorded files), so a reorder or a
+      change gives the same files every time (12-16): `kicad-cli` for the
       gerbers, drill, BOM and placement (native on the Mac and in
       Claude's workspace, both KiCad 10); a small script for JLC's
       column names and a correction table of rotations and offsets,
@@ -72,15 +75,23 @@ GIFT-BOARD.md has the design; this is the order.
       panelize. Why a script: the plot dialog's choices aren't kept
       unless the board is saved after plotting (rev A's silkscreen
       was plotted with "subtract mask", the board file still says no)
-- [ ] Rails on the short sides only, with mouse bites placed by us:
-      JLC's own rails go on the long sides, one of which is the edge
-      connector. Keep tabs off the SD opening, the notch and the
-      shield strips
-- [ ] At JLC: "Confirm parts placement" and photo confirmation on,
+- [x] Panelized by us (KiKit, reproducible): a 5 mm frame, two tabs a
+      side placed clear of the SD opening, the notch and the shield
+      strips, mouse bites per JLC's guide, four fiducials (one offset),
+      tooling holes. Copper kept 0.5 mm from the edge so bites can go
+      anywhere (manufacturing/README.md) (12-16)
+- [x] At JLC: "Confirm parts placement" and photo confirmation on,
       with a remark naming the parts that have no 3D model (Q1, L2);
-      record each correction in the table so a reorder needs none
-- [ ] Order: five gift boards, and two or three v1 dev boards with them,
-      so the original can retire and a damaged dev board is a reorder
+      each correction in `manufacturing/jlc-corrections.csv`, checked
+      on a fresh upload (manufacturing/jlc-order.md) (12-16)
+- [x] Order the gift boards: five PCBs, two assembled
+      (W2026121711535320; production files in `production/rev-a/`)
+      (12-16)
+- [ ] JLC's production files: compare them with what we sent (holes,
+      outline, tabs, the offset fiducial, copper, mask), then confirm
+      the parts placement, then the photo confirmation
+- [ ] Two or three v1 dev boards, so the original can retire and a
+      damaged dev board is a reorder
 - [ ] Counterfeits: decide part by part from the BOM tool's answer; the
       risk is in the FPGA and the FT2232H. Every board is soak-tested
       before it goes near a shell
@@ -90,6 +101,14 @@ GIFT-BOARD.md has the design; this is the order.
       into its footprint (0.05 mm, non-solder-mask-defined), not the
       board's global expansion. The opening is part of the BGA's design;
       a board with another global setting would quietly change it
+
+Small things from the order, any spare hour:
+
+- [ ] Delete the old branches `gift-rev-a-production` and
+      `gift-panel-draft`
+- [ ] `jlc-cpl.py`: its error messages give the wrong line numbers
+- [ ] A `make drc`, and later a JLC rules file citing their capability
+      table
 
 ### 3. The hardware Claude, phase 1
 
@@ -120,7 +139,7 @@ platform) wait for Nelson first.
       wrong
 - [ ] The CIC's region from a register the MCU sets, in place of the
       firmware's compile-time `GET_REGION()`; a flag when the handshake
-      fails
+      fails (a small CSR bank: region, status, reset)
 - [ ] The MCU: see the failure, flip the region, write it to the EEPROM
 - [ ] A way to choose the starting region from the bench, to start wrong
       on purpose
@@ -138,6 +157,8 @@ platform) wait for Nelson first.
       correct itself across a console power cycle (`power-cycle`), and
       the EEPROM path across `cold-boot`
 - [ ] Check whether anything in the ROM's header changes by region
+- [ ] A bench script for the tedious part: set the region, power-cycle,
+      read the log, report boot or no boot, for each case
 - [x] Settle the EEPROM's part and pins before the gift board's layout is
       final: an AT24C02D-STUM, SCL on B1 and SDA on B2, 10k pull-ups (12-14)
 
