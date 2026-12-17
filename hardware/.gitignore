@@ -36,3 +36,6 @@ fp-info-cache
 
 # KiCad's local history (newer KiCad keeps it beside the project)
 .history/
+
+# ...but what we send to the fab is kept
+!**/production/**
