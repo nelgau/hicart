@@ -61,8 +61,10 @@ GIFT-BOARD.md has the design; this is the order.
 - [x] Run the BOM through JLC's own BOM tool: every part matched; the
       4k7 (R3, R26) pointed at an empty LCSC listing and moved to
       C105871, the same Yageo part (12-14, 12-15)
-- [ ] Decide single-sided or not, with that answer in hand (JLC assembles
-      both sides, so double-sided is now a cost, not an ordeal)
+- [ ] Next revision: single-sided or not. Rev A kept the dev board's
+      layout (minus the parts not needed); a tighter, single-sided board
+      is open, starting with where the FPGA's decoupling can go if it
+      can't sit under the BGA
 - [x] Lay out the gift board: move the FPGA and the SD socket, add the
       EEPROM, keep the DNP power pad and the Tag-Connect pads (12-14)
 - [x] The fab outputs from one command (`make fab`; `make check`
@@ -92,9 +94,12 @@ GIFT-BOARD.md has the design; this is the order.
       the parts placement, then the photo confirmation
 - [ ] Two or three v1 dev boards, so the original can retire and a
       damaged dev board is a reorder
-- [ ] Counterfeits: decide part by part from the BOM tool's answer; the
-      risk is in the FPGA and the FT2232H. Every board is soak-tested
-      before it goes near a shell
+- [x] Counterfeits: this order trusts JLC's parts, the first time (the
+      dev board's chips came from Mouser and DigiKey; an LCSC buck
+      converter in 2018 was the one fake). The board is simple enough
+      to find a bad part, and two assembled boards leave a spare to
+      practice rework on. Every board is still soak-tested before it
+      goes near a shell (12-17)
 - [x] Swap the 12 MHz oscillator for one JLC stocks: a SiT8008, 25 MHz
       (12-14); the gift board's platform needs the 25 MHz clock
 - [ ] Later, not for this order: build the BGA's solder mask opening
@@ -135,6 +140,8 @@ platform) wait for Nelson first.
 
 ### 4. Region switching
 
+- [ ] Research first: what a handshake failure looks like on the wire,
+      so the MCU knows what to watch for
 - [ ] Logic-analyzer traces of the CIC handshake, region right and region
       wrong
 - [ ] The CIC's region from a register the MCU sets, in place of the
