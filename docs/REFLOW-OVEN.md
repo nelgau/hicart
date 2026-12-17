@@ -14,20 +14,83 @@ since. What was done to it:
 - **The tape.** The stock tape inside came out; Kapton went in.
 - **The chassis ground.** It wasn't grounded out of the box; it was
   grounded.
-- **Temperature.** Stock, it reads its thermocouples with the
-  microcontroller's own ADC, poorly. A small board with a Maxim
-  thermocouple chip (SPI) replaced that, with four channels: two for the
-  oven's own probes, two run outside the chassis, free for anything. The
-  chip can be read many times a second, and reads finely. Four was a
-  choice, not a limit.
-- **Firmware.** Changed to report the temperatures over a serial line, for
-  telemetry, and roughly; programming went through the same serial lines
-  and a USB-serial adapter. The controller enters programming mode by a
-  button combination on the front, which always felt risky: could a bad
-  flash leave it unable to take another?
+- **Temperature.** Stock, it reads its thermocouples through an opamp
+  into the microcontroller's own ADC, poorly. The Unified Engineering
+  "Better thermocouple interface" board replaced that: four MAX31850K
+  chips on one 1-wire bus, soldered to the pads the cold-junction sensor
+  used. Four channels: two for the oven's own probes, two run outside the
+  chassis, free for anything. The chips compensate their own cold
+  junction. Four was a choice, not a limit.
+- **Firmware.** The community firmware, then changes of our own (below,
+  "The firmware"): telemetry over a serial line, and programming through
+  the same lines with a USB-serial adapter. The controller enters
+  programming mode by a key held at power-on, which always felt risky:
+  could a bad flash leave it unable to take another? (It can't; see "The
+  firmware".)
 - **The port.** A USB port in the back panel, for the serial line. The
   steel is thick, and with no drill press the hole was drilled out as a
   ring of small holes and filed by hand, until fingers went numb.
+
+## The guides followed
+
+- esden's write-up, short and long:
+  https://esden.net/blog/2017-11-27-upgrading-a-t962a-reflow-oven/ and
+  https://forum.1bitsquared.com/t/upgrading-a-t962a-reflow-oven/126
+- The Unified Engineering firmware's wiki, and its thermocouple board:
+  https://github.com/UnifiedEngineering/T-962-improvements/wiki and
+  https://github.com/UnifiedEngineering/T-962-improvements/wiki/Better-thermocouple-interface
+
+What they add, worth keeping:
+
+- The masking tape gives off harmful fumes when hot. There is more of it
+  hidden behind the "ruler" cover above the drawer.
+- The earth wire often doesn't reach bare metal under the powder coat:
+  check continuity from the earth pin to the drawer rails, and scrape
+  the coat at the screws until there is. Then a GFCI/RCD can trip on a
+  fault.
+- Disconnect the heater relay's control wire while flashing.
+- A reader found a dangerous state after a firmware upgrade: blank
+  display, heater on. A 10k pull-up from ~RESET to 3V3 fixed it. Check
+  for this on the next oven before trusting it unattended.
+- Use the middle third of the tray, put scrap PCB under the board so the
+  tray doesn't sink its heat, and preheat to about 40°C.
+- The wiki has a convection mod with a hot-air fan, and a page on
+  controlling the system fan; read them before designing the baffles.
+
+## The firmware
+
+Nelson's fork, https://github.com/nelgau/T-962-improvements (master), is
+built on Helmut Raiger's fork of the Unified Engineering firmware, which
+brought the serial shell and logging. Nelson's changes, Oct 2020 to Feb
+2021:
+
+- **The thermocouples:** all four channels read from the 1-wire board,
+  and the cold junction no longer added twice (the MAX31850K's reading
+  already includes it). The control temperature is the plain average of
+  the left and right probes.
+- **The PID:** the setpoint and temperature had been truncated to whole
+  degrees, and the profile interpolated in whole seconds; both became
+  floats, so the setpoint moves smoothly and the PID stops chasing steps.
+- **A preheat, in the firmware:** a reflow first warms to the profile's
+  first setpoint, then holds there for a set time (two minutes at the
+  last commit; five for a while) before the profile starts.
+- **The fan:** its minimum speed settable from the shell.
+- **Telemetry:** tagged lines (`[REFLOW] START`, `BEGIN <phase>`,
+  `LOG ...`, `END`) with every probe, the setpoint, heater and fan.
+- **`remote.py`:** a live plot of a reflow over serial (matplotlib). It
+  reads the older comma-separated log, not the tagged lines the last
+  commit made, so it was mid-change. Its `set_profile` sends `select
+  profile` and `set setpoint`, commands the shell doesn't have; the
+  shell's `save <name> <values>` (up to 48 comma-separated setpoints, one
+  per 10 s) is the command that would have done it.
+- **Safety and sanity:** fan and heater forced off in the bootloader,
+  shorter beeps, flashing with lpc21isp's `-control -verify`.
+
+**Recovery is safe.** The controller is an NXP LPC214x. Holding F1 at
+power-on makes the firmware jump to the chip's bootloader, which is in
+ROM; lpc21isp's `-control` can also drive reset and the ISP pin from the
+serial adapter, and esden did it by hand by grounding n_ISP and pulsing
+n_RESET. A bad flash can't take the ROM bootloader with it.
 
 ## What made it work
 
@@ -70,11 +133,9 @@ air; the aim is to make it more of a convection oven.
   takes commands. Perhaps not over USB.
 - **The port hole**, with a knockout (chassis) punch or a step drill bit
   rather than a ring of holes and a file.
-- **Before flashing: check how it recovers.** (Claude's note, to confirm
-  on the board: the T962A's controller is, as far as Claude knows, an NXP
-  LPC2000-series part, whose bootloader sits in ROM and is entered by
-  holding a pin low at reset; if so, a bad flash can always be reflashed,
-  unless code-read protection is set.)
+- **Profiles sent over serial**, so none are hard-coded: the shell's
+  `save` command already takes one; the program on the computer just
+  has to send it.
 
 ## Other ovens
 
