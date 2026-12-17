@@ -173,6 +173,12 @@ the thermocouple board soldered to the controller's pads.
   type), end to end: one USB serial port on the computer, and a program
   there (the remote) that sends commands and receives telemetry and log
   messages. No shell: anything typed by hand goes through the remote.
+  Frames are COBS-encoded with a CRC-16, and end with the only zero byte
+  on the wire, so a receiver that loses its place drops what it has and
+  starts again at the next zero. Telemetry carries a sequence number
+  (gaps are marked, not resent); commands carry an ID, are acknowledged
+  and resent on a timeout, and are written so doing one twice is
+  harmless.
   Our microcontroller passes frames through, and answers the ones meant
   for it, the controller's requests for temperatures among them. No
   soldering onto the controller's parts, and the mod unplugs.
@@ -193,7 +199,9 @@ the thermocouple board soldered to the controller's pads.
   networked (a Raspberry Pi, the Mac) sits beside it. The protocol is
   the same over any wire.
 
-Considered and set aside: MAX31850Ks on the controller's 1-wire pad (no
+Considered and set aside: two USB serial ports on the computer, a
+text console beside a data port (one framed port and the remote do
+both jobs, with less firmware on our board); MAX31850Ks on the controller's 1-wire pad (no
 firmware change, but locked to that chip), and our microcontroller on
 the controller's I²C bus, where its EEPROM is (its own wire, but
 soldered to the pull-ups). The controller's second UART isn't free: its
@@ -204,7 +212,9 @@ pins, P0.8 and P0.9, drive the fan and the heater.
 - **Reflow control stays on the controller.** Our board measures,
   relays and reports; nothing it does can turn the heater on.
 - **Losing the thermocouples is a panic.** If readings stop, after a
-  very short timeout: lamps off, fan on, the error on the display, and
+  very short timeout (no valid reading for one second, four of the
+  controller's 250 ms cycles: one corrupted frame is noise, a second of
+  silence is a failure): lamps off, fan on, the error on the display, and
   it stays that way. No button clears it, only cutting the power.
 - **Check before heating.** At power-on, the controller confirms it can
   reach every thermocouple, or refuses to heat at all.
