@@ -13,8 +13,8 @@ here, then read the top of NOTES.md.
   ("DESIGN.md, 'The crash cut'").
 - **GIFT-BOARD.md**: the board Alex gets: what's kept, removed and added
   from v1, and why.
-- **REFLOW-OVEN.md**: the oven that builds the boards: what was done to
-  the first one, what made it work, and what to try next time.
+- **The reflow oven** has its own repo now:
+  https://github.com/nelgau/reflow-t962a (its notes are in `docs/`).
 - **build-inventory-2026-12-07.md**: the build as it was before its
   redesign, every piece marked used, cruft? or ask. A snapshot, not the
   design: what's decided is in NOTES.
