@@ -39,6 +39,13 @@ KIKIT_PYTHON ?= docker run --rm --platform linux/amd64 -v "$(CURDIR)":/work -w /
 PANEL_DIR := build/panel
 # Named as the board is, so the files made from it keep the board's names.
 PANEL := $(PANEL_DIR)/$(PCB)
+# What KiCad reads of the design, copied into a folder of its own before
+# the panel is made. KiCad also reacts to whatever sits beside the board:
+# the lock it keeps while the project is open in KiCad shifted every ID in
+# the panel by one, and so the order of every pad-carrying gerber (Dec 18).
+# A file KiCad needs that's missing here shows up in `make check`.
+PANEL_SRC := build/panel-src
+DESIGN := $(PCB) $(BOARD).kicad_pro $(wildcard $(BOARD).kicad_dru)
 
 # The layers JLC needs, in the order of the stackup (four copper layers).
 LAYERS := F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts
@@ -71,10 +78,11 @@ POS_FLAGS := --format csv --units mm --side both --exclude-dnp
 .PHONY: panel fab check clean
 panel: $(PANEL)
 
-$(PANEL): $(PCB) $(BOARD).kicad_pro scripts/make-panel.py \
+$(PANEL): $(DESIGN) scripts/make-panel.py \
 		manufacturing/kikit.json manufacturing/tabs.json manufacturing/fiducials.json
-	rm -rf $(PANEL_DIR) && mkdir -p $(PANEL_DIR)
-	$(KIKIT_PYTHON) scripts/make-panel.py $(PCB) $@
+	rm -rf $(PANEL_DIR) $(PANEL_SRC) && mkdir -p $(PANEL_DIR) $(PANEL_SRC)
+	cp $(DESIGN) $(PANEL_SRC)/
+	$(KIKIT_PYTHON) scripts/make-panel.py $(PANEL_SRC)/$(PCB) $@
 	rm -f $(PANEL_DIR)/~*.lck   # KiKit's locks, left when its container exits
 
 fab: $(OUT)/.done $(OUT)/$(BOARD)-all-pos.csv
