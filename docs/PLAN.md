@@ -102,10 +102,11 @@ GIFT-BOARD.md has the design; this is the order.
       goes near a shell (12-17)
 - [x] Swap the 12 MHz oscillator for one JLC stocks: a SiT8008, 25 MHz
       (12-14); the gift board's platform needs the 25 MHz clock
-- [ ] Later, not for this order: build the BGA's solder mask opening
-      into its footprint (0.05 mm, non-solder-mask-defined), not the
-      board's global expansion. The opening is part of the BGA's design;
-      a board with another global setting would quietly change it
+- [x] Build the BGA's solder mask opening into its footprint (0.05 mm,
+      non-solder-mask-defined), not the board's global expansion. The
+      opening is part of the BGA's design; a board with another global
+      setting would quietly change it. In the library (c584042) and on
+      U1; `make check` shows rev A unchanged (12-18)
 
 Small things from the order, any spare hour:
 
