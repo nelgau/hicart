@@ -109,8 +109,8 @@ GIFT-BOARD.md has the design; this is the order.
 
 Small things from the order, any spare hour:
 
-- [ ] Delete the old branches `gift-rev-a-production` and
-      `gift-panel-draft`
+- [x] Delete the old branches `gift-rev-a-production` and
+      `gift-panel-draft`, and the other merged ones (12-17)
 - [ ] `jlc-cpl.py`: its error messages give the wrong line numbers
 - [ ] A `make drc`, and later a JLC rules file citing their capability
       table
