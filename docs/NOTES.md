@@ -3,6 +3,27 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-18, evening: two days at JLC for two parts with no 3D model
+
+The gift boards' order (W2026121711535320) sat in Data Preparation from
+Wednesday evening to Friday evening, the PCBA also in "Advanced option
+review", with no email. Nelson asked support (PCBA, by chat; open
+Saturdays 9 am to 6 pm China time, so from 5 pm Friday here). It was
+waiting on the remark that named Q1 and L2 as having no 3D model (PLAN,
+the order). Their answer: they'd make the placement preview (DFM) from
+the BOM, the CPL and the silkscreen for us to check, Q1's pin 1 following
+the silkscreen mark; was that okay? Nelson said yes. Both are safe that
+way: Q1 (DMG1012UW, SOT-323) fits its pads only one way, and its pin-1
+mark is at pad 1; L2 (2.2 µH, 0805) has no polarity.
+
+For the next order:
+
+- *A part with no 3D model in JLC's system puts a person in the loop,*
+  and that took about two days here. Prefer parts whose LCSC page shows a
+  3D model; where one has none, plan for the wait.
+- *Ask support on day one,* not day two: the review was waiting on an
+  answer, and no email said so. Asking was what moved it.
+
 ## 2026-12-18: the platforms, per board, and what a board can lack
 
 The gift board lacks things the dev board has (the FT2232H, the
