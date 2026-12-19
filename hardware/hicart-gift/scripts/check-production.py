@@ -7,11 +7,17 @@ PRODUCTION.zip is the archive the fab gives us to confirm, unopened (JLC:
 "Confirm production file", Download). OURS_DIR holds the Gerbers and drill
 files we sent (production/rev-a/).
 
-The fab changes a board before making it, and most of those changes follow
-rules of its process. Each rule we understand is named in RULES below, with
-where we learned it; every change is reported under the rule that explains
-it, or as unexplained. Unexplained changes are the ones to look at (or ask
-about) before confirming. The exit status is 1 when there are any.
+The fab changes a board before making it, and most of those changes seem
+to follow rules of its process. RULES below holds our hypotheses about
+those rules: what we inferred from the files the fab gave back, not the
+fab's own specification (which we don't have). Each says what it rests
+on: "documented" where the fab publishes it, otherwise the orders we've
+seen it in. One order is thin evidence; a rule earns trust as more orders
+agree with it, and a change that breaks one is a question for the fab.
+
+Every change is reported under the rule that would explain it, or as
+unexplained. Unexplained changes are the ones to look at (or ask about)
+before confirming. The exit status is 1 when there are any.
 
 Version 1 reads coordinates and sizes only: our upload, the outline, every
 hole, every flashed pad and mask opening, the fab's markings, the vias it
@@ -49,27 +55,34 @@ MARKS = ("qrt", "qrb")       # their markings (order number, QR code)
 
 FRAME = 5.0                  # mm: the panel's frame (manufacturing/kikit.json)
 
-# What we know of JLC's process. A change these explain is expected.
+# Our hypotheses about JLC's process, each with what it rests on. Not their
+# specification: inferred from their production files, compared with ours
+# (NOTES, "JLC's production files, and the mask at 1:1"). When an order
+# agrees, add it to the evidence; when one doesn't, the rule was wrong.
+Y37 = "seen in one order (Y37, 2026-12)"
 RULES = {
-    "upload":   "our upload is kept, byte for byte",
-    "plating":  "plated holes drilled larger, by the plating to come "
-                "(vias as drawn)",
-    "npth":     "non-plated holes drilled a little larger",
-    "relief":   "small holes on the routed outline, at inside corners: "
-                "reliefs for the router",
-    "etch":     "copper drawn a little larger on their film, to etch back "
-                "to our size",
-    "thieving": "copper added on the frame (balancing, their marks)",
-    "nfp":      "pads on inner layers removed (non-functional pad removal: "
-                "v1 doesn't check they were unconnected)",
-    "mask1:1":  "mask opening set equal to their copper (laser-imaged mask, "
-                "1:1; NOTES, 2026-12-19)",
-    "maskbig":  "a mask opening drawn much larger than its pad, kept",
-    "outline":  "mask opened along the routed outline",
-    "npthmask": "mask around a non-plated hole: their drill + 0.2 mm",
-    "region":   "an opening we drew as a filled region, redrawn as a flash",
-    "frame":    "their marking placed on the frame",
-    "plug":     "vias marked for plugging",
+    "upload":   ("our upload is kept, byte for byte", Y37),
+    "plating":  ("plated holes drilled larger, by the plating to come "
+                 "(vias as drawn)", Y37 + "; the usual practice"),
+    "npth":     ("non-plated holes drilled a little larger", Y37),
+    "relief":   ("small holes on the routed outline, at inside corners: "
+                 "reliefs for the router, we think", Y37),
+    "etch":     ("copper drawn a little larger on their film, to etch back "
+                 "to our size, we think", Y37 + "; the usual practice"),
+    "thieving": ("copper added on the frame (balancing, their marks)",
+                 "not seen yet"),
+    "nfp":      ("pads on inner layers removed, as non-functional pads "
+                 "(v1 doesn't check they were unconnected)", Y37),
+    "mask1:1":  ("mask opening set equal to their copper (laser-imaged "
+                 "mask, 1:1)", "documented: JLC's capabilities page, "
+                 "soldermask expansion 1:1; " + Y37),
+    "maskbig":  ("a mask opening drawn much larger than its pad, kept", Y37),
+    "outline":  ("mask opened along the routed outline", Y37),
+    "npthmask": ("mask around a non-plated hole: their drill + 0.2 mm", Y37),
+    "region":   ("an opening we drew as a filled region, redrawn as a flash",
+                 Y37),
+    "frame":    ("their marking placed on the frame", Y37),
+    "plug":     ("vias marked for plugging", Y37),
 }
 
 ETCH_MAX = 0.06              # mm: the most copper grows on their film
@@ -509,10 +522,12 @@ def main(zip_path, ours_dir):
 def report(zip_path, ours_dir, known, unexplained, sizes, etch, npth_map, mask_map):
     print(f"Production files: {Path(zip_path).name}")
     print(f"Against: {ours_dir}\n")
-    print("Explained by what we know of the fab:")
-    for rule, text in RULES.items():
+    print("Explained by our hypotheses about the fab's process "
+          "(inferred, not its specification):")
+    for rule, (text, evidence) in RULES.items():
         if known[rule]:
             print(f"  {known[rule]:5d}  {text}")
+            print(f"         [{evidence}]")
     print("\n  Holes (ours -> theirs):")
     for (kind, a, b, rule), n in sorted(sizes.items()):
         print(f"  {n:5d}  {kind} {a} -> {b}")
