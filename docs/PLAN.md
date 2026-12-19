@@ -174,10 +174,13 @@ platform) wait for Nelson first.
       on purpose
 - [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the
-      EEPROM too)
+      EEPROM too); its pins decided by Rev B's platform
+      (12-19, `platform/dev_b.py`): SCL on D6, SDA on D7, the PMOD's
+      top two, with 10k pull-ups on the adapter
 - [ ] The platform as a shared base with a subclass per board (Rev A, the
-      gift board). The base and Rev A done (12-19, `platform/base.py`,
-      `platform/dev_a.py`); the gift board's to come. Each board has its own pin map and its own FPGA. Rev A
+      gift board). The base, Rev A and Rev B (Rev A with the EEPROM's
+      adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);
+      the gift board's to come, and choosing the board from make. Each board has its own pin map and its own FPGA. Rev A
       is an LFE5U-12F; the gift board is an LFE5U-25F (JLC stocks the
       LFE5U-25F-7BG256I, not the 12F), so its bitstream is built for the
       25F. The gift board's EEPROM is on B1 (SCL) and B2 (SDA). If the
