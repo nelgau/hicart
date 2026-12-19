@@ -176,7 +176,8 @@ platform) wait for Nelson first.
       other six passed through to the logic analyzer (which can watch the
       EEPROM too)
 - [ ] The platform as a shared base with a subclass per board (Rev A, the
-      gift board): each board has its own pin map and its own FPGA. Rev A
+      gift board). The base and Rev A done (12-19, `platform/base.py`,
+      `platform/dev_a.py`); the gift board's to come. Each board has its own pin map and its own FPGA. Rev A
       is an LFE5U-12F; the gift board is an LFE5U-25F (JLC stocks the
       LFE5U-25F-7BG256I, not the 12F), so its bitstream is built for the
       25F. The gift board's EEPROM is on B1 (SCL) and B2 (SDA). If the
@@ -202,3 +203,17 @@ platform) wait for Nelson first.
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
       cut-to-shape print services exist: to look into together)
+
+### The gateware, tidied (any spare hour)
+
+Much of it is from before the build process, for poking around. Each its
+own small step, proven like any refactor.
+
+- [ ] Programming out of the platform: `toolchain_program` and the
+      `ecpprog` requirement go (the top Makefile, reading `bench.env`, is
+      what touches the cart), and with them the stand-in CLAUDE.md asks for
+- [ ] The debug designs in `design/` (`flash`, `uart`, `ila`, `remote`,
+      `uart_write`), barely used: remove them, or keep them build-only
+      with the Makefile sending their bitstreams
+- [ ] The HyperRAM controller (`controller/hyperram.py`, mostly from LUNA,
+      never used) and its tests: out
