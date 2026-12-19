@@ -54,23 +54,26 @@ class Top(Elaboratable):
         # Debug
 
         leds = platform.request("leds")
-        pmod = platform.request("pmod")
+        debug_port = platform.request("debug")
 
+        # A board's debug connector can have fewer pins than debug.probes
+        # has bits: the top bits just aren't seen (NOTES, "the platforms,
+        # per board, and what a board can lack").
         m.d.comb += leds.d.o.eq(debug.leds)
-        m.d.comb += pmod.d.o.eq(debug.pmod)
-        m.d.comb += pmod.d.oe.eq(1)
+        m.d.comb += debug_port.d.o.eq(debug.probes[:len(debug_port.d.o)])
+        m.d.comb += debug_port.d.oe.eq(1)
 
         m.d.comb += [
             debug.leds[0].eq( host_subsystem.access      ),
 
-            debug.pmod[0].eq( card_io.bus.clk            ),
-            debug.pmod[1].eq( card_io.bus.cmd.i          ),
-            debug.pmod[2].eq( card_io.bus.cmd.o          ),
-            debug.pmod[3].eq( card_io.bus.cmd.oe         ),
-            debug.pmod[4].eq( card_io.bus.dat.i[0]       ),
-            debug.pmod[5].eq( card_io.bus.dat.i[1]       ),
-            debug.pmod[6].eq( card_io.bus.dat.i[2]       ),
-            debug.pmod[7].eq( card_io.bus.dat.i[3]       ),
+            debug.probes[0].eq( card_io.bus.clk            ),
+            debug.probes[1].eq( card_io.bus.cmd.i          ),
+            debug.probes[2].eq( card_io.bus.cmd.o          ),
+            debug.probes[3].eq( card_io.bus.cmd.oe         ),
+            debug.probes[4].eq( card_io.bus.dat.i[0]       ),
+            debug.probes[5].eq( card_io.bus.dat.i[1]       ),
+            debug.probes[6].eq( card_io.bus.dat.i[2]       ),
+            debug.probes[7].eq( card_io.bus.dat.i[3]       ),
         ]
 
         return m
