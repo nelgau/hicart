@@ -1,6 +1,3 @@
-import os
-import subprocess
-
 from amaranth.build import *
 
 from hicart.platform.base import HomeInvaderPlatform
@@ -98,14 +95,3 @@ class DevRevAPlatform(HomeInvaderPlatform):
             Subsignal("d",          Pins("C16 B16 C15 B15 E15 C14 D14 E14", dir="o")),
         )
     ]
-
-    @property
-    def required_tools(self):
-        return super().required_tools + [
-          "ecpprog"
-        ]
-
-    def toolchain_program(self, products, name, **kwargs):
-        ecpprog = os.environ.get("ECPPROG", "ecpprog")
-        with products.extract("{}.bit".format(name)) as bitstream_filename:
-            subprocess.check_call([ecpprog, "-d", "s:0x0403:0x6010:FT5YLSVU", "-I", "B", "-S", bitstream_filename])

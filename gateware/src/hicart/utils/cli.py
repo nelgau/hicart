@@ -1,6 +1,6 @@
 from hicart.platform.dev_a import DevRevAPlatform
 
-def main_runner(fragment, do_program=False):
+def main_runner(fragment):
     platform = DevRevAPlatform()
-    platform.build(fragment, do_program=do_program)
+    platform.build(fragment)
     return fragment

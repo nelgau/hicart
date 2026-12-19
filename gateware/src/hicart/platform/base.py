@@ -23,7 +23,7 @@ __all__ = ["HomeInvaderPlatform"]
 # The FPGA toolchain is yowasp's (WebAssembly builds of yosys and nextpnr,
 # installed by uv from pyproject.toml), not one on the system. Amaranth
 # finds each tool by these variables; set here so it does however the
-# design is run (make, `uv run python -m hicart.design.ila`, a test). One
+# design is run (make, `uv run python -m hicart.design.cart`, a test). One
 # set before still wins. (pdm used to set them, for `pdm run` only.)
 os.environ.setdefault("YOSYS", "yowasp-yosys")
 os.environ.setdefault("NEXTPNR_ECP5", "yowasp-nextpnr-ecp5")

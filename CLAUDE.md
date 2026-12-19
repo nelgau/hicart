@@ -64,9 +64,7 @@ Never two verify runs at once; kill a stray Xvfb by its PID, never `pkill -f` (i
 shell). The ares here draws nothing: what draws is checked by Nelson's
 eyes. The setup is the N64 side only. The gateware builds here too, with
 uv (`make gateware`; uv fetches Python 3.10 and the packages, the FPGA
-toolchain among them), but `platform/dev_a.py` requires an `ecpprog` on
-the PATH even to build: put a stand-in there (a link to `/bin/false`).
-The firmware builds with apt's `gcc-riscv64-unknown-elf` (an older GCC
+toolchain among them). The firmware builds with apt's `gcc-riscv64-unknown-elf` (an older GCC
 than Nelson's). What goes on the cart is built and checked on his Mac.
 
 What a Mac needs, beyond the README's Homebrew lines: Docker Desktop (the
