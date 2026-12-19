@@ -29,9 +29,19 @@ before any code:
   a deeper bring-up failure) doesn't need the log, and if it ever did, it
   could be bodged out on a debug pin for a while.
 
-Left open, as implementation: how the host subsystem is told (it builds
-the ISViewer and the FT245's controller inside itself today; likely one
-argument). Whatever the shape, rev A's bitstream comes out the same bytes
+- *A subsystem's signature says what it talks to* (Nelson, later the
+  same afternoon). The host subsystem is told by an argument whether
+  there's a way out for the log, and builds its signature from it: the
+  `ft245` member exists only when there is. Without it, the top builds no
+  FT245 IO and has nothing to connect, and the subsystem builds no
+  ISViewer or FT245 controller inside. Nothing dangles, and a test can
+  see the member is missing.
+- *The platform's IO stays in the top,* not pushed down into the
+  subsystems: they keep only ports, so their tests need no platform, and
+  the top's connections stay the one page that shows how the cart is
+  wired. Pushing platform things down has always been regretted.
+
+Whatever the code's shape, rev A's bitstream comes out the same bytes
 before anything else changes.
 
 ## 2026-12-18: nine days on the cart, unplanned
