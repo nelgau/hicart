@@ -209,11 +209,10 @@ platform) wait for Nelson first.
 Much of it is from before the build process, for poking around. Each its
 own small step, proven like any refactor.
 
-- [ ] Programming out of the platform: `toolchain_program` and the
+- [x] Programming out of the platform: `toolchain_program` and the
       `ecpprog` requirement go (the top Makefile, reading `bench.env`, is
       what touches the cart), and with them the stand-in CLAUDE.md asks for
-- [ ] The debug designs in `design/` (`flash`, `uart`, `ila`, `remote`,
-      `uart_write`), barely used: remove them, or keep them build-only
-      with the Makefile sending their bitstreams
-- [ ] The HyperRAM controller (`controller/hyperram.py`, mostly from LUNA,
+- [x] The debug designs in `design/` (`flash`, `uart`, `ila`, `remote`,
+      `uart_write`), barely used: removed (12-19)
+- [x] The HyperRAM controller (`controller/hyperram.py`, mostly from LUNA,
       never used) and its tests: out

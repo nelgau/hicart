@@ -3,6 +3,35 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-19, afternoon: the gateware, tidied
+
+The platform split (`platform/base.py`, `platform/dev_a.py`) merged after
+Nelson ran the cart on it, on the bench. Then, his call: stop holding on
+to what we don't use.
+
+- **The debug designs are gone** (`design/flash`, `uart`, `uart_write`,
+  `remote`, `ila`), with what only they reached: `debug/ila` (LUNA's ILA),
+  `debug/serial`, `debug/wishbone` (the Wishbone commander for the HyperRAM
+  work), `soc/stream`, and the HyperRAM controller (mostly LUNA's, never
+  used), with their tests. They were for poking around before the cart
+  worked; now there's the log through ISViewer, the logic analyzer on the
+  PMOD, and someone to think it through with. Git keeps them.
+- **Programming is out of the platform.** A platform says what a board
+  has; getting a bitstream onto it is the bench's, done by the top
+  Makefile with the adapter in `bench.env`. The gift board will have its
+  own adapter (Nelson's current one stays in the test harness): a second
+  adapter is lines in `bench.env`, nothing in the gateware. A build no
+  longer needs `ecpprog` on the PATH.
+- The dev board's platform keeps its `ram` pins: the HyperRAM chip is on
+  the board, and unrequested pins don't touch the bitstream.
+
+If a debug design is ever wanted again: one entry point with the design
+as a parameter (`make gateware DESIGN=…`, the cart the default), sent by
+the Makefile like the cart's bitstream; no main guard per design.
+
+Proof: the same bitstream (sha256 `30ee8a90…ac63`); 58 tests pass (the
+earlier 62 less the 4 removed with their code).
+
 ## 2026-12-19: JLC's production files, and the mask at 1:1
 
 JLC's production files for the bare boards (Y37) came back for
