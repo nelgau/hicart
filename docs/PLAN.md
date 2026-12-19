@@ -112,7 +112,8 @@ Small things from the order, any spare hour:
 
 - [x] Delete the old branches `gift-rev-a-production` and
       `gift-panel-draft`, and the other merged ones (12-17)
-- [ ] `jlc-cpl.py`: its error messages give the wrong line numbers
+- [x] `jlc-cpl.py`: its error messages give the wrong line numbers
+      (they counted only the rows kept, not the file's lines; 12-18)
 - [ ] A `make drc`, and later a JLC rules file citing their capability
       table
 

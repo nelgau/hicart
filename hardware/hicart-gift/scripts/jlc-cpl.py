@@ -30,14 +30,20 @@ def read_corrections(path):
     """{lcsc: (rot, x, y)}. The note is everything after y, commas and all."""
     corrections = {}
     with open(path, newline="") as f:
-        lines = [l for l in f if l.strip() and not l.lstrip().startswith("#")]
-    rows = list(csv.reader(lines, skipinitialspace=True))
-    for number, row in enumerate(rows[1:], start=2):  # rows[0] is the header
+        # Each line keeps its number in the file, so an error names the line
+        # as an editor shows it, comments and blank lines counted.
+        lines = [(number, l) for number, l in enumerate(f, start=1)
+                 if l.strip() and not l.lstrip().startswith("#")]
+    for number, line in lines[1:]:  # lines[0] is the header
+        row = next(csv.reader([line], skipinitialspace=True))
         fields = [field.strip() for field in row]
         if len(fields) < 4:
             sys.exit(f"jlc-cpl: {path}: line {number} needs lcsc, rot, x, y: {row}")
         lcsc, rot, x, y = fields[:4]
-        corrections[lcsc] = (float(rot), float(x), float(y))
+        try:
+            corrections[lcsc] = (float(rot), float(x), float(y))
+        except ValueError:
+            sys.exit(f"jlc-cpl: {path}: line {number}: rot, x and y must be numbers: {row}")
     return corrections
 
 
