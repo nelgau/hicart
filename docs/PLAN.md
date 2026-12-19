@@ -216,3 +216,7 @@ own small step, proven like any refactor.
       `uart_write`), barely used: removed (12-19)
 - [x] The HyperRAM controller (`controller/hyperram.py`, mostly from LUNA,
       never used) and its tests: out
+- [x] `debug.pmod` to `debug.probes`, out through a board's `debug`
+      connector; `hicart.debug` a module (12-19)
+- [ ] The debug connector's pins as plain outputs (`dir="o"`, no `oe`):
+      changes the buffers, so checked on the bench

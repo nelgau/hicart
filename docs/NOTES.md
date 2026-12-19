@@ -3,6 +3,32 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-19, afternoon: debug.probes, and a board's debug connector
+
+The last knot before the other platforms (Nelson, after the tidy). The
+global that goes to the logic analyzer was `debug.pmod`, named after one
+board's connector; it's now **`debug.probes`**, named for what it's for.
+A board's connector is the resource **`debug`** (the dev board's PMOD
+pins, unchanged). `hicart.debug` is a plain module now, not a package
+holding only its `__init__`.
+
+The top connects `debug.probes[:len(port)]`: on a board with fewer pins
+(6 on the dev board with the EEPROM's breakout) the top bits are dropped
+where it's written, not by Amaranth's silent truncation.
+
+The pins stay `dir="io"` with `oe` high, as before; plain outputs change
+the I/O buffers, so that's its own step, on the bench.
+
+*The first refactor that isn't the same bytes.* Renaming changes names
+in the netlist, and nextpnr places the same circuit differently from
+them. The proof goes a level down: with the old names mapped to the new,
+the RTLIL and the LPF are identical, and the synthesized netlist has the
+same 14,691 cells with the same types, parameters and connections
+(compared by wire name, since yosys numbers wires in its own order).
+Timing passes either way: after routing, sync 102.6 MHz for 80 (92.4
+before), cic 76.2 MHz for 40 (73.8). What runs on the cart: Nelson's
+check, on the bench.
+
 ## 2026-12-19, afternoon: the gateware, tidied
 
 The platform split (`platform/base.py`, `platform/dev_a.py`) merged after
