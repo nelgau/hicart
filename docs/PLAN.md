@@ -91,7 +91,9 @@ GIFT-BOARD.md has the design; this is the order.
       (12-16)
 - [ ] JLC's production files: compare them with what we sent (holes,
       outline, tabs, the offset fiducial, copper, mask), then confirm
-      the parts placement, then the photo confirmation
+      the parts placement, then the photo confirmation. Compared (12-19):
+      all as sent, but for their usual changes and the mask at 1:1
+      (NOTES, "JLC's production files, and the mask at 1:1")
 - [ ] Two or three v1 dev boards, so the original can retire and a
       damaged dev board is a reorder
 - [x] Counterfeits: this order trusts JLC's parts, the first time (the
@@ -106,7 +108,12 @@ GIFT-BOARD.md has the design; this is the order.
       non-solder-mask-defined), not the board's global expansion. The
       opening is part of the BGA's design; a board with another global
       setting would quietly change it. In the library (c584042) and on
-      U1; `make check` shows rev A unchanged (12-18)
+      U1; `make check` shows rev A unchanged (12-18). Undone (12-19):
+      JLC's mask is laser-imaged now, and every opening is set 1:1 with
+      their copper whatever we draw; the expansion is the fab's to set
+      (NOTES, "JLC's production files, and the mask at 1:1")
+- [ ] Next revision: the board's global solder mask expansion at 0
+      (rev A keeps 0.05, so its files stay the same bytes)
 
 Small things from the order, any spare hour:
 
@@ -116,6 +123,11 @@ Small things from the order, any spare hour:
       (they counted only the rows kept, not the file's lines; 12-18)
 - [ ] A `make drc`, and later a JLC rules file citing their capability
       table
+- [ ] A script that compares a fab's production files with ours, layer
+      by layer and hole by hole, and reports every change; run before
+      every confirmation (the 12-19 comparison, made repeatable)
+- [ ] A bare board from this order under the microscope: the BGA's mask
+      openings against their pads, seen for ourselves
 
 ### 3. The hardware Claude, phase 1
 

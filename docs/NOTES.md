@@ -3,6 +3,59 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-19: JLC's production files, and the mask at 1:1
+
+JLC's production files for the bare boards (Y37) came back for
+confirmation, and we compared them with what we sent, layer by layer and
+hole by hole (gerbv renders aligned on the outline, and the apertures and
+drill hits read straight from the files):
+
+- *Our upload is inside, byte for byte* (all 13 files).
+- *Outline, outer copper:* the same. Copper grown about 0.025 mm on their
+  films (0.350 → 0.378 at the BGA): etch compensation, back to our size
+  once etched.
+- *Inner layers:* 102 (GND) and 132 (PWR) pads with nothing connected
+  removed, non-functional pad removal; no plane trimmed.
+- *Drills:* all 231 of ours, in place, with plating allowance (1.0 →
+  1.15, 2.5 → 2.65, NPTH +0.05, vias as drawn). Plus 23 holes of 0.65 mm
+  on the routed outline at inside corners: reliefs for the router, the
+  nearest copper 0.48 mm away.
+- *Silkscreen:* trimmed only where it lay on pads. Their QR marking is on
+  the frame's top rail. Their "sk" layer marks our 156 vias for plugging.
+- *Solder mask: every plated pad's opening snapped to 1:1 with their
+  compensated copper.* U1's 256 openings went from our 0.450 mm to 0.375
+  mm (their copper 0.378), and every other round pad the same way (0.887
+  → 0.812, 1.1 → 1.025, 1.8 → 1.725, 4.1 → 4.025). Openings drawn much
+  larger on purpose (2.0 on 1.0 pads) were left alone. Reliefs were added
+  along the routed edges and around non-plated holes.
+
+*Why:* JLC upgraded its mask imaging to LDI (laser direct imaging) in June
+2025, and its capabilities page now gives soldermask expansion as 1:1,
+with reorders following the previous production file. With the mask laid
+by laser, aligned to the board, the misregistration that clearance used to
+cover (plain on the older dev board under the microscope) mostly goes
+away, so they no longer leave room for it. It's a rule, applied the same to
+every pad, not an engineer's choice. We broke no rule of theirs: the
+closest BGA opening to a via pad was 0.10 mm, against their 0.09 mm.
+Outside JLC: KiCad's plot dialog warns when the global mask margin isn't 0,
+since most fabs expect 0 and apply their own; an EEVblog thread ("JLCPCB
+alters soldermask without any notice") ends in the same advice we
+followed: confirm the production file, and compare it with yours.
+
+*So the mask expansion is the fab's process parameter, not our design
+intent.* Our intent is the copper; the fab makes the mask fit its
+equipment. Yesterday's 0.05 mm built into the BGA footprint (PLAN, the
+BGA's mask opening) answered a 2020 process, and comes out: out of the
+library footprint, and U1 updated from it. Rev A's files stay the same
+bytes (`make check`), since the board's global margin is still 0.05.
+
+*Not believed until seen:* a bare board from this order under the
+microscope (Nelson), the BGA openings against their pads.
+
+For the next revision and order: the board's global mask expansion at 0,
+and the production-file comparison as a script, run before every
+confirmation (PLAN).
+
 ## 2026-12-18, evening: two days at JLC for two parts with no 3D model
 
 The gift boards' order (W2026121711535320) sat in Data Preparation from
