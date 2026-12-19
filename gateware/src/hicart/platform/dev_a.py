@@ -87,9 +87,9 @@ class DevRevAPlatform(HomeInvaderPlatform):
             Subsignal("oe",       Pins("T13", dir="o"))
         ),
 
-        # The debug connector (a PMOD on this board), where debug.probes
-        # leave for the logic analyzer.
-        Resource("debug", 0,
+        # The probes' pins (a PMOD on this board), where debug.probes leave
+        # for the logic analyzer.
+        Resource("probes", 0,
             Subsignal("d",          Pins("C4 C5 C6 C7 D4 D5 D6 D7", dir="io"))
         ),
 

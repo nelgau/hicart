@@ -54,14 +54,14 @@ class Top(Elaboratable):
         # Debug
 
         leds = platform.request("leds")
-        debug_port = platform.request("debug")
+        probes = platform.request("probes")
 
-        # A board's debug connector can have fewer pins than debug.probes
-        # has bits: the top bits just aren't seen (NOTES, "the platforms,
-        # per board, and what a board can lack").
+        # A board can have fewer probe pins than debug.probes has bits: the
+        # top bits just aren't seen (NOTES, "the platforms, per board, and
+        # what a board can lack").
         m.d.comb += leds.d.o.eq(debug.leds)
-        m.d.comb += debug_port.d.o.eq(debug.probes[:len(debug_port.d.o)])
-        m.d.comb += debug_port.d.oe.eq(1)
+        m.d.comb += probes.d.o.eq(debug.probes[:len(probes.d.o)])
+        m.d.comb += probes.d.oe.eq(1)
 
         m.d.comb += [
             debug.leds[0].eq( host_subsystem.access      ),
