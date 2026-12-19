@@ -12,7 +12,7 @@ import pytest
 from mastering import order
 
 JS = Path(__file__).resolve().parents[1] / "mastering" / "order.js"
-SOFTWARE = Path(__file__).resolve().parents[2] / "software"    # the cart's: src/core/order.c
+SOFTWARE = Path(__file__).resolve().parents[2] / "software" / "player"    # the cart's: src/core/order.c
 LINEAR = [1, 2, 3, 4, 5]
 
 
