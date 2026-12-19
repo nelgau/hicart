@@ -123,9 +123,17 @@ Small things from the order, any spare hour:
       (they counted only the rows kept, not the file's lines; 12-18)
 - [ ] A `make drc`, and later a JLC rules file citing their capability
       table
-- [ ] A script that compares a fab's production files with ours, layer
+- [x] A script that compares a fab's production files with ours, layer
       by layer and hole by hole, and reports every change; run before
-      every confirmation (the 12-19 comparison, made repeatable)
+      every confirmation (the 12-19 comparison, made repeatable):
+      `make check-production ZIP=...`, each change named by the rule of
+      JLC's process that explains it, the rest flagged. Clean on Y37, and
+      it catches a shrunk opening, a missing hole, a moved pad, a missing
+      layer and an altered upload (12-19). Copper pours, tracks and
+      silkscreen wait for a v2, by rendering
+- [ ] Someday: the board scripts (check-production.py, jlc-cpl.py,
+      make-panel.py) into one shared tools repo, written generic, so the
+      next board doesn't copy them
 - [ ] A bare board from this order under the microscope: the BGA's mask
       openings against their pads, seen for ourselves
 

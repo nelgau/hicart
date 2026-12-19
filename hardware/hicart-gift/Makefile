@@ -11,6 +11,11 @@
 #                 manufacturing/jlc-corrections.csv)
 #   make check    the same outputs compared with production/$(REV)/, the
 #                 files sent for that revision (timestamps aside)
+#   make check-production ZIP=<the fab's archive>
+#                 the fab's production files, before confirming them,
+#                 against production/$(REV)/: every change they made, named
+#                 by the rule of their process that explains it, or
+#                 flagged (scripts/check-production.py)
 #   make clean
 #
 # Needs kicad-cli on the PATH (KiCad 10: Homebrew's on the Mac, the KiCad
@@ -75,7 +80,7 @@ BOM_FLAGS := --fields 'Reference,Value,Footprint,$${QUANTITY},MFR,MPN,LCSC' \
 # files" are left out by KiCad itself.
 POS_FLAGS := --format csv --units mm --side both --exclude-dnp
 
-.PHONY: panel fab check clean
+.PHONY: panel fab check check-production clean
 panel: $(PANEL)
 
 $(PANEL): $(DESIGN) scripts/make-panel.py \
@@ -105,6 +110,10 @@ $(OUT)/$(BOARD)-all-pos.csv: $(OUT)/.done manufacturing/jlc-corrections.csv scri
 
 check: fab
 	scripts/check-fab.sh $(OUT) production/$(REV)
+
+check-production:
+	@test -n "$(ZIP)" || { echo "make check-production ZIP=<the fab's archive>"; exit 2; }
+	python3 scripts/check-production.py "$(ZIP)" production/$(REV)
 
 clean:
 	rm -rf build
