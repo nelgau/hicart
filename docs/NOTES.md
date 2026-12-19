@@ -3,6 +3,51 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-18: the platforms, per board, and what a board can lack
+
+The gift board lacks things the dev board has (the FT2232H, the
+HyperRAM), and the dev board will soon carry the serial EEPROM's breakout
+on its PMOD, leaving fewer pins there for debugging. Decided (Nelson),
+before any code:
+
+- *Debug stays one global, 8 bits* (`hicart.debug`): reachable from
+  anywhere, for probing only, and nothing real depends on it. It beat
+  plumbing debug signals up through the hierarchy, which was laborious.
+- *A board has a debug connector, not a PMOD,* with as many pins as that
+  revision has (8 on the dev board as it is, 6 with the EEPROM's breakout
+  plugged in). The global is connected to it as it is; on fewer pins, the
+  top bits just aren't seen.
+- *A base platform class, and a subclass per board revision,* each with
+  its own pin map, since pins can change completely between revisions.
+  The dev board with the breakout counts as a revision of its own, as a
+  board with the EEPROM on it would.
+- *The platform says what the board has; the top decides what to build.*
+  Where a part is absent, what uses it isn't built.
+- *No way out for the log means no ISViewer on the bus.* libdragon probes
+  for it by its magic number, finds nothing, and doesn't log. The gift
+  board goes without: what might need debugging there (region switching,
+  a deeper bring-up failure) doesn't need the log, and if it ever did, it
+  could be bodged out on a debug pin for a while.
+
+Left open, as implementation: how the host subsystem is told (it builds
+the ISViewer and the FT245's controller inside itself today; likely one
+argument). Whatever the shape, rev A's bitstream comes out the same bytes
+before anything else changes.
+
+## 2026-12-18: nine days on the cart, unplanned
+
+The cart has been running since the evening of 2026-12-09, when the last
+player change went on (a044bec, flipping with the stick and C) and the
+console was restarted: the player and the gateware together, left on, the
+first long run of the two since the move into hicart. The gateware had
+run long before (all through Montreal); the new player on it had not.
+
+On 2026-12-18, about nine days in, Nelson found it still playing, not
+stuck on a frame, and flipping still worked. Nothing was logged or
+counted: a soak by accident, not a measured one. It says the SD
+controller, the video and the player hold up for days; a planned soak,
+with the log kept, can come before the gift.
+
 ## 2026-12-09, evening: flipping with the stick, C, and a gentle repeat
 
 How Alex flips, widened (DESIGN, "Input and the feed", which had the
