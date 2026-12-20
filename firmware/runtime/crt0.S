@@ -7,13 +7,16 @@ _start:
 
     .global _reset_vector
 _reset_vector:
+    # Neither address may be relaxed against gp: gp isn't set yet.
+    .option push
+    .option norelax
+
     # Initialize the stack
     la sp, __stack_top
 
     # Initialize the global pointer
-    .option push
-    .option norelax
     la gp, __global_pointer$
+
     .option pop
 
     # Set the vector for interrupt handling
