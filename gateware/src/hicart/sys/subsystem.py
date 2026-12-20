@@ -6,6 +6,7 @@ from hicart.controller import sd
 from hicart.n64.cart import CICSignature, CtlSignature
 from hicart.sys.sd_buffer import SDBufferWriter
 from hicart.n64.cic import CIC
+from hicart.sys.console import ConsolePeripheral
 from hicart.sys.mcu import MCU
 
 
@@ -29,12 +30,17 @@ class SysSubsystem(wiring.Component):
         self.sd_periph = sd.Peripheral(config=sd_config)
         self.sd_writer = SDBufferWriter(writer_bus=crossing.sd_buffer.writer_bus)
 
+        # Console
+
+        self.console = ConsolePeripheral()
+
         # MCU
 
         self.mcu = MCU(csr_buses={
             "mailbox":   crossing.mailbox.sys_bus,
             "sd":        self.sd_periph.csr_bus,
             "sd_writer": self.sd_writer.csr_bus,
+            "console":   self.console.csr_bus,
         })
 
     def elaborate(self, platform):
@@ -56,6 +62,11 @@ class SysSubsystem(wiring.Component):
 
         wiring.connect(m, self.sd_periph.source, self.sd_writer.sink)
         wiring.connect(m, self.sd_writer.writer_bus, self.crossing.sd_buffer.writer_bus)
+
+        # Console
+
+        m.submodules.console = self.console
+        m.submodules += cdc.FFSynchronizer(self.cart_ctl.reset, self.console.reset)
 
         # MCU
 

@@ -16,6 +16,7 @@ class MCU(Elaboratable):
         "mailbox":   0xC000_0000,
         "sd":        0xC000_0100,
         "sd_writer": 0xC000_0200,
+        "console":   0xC000_0300,
     }
 
     def __init__(self, *, csr_buses):

@@ -25,6 +25,11 @@
 #define REG_SD_WRITER_BASE          0xC0000200
 #define REG_SD_WRITER_ADDRESS       (REG_SD_WRITER_BASE + 0x00)
 
+#define REG_CONSOLE_BASE            0xC0000300
+#define REG_CONSOLE_STATUS          (REG_CONSOLE_BASE + 0x00)
+
+#define CONSOLE_STATUS_RESET        (1 << 0)    // the console holds /RESET
+
 static inline uint32_t reg_read(uint32_t address) {
     return *(volatile uint32_t *)address;
 }
