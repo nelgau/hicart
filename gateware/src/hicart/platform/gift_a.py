@@ -7,14 +7,7 @@ __all__ = ["GiftRevAPlatform"]
 
 
 class GiftRevAPlatform(HomeInvaderPlatform):
-    """The gift board, rev A: Alex's (docs/GIFT-BOARD.md).
-
-    It keeps the dev board's balls for everything the two share (the N64
-    bus, the SD card, the config flash, the probes, the clock on J16), and
-    has no LEDs, HyperRAM or FT2232H. The FPGA is the 25F JLC stocks, the
-    LFE5U-25F-7BG256I: speed grade 7. Checked ball by ball against
-    hicart-gift.kicad_pcb (NOTES, "the gift board's platform").
-    """
+    """The gift board, rev A."""
 
     device      = "LFE5U-25F"
     package     = "BG256"
