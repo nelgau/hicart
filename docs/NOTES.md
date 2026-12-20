@@ -3,6 +3,36 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-19, evening: the gift board's platform
+
+`platform/gift_a.py`, `GiftRevAPlatform`, written from the board file at
+JLC (`hicart-gift.kicad_pcb`), with Rev B (`dev_b.py`, the dev board with
+the EEPROM's adapter) merged just before. Each revision stands on its
+own, derived from the base with its full pin list, not from another
+revision (Nelson: a revision built as "Rev A minus a resource" hides the
+board and changes when Rev A does).
+
+- **The gift board keeps the dev board's balls** for everything they
+  share: the N64 bus, the SD card, the config flash, the PMOD's eight,
+  the clock on J16. It drops the LEDs, the HyperRAM and the FT2232H, and
+  puts the EEPROM on B1 and B2 (the HyperRAM's on the dev board). Every
+  bank is at 3.3 V on the gift board (the dev board's B1 and B2 were in
+  the HyperRAM's 1.8 V bank).
+- **Speed grade 7**, not 6: JLC's part is the LFE5U-25F-7BG256I.
+- **The SiT8008's 25 MHz**: the shared PLL makes 80.00 and 40 from it (the
+  dev board's 12 MHz gives 80.01).
+
+Checked: each of the platform's 49 balls against its net in the board
+file, by script; the signal balls left over are only the dedicated
+config pins (JTAG, CDONE, reset, the flash clock through USRMCLK). A
+throwaway design using the PLL and every resource places and routes on
+the 25F at speed 7.
+
+The cart doesn't build for it yet: the top asks for the LEDs and the
+FT245 unconditionally. Next: the top decides from what the board has
+(the Dec 18 decisions: no way out for the log, no ISViewer), and make
+chooses the board.
+
 ## 2026-12-19, afternoon: debug.probes, and a board's probe pins
 
 The last knot before the other platforms (Nelson, after the tidy). The

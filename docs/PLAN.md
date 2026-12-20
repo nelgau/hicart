@@ -180,7 +180,9 @@ platform) wait for Nelson first.
 - [ ] The platform as a shared base with a subclass per board (Rev A, the
       gift board). The base, Rev A and Rev B (Rev A with the EEPROM's
       adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);
-      the gift board's to come, and choosing the board from make. Each board has its own pin map and its own FPGA. Rev A
+      the gift board's done too (12-19, `gift_a.py`, checked against the
+      board file). Left: the top building only what a board has, and
+      choosing the board from make. Each board has its own pin map and its own FPGA. Rev A
       is an LFE5U-12F; the gift board is an LFE5U-25F (JLC stocks the
       LFE5U-25F-7BG256I, not the 12F), so its bitstream is built for the
       25F. The gift board's EEPROM is on B1 (SCL) and B2 (SDA). If the
