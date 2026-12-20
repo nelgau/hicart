@@ -181,7 +181,8 @@ platform) wait for Nelson first.
       gift board). The base, Rev A and Rev B (Rev A with the EEPROM's
       adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);
       the gift board's done too (12-19, `gift_a.py`, checked against the
-      board file). Left: the top building only what a board has, and
+      board file). The top builds only what a board has (12-19: optional
+      wrappers, has_log, DebugIO); the cart builds for all three. Left:
       choosing the board from make. Each board has its own pin map and its own FPGA. Rev A
       is an LFE5U-12F; the gift board is an LFE5U-25F (JLC stocks the
       LFE5U-25F-7BG256I, not the 12F), so its bitstream is built for the

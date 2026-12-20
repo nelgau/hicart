@@ -3,6 +3,35 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-19, evening: the top builds what the board has
+
+The cart now builds for all three boards. Nelson's line: **the top knows
+IO wrappers, the platforms know resources.** Three steps, each proven:
+
+- **Optional wrappers are `None` in the base.** `ft245_io = None`; the dev
+  boards bind `FT245IO`. (The base binding it for every board made
+  `hasattr` always true, the gift board included.)
+- **`has_log`, worked out once:** `has_log = platform.ft245_io is not
+  None`. The host subsystem takes it and builds its signature in
+  `__init__`, adding `ft245` only with a log, and building ISViewer and the
+  FT245 controller only then. A test builds it both ways.
+- **`DebugIO`**, bound in the base, drives `debug.probes` onto the board's
+  probe pins (sliced to however many) and `debug.leds` onto its LEDs, if
+  any. The top just adds it; code anywhere assigns to `debug.probes`.
+
+Built: the gift board with no ISViewer, FT245, FIFO or LED pins and the
+probes on 8 (sync 110.9 MHz for 80, cic 79.6 for 40); Rev B with the
+probes on 6.
+
+*DebugIO changed Rev A's bytes:* the debug pins are now requested inside
+it, later, which reorders the ports, and abc9's mapping follows the
+order (56 fewer cells). Before synthesis the design is the same: all
+20,201 RTLIL statements identical apart from which of two names the
+debug wires carry and the pin buffers' generated port numbers. Timing
+passes (93.2 and 75.4 MHz). Nelson's bench check is the last word.
+
+Left: choosing the board from make (`main_runner` builds Rev A).
+
 ## 2026-12-19, evening: the gift board's platform
 
 `platform/gift_a.py`, `GiftRevAPlatform`, written from the board file at
