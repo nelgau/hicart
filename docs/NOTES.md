@@ -3,6 +3,34 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-20, afternoon: the MCU in charge of the CIC
+
+Decided with Nelson, before any detection or EEPROM work: **the MCU has
+full control over the CIC.**
+
+- **The MCU is its own component** (`sys/mcu.py`) and owns the address
+  map: peripherals are handed in by name, the MCU says where they sit.
+  Done first, as a pure move (same bitstream).
+- **The console's /RESET is an input the MCU reads**, a register, not a
+  reset of the MCU.
+- **The CIC gets two controls from the MCU: run and region.** The CIC is
+  held at its outermost loop while run is 0, and by nothing else; the
+  console's reset no longer resets it directly. The region reaches the
+  CIC's firmware as an input (a third GPIO pin), replacing
+  `GET_REGION()`.
+- **A failure flag latches outside the CIC**, in the controls the MCU
+  reads, cleared only by the MCU: resetting the CIC, or the console
+  powering off, can't erase the news.
+- **On the bench** (the dev board stays powered while the console
+  cycles), the firmware does what the reset line did: on /RESET going
+  low, run = 0, handle any failure, set the region, run = 1. No race:
+  the console holds /RESET about 300 ms after power-on (the captures).
+  A cold boot through the YKUSH stays the fallback.
+
+Detection itself (SummerCart's way, a timeout inside the CIC, or /NMI
+watched from outside) is still open; SummerCart's design is studied,
+not copied (it's GPL; ours began from the MIT-licensed UltraCIC).
+
 ## 2026-12-20: the CIC tests at 40 MHz, and why they needed 100
 
 The puzzle Nelson never solved: the CIC runs at 40 MHz on the cart, but
