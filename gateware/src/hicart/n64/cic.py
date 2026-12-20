@@ -12,11 +12,12 @@ from hicart.soc.cpu_block import CpuBlock, CpuBlockConfig
 class CIC(wiring.Component):
     bus: Out(CICSignature)
     reset: In(1)
+    region: In(1)
 
     def __init__(self):
         super().__init__()
 
-        self.gpio = gpio.Peripheral(pin_count=2, addr_width=8, data_width=8, input_stages=2)
+        self.gpio = gpio.Peripheral(pin_count=3, addr_width=8, data_width=8, input_stages=2)
 
         mcu_config = CpuBlockConfig(rom_size=0x1000, ram_size=0x1000)
         mcu_config.add_csr(self.gpio.bus, name="gpio", addr=0xC000_0000)
@@ -35,6 +36,7 @@ class CIC(wiring.Component):
             self.gpio.pins[1].i .eq( self.bus.data.i        ),
             self.bus.data.o     .eq( self.gpio.pins[1].o    ),
             self.bus.data.oe    .eq( self.gpio.pins[1].oe   ),
+            self.gpio.pins[2].i .eq( self.region            ),
         ]
 
         # MCU
@@ -101,9 +103,12 @@ class CICDriver:
         await ctx.delay(20e-6)
         ctx.set(self.reset_signal, 0)
 
-    async def receive_preamble(self, ctx):
+    async def receive_hello(self, ctx):
         await ctx.delay(self.START)
-        hello = await self._read_nibble(ctx)
+        return await self._read_nibble(ctx)
+
+    async def receive_preamble(self, ctx):
+        hello = await self.receive_hello(ctx)
 
         await ctx.delay(self.AFTER_HELLO)
         seed  = await self._read_nibbles(ctx, 6)

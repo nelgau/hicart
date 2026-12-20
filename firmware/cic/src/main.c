@@ -16,7 +16,7 @@
 #define REGION_NTSC (0)
 #define REGION_PAL  (1)
 
-#define GET_REGION() (REGION_NTSC)
+#define GET_REGION() (!!(*(volatile unsigned long *)0xC0000001 & 0x4))
 
 /* SEEDs */
 

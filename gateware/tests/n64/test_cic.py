@@ -13,6 +13,26 @@ from hicart.utils.sim import MultiProcessTestCase
 )
 class CICTest(MultiProcessTestCase):
 
+    def check_hello(self, region, expected):
+        dut = CIC()
+        driver = CICDriver(dut.bus, dut.reset)
+
+        async def testbench(ctx):
+            ctx.set(dut.region, region)
+            await driver.begin(ctx)
+
+            assert await driver.receive_hello(ctx) == expected
+
+        with self.simulate(dut) as sim:
+            sim.add_clock(1.0 / 40e6, domain="sync")
+            sim.add_testbench(testbench)
+
+    def test_hello_ntsc(self):
+        self.check_hello(region=0, expected=0x1)
+
+    def test_hello_pal(self):
+        self.check_hello(region=1, expected=0x5)
+
     def test_reset(self):
         dut = CIC()
         driver = CICDriver(dut.bus, dut.reset)
