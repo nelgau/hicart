@@ -43,7 +43,9 @@ the bit-rate headroom (SD, decode, drawing).
 - [x] For the second NTSC console: a composite cable and a controller
       (12-10)
 - [ ] An I2C EEPROM (24C02-class) and what's needed for the PMOD adapter
-      (region switching, below)
+      (region switching, below): the adapter's boards and a 10 cm 12-pin
+      IDC cable ordered 12-19; still to order, its parts (an AT24C02D-STUM,
+      two 10k and a 100 nF in 0805, two right-angle 2x6 headers)
 - [x] A composite-to-USB capture adapter that takes PAL, to check the PAL
       N64 works (still boxed) while it can still go back: a second one,
       ordered 12-19 (the first stays in the test harness)
@@ -179,7 +181,11 @@ platform) wait for Nelson first.
       EEPROM too); its pins decided by Rev B's platform
       (12-19, `platform/dev_b.py`): SCL on D6, SDA on D7, the PMOD's
       top two, with 10k pull-ups on the adapter. Its KiCad project:
-      `hardware/breakouts/hicart-eeprom-pmod` (started 12-19)
+      `hardware/breakouts/hicart-eeprom-pmod`: drawn, routed and ordered
+      from JLC 12-19. It plugs into J6 through the IDC cable, so its J1 and
+      J2 use J6's own footprint (a socket's, with a header soldered in): a
+      header's footprint mirrored the ends, and 3V3 would have met D0.
+      Before power: beep the cable end to end, pin 8 to pin 8 and not to 7
 - [ ] The platform as a shared base with a subclass per board (Rev A, the
       gift board). The base, Rev A and Rev B (Rev A with the EEPROM's
       adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);
