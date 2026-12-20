@@ -4,9 +4,9 @@ from amaranth.lib.wiring import In, Out, flipped
 
 from hicart.controller import sd
 from hicart.n64.cart import CICSignature, CtlSignature
-from hicart.soc.cpu_block import CpuBlock, CpuBlockConfig
 from hicart.sys.sd_buffer import SDBufferWriter
 from hicart.n64.cic import CIC
+from hicart.sys.mcu import MCU
 
 
 class SysSubsystem(wiring.Component):
@@ -31,12 +31,11 @@ class SysSubsystem(wiring.Component):
 
         # MCU
 
-        mcu_config = CpuBlockConfig(rom_size=0x1000, ram_size=0x1000)
-        mcu_config.add_csr(crossing.mailbox.sys_bus, name="mailbox", addr=0xC000_0000)
-        mcu_config.add_csr(self.sd_periph.csr_bus, name="sd", addr=0xC000_0100)
-        mcu_config.add_csr(self.sd_writer.csr_bus, name="sd_writer", addr=0xC000_0200)
-
-        self.mcu = CpuBlock(mcu_config)
+        self.mcu = MCU(csr_buses={
+            "mailbox":   crossing.mailbox.sys_bus,
+            "sd":        self.sd_periph.csr_bus,
+            "sd_writer": self.sd_writer.csr_bus,
+        })
 
     def elaborate(self, platform):
         m = Module()
@@ -61,8 +60,5 @@ class SysSubsystem(wiring.Component):
         # MCU
 
         m.submodules.mcu = self.mcu
-
-        with open("../firmware/mcu/build/mcu.bin", "rb") as f:
-            self.mcu.firmware = f.read()
 
         return m
