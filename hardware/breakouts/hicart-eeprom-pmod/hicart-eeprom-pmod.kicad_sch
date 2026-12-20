@@ -2337,7 +2337,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 200.152 92.71 90)
 			(hide yes)
 			(show_name no)
@@ -2370,7 +2370,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC0402FR-0710KL"
+		(property "MPN" ""
 			(at 201.93 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -2381,7 +2381,7 @@
 				)
 			)
 		)
-		(property "MFR" "Yageo"
+		(property "MFR" ""
 			(at 201.93 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -2392,7 +2392,29 @@
 				)
 			)
 		)
-		(property "LCSC" "C60490"
+		(property "LCSC" ""
+			(at 201.93 92.71 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Frequency" ""
+			(at 201.93 92.71 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
 			(at 201.93 92.71 90)
 			(hide yes)
 			(show_name no)
@@ -2682,7 +2704,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_2x06_P2.54mm_Horizontal"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_2x06_P2.54mm_Horizontal"
 			(at 92.71 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -2705,6 +2727,28 @@
 			)
 		)
 		(property "Description" "Generic connector, double row, 02x06, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 92.71 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Frequency" ""
+			(at 92.71 82.55 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
 			(at 92.71 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -2849,7 +2893,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "944a2265-7d1c-4e93-bc13-8ece86c9619e")
-		(property "Reference" "C7"
+		(property "Reference" "C1"
 			(at 163.83 107.95 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2871,7 +2915,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder"
 			(at 161.5948 114.3 0)
 			(hide yes)
 			(show_name no)
@@ -2904,7 +2948,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL05B104KO5NNNC"
+		(property "MPN" ""
 			(at 162.56 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -2915,7 +2959,7 @@
 				)
 			)
 		)
-		(property "MFR" "Samsung"
+		(property "MFR" ""
 			(at 162.56 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -2926,7 +2970,29 @@
 				)
 			)
 		)
-		(property "LCSC" "C1525"
+		(property "LCSC" ""
+			(at 162.56 110.49 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Frequency" ""
+			(at 162.56 110.49 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
 			(at 162.56 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -2946,7 +3012,7 @@
 		(instances
 			(project "hicart-eeprom-pmod"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
-					(reference "C7")
+					(reference "C1")
 					(unit 1)
 				)
 			)
@@ -2985,7 +3051,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 197.612 92.71 90)
 			(hide yes)
 			(show_name no)
@@ -3018,7 +3084,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC0402FR-0710KL"
+		(property "MPN" ""
 			(at 199.39 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -3029,7 +3095,7 @@
 				)
 			)
 		)
-		(property "MFR" "Yageo"
+		(property "MFR" ""
 			(at 199.39 92.71 0)
 			(hide yes)
 			(show_name no)
@@ -3040,7 +3106,29 @@
 				)
 			)
 		)
-		(property "LCSC" "C60490"
+		(property "LCSC" ""
+			(at 199.39 92.71 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Frequency" ""
+			(at 199.39 92.71 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
 			(at 199.39 92.71 90)
 			(hide yes)
 			(show_name no)
@@ -3154,6 +3242,28 @@
 			)
 		)
 		(property "LCSC" "C79996"
+			(at 184.15 106.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Frequency" ""
+			(at 184.15 106.68 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
 			(at 184.15 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -3321,6 +3431,28 @@
 			)
 		)
 		(property "Description" "Generic connector, double row, 02x06, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 92.71 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Frequency" ""
+			(at 92.71 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
 			(at 92.71 123.19 0)
 			(hide yes)
 			(show_name no)
