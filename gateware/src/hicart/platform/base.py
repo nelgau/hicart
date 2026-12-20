@@ -11,6 +11,7 @@ from amaranth.lib import cdc, wiring
 from amaranth.lib.wiring import In, Out
 from amaranth.vendor import LatticeECP5Platform
 
+from hicart import debug
 from hicart.controller import flash, ft245, sd
 from hicart.n64.cart import *
 
@@ -200,6 +201,27 @@ class FT245IO(wiring.Component):
         return m
 
 
+class DebugIO(Elaboratable):
+    """debug.probes out on the board's probe pins, and debug.leds on its
+    LEDs, if it has any."""
+
+    def elaborate(self, platform):
+        m = Module()
+
+        if ("leds", 0) in platform.resources:
+            leds = platform.request("leds")
+            m.d.comb += leds.d.o.eq(debug.leds)
+
+        # A board can have fewer probe pins than debug.probes has bits: the
+        # top bits just aren't seen (NOTES, "the platforms, per board, and
+        # what a board can lack").
+        probes = platform.request("probes")
+        m.d.comb += probes.d.o.eq(debug.probes[:len(probes.d.o)])
+        m.d.comb += probes.d.oe.eq(1)
+
+        return m
+
+
 class HomeInvaderPlatform(LatticeECP5Platform):
     # The PLL runs from the board's default_clk, whatever its frequency.
     clock_domain_generator = HomeInvaderDomainGenerator
@@ -207,6 +229,7 @@ class HomeInvaderPlatform(LatticeECP5Platform):
     cart_io = N64CartIO
     flash_io = FlashIO
     card_io = SDCardIO
+    debug_io = DebugIO
 
     # Only on boards with a way out for the log: a board that has one binds
     # it (ft245_io = FT245IO), and the top builds what it needs.
