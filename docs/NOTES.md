@@ -3,6 +3,32 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-20: the region's two boots, captured
+
+`gateware/tests/captures/`: the cart's boot with an NTSC CIC and with a
+PAL one, both on the NTSC console (README there). From power off, /NMI
+rises first (the console powering on; T0), /RESET rises at about 303 ms
+in both, and then the PIF clocks the CIC's first nibble:
+
+    NTSC:  0 0 0 1   (0x1)
+    PAL:   0 1 0 1   (0x5)
+
+Bit 2 is the region, the only difference. With NTSC the boot goes on:
+the CIC keeps talking for the whole 10 s, and /READ starts about 9 ms
+after /RESET. With PAL, about 30 us after the fourth bit the PIF stops
+the clock and /NMI starts oscillating, a square wave near 160 kHz, until
+the power goes; the CPU never reads the cart.
+
+What it suggests (not decided): the failure is visible from outside the
+CIC, on a line the FPGA already has, within half a millisecond of
+/RESET: /NMI toggling while /RESET is high. Detecting it may not need the
+CIC's timing changed at all. And since the lockout lasts until power-off,
+the recovery is the EEPROM's: store the other region, boot again.
+
+The same lockout, /NMI toggling, comes when there's no CIC at all (the
+FPGA unconfigured while `make run-player` checks the flash, with the
+console on).
+
 ## 2026-12-19, evening: the top builds what the board has
 
 The cart now builds for all three boards. Nelson's line: **the top knows
