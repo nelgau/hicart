@@ -1,11 +1,3 @@
-// **** ADDED BY HICART ****
-
-#include <riscv.h>
-
-
-
-// *************************
-
 /**************************************************************
  * Generic CIC implementation for N64                         *
  * ---------------------------------------------------------- *
@@ -445,15 +437,6 @@ void ClearRam(void)
 
 int main(void)
 {
-    // **** ADDED BY HICART ****
-
-    // Enable IRQ0 and machine interrupts
-    irq_setmask(0x1);
-    irq_setie(0x1);
-
-    // *************************
-
-
     unsigned char isPal;
 
     // ClearRam();
