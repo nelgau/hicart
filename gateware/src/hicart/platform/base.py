@@ -207,7 +207,10 @@ class HomeInvaderPlatform(LatticeECP5Platform):
     cart_io = N64CartIO
     flash_io = FlashIO
     card_io = SDCardIO
-    ft245_io = FT245IO
+
+    # Only on boards with a way out for the log: a board that has one binds
+    # it (ft245_io = FT245IO), and the top builds what it needs.
+    ft245_io = None
 
     def toolchain_prepare(self, fragment, name, **kwargs):
         overrides = {
