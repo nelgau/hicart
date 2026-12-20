@@ -50,12 +50,42 @@ class CIC(wiring.Component):
 
 
 class CICDriver:
+    """The console's side of the CIC bus, timed like the real PIF.
+
+    The timings are measured from the NTSC boot in
+    tests/captures/cic-ntsc-on-ntsc. The driver must never be stricter
+    than the console: where the PIF waits much longer than a simulation
+    can afford (tens of milliseconds), the wait is shortened, but never
+    below SHORTENED, the PIF's longest short pause, and the real value is
+    noted beside it.
+    """
 
     class Command(IntEnum):
         COMPARE = 0
         DIE = 1
         CIC6105 = 2
         RESET = 3
+
+    # A bit the CIC sends: the PIF holds the clock low, then samples.
+    READ_LOW         = 16.4e-6
+    READ_HIGH        = 20.5e-6
+    # A bit the PIF sends: data with the clock's fall, released after the rise.
+    WRITE_LOW        = 14.3e-6
+    WRITE_RELEASE    = 0.6e-6
+    WRITE_HIGH       = 19.5e-6
+    # The extra pause between nibbles.
+    READ_NIBBLE_GAP  = 10.2e-6
+    WRITE_NIBBLE_GAP = 7.2e-6
+
+    # Pauses between the boot's phases.
+    SHORTENED        = 0.6e-3
+    START            = SHORTENED    # real: ~300 ms from power-on
+    AFTER_HELLO      = 0.5e-3
+    BEFORE_CHECKSUM  = SHORTENED    # real: 184 ms
+    AFTER_IGNORED    = 0.61e-3
+    BEFORE_INITIAL   = 0.54e-3
+    BEFORE_COMMAND   = SHORTENED    # real: 91 ms
+    BEFORE_COMPARE   = SHORTENED    # real: 6.2 ms
 
     def __init__(self, bus, reset_signal):
         self.bus = bus
@@ -72,28 +102,32 @@ class CICDriver:
         ctx.set(self.reset_signal, 0)
 
     async def receive_preamble(self, ctx):
-        await ctx.delay(20e-6)
+        await ctx.delay(self.START)
         hello = await self._read_nibble(ctx)
+
+        await ctx.delay(self.AFTER_HELLO)
         seed  = await self._read_nibbles(ctx, 6)
 
-        await ctx.delay(70e-6)
+        await ctx.delay(self.BEFORE_CHECKSUM)
         _ = await self._read_bit(ctx) # ignored
+
+        await ctx.delay(self.AFTER_IGNORED)
         checksum = await self._read_nibbles(ctx, 16)
 
         return (hello, seed, checksum)
 
     async def send_initial_values(self, ctx, n1, n2):
-        await ctx.delay(20e-6)
+        await ctx.delay(self.BEFORE_INITIAL)
         await self._write_nibble(ctx, n1)
         await self._write_nibble(ctx, n2)
 
     async def send_command(self, ctx, command):
-        await ctx.delay(20e-6)
+        await ctx.delay(self.BEFORE_COMMAND)
         await self._write_bit(ctx, command.value & 0x2)
         await self._write_bit(ctx, command.value & 0x1)
 
     async def exchange_for_compare(self, ctx, out_bits):
-        await ctx.delay(200e-6)
+        await ctx.delay(self.BEFORE_COMPARE)
         in_bits = []
         for out_bit in out_bits:
             await self._write_bit(ctx, out_bit)
@@ -103,13 +137,13 @@ class CICDriver:
 
     async def _read_bit(self, ctx):
         ctx.set(self.bus.dclk, 0)
-        await ctx.delay(5e-6)
+        await ctx.delay(self.READ_LOW)
 
         # As the signal is pulled high externally, the bit is low if oe & ~o.
         bit = ctx.get(~self.bus.data.oe | self.bus.data.o)
 
         ctx.set(self.bus.dclk, 1)
-        await ctx.delay(5e-6)
+        await ctx.delay(self.READ_HIGH)
 
         return bit
 
@@ -119,7 +153,7 @@ class CICDriver:
             nibble <<= 1
             nibble |= await self._read_bit(ctx)
 
-        await ctx.delay(10e-6)
+        await ctx.delay(self.READ_NIBBLE_GAP)
 
         return nibble
 
@@ -135,18 +169,17 @@ class CICDriver:
             ctx.set(self.bus.data.i, 0)
 
         ctx.set(self.bus.dclk, 0)
-        await ctx.delay(5e-6)
+        await ctx.delay(self.WRITE_LOW)
 
         ctx.set(self.bus.dclk, 1)
-        await ctx.delay(1e-6)
+        await ctx.delay(self.WRITE_RELEASE)
 
         ctx.set(self.bus.data.i, 1)
-        await ctx.delay(4e-6)
+        await ctx.delay(self.WRITE_HIGH - self.WRITE_RELEASE)
 
     async def _write_nibble(self, ctx, nibble):
         await self._write_bit(ctx, nibble & 0x8)
         await self._write_bit(ctx, nibble & 0x4)
         await self._write_bit(ctx, nibble & 0x2)
         await self._write_bit(ctx, nibble & 0x1)
-        await ctx.delay(10e-6)
-
+        await ctx.delay(self.WRITE_NIBBLE_GAP)

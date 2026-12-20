@@ -49,7 +49,7 @@ class CICTest(MultiProcessTestCase):
         ]
 
         with self.simulate(dut, traces=traces) as sim:
-            sim.add_clock(1.0 / 100e6, domain="sync")
+            sim.add_clock(1.0 / 40e6, domain="sync")
             sim.add_testbench(testbench)
 
     def test_output(self):
@@ -91,5 +91,5 @@ class CICTest(MultiProcessTestCase):
         ]
 
         with self.simulate(dut, traces=traces) as sim:
-            sim.add_clock(1.0 / 100e6, domain="sync")
+            sim.add_clock(1.0 / 40e6, domain="sync")
             sim.add_testbench(testbench)
