@@ -13,15 +13,24 @@ from hicart.soc.wishbone import WindowMapper
 
 
 class HostSubsystem(wiring.Component):
-    cart_pi: Out(cart.PISignature)
-    flash: Out(flash.FlashSignature)
-    ft245: Out(ft245.FT245Signature)
 
-    access: Out(1)
-
-    def __init__(self, *, crossing):
+    def __init__(self, *, crossing, has_log):
         self.crossing = crossing
-        super().__init__()
+        self.has_log = has_log
+
+        # With a way out for the log, libdragon's log goes out through
+        # ISViewer and the FT245; without one, neither is built, and
+        # there's no ft245 to connect (NOTES, "the platforms, per board,
+        # and what a board can lack").
+        members = {
+            "cart_pi": Out(cart.PISignature),
+            "flash": Out(flash.FlashSignature),
+        }
+        if has_log:
+            members["ft245"] = Out(ft245.FT245Signature)
+        members["access"] = Out(1)
+
+        super().__init__(members)
 
     def elaborate(self, platform):
         m = Module()
@@ -62,16 +71,17 @@ class HostSubsystem(wiring.Component):
 
         # ISViewer: libdragon's log, out over the FT245 (NOTES, "ISViewer")
 
-        isviewer = ISViewer()
-        isviewer_bridge = seqbus.WishboneBridge(isviewer.wb_bus)
-        ft245_ctrl = ft245.FT245Controller()
+        if self.has_log:
+            isviewer = ISViewer()
+            isviewer_bridge = seqbus.WishboneBridge(isviewer.wb_bus)
+            ft245_ctrl = ft245.FT245Controller()
 
-        m.submodules.isviewer = isviewer
-        m.submodules.isviewer_bridge = isviewer_bridge
-        m.submodules.ft245_ctrl = ft245_ctrl
+            m.submodules.isviewer = isviewer
+            m.submodules.isviewer_bridge = isviewer_bridge
+            m.submodules.ft245_ctrl = ft245_ctrl
 
-        wiring.connect(m, isviewer.stream, ft245_ctrl.tx)
-        wiring.connect(m, ft245_ctrl.bus, flipped(self.ft245))
+            wiring.connect(m, isviewer.stream, ft245_ctrl.tx)
+            wiring.connect(m, ft245_ctrl.bus, flipped(self.ft245))
 
         # PI-SeqBus Bridge and Decoder
 
@@ -80,7 +90,8 @@ class HostSubsystem(wiring.Component):
 
         seq_decoder.add(fetcher.seq, addr=0x10000000)
         seq_decoder.add(wb_bridge.seq, addr=0x1FF00000)
-        seq_decoder.add(isviewer_bridge.seq, addr=0x13FF0000)
+        if self.has_log:
+            seq_decoder.add(isviewer_bridge.seq, addr=0x13FF0000)
 
         m.submodules.seq_decoder = seq_decoder
         m.submodules.seq_bridge = seq_bridge
