@@ -44,8 +44,9 @@ the bit-rate headroom (SD, decode, drawing).
       (12-10)
 - [ ] An I2C EEPROM (24C02-class) and what's needed for the PMOD adapter
       (region switching, below)
-- [ ] A composite-to-USB capture adapter that takes PAL, to check the PAL
-      N64 works (still boxed) while it can still go back
+- [x] A composite-to-USB capture adapter that takes PAL, to check the PAL
+      N64 works (still boxed) while it can still go back: a second one,
+      ordered 12-19 (the first stays in the test harness)
 
 ### 2. Measure the shell, then lay out the gift board
 
@@ -172,11 +173,13 @@ platform) wait for Nelson first.
 - [ ] The MCU: see the failure, flip the region, write it to the EEPROM
 - [ ] A way to choose the starting region from the bench, to start wrong
       on purpose
+- [ ] Rename the dev board's KiCad project, `cart-ecp5`, to `hicart-dev`
 - [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the
       EEPROM too); its pins decided by Rev B's platform
       (12-19, `platform/dev_b.py`): SCL on D6, SDA on D7, the PMOD's
-      top two, with 10k pull-ups on the adapter
+      top two, with 10k pull-ups on the adapter. Its KiCad project:
+      `hardware/breakouts/hicart-eeprom-pmod` (started 12-19)
 - [ ] The platform as a shared base with a subclass per board (Rev A, the
       gift board). The base, Rev A and Rev B (Rev A with the EEPROM's
       adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);
