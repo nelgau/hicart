@@ -41,6 +41,7 @@ class SysSubsystem(wiring.Component):
             "sd":        self.sd_periph.csr_bus,
             "sd_writer": self.sd_writer.csr_bus,
             "console":   self.console.csr_bus,
+            "cic":       self.cic.csr_bus,
         })
 
     def elaborate(self, platform):
@@ -49,7 +50,7 @@ class SysSubsystem(wiring.Component):
         # CIC
 
         m.submodules.cic = self.cic
-        m.submodules += cdc.AsyncFFSynchronizer(self.cart_ctl.reset, self.cic.reset)
+        m.submodules += cdc.AsyncFFSynchronizer(self.cart_ctl.reset, self.cic.console_reset)
 
         wiring.connect(m, self.cic.bus, flipped(self.cart_cic))
 

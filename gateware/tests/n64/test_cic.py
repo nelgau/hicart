@@ -1,10 +1,45 @@
 import os
 import pytest
 
+from amaranth import *
+from amaranth.lib import wiring
+from amaranth.lib.wiring import In, Out, flipped
 from amaranth.sim import *
+from amaranth_soc import wishbone
+from amaranth_soc.csr.wishbone import WishboneCSRBridge
 
+from hicart.n64.cart import CICSignature
 from hicart.n64.cic import CIC, CICDriver
+from hicart.soc.wishbone import WishboneClassicDriver
 from hicart.utils.sim import MultiProcessTestCase
+
+
+CONTROL     = 0x0
+RUN         = 1 << 0
+REGION_PAL  = 1 << 1
+
+
+class DUT(wiring.Component):
+    """The CIC, with its controls reached as the MCU reaches them."""
+
+    def __init__(self):
+        self.cic = CIC()
+        self.bridge = WishboneCSRBridge(self.cic.csr_bus, data_width=32)
+        super().__init__({
+            "bus":      Out(CICSignature),
+            "reset":    In(1),
+            "csr":      In(wishbone.Signature(addr_width=self.bridge.wb_bus.addr_width,
+                                              data_width=32, granularity=8)),
+        })
+
+    def elaborate(self, platform):
+        m = Module()
+        m.submodules.cic = self.cic
+        m.submodules.bridge = self.bridge
+        wiring.connect(m, flipped(self.csr), self.bridge.wb_bus)
+        wiring.connect(m, self.cic.bus, flipped(self.bus))
+        m.d.comb += self.cic.console_reset.eq(self.reset)
+        return m
 
 
 @pytest.mark.skipif(
@@ -13,13 +48,15 @@ from hicart.utils.sim import MultiProcessTestCase
 )
 class CICTest(MultiProcessTestCase):
 
-    def check_hello(self, region, expected):
-        dut = CIC()
+    def check_hello(self, control, expected):
+        dut = DUT()
         driver = CICDriver(dut.bus, dut.reset)
+        mcu = WishboneClassicDriver(dut.csr)
 
         async def testbench(ctx):
-            ctx.set(dut.region, region)
+            await mcu.begin(ctx)
             await driver.begin(ctx)
+            await mcu.write_once(ctx, CONTROL, control)
 
             assert await driver.receive_hello(ctx) == expected
 
@@ -28,16 +65,24 @@ class CICTest(MultiProcessTestCase):
             sim.add_testbench(testbench)
 
     def test_hello_ntsc(self):
-        self.check_hello(region=0, expected=0x1)
+        self.check_hello(RUN, expected=0x1)
 
     def test_hello_pal(self):
-        self.check_hello(region=1, expected=0x5)
+        self.check_hello(RUN | REGION_PAL, expected=0x5)
+
+    def test_held_until_run(self):
+        # Nothing drives the line, so every bit reads high.
+        self.check_hello(REGION_PAL, expected=0xF)
 
     def test_reset(self):
-        dut = CIC()
+        dut = DUT()
         driver = CICDriver(dut.bus, dut.reset)
+        mcu = WishboneClassicDriver(dut.csr)
 
         async def testbench(ctx):
+            await mcu.begin(ctx)
+            await mcu.write_once(ctx, CONTROL, RUN)
+
             await driver.begin(ctx)
 
             hello1, seed1, checksum1 = await driver.receive_preamble(ctx)
@@ -73,10 +118,14 @@ class CICTest(MultiProcessTestCase):
             sim.add_testbench(testbench)
 
     def test_output(self):
-        dut = CIC()
+        dut = DUT()
         driver = CICDriver(dut.bus, dut.reset)
+        mcu = WishboneClassicDriver(dut.csr)
 
         async def testbench(ctx):
+            await mcu.begin(ctx)
+            await mcu.write_once(ctx, CONTROL, RUN)
+
             hello, seed, checksum = await driver.receive_preamble(ctx)
 
             assert hello == 0x1

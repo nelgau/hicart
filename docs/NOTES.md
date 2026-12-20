@@ -13,19 +13,39 @@ full control over the CIC.**
   Done first, as a pure move (same bitstream).
 - **The console's /RESET is an input the MCU reads**, a register, not a
   reset of the MCU.
-- **The CIC gets two controls from the MCU: run and region.** The CIC is
-  held at its outermost loop while run is 0, and by nothing else; the
-  console's reset no longer resets it directly. The region reaches the
-  CIC's firmware as an input (a third GPIO pin), replacing
-  `GET_REGION()`.
+- **The CIC gets two controls from the MCU: run and region.** They're
+  a register of the CIC's own, on a CSR bus the MCU reaches, so the
+  subsystem only connects wires. The region reaches the CIC's firmware
+  as an input (a third GPIO pin), replacing the fixed `GET_REGION()`.
+- **Revised the same afternoon: the CIC is held while run is 0, or while
+  the console holds /RESET.** Two switches in a row; the CIC runs only
+  when both are closed. Held means its processor is in reset, so it
+  starts from the first instruction every time it's let go: nothing has
+  to ask it to stop or wait for it to notice. Only the processor:
+  the controls aren't reset by the hold, or holding it would clear run
+  and it could never start again. Two facts made the
+  console's switch stay in hardware:
+  - With the console off, every line is low (the captures). A running
+    CIC would take the low clock for the PIF's and fall out of step
+    before the console was even on.
+  - The PIF clocks the CIC 67 us after /RESET rises. The MCU's loop
+    could be busy (an SD transfer) and miss that; a wire can't.
+  The MCU still decides: nothing starts the CIC without its run. At
+  startup it sets the region, then run = 1, and leaves it; it opens its
+  switch only to change something, like the region after a failure.
 - **A failure flag latches outside the CIC**, in the controls the MCU
   reads, cleared only by the MCU: resetting the CIC, or the console
-  powering off, can't erase the news.
+  powering off, can't erase the news. During the region lockout /RESET
+  stays high (the PAL-on-NTSC capture), so the CIC keeps running and
+  whatever notices the failure has the whole lockout to raise the flag.
+- **Only a failure at the region nibble means the wrong region.** A
+  timeout later in the handshake is some other failure and must not flip
+  the region (SummerCart only acts on a timeout in the seed, which
+  follows the hello). A stuck CIC needs no timeout to get free, since
+  the console powering off resets it; the timeout is for knowing.
 - **On the bench** (the dev board stays powered while the console
-  cycles), the firmware does what the reset line did: on /RESET going
-  low, run = 0, handle any failure, set the region, run = 1. No race:
-  the console holds /RESET about 300 ms after power-on (the captures).
-  A cold boot through the YKUSH stays the fallback.
+  cycles), the console's switch does what it does on the cart: no
+  firmware needed.
 
 Detection itself (SummerCart's way, a timeout inside the CIC, or /NMI
 watched from outside) is still open; SummerCart's design is studied,

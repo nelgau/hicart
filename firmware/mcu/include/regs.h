@@ -30,6 +30,12 @@
 
 #define CONSOLE_STATUS_RESET        (1 << 0)    // the console holds /RESET
 
+#define REG_CIC_BASE                0xC0000400
+#define REG_CIC_CONTROL             (REG_CIC_BASE + 0x00)
+
+#define CIC_CONTROL_RUN             (1 << 0)    // the CIC may run, unless the console holds /RESET
+#define CIC_CONTROL_REGION_PAL      (1 << 1)    // the CIC claims PAL; NTSC when clear
+
 static inline uint32_t reg_read(uint32_t address) {
     return *(volatile uint32_t *)address;
 }

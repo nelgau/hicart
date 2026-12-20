@@ -2,20 +2,43 @@ from enum import IntEnum
 
 from amaranth import *
 from amaranth.lib import wiring
-from amaranth.lib.wiring import In, Out
-from amaranth_soc import gpio
+from amaranth.lib.wiring import In, Out, flipped
+from amaranth_soc import csr, gpio
 
 from hicart.n64.cart import CICSignature
+from hicart.soc import csr_ext
 from hicart.soc.cpu_block import CpuBlock, CpuBlockConfig
 
 
 class CIC(wiring.Component):
+    """The CIC: a small processor running the CIC's firmware, and the
+    controls the MCU uses to run it (NOTES, "the MCU in charge of the CIC").
+
+    The processor is held while run is 0, or while the console holds
+    /RESET. Held, it is in reset, and starts from its first instruction
+    when let go. The controls are never reset by the hold.
+    """
+
     bus: Out(CICSignature)
-    reset: In(1)
-    region: In(1)
+    csr_bus: In(csr.Signature(addr_width=8, data_width=8))
+    console_reset: In(1)
+
+    class Control(csr.Register, access="rw"):
+        def __init__(self):
+            super().__init__({
+                "run":      csr.Field(csr.action.RW, unsigned(1)),
+                "region":   csr.Field(csr.action.RW, unsigned(1)),
+                "_0":       csr.Field(csr.action.R, unsigned(6)),
+            })
 
     def __init__(self):
+        regs = csr.Builder(addr_width=8, data_width=8)
+        self._control_reg = regs.add("control", self.Control())
+
+        self._bridge = csr_ext.Bridge(regs.as_memory_map(), byteorder="little")
+
         super().__init__()
+        self.csr_bus.memory_map = self._bridge.bus.memory_map
 
         self.gpio = gpio.Peripheral(pin_count=3, addr_width=8, data_width=8, input_stages=2)
 
@@ -27,26 +50,35 @@ class CIC(wiring.Component):
     def elaborate(self, platform):
         m = Module()
 
+        # Controls
+
+        m.submodules.bridge = self._bridge
+        wiring.connect(m, flipped(self.csr_bus), self._bridge.bus)
+
+        run    = self._control_reg.f.run.data
+        region = self._control_reg.f.region.data
+
+        hold = Signal()
+        m.d.comb += hold.eq(~run | self.console_reset)
+
         # GPIO
 
-        m.submodules.gpio = self.gpio
+        m.submodules.gpio = ResetInserter(hold)(self.gpio)
 
         m.d.comb += [
             self.gpio.pins[0].i .eq( self.bus.dclk          ),
             self.gpio.pins[1].i .eq( self.bus.data.i        ),
             self.bus.data.o     .eq( self.gpio.pins[1].o    ),
             self.bus.data.oe    .eq( self.gpio.pins[1].oe   ),
-            self.gpio.pins[2].i .eq( self.region            ),
+            self.gpio.pins[2].i .eq( region                 ),
         ]
 
         # MCU
 
-        m.submodules.mcu = self.mcu
+        m.submodules.mcu = ResetInserter(hold)(self.mcu)
 
         with open("../firmware/cic/build/cic.bin", "rb") as f:
             self.mcu.firmware = f.read()
-
-        m = ResetInserter(self.reset)(m)
 
         return m
 
