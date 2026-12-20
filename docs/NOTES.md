@@ -3,6 +3,38 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-20: the CIC tests at 40 MHz, and why they needed 100
+
+The puzzle Nelson never solved: the CIC runs at 40 MHz on the cart, but
+its tests only passed at 100. Two separate causes, found with the boot
+captures:
+
+- **The test's console was impatient.** `CICDriver` played a PIF about
+  three times faster than the real one: 5 us of clock-low per bit where
+  the PIF holds 16.4, and, the one that mattered, 35 us after the
+  checksum for the firmware to fill its RAM (`InitRam`) before the
+  initial values, where the PIF gives 540. At 40 MHz the CIC missed the
+  first bits and fell out of step. Measured from the capture, the PIF's
+  timeline: hello; 0.5 ms; the seed; 184 ms; one ignored bit; 0.61 ms;
+  the checksum; 0.54 ms; the initial values; 91 ms; a command; 6.2 ms;
+  the compare exchange. The driver now uses these; the long waits are
+  shortened to 0.6 ms (never shorter than the PIF's longest short pause,
+  so the driver is never stricter than the console), each with its real
+  value beside it. The tests pass at 40 MHz, about 5 minutes each (2.5
+  at 100: truthful is slower).
+- **A latent startup bug.** `crt0.S` set the stack pointer before `gp`,
+  and only `gp`'s `la` was under `norelax`. The workspace's linker
+  relaxed `la sp` into a `gp`-relative add one instruction before `gp`
+  was set, so its builds never ran at all (the hello read 0xF), even at
+  100 MHz. Nelson's toolchain doesn't relax it, so the cart was fine, by
+  luck: a toolchain update could have broken it. Both are now under
+  `norelax`; on his Mac `cic.bin` and `mcu.bin` are unchanged, byte for
+  byte.
+
+That one image passed and the other failed is itself what gave the
+driver away: with real margins, a compiler's small differences don't
+decide anything. Both images now pass both tests.
+
 ## 2026-12-20: the region's two boots, captured
 
 `gateware/tests/captures/`: the cart's boot with an NTSC CIC and with a
