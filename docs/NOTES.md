@@ -3,6 +3,39 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-20, evening: detecting the wrong region
+
+Decided with Nelson, after the controls were proven on the bench:
+
+- **Only a stall while the CIC writes the seed means the wrong region.**
+  The PAL-on-NTSC capture shows the PIF stopping the clock right after
+  the hello, at the start of `WriteSeed`; SummerCart treats the whole
+  seed as the window, and so do we. A stall anywhere else is some other
+  failure and never flips the region.
+- **The firmware names the phase; the gateware keeps the time.** The
+  CIC's firmware sets `phase.seed` before `WriteSeed` and clears it
+  after; nothing else in the firmware changes. While `phase.seed` is
+  set, the gateware counts down 5 ms (the whole seed takes about
+  1.5 ms: the 0.5 ms gap, then 24 bits); if it runs out, it latches
+  `control.region_failed`. The CIC stays in its wait until the console
+  powers off: nothing unwinds, since the hold restarts it from the top.
+- **`phase` is under the hold, `region_failed` isn't.** Every restart
+  clears the phase; only the MCU clears the flag, by writing a 1 to it
+  (not on reading it, which a second read or a debugger would lose).
+- **The MCU's answer:** on `region_failed`, flip the region and clear
+  the flag, in one write. It doesn't touch `run`: the CIC reads the
+  region only at startup, and the next startup follows the console's
+  power cycle. The EEPROM, when it comes, keeps the flip across the
+  cart's own power-off.
+- The 5 ms is counted in cycles at 40 MHz: the third place assuming the
+  `cic` domain's frequency, with the SD controller's `clk_freq` and the
+  PI bridge's cycle counts (at 80 MHz). To be brought together, from
+  the top, where DomainRenamer already says which domain runs where.
+- The reset button only pulses /NMI (about 2 us); /RESET never moves
+  (measured on the bench). So a CIC stuck while the console stays on is
+  freed only by power-off: SummerCart's timeout around the reset
+  command covers that. Not needed for the gift so far.
+
 ## 2026-12-20, afternoon: the MCU in charge of the CIC
 
 Decided with Nelson, before any detection or EEPROM work: **the MCU has
