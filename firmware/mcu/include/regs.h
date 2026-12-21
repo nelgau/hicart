@@ -35,6 +35,7 @@
 
 #define CIC_CONTROL_RUN             (1 << 0)    // the CIC may run, unless the console holds /RESET
 #define CIC_CONTROL_REGION_PAL      (1 << 1)    // the CIC claims PAL; NTSC when clear
+#define CIC_CONTROL_REGION_FAILED   (1 << 2)    // the console refused the region; write 1 to clear
 
 static inline uint32_t reg_read(uint32_t address) {
     return *(volatile uint32_t *)address;
