@@ -85,13 +85,8 @@ void cic_init(void)
 // power-on, clear the news, and remember it (NOTES, "detecting the wrong
 // region"). The console is locked out, so the few milliseconds the save
 // takes keep no one waiting.
-void cic_process(void)
+static void swap_region(uint32_t control)
 {
-    uint32_t control = reg_read(REG_CIC_CONTROL);
-
-    if (!(control & CIC_CONTROL_REGION_FAILED))
-        return;
-
     bool was_pal = (control & CIC_CONTROL_REGION_PAL) != 0;
     bool is_pal = !was_pal;
 
@@ -102,4 +97,12 @@ void cic_process(void)
 
     reg_write(REG_CIC_CONTROL, next);
     record_save(is_pal);
+}
+
+void cic_process(void)
+{
+    uint32_t control = reg_read(REG_CIC_CONTROL);
+
+    if (control & CIC_CONTROL_REGION_FAILED)
+        swap_region(control);
 }
