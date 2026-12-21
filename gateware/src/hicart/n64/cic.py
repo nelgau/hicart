@@ -42,10 +42,10 @@ class CIC(wiring.Component):
 
         self.gpio = gpio.Peripheral(pin_count=3, addr_width=8, data_width=8, input_stages=2)
 
-        mcu_config = CpuBlockConfig(rom_size=0x1000, ram_size=0x1000)
-        mcu_config.add_csr(self.gpio.bus, name="gpio", addr=0xC000_0000)
+        cpu_config = CpuBlockConfig(rom_size=0x1000, ram_size=0x1000)
+        cpu_config.add_csr(self.gpio.bus, name="gpio", addr=0xC000_0000)
 
-        self.mcu = CpuBlock(mcu_config)
+        self.cpu = CpuBlock(cpu_config)
 
     def elaborate(self, platform):
         m = Module()
@@ -75,10 +75,10 @@ class CIC(wiring.Component):
 
         # MCU
 
-        m.submodules.mcu = ResetInserter(hold)(self.mcu)
+        m.submodules.cpu = ResetInserter(hold)(self.cpu)
 
         with open("../firmware/cic/build/cic.bin", "rb") as f:
-            self.mcu.firmware = f.read()
+            self.cpu.firmware = f.read()
 
         return m
 
