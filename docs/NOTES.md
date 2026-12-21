@@ -3,6 +3,47 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-20, night: the EEPROM, in three pieces
+
+Decided with Nelson, for remembering the region across the cart's own
+power-off:
+
+- **The MCU never waits on the EEPROM.** A window on the bus that ran
+  an I2C transfer per access would stall the CPU (about 100 us a byte,
+  5 ms after a write). Instead the MCU starts a command and polls.
+- **Three pieces, each tested alone, none needing a CPU:** a register
+  bank (the CSR peripheral the MCU sees), and two backends that speak
+  one command interface: the real I2C controller, and a null one.
+  The bank takes its backend in its constructor, since a bank without
+  one isn't a thing; the subsystem chooses which, from the board.
+  Bit-banging I2C from the firmware was simpler hardware, but its tests
+  would need the soft core running; this way they take seconds.
+- **The null backend answers at once, with nack:** the honest answer,
+  "nobody here", and the same one as a board whose chip is missing. It
+  never pretends a write was kept. Boards known to have no EEPROM get
+  it, rather than depending on how floating pins read.
+- **Rev B's EEPROM pins get the FPGA's weak pull-ups** as a backstop:
+  with the breakout unplugged, the real controller then hears a nack,
+  not noise. With it plugged in, its 10k dominate.
+- **The command interface's contract** (bank to backend):
+  1. `start` is a one-cycle pulse from the bank; `write`, `address`
+     and `w_data` are valid in that cycle, and the backend keeps its
+     own copy.
+  2. The bank never pulses `start` again until `done`.
+  3. `done` is a one-cycle pulse from the backend, exactly once per
+     `start`.
+  4. `r_data` and `nack` are valid in the `done` cycle; the bank
+     keeps its own copy.
+  The bank turns the pulses into the levels the MCU reads: `busy` from
+  `start` to `done`, and `r_data` and `nack` held until the next
+  command. `done`, not `ack`: I2C has its own ACK on the wire.
+- **Signatures are written as subclasses** of `wiring.Signature` from
+  now on (they can take parameters and carry methods, and amaranth-soc
+  writes its own that way); the older constants are to be converted,
+  as a refactor proven by the same bytes.
+- The real controller's clock divider is the fourth place assuming the
+  cic domain's 40 MHz ("detecting the wrong region").
+
 ## 2026-12-20, evening: detecting the wrong region
 
 Decided with Nelson, after the controls were proven on the bench:
