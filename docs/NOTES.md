@@ -3,6 +3,32 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-20, night: the region, remembered
+
+Decided with Nelson:
+
+- **One record, four bytes at address 0:** a magic byte (0x64), a
+  version (1), the region (0 NTSC, 1 PAL), and a check byte (the
+  complement of the other three's sum). Anything that doesn't match,
+  or a nack, is "nothing saved": NTSC. A blank chip reads 0xFF, so it
+  needs no setting up.
+- **Read once, at the MCU's start,** before it sets run: it must be
+  done before the console lets go of /RESET (about 300 ms after
+  power-on), or the CIC starts late and misses the hello. Four bytes
+  take a few milliseconds; keep this path small.
+- **Written only after a refusal,** with the flipped region. Blocking
+  is the simplest thing that works there: the console is locked out
+  and nothing else needs the MCU. Each byte's write is waited out by
+  polling until the chip answers again (it nacks while storing), with a
+  cap, since the null backend nacks forever. A write cut by the power
+  switch leaves a record the check byte rejects: NTSC, then the next
+  refusal writes it again.
+- **The gift is set up on the bench with Alex's kind of console:** its
+  first power-on there is refused and saves PAL, so his first boot just
+  works. The self-correction stays, should it meet an NTSC console.
+- Two functions, `eeprom_read` and `eeprom_write`, and nothing more
+  until something else needs saving (it would get the next four bytes).
+
 ## 2026-12-20, night: the EEPROM, in three pieces
 
 Decided with Nelson, for remembering the region across the cart's own

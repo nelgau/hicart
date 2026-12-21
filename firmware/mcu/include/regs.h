@@ -45,7 +45,8 @@
 #define REG_EEPROM_STATUS           (REG_EEPROM_BASE + 0x10)
 
 #define EEPROM_COMMAND_START        (1 << 0)
-#define EEPROM_COMMAND_WRITE        (1 << 1)    // a write; a read when clear
+#define EEPROM_COMMAND_READ         (0 << 1)
+#define EEPROM_COMMAND_WRITE        (1 << 1)
 
 #define EEPROM_STATUS_BUSY          (1 << 0)
 #define EEPROM_STATUS_NACK          (1 << 1)    // nobody answered: no EEPROM
