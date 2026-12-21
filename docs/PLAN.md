@@ -196,8 +196,10 @@ console.
       a `has_eeprom`, as with `has_log`; Rev A keeps the null backend
 - [ ] The EEPROM path on the bench, once the breakout's parts arrive:
       a wrong start corrected, then remembered across `cold-boot`
-- [ ] The PAL console: the whole loop on Alex's kind of console, before
-      its return window closes (1-13)
+- [ ] Test the PAL console itself (it boots, its games play, through the
+      capture adapter) before its return window closes (1-13)
+- [ ] The whole loop on the PAL console, Alex's kind: a wrong start
+      corrected, and remembered
 - [ ] Setting up the gift: its first power-on on the PAL console saves
       PAL, so Alex's first boot just works
 - [ ] A way to choose the starting region from the bench, to start wrong
@@ -230,10 +232,10 @@ console.
       read the log, report boot or no boot, for each case
 - [x] Settle the EEPROM's part and pins before the gift board's layout is
       final: an AT24C02D-STUM, SCL on B1 and SDA on B2, 10k pull-ups (12-14)
-- [ ] Maybe, someday: a timeout around the reset command, as SummerCart
-      has. The reset button only pulses /NMI (measured 12-20), so a CIC
-      stuck while the console stays on is freed only by power-off. Not
-      needed so far
+- [ ] Only if we ever see a hang after the reset button: a timeout
+      around the reset command, as SummerCart has. The button only pulses
+      /NMI (measured 12-20), so a CIC stuck while the console stays on is
+      freed only by power-off. Reset worked every time on 12-20
 
 ### 5. The title screen and the label
 
