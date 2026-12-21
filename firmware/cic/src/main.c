@@ -16,7 +16,16 @@
 #define REGION_NTSC (0)
 #define REGION_PAL  (1)
 
-#define GET_REGION() (!!(*(volatile unsigned long *)0xC0000001 & 0x4))
+// The CIC's registers (gateware/src/hicart/n64/cic.py)
+#define CIC_PINS    ((volatile unsigned long *)0xC0000000)
+#define CIC_DRIVE   ((volatile unsigned long *)0xC0000001)
+
+#define PINS_DCLK   (1 << 0)
+#define PINS_DATA   (1 << 1)
+#define PINS_REGION (1 << 2)
+#define DRIVE_LOW   (1 << 0)    // pull the data line low
+
+#define GET_REGION() (!!(*CIC_PINS & PINS_REGION))
 
 /* SEEDs */
 
@@ -93,18 +102,16 @@ unsigned char _6105Mem[32];
 /* Read a bit synchronized by DCLK */
 unsigned char ReadBit(void)
 {
-    volatile unsigned long *gpio_input  = (void *)0xC0000001;
-
     unsigned char res;
 
     // wait for DCLK to go low
-    while (*gpio_input & 0x1) { }
+    while (*CIC_PINS & PINS_DCLK) { }
 
     // Read the data bit
-    res = !!(*gpio_input & 0x2);
+    res = !!(*CIC_PINS & PINS_DATA);
 
     // wait for DCLK to go high
-    while (!(*gpio_input & 0x1)) { }
+    while (!(*CIC_PINS & PINS_DCLK)) { }
 
     return res;
 }
@@ -112,22 +119,17 @@ unsigned char ReadBit(void)
 /* Write a bit synchronized by DCLK */
 void WriteBit(unsigned char b)
 {
-    volatile unsigned long *gpio_mode   = (void *)0xC0000000;
-    volatile unsigned long *gpio_input  = (void *)0xC0000001;
-    volatile unsigned long *gpio_output = (void *)0xC0000002;
-
     // wait for DCLK to go low
-    while (*gpio_input & 0x1) { }
+    while (*CIC_PINS & PINS_DCLK) { }
 
     if (b == 0)
     {
         // drive the output low
-        *gpio_output = 0x0;
-        *gpio_mode = 0x4;
+        *CIC_DRIVE = DRIVE_LOW;
     }
 
     // wait for DCLK to go high
-    while (!(*gpio_input & 0x1)) { }
+    while (!(*CIC_PINS & PINS_DCLK)) { }
 
     //
     // NOTE: It may be necessary to add a delay here to meet the PIF's
@@ -135,7 +137,7 @@ void WriteBit(unsigned char b)
     //
 
     // disable the output
-    *gpio_mode = 0x0;
+    *CIC_DRIVE = 0;
 }
 
 /* Writes the lowes 4 bits of the byte */

@@ -1,9 +1,9 @@
 from enum import IntEnum
 
 from amaranth import *
-from amaranth.lib import wiring
+from amaranth.lib import cdc, wiring
 from amaranth.lib.wiring import In, Out, flipped
-from amaranth_soc import csr, gpio
+from amaranth_soc import csr
 
 from hicart.n64.cart import CICSignature
 from hicart.soc import csr_ext
@@ -23,6 +23,8 @@ class CIC(wiring.Component):
     csr_bus: In(csr.Signature(addr_width=8, data_width=8))
     console_reset: In(1)
 
+    # Seen by the MCU.
+
     class Control(csr.Register, access="rw"):
         def __init__(self):
             super().__init__({
@@ -31,19 +33,39 @@ class CIC(wiring.Component):
                 "_0":       csr.Field(csr.action.R, unsigned(6)),
             })
 
+    # Seen by the CIC's processor.
+
+    class Pins(csr.Register, access="r"):
+        def __init__(self):
+            super().__init__({
+                "dclk":     csr.Field(csr.action.R, unsigned(1)),
+                "data":     csr.Field(csr.action.R, unsigned(1)),
+                "region":   csr.Field(csr.action.R, unsigned(1)),
+                "_0":       csr.Field(csr.action.R, unsigned(5)),
+            })
+
+    class Drive(csr.Register, access="rw"):
+        def __init__(self):
+            super().__init__({
+                "low":      csr.Field(csr.action.RW, unsigned(1)),
+                "_0":       csr.Field(csr.action.R, unsigned(7)),
+            })
+
     def __init__(self):
         regs = csr.Builder(addr_width=8, data_width=8)
         self._control_reg = regs.add("control", self.Control())
-
         self._bridge = csr_ext.Bridge(regs.as_memory_map(), byteorder="little")
 
         super().__init__()
         self.csr_bus.memory_map = self._bridge.bus.memory_map
 
-        self.gpio = gpio.Peripheral(pin_count=3, addr_width=8, data_width=8, input_stages=2)
+        io_regs = csr.Builder(addr_width=8, data_width=8)
+        self._pins_reg  = io_regs.add("pins",  self.Pins())
+        self._drive_reg = io_regs.add("drive", self.Drive())
+        self._io_bridge = csr_ext.Bridge(io_regs.as_memory_map(), byteorder="little")
 
         cpu_config = CpuBlockConfig(rom_size=0x1000, ram_size=0x1000)
-        cpu_config.add_csr(self.gpio.bus, name="gpio", addr=0xC000_0000)
+        cpu_config.add_csr(self._io_bridge.bus, name="io", addr=0xC000_0000)
 
         self.cpu = CpuBlock(cpu_config)
 
@@ -61,19 +83,27 @@ class CIC(wiring.Component):
         hold = Signal()
         m.d.comb += hold.eq(~run | self.console_reset)
 
-        # GPIO
+        # Pins
 
-        m.submodules.gpio = ResetInserter(hold)(self.gpio)
-
-        m.d.comb += [
-            self.gpio.pins[0].i .eq( self.bus.dclk          ),
-            self.gpio.pins[1].i .eq( self.bus.data.i        ),
-            self.bus.data.o     .eq( self.gpio.pins[1].o    ),
-            self.bus.data.oe    .eq( self.gpio.pins[1].oe   ),
-            self.gpio.pins[2].i .eq( region                 ),
+        dclk = Signal()
+        data = Signal()
+        m.submodules += [
+            cdc.FFSynchronizer(self.bus.dclk,   dclk),
+            cdc.FFSynchronizer(self.bus.data.i, data),
         ]
 
-        # MCU
+        m.submodules.io_bridge = ResetInserter(hold)(self._io_bridge)
+
+        m.d.comb += [
+            self._pins_reg.f.dclk.r_data    .eq( dclk                       ),
+            self._pins_reg.f.data.r_data    .eq( data                       ),
+            self._pins_reg.f.region.r_data  .eq( region                     ),
+            # The line is pulled high: the CIC only ever pulls it low.
+            self.bus.data.o                 .eq( 0                          ),
+            self.bus.data.oe                .eq( self._drive_reg.f.low.data ),
+        ]
+
+        # CPU
 
         m.submodules.cpu = ResetInserter(hold)(self.cpu)
 
