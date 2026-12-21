@@ -37,6 +37,19 @@
 #define CIC_CONTROL_REGION_PAL      (1 << 1)    // the CIC claims PAL; NTSC when clear
 #define CIC_CONTROL_REGION_FAILED   (1 << 2)    // the console refused the region; write 1 to clear
 
+#define REG_EEPROM_BASE             0xC0000500
+#define REG_EEPROM_ADDRESS          (REG_EEPROM_BASE + 0x00)
+#define REG_EEPROM_W_DATA           (REG_EEPROM_BASE + 0x04)
+#define REG_EEPROM_R_DATA           (REG_EEPROM_BASE + 0x08)
+#define REG_EEPROM_COMMAND          (REG_EEPROM_BASE + 0x0C)
+#define REG_EEPROM_STATUS           (REG_EEPROM_BASE + 0x10)
+
+#define EEPROM_COMMAND_START        (1 << 0)
+#define EEPROM_COMMAND_WRITE        (1 << 1)    // a write; a read when clear
+
+#define EEPROM_STATUS_BUSY          (1 << 0)
+#define EEPROM_STATUS_NACK          (1 << 1)    // nobody answered: no EEPROM
+
 static inline uint32_t reg_read(uint32_t address) {
     return *(volatile uint32_t *)address;
 }

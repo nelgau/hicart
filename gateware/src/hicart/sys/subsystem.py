@@ -3,10 +3,12 @@ from amaranth.lib import cdc, wiring
 from amaranth.lib.wiring import In, Out, flipped
 
 from hicart.controller import sd
+from hicart.controller.eeprom import NullEEPROM
 from hicart.n64.cart import CICSignature, CtlSignature
 from hicart.sys.sd_buffer import SDBufferWriter
 from hicart.n64.cic import CIC
 from hicart.sys.console import ConsolePeripheral
+from hicart.sys.eeprom import EEPROMPeripheral
 from hicart.sys.mcu import MCU
 
 
@@ -34,6 +36,10 @@ class SysSubsystem(wiring.Component):
 
         self.console = ConsolePeripheral()
 
+        # EEPROM: none yet, on any board.
+
+        self.eeprom = EEPROMPeripheral(NullEEPROM())
+
         # MCU
 
         self.mcu = MCU(csr_buses={
@@ -42,6 +48,7 @@ class SysSubsystem(wiring.Component):
             "sd_writer": self.sd_writer.csr_bus,
             "console":   self.console.csr_bus,
             "cic":       self.cic.csr_bus,
+            "eeprom":    self.eeprom.csr_bus,
         })
 
     def elaborate(self, platform):
@@ -73,6 +80,10 @@ class SysSubsystem(wiring.Component):
 
         m.submodules.console = self.console
         m.d.comb += self.console.reset.eq(console_reset)
+
+        # EEPROM
+
+        m.submodules.eeprom = self.eeprom
 
         # MCU
 

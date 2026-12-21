@@ -18,6 +18,7 @@ class MCU(Elaboratable):
         "sd_writer": 0xC000_0200,
         "console":   0xC000_0300,
         "cic":       0xC000_0400,
+        "eeprom":    0xC000_0500,
     }
 
     def __init__(self, *, csr_buses):
