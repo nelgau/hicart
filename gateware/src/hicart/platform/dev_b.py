@@ -99,10 +99,12 @@ class DevRevBPlatform(HomeInvaderPlatform):
         ),
 
         # The serial EEPROM, on the adapter's two pins (the PMOD's top
-        # two). Its 10k pull-ups are on the adapter, as on the gift board.
+        # two). Its 10k pull-ups are on the adapter, as on the gift board;
+        # the weak ones here hold the lines high when it isn't plugged in
+        # (NOTES, "the EEPROM, in three pieces").
         Resource("eeprom", 0,
-            Subsignal("scl",        Pins("D6", dir="io"), Attrs(PULLMODE="NONE")),
-            Subsignal("sda",        Pins("D7", dir="io"), Attrs(PULLMODE="NONE")),
+            Subsignal("scl",        Pins("D6", dir="io"), Attrs(PULLMODE="UP")),
+            Subsignal("sda",        Pins("D7", dir="io"), Attrs(PULLMODE="UP")),
         ),
 
         Resource("leds", 0,
