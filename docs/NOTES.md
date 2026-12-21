@@ -3,6 +3,37 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-20, night: the I2C controller, designed
+
+Talked through with Nelson; to be built when the breakout's parts are
+near:
+
+- **What it says on the wire:** only two conversations. A read: START,
+  chip 0x50 writing, ack, the address, ack, repeated START, chip 0x50
+  reading, ack, the byte, our NACK ("that's all"), STOP. A write:
+  START, chip 0x50 writing, ack, the address, ack, the byte, ack, STOP.
+  A missing ack anywhere: STOP, then `done` with `nack`. That one rule
+  covers no chip, a chip busy storing, and anything else.
+- **100 kHz**, the slowest standard speed: four bytes at boot take
+  about 2 ms (against 300 ms before /RESET rises), and rev B's ribbon
+  cable and breakout leave its rising edges room. The controller takes
+  `clk_freq` and `bus_freq` in its constructor and works out its
+  divider, like the SD controller.
+- **Two layers.** A bit engine that knows only START, STOP, write a
+  bit and read a bit, each bit in four quarter-steps (SDA set while SCL
+  is low, SCL up, sample, SCL down); the pins open-drain, pulled low or
+  let go. And a sequencer above it that walks the conversation, built
+  from "write a byte, hear its ack" and "read a byte, answer it". The
+  sequencer never thinks about timing; the bit engine never thinks
+  about EEPROMs.
+- **No clock stretching:** the AT24C02 never holds SCL low, so the
+  engine never waits on it.
+- **Tested against a simulated EEPROM** in the testbench: it decodes
+  START and STOP, answers to 0x50, keeps 256 bytes, and can play absent
+  (never acks) or busy (nacks its address, as while storing). Write and
+  read back; read from an absent chip; read from a busy one; with the
+  command interface's contract checked as for the null backend.
+
 ## 2026-12-20, night: the region, remembered
 
 Decided with Nelson:
