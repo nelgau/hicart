@@ -15,15 +15,16 @@ from hicart.utils.sim import MultiProcessTestCase
 
 
 CONTROL     = 0x0
-RUN         = 1 << 0
-REGION_PAL  = 1 << 1
+RUN             = 1 << 0
+REGION_PAL      = 1 << 1
+REGION_FAILED   = 1 << 2
 
 
 class DUT(wiring.Component):
     """The CIC, with its controls reached as the MCU reaches them."""
 
-    def __init__(self):
-        self.cic = CIC()
+    def __init__(self, **kwargs):
+        self.cic = CIC(**kwargs)
         self.bridge = WishboneCSRBridge(self.cic.csr_bus, data_width=32)
         super().__init__({
             "bus":      Out(CICSignature),
@@ -73,6 +74,36 @@ class CICTest(MultiProcessTestCase):
     def test_held_until_run(self):
         # Nothing drives the line, so every bit reads high.
         self.check_hello(REGION_PAL, expected=0xF)
+
+    def test_region_failed(self):
+        # The console refuses the region: it stops clocking after the hello.
+        # A short timeout keeps the simulation short.
+        dut = DUT(seed_timeout=int(0.2e-3 * 40e6))
+        driver = CICDriver(dut.bus, dut.reset)
+        mcu = WishboneClassicDriver(dut.csr)
+
+        async def testbench(ctx):
+            await mcu.begin(ctx)
+            await driver.begin(ctx)
+            await mcu.write_once(ctx, CONTROL, RUN | REGION_PAL)
+
+            assert await driver.receive_hello(ctx) == 0x5
+
+            await ctx.delay(0.3e-3)
+            control = await mcu.read_once(ctx, CONTROL)
+            assert control & REGION_FAILED
+
+            # The MCU flips the region and clears the news in one write.
+            await mcu.write_once(ctx, CONTROL, control ^ REGION_PAL)
+            assert (await mcu.read_once(ctx, CONTROL)) & 0x7 == RUN
+
+            # Still stalled, but the news was given once.
+            await ctx.delay(0.3e-3)
+            assert (await mcu.read_once(ctx, CONTROL)) & 0x7 == RUN
+
+        with self.simulate(dut) as sim:
+            sim.add_clock(1.0 / 40e6, domain="sync")
+            sim.add_testbench(testbench)
 
     def test_reset(self):
         dut = DUT()
@@ -134,6 +165,9 @@ class CICTest(MultiProcessTestCase):
             assert checksum == [
                     0x9, 0x0, 0x4, 0x0, 0xA, 0xE, 0xC, 0xB,
                         0xF, 0xD, 0xA, 0xD, 0xB, 0x2, 0x6, 0x5]
+
+            # A good boot never raises the news.
+            assert not (await mcu.read_once(ctx, CONTROL)) & REGION_FAILED
 
             await driver.send_initial_values(ctx, 0xA, 0x7)
 

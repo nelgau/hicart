@@ -17,7 +17,14 @@ class CIC(wiring.Component):
     The processor is held while run is 0, or while the console holds
     /RESET. Held, it is in reset, and starts from its first instruction
     when let go. The controls are never reset by the hold.
+
+    If the console stops clocking while the CIC writes the seed, the
+    region was wrong: region_failed latches until the MCU clears it
+    (NOTES, "detecting the wrong region").
     """
+
+    # Cycles at 40 MHz, the cic domain's (NOTES, "detecting the wrong region").
+    SEED_TIMEOUT = int(5e-3 * 40e6)
 
     bus: Out(CICSignature)
     csr_bus: In(csr.Signature(addr_width=8, data_width=8))
@@ -28,9 +35,10 @@ class CIC(wiring.Component):
     class Control(csr.Register, access="rw"):
         def __init__(self):
             super().__init__({
-                "run":      csr.Field(csr.action.RW, unsigned(1)),
-                "region":   csr.Field(csr.action.RW, unsigned(1)),
-                "_0":       csr.Field(csr.action.R, unsigned(6)),
+                "run":              csr.Field(csr.action.RW,   unsigned(1)),
+                "region":           csr.Field(csr.action.RW,   unsigned(1)),
+                "region_failed":    csr.Field(csr.action.RW1C, unsigned(1)),
+                "_0":               csr.Field(csr.action.R,    unsigned(5)),
             })
 
     # Seen by the CIC's processor.
@@ -51,7 +59,16 @@ class CIC(wiring.Component):
                 "_0":       csr.Field(csr.action.R, unsigned(7)),
             })
 
-    def __init__(self):
+    class Phase(csr.Register, access="rw"):
+        def __init__(self):
+            super().__init__({
+                "seed":     csr.Field(csr.action.RW, unsigned(1)),
+                "_0":       csr.Field(csr.action.R, unsigned(7)),
+            })
+
+    def __init__(self, *, seed_timeout=SEED_TIMEOUT):
+        self.seed_timeout = seed_timeout
+
         regs = csr.Builder(addr_width=8, data_width=8)
         self._control_reg = regs.add("control", self.Control())
         self._bridge = csr_ext.Bridge(regs.as_memory_map(), byteorder="little")
@@ -62,6 +79,7 @@ class CIC(wiring.Component):
         io_regs = csr.Builder(addr_width=8, data_width=8)
         self._pins_reg  = io_regs.add("pins",  self.Pins())
         self._drive_reg = io_regs.add("drive", self.Drive())
+        self._phase_reg = io_regs.add("phase", self.Phase())
         self._io_bridge = csr_ext.Bridge(io_regs.as_memory_map(), byteorder="little")
 
         cpu_config = CpuBlockConfig(rom_size=0x1000, ram_size=0x1000)
@@ -102,6 +120,19 @@ class CIC(wiring.Component):
             self.bus.data.o                 .eq( 0                          ),
             self.bus.data.oe                .eq( self._drive_reg.f.low.data ),
         ]
+
+        # The seed's timer
+
+        seed_timer = Signal(range(self.seed_timeout + 1), init=self.seed_timeout)
+
+        # It runs out once per seed: the news is given once, so that the MCU,
+        # having cleared it, doesn't hear it again during the same stall.
+        with m.If(~self._phase_reg.f.seed.data):
+            m.d.sync += seed_timer.eq(self.seed_timeout)
+        with m.Elif(seed_timer != 0):
+            m.d.sync += seed_timer.eq(seed_timer - 1)
+            with m.If(seed_timer == 1):
+                m.d.comb += self._control_reg.f.region_failed.set.eq(1)
 
         # CPU
 

@@ -19,11 +19,13 @@
 // The CIC's registers (gateware/src/hicart/n64/cic.py)
 #define CIC_PINS    ((volatile unsigned long *)0xC0000000)
 #define CIC_DRIVE   ((volatile unsigned long *)0xC0000001)
+#define CIC_PHASE   ((volatile unsigned long *)0xC0000002)
 
 #define PINS_DCLK   (1 << 0)
 #define PINS_DATA   (1 << 1)
 #define PINS_REGION (1 << 2)
 #define DRIVE_LOW   (1 << 0)    // pull the data line low
+#define PHASE_SEED  (1 << 0)    // writing the seed: a stall here is the wrong region
 
 #define GET_REGION() (!!(*CIC_PINS & PINS_REGION))
 
@@ -452,8 +454,12 @@ int main(void)
         hello |= 0x4;
     WriteNibble(hello);
 
-    // encode and send the seed
+    // encode and send the seed: if the console stops clocking here, the
+    // region was wrong, and the gateware notices (NOTES, "detecting the
+    // wrong region")
+    *CIC_PHASE = PHASE_SEED;
     WriteSeed();
+    *CIC_PHASE = 0;
 
     // encode and send the checksum
     WriteChecksum();
