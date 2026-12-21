@@ -19,13 +19,15 @@ near:
   cable and breakout leave its rising edges room. The controller takes
   `clk_freq` and `bus_freq` in its constructor and works out its
   divider, like the SD controller.
-- **Two layers.** A bit engine that knows only START, STOP, write a
-  bit and read a bit, each bit in four quarter-steps (SDA set while SCL
-  is low, SCL up, sample, SCL down); the pins open-drain, pulled low or
-  let go. And a sequencer above it that walks the conversation, built
-  from "write a byte, hear its ack" and "read a byte, answer it". The
-  sequencer never thinks about timing; the bit engine never thinks
-  about EEPROMs.
+- **Two layers.** An engine that knows only START, STOP, write a byte
+  (and hear its ack) and read a byte (and answer it), each bit in four
+  quarter-steps (SDA set while SCL is low, SCL up, sample, SCL down);
+  the pins open-drain, pulled low or let go. And a sequencer above it
+  that walks the conversation. The sequencer never thinks about timing;
+  the engine never thinks about EEPROMs. (Talked through with the
+  engine's steps as single bits; built with whole bytes, since a byte
+  and its ack belong together, and the sequencer then reads as the
+  conversation itself.)
 - **No clock stretching:** the AT24C02 never holds SCL low, so the
   engine never waits on it.
 - **Tested against a simulated EEPROM** in the testbench: it decodes
