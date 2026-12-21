@@ -47,10 +47,15 @@ class SysSubsystem(wiring.Component):
     def elaborate(self, platform):
         m = Module()
 
+        # The console's /RESET, in our clock, for the CIC and the MCU
+
+        console_reset = Signal()
+        m.submodules += cdc.FFSynchronizer(self.cart_ctl.reset, console_reset)
+
         # CIC
 
         m.submodules.cic = self.cic
-        m.submodules += cdc.AsyncFFSynchronizer(self.cart_ctl.reset, self.cic.console_reset)
+        m.d.comb += self.cic.console_reset.eq(console_reset)
 
         wiring.connect(m, self.cic.bus, flipped(self.cart_cic))
 
@@ -67,7 +72,7 @@ class SysSubsystem(wiring.Component):
         # Console
 
         m.submodules.console = self.console
-        m.submodules += cdc.FFSynchronizer(self.cart_ctl.reset, self.console.reset)
+        m.d.comb += self.console.reset.eq(console_reset)
 
         # MCU
 
