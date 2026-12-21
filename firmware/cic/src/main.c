@@ -177,6 +177,10 @@ unsigned char ReadNibble(void)
 /* Encrypt and output the seed */
 void WriteSeed(void)
 {
+    // If the console stops clocking here, the region was wrong, and the
+    // gateware notices (NOTES, "detecting the wrong region").
+    *CIC_PHASE = PHASE_SEED;
+
     _CicMem[0x0a] = 0xb;
     _CicMem[0x0b] = 0x5;
     _CicMem[0x0c] = _CicSeed >> 4;
@@ -187,6 +191,8 @@ void WriteSeed(void)
     EncodeRound(0x0a);
     EncodeRound(0x0a);
     WriteRamNibbles(0x0a);
+
+    *CIC_PHASE = 0;
 }
 
 /* Encrypt and output the checksum */
@@ -454,12 +460,8 @@ int main(void)
         hello |= 0x4;
     WriteNibble(hello);
 
-    // encode and send the seed: if the console stops clocking here, the
-    // region was wrong, and the gateware notices (NOTES, "detecting the
-    // wrong region")
-    *CIC_PHASE = PHASE_SEED;
+    // encode and send the seed
     WriteSeed();
-    *CIC_PHASE = 0;
 
     // encode and send the checksum
     WriteChecksum();
