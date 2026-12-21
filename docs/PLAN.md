@@ -48,7 +48,8 @@ the bit-rate headroom (SD, decode, drawing).
       two 10k and a 100 nF in 0805, two right-angle 2x6 headers)
 - [x] A composite-to-USB capture adapter that takes PAL, to check the PAL
       N64 works (still boxed) while it can still go back: a second one,
-      ordered 12-19 (the first stays in the test harness)
+      ordered 12-19 (the first stays in the test harness); arrived 12-20.
+      The PAL N64 can be returned until 1-13
 
 ### 2. Measure the shell, then lay out the gift board
 
@@ -96,7 +97,11 @@ GIFT-BOARD.md has the design; this is the order.
       outline, tabs, the offset fiducial, copper, mask), then confirm
       the parts placement, then the photo confirmation. Compared (12-19):
       all as sent, but for their usual changes and the mask at 1:1
-      (NOTES, "JLC's production files, and the mask at 1:1")
+      (NOTES, "JLC's production files, and the mask at 1:1"). Production
+      files and parts placement confirmed, and the advanced options paid,
+      12-19; the photo confirmation is still to come. Since then, the
+      boards and the EEPROM breakout sit at data preparation: if nothing
+      has moved by 12-21, ask JLC's support
 - [ ] Two or three v1 dev boards, so the original can retire and a
       damaged dev board is a reorder
 - [x] Counterfeits: this order trusts JLC's parts, the first time (the
@@ -165,16 +170,38 @@ platform) wait for Nelson first.
 
 ### 4. Region switching
 
-- [ ] Research first: what a handshake failure looks like on the wire,
-      so the MCU knows what to watch for
-- [ ] Logic-analyzer traces of the CIC handshake, region right and region
-      wrong
-- [ ] The CIC's region from a register the MCU sets, in place of the
-      firmware's compile-time `GET_REGION()`; a flag when the handshake
-      fails (a small CSR bank: region, status, reset)
-- [ ] The MCU: see the failure, flip the region, write it to the EEPROM
+The cart now notices a refused region and corrects itself, proven on the
+bench across a console power cycle (12-20). What's left is remembering
+it across the cart's own power-off, and seeing it on Alex's kind of
+console.
+
+- [x] Research first: what a handshake failure looks like on the wire.
+      The PIF stops the clock right after the CIC's hello (12-20)
+- [x] Logic-analyzer traces of the CIC handshake, region right and region
+      wrong (12-20, `gateware/tests/captures/`)
+- [x] The CIC's region from a register the MCU sets, and a flag when the
+      handshake fails: the CIC's own controls (run, region,
+      region_failed), held while run is 0 or the console holds /RESET;
+      the flag latched by a timer on the seed (12-20; NOTES, "the MCU in
+      charge of the CIC", "detecting the wrong region")
+- [x] The MCU: see the failure, flip the region (12-20), and keep it in
+      the EEPROM's record (12-20; NOTES, "the region, remembered"); so
+      far proven only without an EEPROM
+- [x] The EEPROM, in three pieces: the register bank, the null backend,
+      and the I2C controller, tested against a simulated chip (12-20;
+      NOTES, "the EEPROM, in three pieces", "the I2C controller,
+      designed"). Rev B's pins have the FPGA's weak pull-ups (12-20)
+- [ ] Wire the I2C controller to the boards that have an EEPROM (Rev B,
+      the gift board), with an open-drain I/O wrapper in the platform and
+      a `has_eeprom`, as with `has_log`; Rev A keeps the null backend
+- [ ] The EEPROM path on the bench, once the breakout's parts arrive:
+      a wrong start corrected, then remembered across `cold-boot`
+- [ ] The PAL console: the whole loop on Alex's kind of console, before
+      its return window closes (1-13)
+- [ ] Setting up the gift: its first power-on on the PAL console saves
+      PAL, so Alex's first boot just works
 - [ ] A way to choose the starting region from the bench, to start wrong
-      on purpose
+      on purpose (today: a line changed in `cic_init()`)
 - [ ] Rename the dev board's KiCad project, `cart-ecp5`, to `hicart-dev`
 - [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the
@@ -198,14 +225,15 @@ platform) wait for Nelson first.
       25F. The gift board's EEPROM is on B1 (SCL) and B2 (SDA). If the
       boards need different behavior, not just different pins, the design
       gets the configuration too
-- [ ] Simulate from the traces; then on the bench, watch a wrong start
-      correct itself across a console power cycle (`power-cycle`), and
-      the EEPROM path across `cold-boot`
 - [ ] Check whether anything in the ROM's header changes by region
 - [ ] A bench script for the tedious part: set the region, power-cycle,
       read the log, report boot or no boot, for each case
 - [x] Settle the EEPROM's part and pins before the gift board's layout is
       final: an AT24C02D-STUM, SCL on B1 and SDA on B2, 10k pull-ups (12-14)
+- [ ] Maybe, someday: a timeout around the reset command, as SummerCart
+      has. The reset button only pulses /NMI (measured 12-20), so a CIC
+      stuck while the console stays on is freed only by power-off. Not
+      needed so far
 
 ### 5. The title screen and the label
 
@@ -235,3 +263,13 @@ own small step, proven like any refactor.
       pins; `hicart.debug` a module (12-19)
 - [ ] The probe pins as plain outputs (`dir="o"`, no `oe`):
       changes the buffers, so checked on the bench
+- [x] The CIC cleaned up (12-20): its processor named `cpu`, not `mcu`;
+      the GPIO peripheral replaced by two plain registers (`pins`,
+      `drive`); one synchronizer for the console's /RESET
+- [ ] The clock frequencies from one place, the top, where DomainRenamer
+      already says which domain runs where. Four places assume them
+      today: the SD controller's `clk_freq`, the PI bridge's cycle counts
+      (80 MHz), the CIC's seed timeout and the I2C controller (40 MHz)
+- [ ] The older signatures (`PISignature`, `CICSignature`,
+      `FlashSignature` and the rest) as `wiring.Signature` subclasses,
+      proven by the same bytes (NOTES, "the EEPROM, in three pieces")
