@@ -1,6 +1,6 @@
 # The gift board
 
-The board Alex gets: v1 (`hicart/hardware/cart-ecp5`) stripped to what plays
+The board Alex gets: v1 (`hicart/hardware/hicart-dev`) stripped to what plays
 his Vines, re-laid out to fit the N64 shell Nelson bought. Planned in
 Montreal (2026-11-06), to be drawn in SF. These notes live here until
 hi-player joins hicart, then move with it.

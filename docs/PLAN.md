@@ -214,7 +214,8 @@ console.
       on purpose (12-22): `make send REGION=ntsc` or `pal`. Only where
       it starts: a refusal still flips it and saves the flip. Without
       it, the saved region, as on the gift; `flash-gateware` refuses it
-- [ ] Rename the dev board's KiCad project, `cart-ecp5`, to `hicart-dev`
+- [x] Rename the dev board's KiCad project, `cart-ecp5`, to `hicart-dev`
+      (12-22; the netlist and BOM the same, every designator kept)
 - [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the
       EEPROM too); its pins decided by Rev B's platform

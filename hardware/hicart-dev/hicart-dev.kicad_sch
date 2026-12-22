@@ -124,7 +124,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "2")
 				)
@@ -162,7 +162,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "3")
 				)
@@ -200,7 +200,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "6")
 				)
@@ -238,7 +238,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "7")
 				)
@@ -276,7 +276,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "8")
 				)
@@ -314,7 +314,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "9")
 				)
@@ -352,7 +352,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "4")
 				)
@@ -390,7 +390,7 @@
 			)
 		)
 		(instances
-			(project "cart-ecp5"
+			(project "hicart-dev"
 				(path "/d0de5b81-cadf-4377-8c13-b4d382700369"
 					(page "5")
 				)

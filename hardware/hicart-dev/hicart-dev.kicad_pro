@@ -513,7 +513,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "cart-ecp5.kicad_pro",
+    "filename": "hicart-dev.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -2009,8 +2009,8 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "cart-ecp5.kicad_sch",
-        "name": "cart-ecp5",
+        "filename": "hicart-dev.kicad_sch",
+        "name": "hicart-dev",
         "uuid": "00000000-0000-0000-0000-000000000000"
       }
     ]
