@@ -31,12 +31,19 @@ class Top(Elaboratable):
             ft245_io = platform.ft245_io()
             m.submodules.ft245_io = ft245_io
 
+        has_eeprom = platform.eeprom_io is not None
+
+        if has_eeprom:
+            # Its synchronizers run in the controller's clock.
+            eeprom_io = DomainRenamer("cic")(platform.eeprom_io())
+            m.submodules.eeprom_io = eeprom_io
+
         # Subsystems
 
         crossing = Crossing(host_domain="sync", sys_domain="cic")
 
         host_subsystem = HostSubsystem(crossing=crossing, has_log=has_log)
-        sys_subsystem = SysSubsystem(crossing=crossing)
+        sys_subsystem = SysSubsystem(crossing=crossing, has_eeprom=has_eeprom)
 
         host_subsystem = DomainRenamer("sync")(host_subsystem)
         sys_subsystem = DomainRenamer("cic")(sys_subsystem)
@@ -56,6 +63,9 @@ class Top(Elaboratable):
 
         if has_log:
             wiring.connect(m, host_subsystem.ft245, ft245_io.bus)
+
+        if has_eeprom:
+            wiring.connect(m, sys_subsystem.eeprom_bus, eeprom_io.bus)
 
         # Debug
 

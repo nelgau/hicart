@@ -12,7 +12,7 @@ from amaranth.lib.wiring import In, Out
 from amaranth.vendor import LatticeECP5Platform
 
 from hicart import debug
-from hicart.controller import flash, ft245, sd
+from hicart.controller import flash, ft245, i2c, sd
 from hicart.n64.cart import *
 
 from hicart.vendor.ecp5pll import ECP5PLL, ECP5PLLConfig
@@ -201,6 +201,33 @@ class FT245IO(wiring.Component):
         return m
 
 
+class EEPROMIO(wiring.Component):
+    """The serial EEPROM's two lines, open-drain: pulled low or let go,
+    and read back through synchronizers. They run in whatever clock the
+    component is put in: the top renames it to the controller's."""
+
+    bus: In(i2c.BusSignature())
+
+    def elaborate(self, platform):
+        m = Module()
+
+        eeprom = platform.request("eeprom")
+
+        m.submodules += [
+            cdc.FFSynchronizer(eeprom.scl.i, self.bus.scl.i, init=1),
+            cdc.FFSynchronizer(eeprom.sda.i, self.bus.sda.i, init=1),
+        ]
+
+        m.d.comb += [
+            eeprom.scl.o    .eq(self.bus.scl.o),
+            eeprom.scl.oe   .eq(self.bus.scl.oe),
+            eeprom.sda.o    .eq(self.bus.sda.o),
+            eeprom.sda.oe   .eq(self.bus.sda.oe),
+        ]
+
+        return m
+
+
 class DebugIO(Elaboratable):
     """debug.probes out on the board's probe pins, and debug.leds on its
     LEDs, if it has any."""
@@ -231,9 +258,11 @@ class HomeInvaderPlatform(LatticeECP5Platform):
     card_io = SDCardIO
     debug_io = DebugIO
 
-    # Only on boards with a way out for the log: a board that has one binds
-    # it (ft245_io = FT245IO), and the top builds what it needs.
+    # Only on boards that have them: a board binds what it has
+    # (ft245_io = FT245IO, eeprom_io = EEPROMIO), and the top builds what
+    # it needs.
     ft245_io = None
+    eeprom_io = None
 
     def toolchain_prepare(self, fragment, name, **kwargs):
         overrides = {

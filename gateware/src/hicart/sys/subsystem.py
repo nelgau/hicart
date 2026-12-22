@@ -2,8 +2,8 @@ from amaranth import *
 from amaranth.lib import cdc, wiring
 from amaranth.lib.wiring import In, Out, flipped
 
-from hicart.controller import sd
-from hicart.controller.eeprom import NullEEPROM
+from hicart.controller import i2c, sd
+from hicart.controller.eeprom import I2CEEPROM, NullEEPROM
 from hicart.n64.cart import CICSignature, CtlSignature
 from hicart.sys.sd_buffer import SDBufferWriter
 from hicart.n64.cic import CIC
@@ -13,14 +13,23 @@ from hicart.sys.mcu import MCU
 
 
 class SysSubsystem(wiring.Component):
-    cart_cic: Out(CICSignature)
-    cart_ctl: Out(CtlSignature)
 
-    sd_bus: Out(sd.BusSignature())
-
-    def __init__(self, *, crossing):
+    def __init__(self, *, crossing, has_eeprom):
         self.crossing = crossing
-        super().__init__()
+        self.has_eeprom = has_eeprom
+
+        # With an EEPROM, its lines go out to the board; without one, the
+        # null backend answers every command with nack, and there's nothing
+        # to connect (NOTES, "the EEPROM, in three pieces").
+        members = {
+            "cart_cic": Out(CICSignature),
+            "cart_ctl": Out(CtlSignature),
+            "sd_bus": Out(sd.BusSignature()),
+        }
+        if has_eeprom:
+            members["eeprom_bus"] = Out(i2c.BusSignature())
+
+        super().__init__(members)
 
         # CIC
 
@@ -36,9 +45,16 @@ class SysSubsystem(wiring.Component):
 
         self.console = ConsolePeripheral()
 
-        # EEPROM: none yet, on any board.
+        # EEPROM
 
-        self.eeprom = EEPROMPeripheral(NullEEPROM())
+        if has_eeprom:
+            # 40 MHz: the cic domain's, assumed here as elsewhere (NOTES,
+            # "detecting the wrong region").
+            self.eeprom_backend = I2CEEPROM(clk_freq=40e6)
+        else:
+            self.eeprom_backend = NullEEPROM()
+
+        self.eeprom = EEPROMPeripheral(self.eeprom_backend)
 
         # MCU
 
@@ -84,6 +100,9 @@ class SysSubsystem(wiring.Component):
         # EEPROM
 
         m.submodules.eeprom = self.eeprom
+
+        if self.has_eeprom:
+            wiring.connect(m, flipped(self.eeprom_bus), self.eeprom_backend.bus)
 
         # MCU
 

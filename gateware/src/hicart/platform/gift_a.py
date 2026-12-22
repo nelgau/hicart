@@ -1,6 +1,6 @@
 from amaranth.build import *
 
-from hicart.platform.base import HomeInvaderPlatform
+from hicart.platform.base import HomeInvaderPlatform, EEPROMIO
 
 
 __all__ = ["GiftRevAPlatform"]
@@ -14,6 +14,8 @@ class GiftRevAPlatform(HomeInvaderPlatform):
     speed       = "7"
     default_clk = "clk25"
     connectors = []
+
+    eeprom_io = EEPROMIO
 
     resources = [
         # The SiT8008, 25 MHz.

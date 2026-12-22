@@ -1,6 +1,6 @@
 from amaranth.build import *
 
-from hicart.platform.base import HomeInvaderPlatform, FT245IO
+from hicart.platform.base import HomeInvaderPlatform, EEPROMIO, FT245IO
 
 
 __all__ = ["DevRevBPlatform"]
@@ -19,6 +19,7 @@ class DevRevBPlatform(HomeInvaderPlatform):
     connectors = []
 
     ft245_io = FT245IO
+    eeprom_io = EEPROMIO
 
     resources = [
         Resource("clk12", 0, Pins("J16", dir="i"),
