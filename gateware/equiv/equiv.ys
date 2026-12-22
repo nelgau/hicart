@@ -1,0 +1,34 @@
+read_verilog -lib +/ecp5/cells_bb.v
+read_verilog -overwrite models.v
+read_rtlil gold.stripped.il
+hierarchy -top top
+proc
+flatten
+memory -nomap
+opt_clean -purge
+rename top gold
+design -stash gold
+
+read_verilog -lib +/ecp5/cells_bb.v
+read_verilog -overwrite models.v
+read_rtlil gate.stripped.il
+hierarchy -top top
+proc
+flatten
+memory -nomap
+opt_clean -purge
+rename top gate
+design -stash gate
+
+design -copy-from gold -as gold gold
+design -copy-from gate -as gate gate
+read_verilog -lib +/ecp5/cells_bb.v
+read_verilog -overwrite models.v
+equiv_make -blacklist /dev/null gold gate equiv
+hierarchy -top equiv
+async2sync
+equiv_simple -seq 5
+equiv_struct
+equiv_simple -seq 5
+equiv_induct -undef -seq 5
+equiv_status -assert
