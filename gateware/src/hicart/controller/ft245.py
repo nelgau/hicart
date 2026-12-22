@@ -1,5 +1,6 @@
 from amaranth import *
 from amaranth.lib import wiring, stream
+from amaranth.lib.cdc import FFSynchronizer
 from amaranth.lib.fifo import SyncFIFO
 from amaranth.lib.wiring import In, Out
 
@@ -23,6 +24,32 @@ class FT245Signature(wiring.Signature):
             "clkout":   In(1),
             "oe":       Out(1),
         })
+
+
+class SimFT245PHY(wiring.Component):
+    """FT245PHY for simulation: the same synchronizers on the data and the
+    two flags, with the chip's side as plain signals instead of pins."""
+
+    bus: In(FT245Signature())
+    port: Out(FT245Signature())
+
+    def elaborate(self, platform):
+        m = Module()
+
+        m.submodules += [
+            FFSynchronizer(self.port.d.i, self.bus.d.i, init=0),
+            FFSynchronizer(self.port.rxf, self.bus.rxf, init=1),
+            FFSynchronizer(self.port.txe, self.bus.txe, init=1),
+        ]
+
+        m.d.comb += [
+            self.port.d.o   .eq(self.bus.d.o),
+            self.port.d.oe  .eq(self.bus.d.oe),
+            self.port.rd    .eq(self.bus.rd),
+            self.port.wr    .eq(self.bus.wr),
+        ]
+
+        return m
 
 
 class FT245Controller(wiring.Component):
