@@ -48,7 +48,7 @@ class SysSubsystem(wiring.Component):
         # EEPROM
 
         if has_eeprom:
-            # 40 MHz: the cic domain's, assumed here as elsewhere (NOTES,
+            # 40 MHz: the sys domain's, assumed here as elsewhere (NOTES,
             # "detecting the wrong region").
             self.eeprom_backend = I2CEeprom(clk_freq=40e6)
         else:

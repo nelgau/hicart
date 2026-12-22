@@ -15,14 +15,17 @@ class Top(Elaboratable):
         # Platform
 
         cdg  = platform.clock_domain_generator()
-        cart_pi_phy = platform.cart_pi_phy()
+        # Its synchronizers run in the PI controller's clock.
+        cart_pi_phy = DomainRenamer("host")(platform.cart_pi_phy())
         cart_si_phy = platform.cart_si_phy()
         # Its synchronizers run in the CIC's clock.
-        cart_cic_phy = DomainRenamer("cic")(platform.cart_cic_phy())
+        cart_cic_phy = DomainRenamer("sys")(platform.cart_cic_phy())
         cart_ctl_phy = platform.cart_ctl_phy()
-        flash_phy = platform.flash_phy()
+        # Its clock is the host's, inverted.
+        flash_phy = DomainRenamer({"sync": "host", "sync_neg": "host_neg"})(
+            platform.flash_phy())
         # Its card-detect synchronizer runs in the controller's clock.
-        sd_phy = DomainRenamer("cic")(platform.sd_phy())
+        sd_phy = DomainRenamer("sys")(platform.sd_phy())
 
         m.submodules.cdg = cdg
         m.submodules.cart_pi_phy = cart_pi_phy
@@ -35,25 +38,26 @@ class Top(Elaboratable):
         has_log = platform.ft245_phy is not None
 
         if has_log:
-            ft245_phy = platform.ft245_phy()
+            # Its synchronizers run in the controller's clock.
+            ft245_phy = DomainRenamer("host")(platform.ft245_phy())
             m.submodules.ft245_phy = ft245_phy
 
         has_eeprom = platform.eeprom_phy is not None
 
         if has_eeprom:
             # Its synchronizers run in the controller's clock.
-            eeprom_phy = DomainRenamer("cic")(platform.eeprom_phy())
+            eeprom_phy = DomainRenamer("sys")(platform.eeprom_phy())
             m.submodules.eeprom_phy = eeprom_phy
 
         # Subsystems
 
-        crossing = Crossing(host_domain="sync", sys_domain="cic")
+        crossing = Crossing(host_domain="host", sys_domain="sys")
 
         host_subsystem = HostSubsystem(crossing=crossing, has_log=has_log)
         sys_subsystem = SysSubsystem(crossing=crossing, has_eeprom=has_eeprom)
 
-        host_subsystem = DomainRenamer("sync")(host_subsystem)
-        sys_subsystem = DomainRenamer("cic")(sys_subsystem)
+        host_subsystem = DomainRenamer("host")(host_subsystem)
+        sys_subsystem = DomainRenamer("sys")(sys_subsystem)
 
         m.submodules.crossing = crossing
         m.submodules.host_subsystem = host_subsystem
@@ -70,7 +74,7 @@ class Top(Elaboratable):
         # The console's /RESET, raw from its PHY, synchronized here for the
         # one clock that uses it (NOTES, "the edge, PHYs and controllers").
         m.submodules.console_reset = cdc.FFSynchronizer(
-            cart_ctl_phy.bus.reset, sys_subsystem.console_reset, o_domain="cic")
+            cart_ctl_phy.bus.reset, sys_subsystem.console_reset, o_domain="sys")
 
         if has_log:
             wiring.connect(m, host_subsystem.ft245, ft245_phy.bus)

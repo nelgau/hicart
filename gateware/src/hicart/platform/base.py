@@ -37,9 +37,9 @@ class HomeInvaderDomainGenerator(Elaboratable):
         m = Module()
 
         configs = [
-            ECP5PLLConfig("sync",       freq=80),
-            ECP5PLLConfig("sync_neg",   freq=80, phase=180),
-            ECP5PLLConfig("cic",        freq=40),
+            ECP5PLLConfig("host",       freq=80),
+            ECP5PLLConfig("host_neg",   freq=80, phase=180),
+            ECP5PLLConfig("sys",        freq=40),
         ]
 
         m.submodules.pll = ECP5PLL(configs)
