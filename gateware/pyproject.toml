@@ -37,6 +37,9 @@ minerva = { git = "https://github.com/minerva-cpu/minerva.git", rev = "6109879ea
 # gateware moved from pdm to uv (12-07): the toolchain (yowasp's yosys
 # and nextpnr) decides the bitstream's bytes, so nothing moves unless
 # it's moved on purpose, and the bitstream proven the same or looked at.
+[project.scripts]
+hicart = "hicart.utils.cli:main"
+
 [tool.uv]
 # amaranth-stdio at that revision says it wants amaranth < 0.5; it works
 # with 0.5.10, which the rest of the design needs, so that's overridden

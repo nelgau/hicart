@@ -52,7 +52,7 @@ test: $(INSTALL_STAMP)
 	$(UV) run --locked pytest
 
 $(BITSTREAM): $(INSTALL_STAMP) $(SRCS) $(FIRMWARE_BINS)
-	$(UV) run --locked python -m hicart.design.cart --board $(BOARD) --build-dir $(BUILD_DIR)
+	$(UV) run --locked hicart build --board $(BOARD) --build-dir $(BUILD_DIR)
 
 # The firmware goes into the bitstream, so the bitstream depends on it. The
 # firmware's own Makefiles know what it's made from (its sources, headers,

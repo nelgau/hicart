@@ -5,7 +5,6 @@ from hicart import debug
 from hicart.host.subsystem import HostSubsystem
 from hicart.sys.crossing import Crossing
 from hicart.sys.subsystem import SysSubsystem
-from hicart.utils.cli import main_runner
 
 
 class Top(Elaboratable):
@@ -85,6 +84,3 @@ class Top(Elaboratable):
         ]
 
         return m
-
-if __name__ == "__main__":
-    main_runner(Top())
