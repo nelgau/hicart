@@ -1,10 +1,10 @@
 from amaranth import *
-from amaranth.lib import cdc, wiring
+from amaranth.lib import wiring
 from amaranth.lib.wiring import In, Out, flipped
 
 from hicart.controller import i2c, sd
 from hicart.controller.eeprom import I2CEeprom, NullEeprom
-from hicart.n64.cart import CICSignature, CtlSignature
+from hicart.n64.cart import CICSignature
 from hicart.sys.sd_buffer import SDBufferWriter
 from hicart.n64.cic import CIC
 from hicart.sys.console import ConsolePeripheral
@@ -23,7 +23,7 @@ class SysSubsystem(wiring.Component):
         # to connect (NOTES, "the EEPROM, in three pieces").
         members = {
             "cart_cic": Out(CICSignature()),
-            "cart_ctl": Out(CtlSignature()),
+            "console_reset": In(1),
             "sd_bus": Out(sd.BusSignature()),
         }
         if has_eeprom:
@@ -70,15 +70,10 @@ class SysSubsystem(wiring.Component):
     def elaborate(self, platform):
         m = Module()
 
-        # The console's /RESET, in our clock, for the CIC and the MCU
-
-        console_reset = Signal()
-        m.submodules += cdc.FFSynchronizer(self.cart_ctl.reset, console_reset)
-
         # CIC
 
         m.submodules.cic = self.cic
-        m.d.comb += self.cic.console_reset.eq(console_reset)
+        m.d.comb += self.cic.console_reset.eq(self.console_reset)
 
         wiring.connect(m, self.cic.bus, flipped(self.cart_cic))
 
@@ -95,7 +90,7 @@ class SysSubsystem(wiring.Component):
         # Console
 
         m.submodules.console = self.console
-        m.d.comb += self.console.reset.eq(console_reset)
+        m.d.comb += self.console.reset.eq(self.console_reset)
 
         # EEPROM
 

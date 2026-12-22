@@ -1,6 +1,6 @@
 """What every Home Invader board's platform shares: the toolchain, the
-clock domains, the IO components, and how the bitstream is built. A
-board's own platform (dev_a.py, ...) adds its FPGA, its clock and its pins.
+clock domains, the PHYs, and how the bitstream is built. A board's own
+platform (dev_a.py, ...) adds its FPGA, its clock and its pins.
 """
 
 import os
@@ -47,59 +47,94 @@ class HomeInvaderDomainGenerator(Elaboratable):
         return m
 
 
-class N64CartIO(wiring.Component):
-    pi:     In(PISignature())
-    si:     In(SISignature())
-    cic:    In(CICSignature())
-    ctl:    In(CtlSignature())
+class CartPIPHY(wiring.Component):
+    """The cartridge's parallel bus: the address and data lines, and the
+    console's strobes, read back through synchronizers. They run in
+    whatever clock the component is put in: the PI controller's."""
+
+    bus: In(PISignature())
 
     def elaborate(self, platform):
         m = Module()
 
         cart_pi = platform.request("cart_pi")
-        cart_si = platform.request("cart_si")
-        cart_cic = platform.request("cart_cic")
-        cart_ctl = platform.request("cart_ctl")
-
-        pi_ad_i_ff = Signal(16)
-        pi_ale_h_ff = Signal()
-        pi_ale_l_ff = Signal()
-        pi_read_ff = Signal()
-        pi_write_ff = Signal()
 
         m.submodules += [
-            cdc.FFSynchronizer(cart_pi.ad.i, pi_ad_i_ff),
-            cdc.FFSynchronizer(cart_pi.ale_h.i, pi_ale_h_ff),
-            cdc.FFSynchronizer(cart_pi.ale_l.i, pi_ale_l_ff),
-            cdc.FFSynchronizer(cart_pi.read.i, pi_read_ff),
-            cdc.FFSynchronizer(cart_pi.write.i, pi_write_ff),
+            cdc.FFSynchronizer(cart_pi.ad.i, self.bus.ad.i),
+            cdc.FFSynchronizer(cart_pi.ale_h.i, self.bus.ale_h),
+            cdc.FFSynchronizer(cart_pi.ale_l.i, self.bus.ale_l),
+            cdc.FFSynchronizer(cart_pi.read.i, self.bus.read),
+            cdc.FFSynchronizer(cart_pi.write.i, self.bus.write),
         ]
 
         m.d.comb += [
-            # PI
-            self.pi.ad.i            .eq( pi_ad_i_ff             ),
-            cart_pi.ad.o            .eq( self.pi.ad.o           ),
-            cart_pi.ad.oe           .eq( self.pi.ad.oe          ),
-            self.pi.ale_h           .eq( pi_ale_h_ff            ),
-            self.pi.ale_l           .eq( pi_ale_l_ff            ),
-            self.pi.read            .eq( pi_read_ff             ),
-            self.pi.write           .eq( pi_write_ff            ),
+            cart_pi.ad.o    .eq(self.bus.ad.o),
+            cart_pi.ad.oe   .eq(self.bus.ad.oe),
+        ]
 
-            # SI
-            self.si.data.i          .eq( cart_si.data.i         ),
-            cart_si.data.o          .eq( self.si.data.o         ),
-            cart_si.data.oe         .eq( self.si.data.oe        ),
-            self.si.dclk            .eq( cart_si.dclk.i         ),
+        return m
 
-            # CIC
-            self.cic.data.i         .eq( cart_cic.data.i        ),
-            cart_cic.data.o         .eq( self.cic.data.o        ),
-            cart_cic.data.oe        .eq( self.cic.data.oe       ),
-            self.cic.dclk           .eq( cart_cic.dclk.i        ),
 
-            # Control
-            self.ctl.reset          .eq( cart_ctl.reset.i       ),
-            self.ctl.nmi            .eq( cart_ctl.nmi.i         ),
+class CartSIPHY(wiring.Component):
+    """The cartridge's serial bus, to the save chips. Nothing speaks it
+    yet; the PHY holds its line let go."""
+
+    bus: In(SISignature())
+
+    def elaborate(self, platform):
+        m = Module()
+
+        cart_si = platform.request("cart_si")
+
+        m.d.comb += [
+            self.bus.data.i     .eq(cart_si.data.i),
+            cart_si.data.o      .eq(self.bus.data.o),
+            cart_si.data.oe     .eq(self.bus.data.oe),
+            self.bus.dclk       .eq(cart_si.dclk.i),
+        ]
+
+        return m
+
+
+class CartCICPHY(wiring.Component):
+    """The CIC's clock and data lines, read back through synchronizers.
+    They run in whatever clock the component is put in: the CIC's."""
+
+    bus: In(CICSignature())
+
+    def elaborate(self, platform):
+        m = Module()
+
+        cart_cic = platform.request("cart_cic")
+
+        m.submodules += [
+            cdc.FFSynchronizer(cart_cic.dclk.i, self.bus.dclk),
+            cdc.FFSynchronizer(cart_cic.data.i, self.bus.data.i),
+        ]
+
+        m.d.comb += [
+            cart_cic.data.o     .eq(self.bus.data.o),
+            cart_cic.data.oe    .eq(self.bus.data.oe),
+        ]
+
+        return m
+
+
+class CartCtlPHY(wiring.Component):
+    """The console's /RESET and /NMI, raw: more than one part listens, each
+    in its own clock, so the top synchronizes them for each (NOTES, "the
+    edge, PHYs and controllers")."""
+
+    bus: In(CtlSignature())
+
+    def elaborate(self, platform):
+        m = Module()
+
+        cart_ctl = platform.request("cart_ctl")
+
+        m.d.comb += [
+            self.bus.reset      .eq(cart_ctl.reset.i),
+            self.bus.nmi        .eq(cart_ctl.nmi.i),
         ]
 
         return m
@@ -259,7 +294,10 @@ class HomeInvaderPlatform(LatticeECP5Platform):
     # The PLL runs from the board's default_clk, whatever its frequency.
     clock_domain_generator = HomeInvaderDomainGenerator
 
-    cart_io = N64CartIO
+    cart_pi_phy = CartPIPHY
+    cart_si_phy = CartSIPHY
+    cart_cic_phy = CartCICPHY
+    cart_ctl_phy = CartCtlPHY
     flash_phy = FlashPHY
     sd_phy = SDCardPHY
     debug_io = DebugIO

@@ -1,7 +1,7 @@
 from enum import IntEnum
 
 from amaranth import *
-from amaranth.lib import cdc, wiring
+from amaranth.lib import wiring
 from amaranth.lib.wiring import In, Out, flipped
 from amaranth_soc import csr
 
@@ -103,18 +103,11 @@ class CIC(wiring.Component):
 
         # Pins
 
-        dclk = Signal()
-        data = Signal()
-        m.submodules += [
-            cdc.FFSynchronizer(self.bus.dclk,   dclk),
-            cdc.FFSynchronizer(self.bus.data.i, data),
-        ]
-
         m.submodules.io_bridge = ResetInserter(hold)(self._io_bridge)
 
         m.d.comb += [
-            self._pins_reg.f.dclk.r_data    .eq( dclk                       ),
-            self._pins_reg.f.data.r_data    .eq( data                       ),
+            self._pins_reg.f.dclk.r_data    .eq( self.bus.dclk              ),
+            self._pins_reg.f.data.r_data    .eq( self.bus.data.i            ),
             self._pins_reg.f.region.r_data  .eq( region                     ),
             # The line is pulled high: the CIC only ever pulls it low.
             self.bus.data.o                 .eq( 0                          ),
