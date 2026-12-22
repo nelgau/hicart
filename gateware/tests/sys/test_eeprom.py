@@ -4,9 +4,9 @@ from amaranth.lib.wiring import In, flipped
 from amaranth_soc import wishbone
 from amaranth_soc.csr.wishbone import WishboneCSRBridge
 
-from hicart.controller.eeprom import CommandSignature, NullEEPROM
+from hicart.controller.eeprom import CommandSignature, NullEeprom
 from hicart.soc.wishbone import WishboneClassicDriver
-from hicart.sys.eeprom import EEPROMPeripheral
+from hicart.sys.eeprom import EepromPeripheral
 from hicart.utils.sim import MultiProcessTestCase
 
 
@@ -30,7 +30,7 @@ class FakeEEPROM(wiring.Component):
 
 class DUT(wiring.Component):
     def __init__(self, backend):
-        self.eeprom = EEPROMPeripheral(backend)
+        self.eeprom = EepromPeripheral(backend)
         self.bridge = WishboneCSRBridge(self.eeprom.csr_bus, data_width=32)
         super().__init__({
             "bus": In(wishbone.Signature(addr_width=self.bridge.wb_bus.addr_width,
@@ -56,7 +56,7 @@ async def wait_until_idle(ctx, mcu, timeout=100):
 class EEPROMPeripheralTest(MultiProcessTestCase):
 
     def test_null(self):
-        dut = DUT(NullEEPROM())
+        dut = DUT(NullEeprom())
         mcu = WishboneClassicDriver(dut.bus)
 
         async def testbench(ctx):

@@ -1,10 +1,10 @@
 from amaranth import *
 from amaranth.sim import *
 
-from hicart.controller.eeprom import I2CEEPROM, NullEEPROM
+from hicart.controller.eeprom import I2CEeprom, NullEeprom
 from hicart.utils.sim import MultiProcessTestCase
 
-from .eeprom_model import EEPROMModel, attach
+from .eeprom_model import EepromModel, attach
 
 
 async def run_command(ctx, command, *, write, address, w_data=0, timeout=1000):
@@ -31,7 +31,7 @@ async def run_command(ctx, command, *, write, address, w_data=0, timeout=1000):
 class NullEEPROMTest(MultiProcessTestCase):
 
     def test_nack_at_once(self):
-        dut = NullEEPROM()
+        dut = NullEeprom()
 
         async def testbench(ctx):
             assert not ctx.get(dut.command.done)
@@ -56,7 +56,7 @@ class I2CEEPROMTest(MultiProcessTestCase):
 
     def run_with(self, model, testbench, *, bus_freq=1e6):
         # 1 MHz keeps the simulations short; one test runs at the real 100 kHz.
-        dut = I2CEEPROM(clk_freq=40e6, bus_freq=bus_freq)
+        dut = I2CEeprom(clk_freq=40e6, bus_freq=bus_freq)
 
         async def eeprom(ctx):
             await attach(ctx, dut.bus, model)
@@ -70,7 +70,7 @@ class I2CEEPROMTest(MultiProcessTestCase):
             sim.add_testbench(bench)
 
     def test_write_then_read(self):
-        model = EEPROMModel()
+        model = EepromModel()
 
         async def testbench(ctx, dut):
             _, _, nack = await run_command(ctx, dut.command, write=1, address=0x07,
@@ -87,7 +87,7 @@ class I2CEEPROMTest(MultiProcessTestCase):
         self.run_with(model, testbench)
 
     def test_read_each_bit(self):
-        model = EEPROMModel()
+        model = EepromModel()
         model.memory[0x10] = 0b1010_0110
         model.memory[0xFF] = 0b0101_1001
 
@@ -101,7 +101,7 @@ class I2CEEPROMTest(MultiProcessTestCase):
         self.run_with(model, testbench)
 
     def test_absent(self):
-        model = EEPROMModel(present=False)
+        model = EepromModel(present=False)
 
         async def testbench(ctx, dut):
             for write in (0, 1):
@@ -114,7 +114,7 @@ class I2CEEPROMTest(MultiProcessTestCase):
 
     def test_busy(self):
         # While storing a byte, the chip refuses its address.
-        model = EEPROMModel(busy=True)
+        model = EepromModel(busy=True)
 
         async def testbench(ctx, dut):
             _, _, nack = await run_command(ctx, dut.command, write=0, address=0x00,
@@ -130,7 +130,7 @@ class I2CEEPROMTest(MultiProcessTestCase):
 
     def test_100khz(self):
         # At the real speed, SCL's period is 10 us: 400 cycles at 40 MHz.
-        model = EEPROMModel()
+        model = EepromModel()
         model.memory[0x42] = 0x99
 
         async def testbench(ctx, dut):

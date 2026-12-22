@@ -3,12 +3,12 @@ from amaranth.lib import cdc, wiring
 from amaranth.lib.wiring import In, Out, flipped
 
 from hicart.controller import i2c, sd
-from hicart.controller.eeprom import I2CEEPROM, NullEEPROM
+from hicart.controller.eeprom import I2CEeprom, NullEeprom
 from hicart.n64.cart import CICSignature, CtlSignature
 from hicart.sys.sd_buffer import SDBufferWriter
 from hicart.n64.cic import CIC
 from hicart.sys.console import ConsolePeripheral
-from hicart.sys.eeprom import EEPROMPeripheral
+from hicart.sys.eeprom import EepromPeripheral
 from hicart.sys.mcu import MCU
 
 
@@ -50,11 +50,11 @@ class SysSubsystem(wiring.Component):
         if has_eeprom:
             # 40 MHz: the cic domain's, assumed here as elsewhere (NOTES,
             # "detecting the wrong region").
-            self.eeprom_backend = I2CEEPROM(clk_freq=40e6)
+            self.eeprom_backend = I2CEeprom(clk_freq=40e6)
         else:
-            self.eeprom_backend = NullEEPROM()
+            self.eeprom_backend = NullEeprom()
 
-        self.eeprom = EEPROMPeripheral(self.eeprom_backend)
+        self.eeprom = EepromPeripheral(self.eeprom_backend)
 
         # MCU
 

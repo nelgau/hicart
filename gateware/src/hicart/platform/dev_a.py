@@ -1,6 +1,6 @@
 from amaranth.build import *
 
-from hicart.platform.base import HomeInvaderPlatform, FT245IO
+from hicart.platform.base import HomeInvaderPlatform, FT245PHY
 
 
 __all__ = ["DevRevAPlatform"]
@@ -15,7 +15,7 @@ class DevRevAPlatform(HomeInvaderPlatform):
     default_clk = "clk12"
     connectors = []
 
-    ft245_io = FT245IO
+    ft245_io = FT245PHY
 
     resources = [
         Resource("clk12", 0, Pins("J16", dir="i"),

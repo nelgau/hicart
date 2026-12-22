@@ -102,7 +102,7 @@ class N64CartIO(wiring.Component):
         return m
 
 
-class FlashIO(wiring.Component):
+class FlashPHY(wiring.Component):
     bus: In(flash.FlashSignature())
     sck: Out(1)
 
@@ -144,7 +144,7 @@ class FlashIO(wiring.Component):
         return m
 
 
-class SDCardIO(wiring.Component):
+class SDCardPHY(wiring.Component):
     bus: In(sd.BusSignature())
 
     def elaborate(self, platform):
@@ -176,7 +176,7 @@ class SDCardIO(wiring.Component):
         return m
 
 
-class FT245IO(wiring.Component):
+class FT245PHY(wiring.Component):
     bus: In(ft245.FT245Signature())
 
     def elaborate(self, platform):
@@ -201,7 +201,7 @@ class FT245IO(wiring.Component):
         return m
 
 
-class EEPROMIO(wiring.Component):
+class EepromPHY(wiring.Component):
     """The serial EEPROM's two lines, open-drain: pulled low or let go,
     and read back through synchronizers. They run in whatever clock the
     component is put in: the top renames it to the controller's."""
@@ -254,12 +254,12 @@ class HomeInvaderPlatform(LatticeECP5Platform):
     clock_domain_generator = HomeInvaderDomainGenerator
 
     cart_io = N64CartIO
-    flash_io = FlashIO
-    card_io = SDCardIO
+    flash_io = FlashPHY
+    card_io = SDCardPHY
     debug_io = DebugIO
 
     # Only on boards that have them: a board binds what it has
-    # (ft245_io = FT245IO, eeprom_io = EEPROMIO), and the top builds what
+    # (ft245_io = FT245PHY, eeprom_io = EepromPHY), and the top builds what
     # it needs.
     ft245_io = None
     eeprom_io = None

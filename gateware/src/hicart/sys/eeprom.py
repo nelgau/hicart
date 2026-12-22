@@ -7,10 +7,10 @@ from hicart.controller.eeprom import CommandSignature
 from hicart.soc import csr_ext
 
 
-__all__ = ["EEPROMPeripheral"]
+__all__ = ["EepromPeripheral"]
 
 
-class EEPROMPeripheral(wiring.Component):
+class EepromPeripheral(wiring.Component):
     """The EEPROM as the MCU sees it: set the address (and the data, to
     write), start a command, wait for busy to clear, then read nack and
     r_data. The bytes come from its backend, a real EEPROM or none at all

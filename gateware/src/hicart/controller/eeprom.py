@@ -5,7 +5,7 @@ from amaranth.lib.wiring import In, Out
 from hicart.controller import i2c
 
 
-__all__ = ["CommandSignature", "NullEEPROM", "I2CEEPROM"]
+__all__ = ["CommandSignature", "NullEeprom", "I2CEeprom"]
 
 
 class CommandSignature(wiring.Signature):
@@ -34,7 +34,7 @@ class CommandSignature(wiring.Signature):
         })
 
 
-class NullEEPROM(wiring.Component):
+class NullEeprom(wiring.Component):
     """For boards with no EEPROM: every command is answered at once, with
     nack, the same answer as a board whose chip is missing."""
 
@@ -49,7 +49,7 @@ class NullEEPROM(wiring.Component):
         return m
 
 
-class I2CEEPROM(wiring.Component):
+class I2CEeprom(wiring.Component):
     """An I2C EEPROM, a 24C02 or alike, one byte per command (NOTES, "the
     I2C controller, designed").
 

@@ -1,4 +1,4 @@
-class EEPROMModel:
+class EepromModel:
     """A 24C02 on the wire, for test benches: it decodes START and STOP,
     answers to its chip address, keeps 256 bytes, and reads and writes
     them a byte at a time, as the real chip does.

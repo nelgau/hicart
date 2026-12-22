@@ -32,7 +32,7 @@ class QSPISignature(wiring.Signature):
         })
 
 
-class SimFlashIO(wiring.Component):
+class SimFlashPHY(wiring.Component):
     bus: In(FlashSignature())
     port: Out(QSPISignature())
 
