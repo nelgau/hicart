@@ -184,10 +184,13 @@ class FT245PHY(wiring.Component):
 
         usb_ft245 = platform.request("usb_fifo")
 
+        m.submodules += [
+            cdc.FFSynchronizer(usb_ft245.d.i, self.bus.d.i, init=0),
+            cdc.FFSynchronizer(usb_ft245.rxf.i, self.bus.rxf, init=1),
+            cdc.FFSynchronizer(usb_ft245.txe.i, self.bus.txe, init=1),
+        ]
+
         m.d.comb += [
-            self.bus.d.i        .eq(usb_ft245.d.i),
-            self.bus.rxf        .eq(usb_ft245.rxf.i),
-            self.bus.txe        .eq(usb_ft245.txe.i),
             self.bus.clkout     .eq(usb_ft245.clkout.i),
 
             usb_ft245.d.o       .eq(self.bus.d.o),

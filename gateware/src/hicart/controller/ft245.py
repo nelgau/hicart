@@ -1,6 +1,5 @@
 from amaranth import *
 from amaranth.lib import wiring, stream
-from amaranth.lib.cdc import FFSynchronizer
 from amaranth.lib.fifo import SyncFIFO
 from amaranth.lib.wiring import In, Out
 
@@ -48,15 +47,9 @@ class FT245Controller(wiring.Component):
         m.submodules.rx_fifo = self._rx_fifo
         m.submodules.tx_fifo = self._tx_fifo
 
-        din = Signal(8)
-        rxf = Signal()
-        txe = Signal()
-
-        m.submodules += [
-            FFSynchronizer(self.bus.d.i, din, init=0),
-            FFSynchronizer(self.bus.rxf, rxf, init=1),
-            FFSynchronizer(self.bus.txe, txe, init=1),
-        ]
+        din = self.bus.d.i
+        rxf = self.bus.rxf
+        txe = self.bus.txe
 
         count = Signal(8, init=0)      # FIXME: Size this more appropriately later!
         rd = Signal(init=1)
