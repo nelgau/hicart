@@ -17,12 +17,12 @@ class Top(Elaboratable):
         cdg  = platform.clock_domain_generator()
         cart_io = platform.cart_io()
         flash_phy = platform.flash_phy()
-        card_phy = platform.card_phy()
+        sd_phy = platform.sd_phy()
 
         m.submodules.cdg = cdg
         m.submodules.cart_io = cart_io
         m.submodules.flash_phy = flash_phy
-        m.submodules.card_phy = card_phy
+        m.submodules.sd_phy = sd_phy
 
         has_log = platform.ft245_phy is not None
 
@@ -58,7 +58,7 @@ class Top(Elaboratable):
 
         wiring.connect(m, sys_subsystem.cart_cic, cart_io.cic)
         wiring.connect(m, sys_subsystem.cart_ctl, cart_io.ctl)
-        wiring.connect(m, sys_subsystem.sd_bus, card_phy.bus)
+        wiring.connect(m, sys_subsystem.sd_bus, sd_phy.bus)
 
         if has_log:
             wiring.connect(m, host_subsystem.ft245, ft245_phy.bus)
@@ -73,14 +73,14 @@ class Top(Elaboratable):
         m.d.comb += [
             debug.leds[0].eq( host_subsystem.access      ),
 
-            debug.probes[0].eq( card_phy.bus.clk            ),
-            debug.probes[1].eq( card_phy.bus.cmd.i          ),
-            debug.probes[2].eq( card_phy.bus.cmd.o          ),
-            debug.probes[3].eq( card_phy.bus.cmd.oe         ),
-            debug.probes[4].eq( card_phy.bus.dat.i[0]       ),
-            debug.probes[5].eq( card_phy.bus.dat.i[1]       ),
-            debug.probes[6].eq( card_phy.bus.dat.i[2]       ),
-            debug.probes[7].eq( card_phy.bus.dat.i[3]       ),
+            debug.probes[0].eq( sd_phy.bus.clk            ),
+            debug.probes[1].eq( sd_phy.bus.cmd.i          ),
+            debug.probes[2].eq( sd_phy.bus.cmd.o          ),
+            debug.probes[3].eq( sd_phy.bus.cmd.oe         ),
+            debug.probes[4].eq( sd_phy.bus.dat.i[0]       ),
+            debug.probes[5].eq( sd_phy.bus.dat.i[1]       ),
+            debug.probes[6].eq( sd_phy.bus.dat.i[2]       ),
+            debug.probes[7].eq( sd_phy.bus.dat.i[3]       ),
         ]
 
         return m

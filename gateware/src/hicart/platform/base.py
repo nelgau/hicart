@@ -255,7 +255,7 @@ class HomeInvaderPlatform(LatticeECP5Platform):
 
     cart_io = N64CartIO
     flash_phy = FlashPHY
-    card_phy = SDCardPHY
+    sd_phy = SDCardPHY
     debug_io = DebugIO
 
     # Only on boards that have them: a board binds what it has
