@@ -3,6 +3,32 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-22, afternoon: the ROM's header and the region
+
+Nelson's worry: that the console might want three things to agree, its
+own region, the CIC's region nibble, and the country byte in the ROM's
+header. It doesn't:
+
+- **The region check is the PIF and the CIC only.** The PIF's ROM holds
+  the console's region, and the CIC's hello says the cart's (0x1 NTSC,
+  0x5 PAL): that comparison is the lockout, and it's what our CIC
+  switches.
+- **The header's country byte (0x3E) is a label.** Nothing in the
+  console compares it, and the IPL3's check code covers the ROM from
+  0x1000 on, not the header. A game's own code could read it (for a
+  language, say); the player doesn't, it asks the console
+  (`get_tv_type()`), and ares takes its region from `ARES_REGION`.
+- **Ours is 0,** neither 'E' nor 'P': libdragon's default, so that
+  flashcarts which set the TV standard from it leave the console's
+  alone.
+- **Tested:** the player's ROM with 0x3E patched to 'P' (outside the
+  check code, so a one-byte `dd`) booted and played on the NTSC
+  console. So it stays 0. (`N64_ROM_REGION` doesn't reach the libdragon
+  container from the outer make; no need to make it.)
+
+Still open, and planned: the real PAL console, with our CIC answering as
+a PAL chip and libdragon's IPL3 booting under it.
+
 ## 2026-12-22, afternoon: how the tests are written
 
 Nelson's, and the reason behind the rest: **trusting the hardware

@@ -238,7 +238,11 @@ console.
       25F. The gift board's EEPROM is on B1 (SCL) and B2 (SDA). If the
       boards need different behavior, not just different pins, the design
       gets the configuration too
-- [ ] Check whether anything in the ROM's header changes by region
+- [x] Check whether anything in the ROM's header changes by region
+      (12-22): nothing to change. Its country byte (0x3E) is a label the
+      console never checks; our ROM leaves it 0, as libdragon does, and
+      a ROM patched to say PAL booted on the NTSC console (NOTES, "the
+      ROM's header and the region")
 - [ ] A bench script for the tedious part: set the region, power-cycle,
       read the log, report boot or no boot, for each case
 - [x] Settle the EEPROM's part and pins before the gift board's layout is
