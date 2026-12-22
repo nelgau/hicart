@@ -20,7 +20,7 @@ T9_DATA_HOLD            = 5e-9      # min
 T10_WR_PULSE            = 30e-9     # min
 
 
-class Bench(Elaboratable):
+class DUT(Elaboratable):
     """The controller and its PHY, connected as in the top."""
 
     def __init__(self):
@@ -114,76 +114,71 @@ class FT245ControllerTest(MultiProcessTestCase):
         self.assertEqual(ctrl.wr_pulse, 4)      # t6 14 ns + 2 stages; t10 30 ns
         self.assertEqual(ctrl.wr_hold, 1)       # t9 5 ns
 
-    def simulate_with_chip(self, bench, chip, testbench):
-        with self.simulate(bench) as sim:
+    def simulate_with_chip(self, dut, chip, testbench, *, background=()):
+        with self.simulate(dut) as sim:
             sim.add_clock(1 / CLK_FREQ, domain="sync")
             sim.add_testbench(chip.sends, background=True)
             sim.add_testbench(chip.receives, background=True)
             sim.add_testbench(chip.rd_only_when_rxf_low, background=True)
             sim.add_testbench(chip.wr_only_when_txe_low, background=True)
+            for other in background:
+                sim.add_testbench(other, background=True)
             sim.add_testbench(testbench)
 
     def test_read(self):
-        bench = Bench()
+        dut = DUT()
         sent = [0x12, 0xA9, 0x00, 0xFF]
-        chip = FT2232H(bench.chip, to_fpga=sent)
+        chip = FT2232H(dut.chip, to_fpga=sent)
 
         async def testbench(ctx):
             received = []
-            ctx.set(bench.ctrl.rx.ready, 1)
+            ctx.set(dut.ctrl.rx.ready, 1)
             while len(received) < len(sent):
                 await ctx.tick()
-                if ctx.get(bench.ctrl.rx.valid):
-                    received.append(ctx.get(bench.ctrl.rx.payload))
+                if ctx.get(dut.ctrl.rx.valid):
+                    received.append(ctx.get(dut.ctrl.rx.payload))
             self.assertEqual(received, sent)
 
-        self.simulate_with_chip(bench, chip, testbench)
+        self.simulate_with_chip(dut, chip, testbench)
 
     def test_write(self):
-        bench = Bench()
+        dut = DUT()
         sent = [0xBB, 0x01, 0x80, 0xFF]
-        chip = FT2232H(bench.chip)
+        chip = FT2232H(dut.chip)
 
         async def testbench(ctx):
             for byte in sent:
-                ctx.set(bench.ctrl.tx.payload, byte)
-                ctx.set(bench.ctrl.tx.valid, 1)
-                await ctx.tick().until(bench.ctrl.tx.ready)
-            ctx.set(bench.ctrl.tx.valid, 0)
+                ctx.set(dut.ctrl.tx.payload, byte)
+                ctx.set(dut.ctrl.tx.valid, 1)
+                await ctx.tick().until(dut.ctrl.tx.ready)
+            ctx.set(dut.ctrl.tx.valid, 0)
             await ctx.tick().repeat(64)             # for the last to go out
             self.assertEqual(chip.from_fpga, sent)
 
-        self.simulate_with_chip(bench, chip, testbench)
+        self.simulate_with_chip(dut, chip, testbench)
 
     def test_both_ways(self):
-        bench = Bench()
+        dut = DUT()
         down = [0x10, 0x20, 0x30]
         up = [0xA1, 0xB2, 0xC3]
-        chip = FT2232H(bench.chip, to_fpga=down)
+        chip = FT2232H(dut.chip, to_fpga=down)
         received = []
 
         async def collector(ctx):
-            ctx.set(bench.ctrl.rx.ready, 1)
+            ctx.set(dut.ctrl.rx.ready, 1)
             while True:
                 await ctx.tick()
-                if ctx.get(bench.ctrl.rx.valid):
-                    received.append(ctx.get(bench.ctrl.rx.payload))
+                if ctx.get(dut.ctrl.rx.valid):
+                    received.append(ctx.get(dut.ctrl.rx.payload))
 
         async def testbench(ctx):
             for byte in up:
-                ctx.set(bench.ctrl.tx.payload, byte)
-                ctx.set(bench.ctrl.tx.valid, 1)
-                await ctx.tick().until(bench.ctrl.tx.ready)
-            ctx.set(bench.ctrl.tx.valid, 0)
+                ctx.set(dut.ctrl.tx.payload, byte)
+                ctx.set(dut.ctrl.tx.valid, 1)
+                await ctx.tick().until(dut.ctrl.tx.ready)
+            ctx.set(dut.ctrl.tx.valid, 0)
             await ctx.tick().repeat(128)            # for both sides to finish
             self.assertEqual(chip.from_fpga, up)
             self.assertEqual(received, down)
 
-        with self.simulate(bench) as sim:
-            sim.add_clock(1 / CLK_FREQ, domain="sync")
-            sim.add_testbench(chip.sends, background=True)
-            sim.add_testbench(chip.receives, background=True)
-            sim.add_testbench(chip.rd_only_when_rxf_low, background=True)
-            sim.add_testbench(chip.wr_only_when_txe_low, background=True)
-            sim.add_testbench(collector, background=True)
-            sim.add_testbench(testbench)
+        self.simulate_with_chip(dut, chip, testbench, background=[collector])
