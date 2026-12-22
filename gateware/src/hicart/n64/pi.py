@@ -11,7 +11,7 @@ class PISeqBridge(wiring.Component):
 
     # N.B. The control signals (e.g., ale_l, ale_h, read, write) need to be inverted!
 
-    pi: Out(PISignature)
+    pi: Out(PISignature())
     seq: Out(seqbus.Signature(addr_width=31, data_width=16, granularity=8))
 
     # Delays for 80 Mhz

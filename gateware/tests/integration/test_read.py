@@ -16,8 +16,8 @@ from hicart.utils.sim import MultiProcessTestCase
 class N64ReadTest(MultiProcessTestCase):
 
     class DUT(wiring.Component):
-        pi: Out(PISignature)
-        qspi: Out(flash.QSPISignature)
+        pi: Out(PISignature())
+        qspi: Out(flash.QSPISignature())
 
         def elaborate(self, platform):
             m = Module()

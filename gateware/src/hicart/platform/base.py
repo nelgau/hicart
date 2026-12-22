@@ -48,10 +48,10 @@ class HomeInvaderDomainGenerator(Elaboratable):
 
 
 class N64CartIO(wiring.Component):
-    pi:     In(PISignature)
-    si:     In(SISignature)
-    cic:    In(CICSignature)
-    ctl:    In(CtlSignature)
+    pi:     In(PISignature())
+    si:     In(SISignature())
+    cic:    In(CICSignature())
+    ctl:    In(CtlSignature())
 
     def elaborate(self, platform):
         m = Module()
@@ -103,7 +103,7 @@ class N64CartIO(wiring.Component):
 
 
 class FlashIO(wiring.Component):
-    bus: In(flash.FlashSignature)
+    bus: In(flash.FlashSignature())
     sck: Out(1)
 
     def elaborate(self, platform):
@@ -177,7 +177,7 @@ class SDCardIO(wiring.Component):
 
 
 class FT245IO(wiring.Component):
-    bus: In(ft245.FT245Signature)
+    bus: In(ft245.FT245Signature())
 
     def elaborate(self, platform):
         m = Module()

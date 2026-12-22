@@ -27,7 +27,7 @@ class DUT(wiring.Component):
         self.cic = CIC(**kwargs)
         self.bridge = WishboneCSRBridge(self.cic.csr_bus, data_width=32)
         super().__init__({
-            "bus":      Out(CICSignature),
+            "bus":      Out(CICSignature()),
             "reset":    In(1),
             "csr":      In(wishbone.Signature(addr_width=self.bridge.wb_bus.addr_width,
                                               data_width=32, granularity=8)),

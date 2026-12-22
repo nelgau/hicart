@@ -23,11 +23,11 @@ class HostSubsystem(wiring.Component):
         # there's no ft245 to connect (NOTES, "the platforms, per board,
         # and what a board can lack").
         members = {
-            "cart_pi": Out(cart.PISignature),
-            "flash": Out(flash.FlashSignature),
+            "cart_pi": Out(cart.PISignature()),
+            "flash": Out(flash.FlashSignature()),
         }
         if has_log:
-            members["ft245"] = Out(ft245.FT245Signature)
+            members["ft245"] = Out(ft245.FT245Signature())
         members["access"] = Out(1)
 
         super().__init__(members)

@@ -26,7 +26,7 @@ class CIC(wiring.Component):
     # Cycles at 40 MHz, the cic domain's (NOTES, "detecting the wrong region").
     SEED_TIMEOUT = int(5e-3 * 40e6)
 
-    bus: Out(CICSignature)
+    bus: Out(CICSignature())
     csr_bus: In(csr.Signature(addr_width=8, data_width=8))
     console_reset: In(1)
 

@@ -22,8 +22,8 @@ class SysSubsystem(wiring.Component):
         # null backend answers every command with nack, and there's nothing
         # to connect (NOTES, "the EEPROM, in three pieces").
         members = {
-            "cart_cic": Out(CICSignature),
-            "cart_ctl": Out(CtlSignature),
+            "cart_cic": Out(CICSignature()),
+            "cart_ctl": Out(CtlSignature()),
             "sd_bus": Out(sd.BusSignature()),
         }
         if has_eeprom:

@@ -5,21 +5,23 @@ from amaranth.lib.fifo import SyncFIFO
 from amaranth.lib.wiring import In, Out
 
 
-FT245Signature = wiring.Signature({
-    "d":        Out(wiring.Signature({
-        "i":    In(8),
-        "o":    Out(8),
-        "oe":   Out(1),
-    })),
-    "rxf":      In(1),
-    "txe":      In(1),
-    "rd":       Out(1),
-    "wr":       Out(1),
-    "siwu":     Out(1),
-    # Only used in synchronous mode.
-    "clkout":   In(1),
-    "oe":       Out(1),
-})
+class FT245Signature(wiring.Signature):
+    def __init__(self):
+        super().__init__({
+            "d":        Out(wiring.Signature({
+                "i":    In(8),
+                "o":    Out(8),
+                "oe":   Out(1),
+            })),
+            "rxf":      In(1),
+            "txe":      In(1),
+            "rd":       Out(1),
+            "wr":       Out(1),
+            "siwu":     Out(1),
+            # Only used in synchronous mode.
+            "clkout":   In(1),
+            "oe":       Out(1),
+        })
 
 
 class Timings:
@@ -30,7 +32,7 @@ class Timings:
 
 
 class FT245Controller(wiring.Component):
-    bus: Out(FT245Signature)
+    bus: Out(FT245Signature())
     tx: In(stream.Signature(8))
     rx: Out(stream.Signature(8))
 
