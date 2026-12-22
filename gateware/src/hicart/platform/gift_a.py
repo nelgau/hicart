@@ -15,7 +15,7 @@ class GiftRevAPlatform(HomeInvaderPlatform):
     default_clk = "clk25"
     connectors = []
 
-    eeprom_io = EepromPHY
+    eeprom_phy = EepromPHY
 
     resources = [
         # The SiT8008, 25 MHz.

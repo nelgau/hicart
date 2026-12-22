@@ -18,8 +18,8 @@ class DevRevBPlatform(HomeInvaderPlatform):
     default_clk = "clk12"
     connectors = []
 
-    ft245_io = FT245PHY
-    eeprom_io = EepromPHY
+    ft245_phy = FT245PHY
+    eeprom_phy = EepromPHY
 
     resources = [
         Resource("clk12", 0, Pins("J16", dir="i"),

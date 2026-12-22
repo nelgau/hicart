@@ -15,7 +15,7 @@ class DevRevAPlatform(HomeInvaderPlatform):
     default_clk = "clk12"
     connectors = []
 
-    ft245_io = FT245PHY
+    ft245_phy = FT245PHY
 
     resources = [
         Resource("clk12", 0, Pins("J16", dir="i"),

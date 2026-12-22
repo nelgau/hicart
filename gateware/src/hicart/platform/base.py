@@ -254,15 +254,15 @@ class HomeInvaderPlatform(LatticeECP5Platform):
     clock_domain_generator = HomeInvaderDomainGenerator
 
     cart_io = N64CartIO
-    flash_io = FlashPHY
-    card_io = SDCardPHY
+    flash_phy = FlashPHY
+    card_phy = SDCardPHY
     debug_io = DebugIO
 
     # Only on boards that have them: a board binds what it has
-    # (ft245_io = FT245PHY, eeprom_io = EepromPHY), and the top builds what
-    # it needs.
-    ft245_io = None
-    eeprom_io = None
+    # (ft245_phy = FT245PHY, eeprom_phy = EepromPHY), and the top builds
+    # what it needs.
+    ft245_phy = None
+    eeprom_phy = None
 
     def toolchain_prepare(self, fragment, name, **kwargs):
         overrides = {

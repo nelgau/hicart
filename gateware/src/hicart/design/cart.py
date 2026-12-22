@@ -16,26 +16,26 @@ class Top(Elaboratable):
 
         cdg  = platform.clock_domain_generator()
         cart_io = platform.cart_io()
-        flash_io = platform.flash_io()
-        card_io = platform.card_io()
+        flash_phy = platform.flash_phy()
+        card_phy = platform.card_phy()
 
         m.submodules.cdg = cdg
         m.submodules.cart_io = cart_io
-        m.submodules.flash_io = flash_io
-        m.submodules.card_io = card_io
+        m.submodules.flash_phy = flash_phy
+        m.submodules.card_phy = card_phy
 
-        has_log = platform.ft245_io is not None
+        has_log = platform.ft245_phy is not None
 
         if has_log:
-            ft245_io = platform.ft245_io()
-            m.submodules.ft245_io = ft245_io
+            ft245_phy = platform.ft245_phy()
+            m.submodules.ft245_phy = ft245_phy
 
-        has_eeprom = platform.eeprom_io is not None
+        has_eeprom = platform.eeprom_phy is not None
 
         if has_eeprom:
             # Its synchronizers run in the controller's clock.
-            eeprom_io = DomainRenamer("cic")(platform.eeprom_io())
-            m.submodules.eeprom_io = eeprom_io
+            eeprom_phy = DomainRenamer("cic")(platform.eeprom_phy())
+            m.submodules.eeprom_phy = eeprom_phy
 
         # Subsystems
 
@@ -54,17 +54,17 @@ class Top(Elaboratable):
         # Connections
 
         wiring.connect(m, host_subsystem.cart_pi, cart_io.pi)
-        wiring.connect(m, host_subsystem.flash, flash_io.bus)
+        wiring.connect(m, host_subsystem.flash, flash_phy.bus)
 
         wiring.connect(m, sys_subsystem.cart_cic, cart_io.cic)
         wiring.connect(m, sys_subsystem.cart_ctl, cart_io.ctl)
-        wiring.connect(m, sys_subsystem.sd_bus, card_io.bus)
+        wiring.connect(m, sys_subsystem.sd_bus, card_phy.bus)
 
         if has_log:
-            wiring.connect(m, host_subsystem.ft245, ft245_io.bus)
+            wiring.connect(m, host_subsystem.ft245, ft245_phy.bus)
 
         if has_eeprom:
-            wiring.connect(m, sys_subsystem.eeprom_bus, eeprom_io.bus)
+            wiring.connect(m, sys_subsystem.eeprom_bus, eeprom_phy.bus)
 
         # Debug
 
@@ -73,14 +73,14 @@ class Top(Elaboratable):
         m.d.comb += [
             debug.leds[0].eq( host_subsystem.access      ),
 
-            debug.probes[0].eq( card_io.bus.clk            ),
-            debug.probes[1].eq( card_io.bus.cmd.i          ),
-            debug.probes[2].eq( card_io.bus.cmd.o          ),
-            debug.probes[3].eq( card_io.bus.cmd.oe         ),
-            debug.probes[4].eq( card_io.bus.dat.i[0]       ),
-            debug.probes[5].eq( card_io.bus.dat.i[1]       ),
-            debug.probes[6].eq( card_io.bus.dat.i[2]       ),
-            debug.probes[7].eq( card_io.bus.dat.i[3]       ),
+            debug.probes[0].eq( card_phy.bus.clk            ),
+            debug.probes[1].eq( card_phy.bus.cmd.i          ),
+            debug.probes[2].eq( card_phy.bus.cmd.o          ),
+            debug.probes[3].eq( card_phy.bus.cmd.oe         ),
+            debug.probes[4].eq( card_phy.bus.dat.i[0]       ),
+            debug.probes[5].eq( card_phy.bus.dat.i[1]       ),
+            debug.probes[6].eq( card_phy.bus.dat.i[2]       ),
+            debug.probes[7].eq( card_phy.bus.dat.i[3]       ),
         ]
 
         return m

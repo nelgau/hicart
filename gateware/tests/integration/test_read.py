@@ -22,17 +22,17 @@ class N64ReadTest(MultiProcessTestCase):
         def elaborate(self, platform):
             m = Module()
 
-            flash_io = flash.SimFlashPHY()
+            flash_phy = flash.SimFlashPHY()
             crossing = Crossing()
             host_subsystem = HostSubsystem(crossing=crossing, has_log=True)
 
-            m.submodules.flash_io = flash_io
+            m.submodules.flash_phy = flash_phy
             m.submodules.crossing = crossing
             m.submodules.host_subsystem = host_subsystem
 
             wiring.connect(m, host_subsystem.cart_pi, flipped(self.pi))
-            wiring.connect(m, host_subsystem.flash, flash_io.bus)
-            wiring.connect(m, flash_io.port, flipped(self.qspi))
+            wiring.connect(m, host_subsystem.flash, flash_phy.bus)
+            wiring.connect(m, flash_phy.port, flipped(self.qspi))
 
             return m
 
