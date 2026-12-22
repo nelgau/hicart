@@ -3,6 +3,70 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-22: the edge, PHYs and controllers
+
+Decided with Nelson, after two evenings on where synchronizers belong.
+The reason, besides tidiness: hicart is to be the pattern for later
+projects, with a place for everything.
+
+- **A PHY owns a device's pins:** the I/O primitives, I/O registers,
+  DDR, the synchronizers. Nothing else touches pins. The word is the
+  memory-controller world's: a PHY at the edge, a controller inside,
+  speaking through a bus.
+- **A PHY runs in its controller's clock.** The top puts it there with
+  `DomainRenamer`, as it already does for the EEPROM's. A PHY and its
+  controller share one clock; any crossing is inside the PHY or between
+  the controller and the core, never between the two.
+- **A controller is built from the bus it's handed,** never from the
+  PHY itself.
+- **Latency, later.** A PHY delays what passes through it (its
+  registers, and outside it the device and the traces), and a
+  controller could be built to make up for that, with the number
+  carried by the bus's signature. Not now: it goes in the first time a
+  controller reads it, and which delays it counts is decided then,
+  with that controller in hand.
+- **Lines that several parts listen to** (/RESET, /NMI) leave their PHY
+  raw; the top synchronizes them once for each clock that uses them.
+- **The cart's one resource splits in four,** `n64_pi`, `n64_cic`,
+  `n64_si` and `n64_ctl`, the same pins, so each bus has its own PHY in
+  its own controller's clock.
+- **Considered, not now: the PHY owning its clock.** LiteX's PHYs do
+  (their HyperRAM PHY has its own clock generator), and speak streams
+  to their controllers, with the clocking and the backpressure inside
+  the PHY. Close to ours; worth trying on a later project.
+
+**The names.** Every class name keeps at least one lowercase letter,
+so it never reads as a constant; where one wouldn't, a word goes in
+front, as "Cart" does. The word EEPROM is written `Eeprom` in class
+names (C constants stay `EEPROM_…`). So:
+
+- `N64CartIO` becomes four: `CartPIPHY`, `CartCICPHY`, `CartSIPHY`,
+  `CartCtlPHY`.
+- `EEPROMIO` → `EepromPHY`, `SDCardIO` → `SDCardPHY`, `FT245IO` →
+  `FT245PHY` (a part number, like the CIC), `FlashIO` → `FlashPHY`,
+  `SimFlashIO` → `SimFlashPHY`.
+- `EEPROMPeripheral` → `EepromPeripheral`, `NullEEPROM` →
+  `NullEeprom`, `I2CEEPROM` → `I2CEeprom`, and the tests'
+  `EEPROMModel` → `EepromModel`.
+- Nothing else changes. `DebugIO` stays: the probe pins aren't a
+  device.
+
+**The steps,** each its own commit, proven, and checked on the bench
+before the next:
+
+1. The renames, alone. Proof: the same bitstream bytes.
+2. The SD card's PHY into the `cic` clock. Its card-detect synchronizer
+   runs in `sync` today while its controller runs in `cic`: a real
+   crossing bug, harmless in practice. Bench: playback from the card.
+3. The FT245's three synchronizers, from its controller into its PHY.
+   Bench: the log.
+4. The cart's resource split in four. Proof: the same pin constraints
+   for all three boards. Bench: a boot.
+5. The cart's four PHYs, with the CIC's synchronizers out of
+   `n64/cic.py` and /RESET's out of `sys/subsystem.py`, into the top.
+   Proof: the long CIC tests. Bench: a boot, the reset button, the
+   PAL self-correction.
+
 ## 2026-12-20, night: the I2C controller, designed
 
 Talked through with Nelson; to be built when the breakout's parts are
