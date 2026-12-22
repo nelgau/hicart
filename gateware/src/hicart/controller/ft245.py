@@ -47,10 +47,6 @@ class FT245Controller(wiring.Component):
         m.submodules.rx_fifo = self._rx_fifo
         m.submodules.tx_fifo = self._tx_fifo
 
-        din = self.bus.d.i
-        rxf = self.bus.rxf
-        txe = self.bus.txe
-
         count = Signal(8, init=0)      # FIXME: Size this more appropriately later!
         rd = Signal(init=1)
         wr = Signal(init=1)
@@ -74,7 +70,7 @@ class FT245Controller(wiring.Component):
                         wr                      .eq(1),
                     ]
 
-                    with m.If(self._rx_fifo.w_rdy & ~rxf):
+                    with m.If(self._rx_fifo.w_rdy & ~self.bus.rxf):
 
                         m.next = "READ"
                         m.d.sync += [
@@ -82,7 +78,7 @@ class FT245Controller(wiring.Component):
                             rd                  .eq(0),
                         ]
 
-                    with m.Elif(self._tx_fifo.r_rdy & ~txe):
+                    with m.Elif(self._tx_fifo.r_rdy & ~self.bus.txe):
 
                         m.next = "WRITE"
                         m.d.sync += [
@@ -97,7 +93,7 @@ class FT245Controller(wiring.Component):
                     m.next = "IDLE"
                     m.d.sync += [
                         count                   .eq(Timings.RD_WAIT_CYCLES - 1),
-                        self._rx_fifo.w_data    .eq(din),
+                        self._rx_fifo.w_data    .eq(self.bus.d.i),
                         self._rx_fifo.w_en      .eq(1),
                         rd                      .eq(1),
 
