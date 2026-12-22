@@ -1,4 +1,12 @@
+import math
+
 from amaranth import *
+
+
+def cycles(seconds, clk_freq):
+    """The fewest whole cycles that last at least this long. Rounded first,
+    so a float's last digit never adds a cycle."""
+    return math.ceil(round(seconds * clk_freq, 6))
 
 
 class FFDelay(Elaboratable):

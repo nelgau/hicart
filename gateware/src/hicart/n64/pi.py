@@ -4,7 +4,7 @@ from amaranth.lib.wiring import In, Out
 
 from hicart.n64.cart import PISignature
 from hicart.soc import seqbus
-from hicart.utils.misc import FFDelay
+from hicart.utils.misc import FFDelay, cycles
 
 
 class PISeqBridge(wiring.Component):
@@ -14,11 +14,14 @@ class PISeqBridge(wiring.Component):
     pi: Out(PISignature())
     seq: Out(seqbus.Signature(addr_width=31, data_width=16, granularity=8))
 
-    # Delays for 80 Mhz
+    def __init__(self, *, clk_freq):
+        super().__init__()
 
-    READ_DELAY = 0
-    WRITE_DELAY = 2 # ~25 ns
-    OE_TIMEOUT = 7  # ~100 ns
+        # A write's data is taken this long after /WRITE falls.
+        self.write_delay = cycles(25e-9, clk_freq)
+        # How long the bus is driven after a read at most, so it's never
+        # left driven: a bound we chose, not a spec's.
+        self.oe_timeout = cycles(100e-9, clk_freq)
 
     def elaborate(self, platform):
         m = Module()
@@ -55,7 +58,6 @@ class PISeqBridge(wiring.Component):
 
         # Operations
 
-        read_delayed = Signal()
         write_delayed = Signal()
 
         last_read = Signal()
@@ -64,15 +66,12 @@ class PISeqBridge(wiring.Component):
         do_read = Signal()
         do_write = Signal()
 
-        m.submodules += [
-            FFDelay(self.pi.read, read_delayed, stages=self.READ_DELAY),
-            FFDelay(self.pi.write, write_delayed, stages=self.WRITE_DELAY),
-        ]
+        m.submodules += FFDelay(self.pi.write, write_delayed, stages=self.write_delay)
 
-        m.d.sync += last_read.eq(read_delayed)
+        m.d.sync += last_read.eq(self.pi.read)
         m.d.sync += last_write.eq(write_delayed)
 
-        m.d.comb += do_read.eq(read_delayed & ~last_read)
+        m.d.comb += do_read.eq(self.pi.read & ~last_read)
         m.d.comb += do_write.eq(write_delayed & ~last_write)
 
         # Seq bus
@@ -106,12 +105,12 @@ class PISeqBridge(wiring.Component):
 
         # Tri-state
 
-        oe_counter = Signal(range(self.OE_TIMEOUT + 1))
+        oe_counter = Signal(range(self.oe_timeout + 1))
 
         with m.If(oe_counter != 0):
             m.d.sync += oe_counter.eq(oe_counter - 1)
-        with m.If(read_delayed):
-            m.d.sync += oe_counter.eq(self.OE_TIMEOUT)
+        with m.If(self.pi.read):
+            m.d.sync += oe_counter.eq(self.oe_timeout)
 
         with m.If(~valid_address | (oe_counter == 0)):
             m.d.sync += self.pi.ad.oe.eq(0)

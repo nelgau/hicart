@@ -53,7 +53,8 @@ class Top(Elaboratable):
 
         crossing = Crossing(host_domain="host", sys_domain="sys")
 
-        host_subsystem = HostSubsystem(crossing=crossing, has_log=has_log)
+        host_subsystem = HostSubsystem(crossing=crossing, has_log=has_log,
+                                       clk_freq=cdg.HOST_FREQ)
         sys_subsystem = SysSubsystem(crossing=crossing, has_eeprom=has_eeprom,
                                      clk_freq=cdg.SYS_FREQ)
 

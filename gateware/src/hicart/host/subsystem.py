@@ -14,9 +14,10 @@ from hicart.soc.wishbone import WindowMapper
 
 class HostSubsystem(wiring.Component):
 
-    def __init__(self, *, crossing, has_log):
+    def __init__(self, *, crossing, has_log, clk_freq):
         self.crossing = crossing
         self.has_log = has_log
+        self.clk_freq = clk_freq
 
         # With a way out for the log, libdragon's log goes out through
         # ISViewer and the FT245; without one, neither is built, and
@@ -86,7 +87,7 @@ class HostSubsystem(wiring.Component):
         # PI-SeqBus Bridge and Decoder
 
         seq_decoder = seqbus.Decoder(addr_width=31, data_width=16, granularity=8)
-        seq_bridge = PISeqBridge()
+        seq_bridge = PISeqBridge(clk_freq=self.clk_freq)
 
         seq_decoder.add(fetcher.seq, addr=0x10000000)
         seq_decoder.add(wb_bridge.seq, addr=0x1FF00000)

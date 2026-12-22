@@ -10,7 +10,8 @@ class HostSubsystemLogTest(unittest.TestCase):
 
     def _build(self, has_log):
         crossing = Crossing(host_domain="sync", sys_domain="cic")
-        host = HostSubsystem(crossing=crossing, has_log=has_log)
+        host = HostSubsystem(crossing=crossing, has_log=has_log,
+                             clk_freq=80e6)
 
         m = Module()
         m.submodules.crossing = crossing

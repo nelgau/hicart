@@ -24,7 +24,8 @@ class N64ReadTest(MultiProcessTestCase):
 
             flash_phy = flash.SimFlashPHY()
             crossing = Crossing()
-            host_subsystem = HostSubsystem(crossing=crossing, has_log=True)
+            host_subsystem = HostSubsystem(crossing=crossing, has_log=True,
+                                            clk_freq=80e6)
 
             m.submodules.flash_phy = flash_phy
             m.submodules.crossing = crossing

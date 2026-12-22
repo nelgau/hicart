@@ -8,7 +8,7 @@ from hicart.utils.sim import MultiProcessTestCase
 class PISeqBridgeTest(MultiProcessTestCase):
 
     def test_read(self):
-        dut = PISeqBridge()
+        dut = PISeqBridge(clk_freq=80e6)
 
         sub_responder = seqbus.SeqbusResponder(dut.seq, initial=0xFACE, delay=1)
         intr_driver = PIInitiatorDriver(dut.pi)
@@ -37,7 +37,7 @@ class PISeqBridgeTest(MultiProcessTestCase):
             sim.add_testbench(intr_testbench)
 
     def test_write(self):
-        dut = PISeqBridge()
+        dut = PISeqBridge(clk_freq=80e6)
 
         sub_responder = seqbus.SeqbusResponder(dut.seq, initial=0xFACE, delay=1)
         intr_driver = PIInitiatorDriver(dut.pi)
