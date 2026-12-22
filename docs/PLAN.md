@@ -227,8 +227,9 @@ console.
       adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);
       the gift board's done too (12-19, `gift_a.py`, checked against the
       board file). The top builds only what a board has (12-19: optional
-      wrappers, has_log, DebugIO); the cart builds for all three. Left:
-      choosing the board from make. Each board has its own pin map and its own FPGA. Rev A
+      wrappers, has_log, DebugIO); the cart builds for all three, and
+      make chooses the board (12-21: BOARD in bench.env, or on the
+      command line, e.g. make run-player BOARD=dev_b). Each board has its own pin map and its own FPGA. Rev A
       is an LFE5U-12F; the gift board is an LFE5U-25F (JLC stocks the
       LFE5U-25F-7BG256I, not the 12F), so its bitstream is built for the
       25F. The gift board's EEPROM is on B1 (SCL) and B2 (SDA). If the
