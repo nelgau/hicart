@@ -42,10 +42,15 @@ the bit-rate headroom (SD, decode, drawing).
       sacrifice in testing (12-10), and spare shielding for them
 - [x] For the second NTSC console: a composite cable and a controller
       (12-10)
-- [ ] An I2C EEPROM (24C02-class) and what's needed for the PMOD adapter
+- [x] An I2C EEPROM (24C02-class) and what's needed for the PMOD adapter
       (region switching, below): the adapter's boards and a 10 cm 12-pin
-      IDC cable ordered 12-19; still to order, its parts (an AT24C02D-STUM,
-      two 10k and a 100 nF in 0805, two right-angle 2x6 headers)
+      IDC cable ordered 12-19; the EEPROMs (AT24C02D-STUM-T) ordered from
+      Mouser 12-21; the rest found in the parts boxes (two right-angle 2x6
+      headers, 10k and 100 nF in 0805)
+- [x] A second US power supply for the PAL N64: the one bought with it
+      was water-damaged inside (seen before it was ever plugged in, 12-21);
+      another ordered 12-21. Until it comes, the second NTSC console's
+      supply serves
 - [x] A composite-to-USB capture adapter that takes PAL, to check the PAL
       N64 works (still boxed) while it can still go back: a second one,
       ordered 12-19 (the first stays in the test harness); arrived 12-20.
@@ -99,9 +104,10 @@ GIFT-BOARD.md has the design; this is the order.
       all as sent, but for their usual changes and the mask at 1:1
       (NOTES, "JLC's production files, and the mask at 1:1"). Production
       files and parts placement confirmed, and the advanced options paid,
-      12-19; the photo confirmation is still to come. Since then, the
-      boards and the EEPROM breakout sit at data preparation: if nothing
-      has moved by 12-21, ask JLC's support
+      12-19; the photo confirmation is still to come. Stuck at data
+      preparation through the weekend, then in production 12-21 (the
+      breakout nearly done the same day, the gift board on its inner
+      layers): no need to ask support
 - [ ] Two or three v1 dev boards, so the original can retire and a
       damaged dev board is a reorder
 - [x] Counterfeits: this order trusts JLC's parts, the first time (the
@@ -196,8 +202,9 @@ console.
       a `has_eeprom`, as with `has_log`; Rev A keeps the null backend
 - [ ] The EEPROM path on the bench, once the breakout's parts arrive:
       a wrong start corrected, then remembered across `cold-boot`
-- [ ] Test the PAL console itself (it boots, its games play, through the
-      capture adapter) before its return window closes (1-13)
+- [x] Test the PAL console itself (it boots, its games play, through the
+      capture adapter) before its return window closes (1-13): it works
+      (12-21)
 - [ ] The whole loop on the PAL console, Alex's kind: a wrong start
       corrected, and remembered
 - [ ] Setting up the gift: its first power-on on the PAL console saves
