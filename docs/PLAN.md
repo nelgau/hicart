@@ -277,11 +277,11 @@ own small step, proven like any refactor.
 - [x] The CIC cleaned up (12-20): its processor named `cpu`, not `mcu`;
       the GPIO peripheral replaced by two plain registers (`pins`,
       `drive`); one synchronizer for the console's /RESET
-- [ ] The clock frequencies from one place, the top, where DomainRenamer
-      already says which domain runs where. Four places assume them
-      today: the SD controller's `clk_freq`, the PI bridge's cycle counts
-      (80 MHz, `host`), the CIC's seed timeout and the I2C controller
-      (40 MHz, `sys`)
+- [x] The clock frequencies from one place (12-22): the domain
+      generator sets them, the top hands each down. The PI bridge's
+      delays and the CIC's timeout are times now; the FT245's timings
+      are worked out from the FT2232H's datasheet, which turned up a
+      data hold it broke on every write (fixed)
 - [x] Synchronizers at the edge (12-22; NOTES, "the edge, PHYs and
       controllers"): the I/O components are PHYs, each in its
       controller's clock; the SD card's card-detect moved into its

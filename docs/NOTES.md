@@ -3,6 +3,24 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-22, afternoon: a PHY's delay, where it lives (open)
+
+The FT245's controller is the first that needs its PHY's delay: its
+timings add the two synchronizer stages to the datasheet's times. For
+now it's a constant in the controller, `SYNC_STAGES`, pointing at
+FT245PHY. Where it ought to live is left open, with both sides:
+
+- **On the bus,** as a parameter of its signature (like a width; tried:
+  `wiring.connect` only looks at members, so it still connects). The
+  controller is built from the bus's description, not the PHY. For:
+  a PHY with several buses (LiteX's, with a TX and an RX stream) has a
+  delay per bus, not one for the PHY.
+- **On the PHY, handed down whole** into the subsystems and the
+  controllers' constructors. For: the controller is built from the
+  thing it talks to; the connections leave the top for where the
+  controllers are, and the top gets much shorter. A bigger change,
+  and the one Nelson leans to.
+
 ## 2026-12-22: the edge, PHYs and controllers
 
 Decided with Nelson, after two evenings on where synchronizers belong.
