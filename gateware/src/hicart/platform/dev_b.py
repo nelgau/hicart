@@ -25,24 +25,34 @@ class DevRevBPlatform(HomeInvaderPlatform):
         Resource("clk12", 0, Pins("J16", dir="i"),
             Clock(12e6), Attrs(IO_TYPE="LVCMOS33")),
 
-        Resource("n64_cart", 0,
-            Subsignal("pi",
-                Subsignal("ad",     Pins("A2 A3 A4 A5 A8 A9 A10 A11 B12 B11 B10 B9 B6 B5 B4 B3", dir="io"),
-                    Attrs(PULLMODE="DOWN")),
+        # The cartridge edge, a resource per bus, each for its own PHY.
+        Resource("cart_pi", 0,
+            Subsignal("ad",         Pins("A2 A3 A4 A5 A8 A9 A10 A11 B12 B11 B10 B9 B6 B5 B4 B3", dir="io"),
+                Attrs(PULLMODE="DOWN")),
 
-                Subsignal("ale_h",  PinsN("A7", dir="i"),  Attrs(PULLMODE="UP")),
-                Subsignal("ale_l",  PinsN("A6", dir="i"),  Attrs(PULLMODE="UP")),
-                Subsignal("read",   PinsN("B8", dir="i"),  Attrs(PULLMODE="UP")),
-                Subsignal("write",  PinsN("B7", dir="i"),  Attrs(PULLMODE="UP")),
-            ),
-            Subsignal("si",
-                Subsignal("dclk",   Pins("A13", dir="i")),
-                Subsignal("data",   Pins("B14", dir="io"), Attrs(PULLMODE="NONE")),
-            ),
-            Subsignal("cic",
-                Subsignal("dclk",   Pins("A12", dir="i")),
-                Subsignal("data",   Pins("B13", dir="io"), Attrs(PULLMODE="NONE")),
-            ),
+            Subsignal("ale_h",      PinsN("A7", dir="i"),  Attrs(PULLMODE="UP")),
+            Subsignal("ale_l",      PinsN("A6", dir="i"),  Attrs(PULLMODE="UP")),
+            Subsignal("read",       PinsN("B8", dir="i"),  Attrs(PULLMODE="UP")),
+            Subsignal("write",      PinsN("B7", dir="i"),  Attrs(PULLMODE="UP")),
+
+            Attrs(IO_TYPE="LVCMOS33", SLEWRATE="SLOW")
+        ),
+
+        Resource("cart_si", 0,
+            Subsignal("dclk",       Pins("A13", dir="i")),
+            Subsignal("data",       Pins("B14", dir="io"), Attrs(PULLMODE="NONE")),
+
+            Attrs(IO_TYPE="LVCMOS33", SLEWRATE="SLOW")
+        ),
+
+        Resource("cart_cic", 0,
+            Subsignal("dclk",       Pins("A12", dir="i")),
+            Subsignal("data",       Pins("B13", dir="io"), Attrs(PULLMODE="NONE")),
+
+            Attrs(IO_TYPE="LVCMOS33", SLEWRATE="SLOW")
+        ),
+
+        Resource("cart_ctl", 0,
             Subsignal("reset",      PinsN("A14", dir="i"), Attrs(PULLMODE="UP")),
             Subsignal("nmi",        PinsN("C13", dir="i"), Attrs(PULLMODE="UP")),
 

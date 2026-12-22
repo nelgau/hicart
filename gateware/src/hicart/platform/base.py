@@ -56,7 +56,10 @@ class N64CartIO(wiring.Component):
     def elaborate(self, platform):
         m = Module()
 
-        n64_cart = platform.request("n64_cart")
+        cart_pi = platform.request("cart_pi")
+        cart_si = platform.request("cart_si")
+        cart_cic = platform.request("cart_cic")
+        cart_ctl = platform.request("cart_ctl")
 
         pi_ad_i_ff = Signal(16)
         pi_ale_h_ff = Signal()
@@ -65,38 +68,38 @@ class N64CartIO(wiring.Component):
         pi_write_ff = Signal()
 
         m.submodules += [
-            cdc.FFSynchronizer(n64_cart.pi.ad.i, pi_ad_i_ff),
-            cdc.FFSynchronizer(n64_cart.pi.ale_h.i, pi_ale_h_ff),
-            cdc.FFSynchronizer(n64_cart.pi.ale_l.i, pi_ale_l_ff),
-            cdc.FFSynchronizer(n64_cart.pi.read.i, pi_read_ff),
-            cdc.FFSynchronizer(n64_cart.pi.write.i, pi_write_ff),
+            cdc.FFSynchronizer(cart_pi.ad.i, pi_ad_i_ff),
+            cdc.FFSynchronizer(cart_pi.ale_h.i, pi_ale_h_ff),
+            cdc.FFSynchronizer(cart_pi.ale_l.i, pi_ale_l_ff),
+            cdc.FFSynchronizer(cart_pi.read.i, pi_read_ff),
+            cdc.FFSynchronizer(cart_pi.write.i, pi_write_ff),
         ]
 
         m.d.comb += [
             # PI
             self.pi.ad.i            .eq( pi_ad_i_ff             ),
-            n64_cart.pi.ad.o        .eq( self.pi.ad.o           ),
-            n64_cart.pi.ad.oe       .eq( self.pi.ad.oe          ),
+            cart_pi.ad.o            .eq( self.pi.ad.o           ),
+            cart_pi.ad.oe           .eq( self.pi.ad.oe          ),
             self.pi.ale_h           .eq( pi_ale_h_ff            ),
             self.pi.ale_l           .eq( pi_ale_l_ff            ),
             self.pi.read            .eq( pi_read_ff             ),
             self.pi.write           .eq( pi_write_ff            ),
 
             # SI
-            self.si.data.i          .eq( n64_cart.si.data.i     ),
-            n64_cart.si.data.o      .eq( self.si.data.o         ),
-            n64_cart.si.data.oe     .eq( self.si.data.oe        ),
-            self.si.dclk            .eq( n64_cart.si.dclk.i     ),
+            self.si.data.i          .eq( cart_si.data.i         ),
+            cart_si.data.o          .eq( self.si.data.o         ),
+            cart_si.data.oe         .eq( self.si.data.oe        ),
+            self.si.dclk            .eq( cart_si.dclk.i         ),
 
             # CIC
-            self.cic.data.i         .eq( n64_cart.cic.data.i    ),
-            n64_cart.cic.data.o     .eq( self.cic.data.o        ),
-            n64_cart.cic.data.oe    .eq( self.cic.data.oe       ),
-            self.cic.dclk           .eq( n64_cart.cic.dclk.i    ),
+            self.cic.data.i         .eq( cart_cic.data.i        ),
+            cart_cic.data.o         .eq( self.cic.data.o        ),
+            cart_cic.data.oe        .eq( self.cic.data.oe       ),
+            self.cic.dclk           .eq( cart_cic.dclk.i        ),
 
             # Control
-            self.ctl.reset          .eq( n64_cart.reset.i       ),
-            self.ctl.nmi            .eq( n64_cart.nmi.i         ),
+            self.ctl.reset          .eq( cart_ctl.reset.i       ),
+            self.ctl.nmi            .eq( cart_ctl.nmi.i         ),
         ]
 
         return m
