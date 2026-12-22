@@ -14,14 +14,17 @@ class PISeqBridge(wiring.Component):
     pi: Out(PISignature())
     seq: Out(seqbus.Signature(addr_width=31, data_width=16, granularity=8))
 
+    # A write's data is taken this long after /WRITE falls.
+    WRITE_DELAY = 25e-9
+    # How long the bus is driven after a read at most, so it's never left
+    # driven: a bound we chose, not a spec's.
+    OE_TIMEOUT = 100e-9
+
     def __init__(self, *, clk_freq):
         super().__init__()
 
-        # A write's data is taken this long after /WRITE falls.
-        self.write_delay = cycles(25e-9, clk_freq)
-        # How long the bus is driven after a read at most, so it's never
-        # left driven: a bound we chose, not a spec's.
-        self.oe_timeout = cycles(100e-9, clk_freq)
+        self.write_delay = cycles(self.WRITE_DELAY, clk_freq)
+        self.oe_timeout = cycles(self.OE_TIMEOUT, clk_freq)
 
     def elaborate(self, platform):
         m = Module()

@@ -8,6 +8,7 @@ from amaranth_soc import csr
 from hicart.n64.cart import CICSignature
 from hicart.soc import csr_ext
 from hicart.soc.cpu_block import CpuBlock, CpuBlockConfig
+from hicart.utils.misc import cycles
 
 
 class CIC(wiring.Component):
@@ -63,10 +64,12 @@ class CIC(wiring.Component):
                 "_0":       csr.Field(csr.action.R, unsigned(7)),
             })
 
-    def __init__(self, *, clk_freq, seed_timeout=5e-3):
-        # The seed takes about 1.5 ms; 5 ms without its clock is a refusal
-        # (NOTES, "detecting the wrong region").
-        self.seed_timeout = int(seed_timeout * clk_freq)
+    # The seed takes about 1.5 ms; this long without its clock is a refusal
+    # (NOTES, "detecting the wrong region").
+    SEED_TIMEOUT = 5e-3
+
+    def __init__(self, *, clk_freq, seed_timeout=SEED_TIMEOUT):
+        self.seed_timeout = cycles(seed_timeout, clk_freq)
 
         regs = csr.Builder(addr_width=8, data_width=8)
         self._control_reg = regs.add("control", self.Control())
