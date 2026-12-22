@@ -1,5 +1,5 @@
 from amaranth import *
-from amaranth.lib import cdc, enum, wiring
+from amaranth.lib import enum, wiring
 from amaranth.lib.wiring import In, Out
 
 
@@ -68,6 +68,9 @@ class Engine(wiring.Component):
 
     A byte is nine bits: eight data bits, MSB first, then the ack.
     There's no clock stretching: the EEPROM never holds SCL low.
+
+    It reads ``sda.i`` as given: bringing the pins into this clock is the
+    edge's job, the I/O component's, which knows what the pins are.
     """
 
     steps: In(EngineSignature())
@@ -81,8 +84,7 @@ class Engine(wiring.Component):
     def elaborate(self, platform):
         m = Module()
 
-        sda = Signal()
-        m.submodules += cdc.FFSynchronizer(self.bus.sda.i, sda, init=1)
+        sda = self.bus.sda.i
 
         scl_low = Signal()
         sda_low = Signal()
