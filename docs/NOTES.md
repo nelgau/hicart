@@ -27,9 +27,10 @@ projects, with a place for everything.
   with that controller in hand.
 - **Lines that several parts listen to** (/RESET, /NMI) leave their PHY
   raw; the top synchronizes them once for each clock that uses them.
-- **The cart's one resource splits in four,** `n64_pi`, `n64_cic`,
-  `n64_si` and `n64_ctl`, the same pins, so each bus has its own PHY in
-  its own controller's clock.
+- **The cart's one resource splits in four,** `cart_pi`, `cart_cic`,
+  `cart_si` and `cart_ctl`, the same pins, so each bus has its own PHY
+  in its own controller's clock. Each PHY asks for the resource that
+  matches its name: `CartPIPHY` for `cart_pi`.
 - **Considered, not now: the PHY owning its clock.** LiteX's PHYs do
   (their HyperRAM PHY has its own clock generator), and speak streams
   to their controllers, with the clocking and the backpressure inside
