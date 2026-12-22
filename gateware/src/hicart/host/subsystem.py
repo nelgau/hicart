@@ -75,7 +75,7 @@ class HostSubsystem(wiring.Component):
         if self.has_log:
             isviewer = ISViewer()
             isviewer_bridge = seqbus.WishboneBridge(isviewer.wb_bus)
-            ft245_ctrl = ft245.FT245Controller()
+            ft245_ctrl = ft245.FT245Controller(clk_freq=self.clk_freq)
 
             m.submodules.isviewer = isviewer
             m.submodules.isviewer_bridge = isviewer_bridge

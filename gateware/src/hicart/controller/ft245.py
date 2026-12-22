@@ -3,6 +3,8 @@ from amaranth.lib import wiring, stream
 from amaranth.lib.fifo import SyncFIFO
 from amaranth.lib.wiring import In, Out
 
+from hicart.utils.misc import cycles
+
 
 class FT245Signature(wiring.Signature):
     def __init__(self):
@@ -23,20 +25,51 @@ class FT245Signature(wiring.Signature):
         })
 
 
-class Timings:
-    WR_SETUP_CYCLES = 8
-    WR_PULSE_CYCLES = 7
-    RD_PULSE_CYCLES = 8
-    RD_WAIT_CYCLES  = 5
-
-
 class FT245Controller(wiring.Component):
+    """The FT2232H's channel A as an FT245 asynchronous FIFO: bytes in from
+    the host on rx, out to it from tx.
+
+    Its timings are worked out from the datasheet's (FT2232H datasheet,
+    version 2.6, section 4.5, table 4.2, "Asynchronous FIFO Timings"),
+    named below by their numbers there, and from its PHY's delay: what
+    the chip does reaches us SYNC_STAGES cycles later.
+    """
+
     bus: Out(FT245Signature())
     tx: In(stream.Signature(8))
     rx: Out(stream.Signature(8))
 
-    def __init__(self):
+    # FT245PHY's synchronizers, on the data and the two flags.
+    SYNC_STAGES = 2
+
+    T1_RD_INACTIVE_TO_RXF_MAX   = 14e-9     # t1, RD# inactive to RXF#
+    T3_RD_TO_DATA_MAX           = 14e-9     # t3, RD# to DATA
+    T4_RD_PULSE_MIN             = 30e-9     # t4, RD# active pulse width
+    T6_WR_TO_TXE_MAX            = 14e-9     # t6, WR# active to TXE# inactive
+    T8_DATA_SETUP_MIN           = 5e-9      # t8, DATA to WR# active setup time
+    T9_DATA_HOLD_MIN            = 5e-9      # t9, DATA hold time after WR# inactive
+    T10_WR_PULSE_MIN            = 30e-9     # t10, WR# active pulse width
+
+    def __init__(self, *, clk_freq):
         super().__init__()
+
+        sync = self.SYNC_STAGES
+
+        # RD# low long enough for the chip (t4), and for its data (t3) to
+        # come through the synchronizers before we take it.
+        self.rd_pulse = max(cycles(self.T4_RD_PULSE_MIN, clk_freq),
+                            cycles(self.T3_RD_TO_DATA_MAX, clk_freq) + sync)
+        # After RD# rises, RXF# isn't to be trusted until its rise (t1) has
+        # come through the synchronizers.
+        self.rd_wait = cycles(self.T1_RD_INACTIVE_TO_RXF_MAX, clk_freq) + sync
+        # The data on the bus before WR# falls (t8).
+        self.wr_setup = cycles(self.T8_DATA_SETUP_MIN, clk_freq)
+        # WR# low long enough for the chip (t10), and for TXE#'s rise (t6)
+        # to come through the synchronizers before we look at it again.
+        self.wr_pulse = max(cycles(self.T10_WR_PULSE_MIN, clk_freq),
+                            cycles(self.T6_WR_TO_TXE_MAX, clk_freq) + sync)
+        # The data still on the bus after WR# rises (t9).
+        self.wr_hold = cycles(self.T9_DATA_HOLD_MIN, clk_freq)
 
         self._rx_fifo = SyncFIFO(width=8, depth=1)
         self._tx_fifo = SyncFIFO(width=8, depth=1)
@@ -47,7 +80,9 @@ class FT245Controller(wiring.Component):
         m.submodules.rx_fifo = self._rx_fifo
         m.submodules.tx_fifo = self._tx_fifo
 
-        count = Signal(8, init=0)      # FIXME: Size this more appropriately later!
+        longest = max(self.rd_pulse, self.rd_wait, self.wr_setup,
+                      self.wr_pulse, self.wr_hold)
+        count = Signal(range(longest))
         rd = Signal(init=1)
         wr = Signal(init=1)
 
@@ -74,7 +109,7 @@ class FT245Controller(wiring.Component):
 
                         m.next = "READ"
                         m.d.sync += [
-                            count               .eq(Timings.RD_PULSE_CYCLES - 1),
+                            count               .eq(self.rd_pulse - 1),
                             rd                  .eq(0),
                         ]
 
@@ -82,7 +117,7 @@ class FT245Controller(wiring.Component):
 
                         m.next = "WRITE"
                         m.d.sync += [
-                            count               .eq(Timings.WR_SETUP_CYCLES - 1),
+                            count               .eq(self.wr_setup - 1),
                             self._tx_fifo.r_en  .eq(1),
                             self.bus.d.o        .eq(self._tx_fifo.r_data),
                             self.bus.d.oe       .eq(1)
@@ -92,19 +127,27 @@ class FT245Controller(wiring.Component):
 
                     m.next = "IDLE"
                     m.d.sync += [
-                        count                   .eq(Timings.RD_WAIT_CYCLES - 1),
+                        count                   .eq(self.rd_wait - 1),
                         self._rx_fifo.w_data    .eq(self.bus.d.i),
                         self._rx_fifo.w_en      .eq(1),
                         rd                      .eq(1),
-
                     ]
 
                 with m.State("WRITE"):
 
+                    m.next = "WRITE_HOLD"
+                    m.d.sync += [
+                        count                   .eq(self.wr_pulse - 1),
+                        wr                      .eq(0),
+                    ]
+
+                with m.State("WRITE_HOLD"):
+
+                    # WR# rises; the data stays until IDLE lets it go.
                     m.next = "IDLE"
                     m.d.sync += [
-                        count                   .eq(Timings.WR_PULSE_CYCLES - 1),
-                        wr                      .eq(0),
+                        count                   .eq(self.wr_hold - 1),
+                        wr                      .eq(1),
                     ]
 
         m.d.comb += [
@@ -116,7 +159,6 @@ class FT245Controller(wiring.Component):
             self.rx.payload         .eq(self._rx_fifo.r_data),
             self.rx.valid           .eq(self._rx_fifo.r_rdy),
             self._rx_fifo.r_en      .eq(self.rx.ready),
-
             self._tx_fifo.w_data    .eq(self.tx.payload),
             self._tx_fifo.w_en      .eq(self.tx.valid),
             self.tx.ready           .eq(self._tx_fifo.w_rdy),
