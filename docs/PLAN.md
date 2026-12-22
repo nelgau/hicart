@@ -197,9 +197,10 @@ console.
       and the I2C controller, tested against a simulated chip (12-20;
       NOTES, "the EEPROM, in three pieces", "the I2C controller,
       designed"). Rev B's pins have the FPGA's weak pull-ups (12-20)
-- [ ] Wire the I2C controller to the boards that have an EEPROM (Rev B,
+- [x] Wire the I2C controller to the boards that have an EEPROM (Rev B,
       the gift board), with an open-drain I/O wrapper in the platform and
       a `has_eeprom`, as with `has_log`; Rev A keeps the null backend
+      (12-21)
 - [ ] The EEPROM path on the bench, once the breakout's parts arrive:
       a wrong start corrected, then remembered across `cold-boot`
 - [x] Test the PAL console itself (it boots, its games play, through the
@@ -279,15 +280,27 @@ own small step, proven like any refactor.
 - [ ] The clock frequencies from one place, the top, where DomainRenamer
       already says which domain runs where. Four places assume them
       today: the SD controller's `clk_freq`, the PI bridge's cycle counts
-      (80 MHz), the CIC's seed timeout and the I2C controller (40 MHz)
-- [ ] Synchronizers at the edge: bringing a pin into our clock is the
-      I/O component's job, since only it knows what the pins are (and
-      where a DDR buffer or I/O register would go, with its latency, the
-      contract to the inside being "in our clock, N cycles after the
-      pin"). The EEPROM's are there (12-21). To move: the CIC's clock and
-      data (inside the CIC since the GPIO peripheral went), the console's
-      /RESET (in the system subsystem) and /NMI (not synchronized), and
-      the FT245's (in its controller)
+      (80 MHz, `host`), the CIC's seed timeout and the I2C controller
+      (40 MHz, `sys`)
+- [x] Synchronizers at the edge (12-22; NOTES, "the edge, PHYs and
+      controllers"): the I/O components are PHYs, each in its
+      controller's clock; the SD card's card-detect moved into its
+      controller's clock (it ran in the other one); the FT245's
+      synchronizers into its PHY; the cartridge edge as four resources
+      and four PHYs, the CIC's synchronizers in its PHY; /RESET
+      synchronized once by the top (/NMI has no listener yet). Each
+      step proven and checked on the bench
+- [x] The clock domains named for what they serve (12-22): `host` and
+      `host_neg` (80 MHz), `sys` (40 MHz), and no default domain at the
+      top, so nothing lands in a clock by accident. It turned up the SD
+      buffer's ack, in the default domain rather than the host one it's
+      given (right only by the old name). The same bitstream
+- [ ] Only if it earns its keep: a formal equivalence check,
+      `make gateware-equiv BASE=<ref>`, for refactors that move logic
+      between modules. Prototyped (12-22, branch `gateware-equiv`): Yosys
+      proves all but a few points, then stops at the vendor primitives
+      (the PLL, the flash's clock gate and clock pin); next to try is
+      cutting them out rather than modelling them
 - [x] The older signatures (`PISignature`, `CICSignature`,
       `FlashSignature` and the rest) as `wiring.Signature` subclasses,
       proven by the same bytes (NOTES, "the EEPROM, in three pieces"):
