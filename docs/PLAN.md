@@ -210,8 +210,10 @@ console.
       corrected, and remembered
 - [ ] Setting up the gift: its first power-on on the PAL console saves
       PAL, so Alex's first boot just works
-- [ ] A way to choose the starting region from the bench, to start wrong
-      on purpose (today: a line changed in `cic_init()`)
+- [x] A way to choose the starting region from the bench, to start wrong
+      on purpose (12-22): `make send REGION=ntsc` or `pal`. Only where
+      it starts: a refusal still flips it and saves the flip. Without
+      it, the saved region, as on the gift; `flash-gateware` refuses it
 - [ ] Rename the dev board's KiCad project, `cart-ecp5`, to `hicart-dev`
 - [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the

@@ -39,6 +39,12 @@ include bench.env
 # wins (make run-player BOARD=dev_b). Every target that builds or sends
 # the gateware follows it.
 export BOARD
+
+# The region the CIC starts in, for a test: make send REGION=ntsc or pal.
+# Left out, the cart starts in the region it saved, as Alex's will. Only
+# for what's gone at power-off (send, cold-boot, run-*): flash-gateware
+# refuses it, so a forced region never reaches a cart that boots alone.
+export REGION
 ECPPROG_DEVICE = -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE)
 
 TESTROM ?= roms/sm64.z64
@@ -57,7 +63,8 @@ YKUSH = ykushcmd ykushxs -s $(YKUSH_SERIAL)
 .PHONY: help
 help:
 	@echo "To the cart (the bench's hardware is in bench.env):"
-	@echo "  make send               the bitstream to the FPGA (built first if needed)"
+	@echo "  make send               the bitstream to the FPGA (built first if needed);"
+	@echo "                          REGION=ntsc or pal to start the CIC in that region"
 	@echo "  make flash-player       the player's ROM to flash at $(ROM_OFFSET) (built first if needed)"
 	@echo "  make flash-bringup      the bring-up's ROM, the same way"
 	@echo "  make flash-testrom      a test ROM (TESTROM=$(TESTROM))"
@@ -125,10 +132,10 @@ player-%: FORCE
 
 FLASH = scripts/flash-if-changed.sh
 
-.PHONY: send flash-gateware flash-player flash-bringup flash-testrom
+.PHONY: send flash-gateware flash-player flash-bringup flash-testrom no-forced-region
 send: gateware
 	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
-flash-gateware: gateware
+flash-gateware: no-forced-region gateware
 	$(FLASH) $(BITSTREAM) ecpprog $(ECPPROG_DEVICE)
 flash-player: player
 	$(FLASH) $(PLAYER_ROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
@@ -136,6 +143,13 @@ flash-bringup: bringup
 	$(FLASH) $(BRINGUP_ROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
 flash-testrom: $(TESTROM)
 	$(FLASH) $(TESTROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
+
+# Before anything's built: a forced region stays off flash.
+no-forced-region:
+	@if [ -n "$(REGION)" ]; then \
+		echo "REGION=$(REGION) is for send: flash is for a cart that boots alone, in the region it saved."; \
+		exit 1; \
+	fi
 
 .PHONY: power-on power-off power-cycle
 power-on:

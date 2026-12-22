@@ -69,13 +69,27 @@ static void record_save(bool is_pal)
         return;
 }
 
+// Where the CIC starts: the saved region, unless a bench build says
+// otherwise (make send REGION=ntsc or pal). It's only where it starts:
+// a refusal still flips it, and saves the flip.
+static bool start_is_pal(void)
+{
+#if defined(START_REGION_PAL)
+    return true;
+#elif defined(START_REGION_NTSC)
+    return false;
+#else
+    return record_load_is_pal();
+#endif
+}
+
 // Before the console lets go of /RESET (about 300 ms after power-on): the
 // region is set while the CIC is held, then it may run.
 void cic_init(void)
 {
     uint32_t control = CIC_CONTROL_RUN;
 
-    if (record_load_is_pal())
+    if (start_is_pal())
         control |= CIC_CONTROL_REGION_PAL;
 
     reg_write(REG_CIC_CONTROL, control);
