@@ -32,14 +32,20 @@ os.environ.setdefault("ECPPACK", "yowasp-ecppack")
 
 
 class HomeInvaderDomainGenerator(Elaboratable):
+    """The design's clocks, from the PLL. Their frequencies are set here
+    and nowhere else: the top reads them and hands each to what runs in
+    that clock."""
+
+    HOST_FREQ = 80_000_000
+    SYS_FREQ = 40_000_000
 
     def elaborate(self, platform):
         m = Module()
 
         configs = [
-            ECP5PLLConfig("host",       freq=80),
-            ECP5PLLConfig("host_neg",   freq=80, phase=180),
-            ECP5PLLConfig("sys",        freq=40),
+            ECP5PLLConfig("host",       freq=self.HOST_FREQ // 1_000_000),
+            ECP5PLLConfig("host_neg",   freq=self.HOST_FREQ // 1_000_000, phase=180),
+            ECP5PLLConfig("sys",        freq=self.SYS_FREQ // 1_000_000),
         ]
 
         m.submodules.pll = ECP5PLL(configs)

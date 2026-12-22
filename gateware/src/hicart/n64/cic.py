@@ -23,9 +23,6 @@ class CIC(wiring.Component):
     (NOTES, "detecting the wrong region").
     """
 
-    # Cycles at 40 MHz, the sys domain's (NOTES, "detecting the wrong region").
-    SEED_TIMEOUT = int(5e-3 * 40e6)
-
     bus: Out(CICSignature())
     csr_bus: In(csr.Signature(addr_width=8, data_width=8))
     console_reset: In(1)
@@ -66,8 +63,10 @@ class CIC(wiring.Component):
                 "_0":       csr.Field(csr.action.R, unsigned(7)),
             })
 
-    def __init__(self, *, seed_timeout=SEED_TIMEOUT):
-        self.seed_timeout = seed_timeout
+    def __init__(self, *, clk_freq, seed_timeout=5e-3):
+        # The seed takes about 1.5 ms; 5 ms without its clock is a refusal
+        # (NOTES, "detecting the wrong region").
+        self.seed_timeout = int(seed_timeout * clk_freq)
 
         regs = csr.Builder(addr_width=8, data_width=8)
         self._control_reg = regs.add("control", self.Control())

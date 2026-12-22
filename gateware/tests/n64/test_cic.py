@@ -24,7 +24,7 @@ class DUT(wiring.Component):
     """The CIC, with its controls reached as the MCU reaches them."""
 
     def __init__(self, **kwargs):
-        self.cic = CIC(**kwargs)
+        self.cic = CIC(clk_freq=40e6, **kwargs)
         self.bridge = WishboneCSRBridge(self.cic.csr_bus, data_width=32)
         super().__init__({
             "bus":      Out(CICSignature()),
@@ -78,7 +78,7 @@ class CICTest(MultiProcessTestCase):
     def test_region_failed(self):
         # The console refuses the region: it stops clocking after the hello.
         # A short timeout keeps the simulation short.
-        dut = DUT(seed_timeout=int(0.2e-3 * 40e6))
+        dut = DUT(seed_timeout=0.2e-3)
         driver = CICDriver(dut.bus, dut.reset)
         mcu = WishboneClassicDriver(dut.csr)
 

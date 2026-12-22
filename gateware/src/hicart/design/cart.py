@@ -54,7 +54,8 @@ class Top(Elaboratable):
         crossing = Crossing(host_domain="host", sys_domain="sys")
 
         host_subsystem = HostSubsystem(crossing=crossing, has_log=has_log)
-        sys_subsystem = SysSubsystem(crossing=crossing, has_eeprom=has_eeprom)
+        sys_subsystem = SysSubsystem(crossing=crossing, has_eeprom=has_eeprom,
+                                     clk_freq=cdg.SYS_FREQ)
 
         host_subsystem = DomainRenamer("host")(host_subsystem)
         sys_subsystem = DomainRenamer("sys")(sys_subsystem)

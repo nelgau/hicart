@@ -14,7 +14,7 @@ from hicart.sys.mcu import MCU
 
 class SysSubsystem(wiring.Component):
 
-    def __init__(self, *, crossing, has_eeprom):
+    def __init__(self, *, crossing, has_eeprom, clk_freq):
         self.crossing = crossing
         self.has_eeprom = has_eeprom
 
@@ -33,11 +33,11 @@ class SysSubsystem(wiring.Component):
 
         # CIC
 
-        self.cic = CIC()
+        self.cic = CIC(clk_freq=clk_freq)
 
         # SD
 
-        sd_config = sd.ControllerConfig(clk_freq=40e6)
+        sd_config = sd.ControllerConfig(clk_freq=clk_freq)
         self.sd_periph = sd.Peripheral(config=sd_config)
         self.sd_writer = SDBufferWriter(writer_bus=crossing.sd_buffer.writer_bus)
 
@@ -48,9 +48,7 @@ class SysSubsystem(wiring.Component):
         # EEPROM
 
         if has_eeprom:
-            # 40 MHz: the sys domain's, assumed here as elsewhere (NOTES,
-            # "detecting the wrong region").
-            self.eeprom_backend = I2CEeprom(clk_freq=40e6)
+            self.eeprom_backend = I2CEeprom(clk_freq=clk_freq)
         else:
             self.eeprom_backend = NullEeprom()
 
