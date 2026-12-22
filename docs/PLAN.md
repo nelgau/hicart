@@ -279,6 +279,14 @@ own small step, proven like any refactor.
       already says which domain runs where. Four places assume them
       today: the SD controller's `clk_freq`, the PI bridge's cycle counts
       (80 MHz), the CIC's seed timeout and the I2C controller (40 MHz)
+- [ ] Synchronizers at the edge: bringing a pin into our clock is the
+      I/O component's job, since only it knows what the pins are (and
+      where a DDR buffer or I/O register would go, with its latency, the
+      contract to the inside being "in our clock, N cycles after the
+      pin"). The EEPROM's are there (12-21). To move: the CIC's clock and
+      data (inside the CIC since the GPIO peripheral went), the console's
+      /RESET (in the system subsystem) and /NMI (not synchronized), and
+      the FT245's (in its controller)
 - [ ] The older signatures (`PISignature`, `CICSignature`,
       `FlashSignature` and the rest) as `wiring.Signature` subclasses,
       proven by the same bytes (NOTES, "the EEPROM, in three pieces")
