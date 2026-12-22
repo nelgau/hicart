@@ -2,7 +2,12 @@ INSTALL_STAMP := .install.stamp
 UV := $(shell command -v uv 2> /dev/null)
 
 PACKAGE_ROOT := src/hicart
-BITSTREAM := build/top.bit
+
+# The board to build for: dev_a, dev_b or gift_a. Each has its own build
+# folder, so switching boards never mixes up bitstreams.
+BOARD ?= dev_a
+BUILD_DIR := build/$(BOARD)
+BITSTREAM := $(BUILD_DIR)/top.bit
 
 SRCS := $(shell find $(PACKAGE_ROOT) -name "*.py")
 FIRMWARE_BINS := ../firmware/cic/build/cic.bin ../firmware/mcu/build/mcu.bin
@@ -16,7 +21,7 @@ help:
 	@echo "  install    Install packages and prepare environment"
 	@echo "  uninstall  Delete environement"
 	@echo "  clean      Remove all temporary files"
-	@echo "  build      Build design"
+	@echo "  build      Build design (BOARD=dev_a, dev_b or gift_a; dev_a by default)"
 	@echo "  test       Run all the tests (HICART_TEST_CIC=1 for the CIC's too)"
 	@echo ""
 	@echo "To put the bitstream on the cart: make send or flash-gateware, at the top."
@@ -47,7 +52,7 @@ test: $(INSTALL_STAMP)
 	$(UV) run --locked pytest
 
 $(BITSTREAM): $(INSTALL_STAMP) $(SRCS) $(FIRMWARE_BINS)
-	$(UV) run --locked python -m hicart.design.cart
+	$(UV) run --locked python -m hicart.design.cart --board $(BOARD) --build-dir $(BUILD_DIR)
 
 # The firmware goes into the bitstream, so the bitstream depends on it. The
 # firmware's own Makefiles know what it's made from (its sources, headers,

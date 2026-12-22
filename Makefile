@@ -31,9 +31,14 @@
 
 .DEFAULT_GOAL := help
 
-# The bench's hardware: the JTAG adapter, the flash's layout, the iBoot,
-# the YKUSH.
+# The bench's hardware: which board is on it, the JTAG adapter, the
+# flash's layout, the iBoot, the YKUSH.
 include bench.env
+
+# The board the gateware is built for, from bench.env; the command line
+# wins (make run-player BOARD=dev_b). Every target that builds or sends
+# the gateware follows it.
+export BOARD
 ECPPROG_DEVICE = -d $(JTAG_DEVICE) -I $(JTAG_INTERFACE)
 
 TESTROM ?= roms/sm64.z64
@@ -43,7 +48,7 @@ TESTROM ?= roms/sm64.z64
 # What's done to the cart is a verb; what happens inside a project is
 # prefixed by its name. `make help` lists them.
 
-BITSTREAM = gateware/build/top.bit
+BITSTREAM = gateware/build/$(BOARD)/top.bit
 PLAYER_ROM = software/player/build/hicart.z64
 BRINGUP_ROM = software/bringup/hicart.z64
 IBOOT = scripts/set_power_state.sh --host $(IBOOT_HOST)
@@ -74,7 +79,8 @@ help:
 	@echo ""
 	@echo "Inside the projects:"
 	@echo "  make firmware           the soft cores' firmware (firmware/cic, firmware/mcu)"
-	@echo "  make gateware           the bitstream"
+	@echo "  make gateware           the bitstream, for bench.env's BOARD"
+	@echo "                          (BOARD=dev_a, dev_b or gift_a to choose)"
 	@echo "  make gateware-test      the gateware's tests (seconds)"
 	@echo "  make gateware-test-full ...with the CIC test too (minutes)"
 	@echo "  make bringup            the bring-up's ROM"
