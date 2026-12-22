@@ -17,7 +17,8 @@ class Top(Elaboratable):
         cdg  = platform.clock_domain_generator()
         cart_io = platform.cart_io()
         flash_phy = platform.flash_phy()
-        sd_phy = platform.sd_phy()
+        # Its card-detect synchronizer runs in the controller's clock.
+        sd_phy = DomainRenamer("cic")(platform.sd_phy())
 
         m.submodules.cdg = cdg
         m.submodules.cart_io = cart_io
