@@ -288,6 +288,7 @@ own small step, proven like any refactor.
       data (inside the CIC since the GPIO peripheral went), the console's
       /RESET (in the system subsystem) and /NMI (not synchronized), and
       the FT245's (in its controller)
-- [ ] The older signatures (`PISignature`, `CICSignature`,
+- [x] The older signatures (`PISignature`, `CICSignature`,
       `FlashSignature` and the rest) as `wiring.Signature` subclasses,
-      proven by the same bytes (NOTES, "the EEPROM, in three pieces")
+      proven by the same bytes (NOTES, "the EEPROM, in three pieces"):
+      all seven (12-21), the same bitstream
