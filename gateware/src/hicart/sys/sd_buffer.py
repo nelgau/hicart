@@ -83,9 +83,9 @@ class SDBuffer(wiring.Component):
             m.d.comb += self.wb_bus.dat_r.word_select(en_width - i - 1, granularity).eq(value)
 
         with m.If(self.wb_bus.ack):
-            m.d.sync += self.wb_bus.ack.eq(0)
+            m.d[self._host_domain] += self.wb_bus.ack.eq(0)
         with m.Elif(self.wb_bus.cyc & self.wb_bus.stb):
-            m.d.sync += self.wb_bus.ack.eq(1)
+            m.d[self._host_domain] += self.wb_bus.ack.eq(1)
 
         # Writer bus
 
