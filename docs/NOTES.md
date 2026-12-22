@@ -3,6 +3,30 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-22, afternoon: how the tests are written
+
+Nelson's, and the reason behind the rest: **trusting the hardware
+comes from trusting the tests, and trusting a test comes from being
+able to follow it line by line.** Clarity first, over brevity or
+cleverness. Two of ours failed that (the FT2232H's model and the
+EEPROM's), and were rewritten:
+
+- **A model reads like its datasheet's timing diagram:** one short
+  process per conversation, top to bottom, waiting on the edges the
+  diagram shows (`await ctx.negedge(chip.rd)`), with each check on the
+  line where it happens and named by the datasheet's own numbers. A
+  rule that holds at any moment gets its own small watcher.
+- **A controller is tested behind a stand-in for its PHY**, with the
+  same synchronizers and the chip's side as plain signals
+  (`SimFT245PHY`, like `SimFlashPHY`), connected with `wiring.connect`
+  as in the top.
+- **A model is as true to the chip as the test needs:** the EEPROM's
+  stores at the STOP, as the chip does, and its looser first version
+  let a missing STOP through.
+- **A test isn't trusted until it's failed:** each was run against a
+  controller broken on purpose in each way it guards against, with
+  Python's bytecode cache off, as a stale one once hid a change.
+
 ## 2026-12-22, afternoon: a PHY's delay, where it lives (open)
 
 The FT245's controller is the first that needs its PHY's delay: its
