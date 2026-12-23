@@ -33,3 +33,6 @@ The frame's colours, as sRGB: walls in shade `#1e0b0b` (lift them, toward
 `#6e2222`: a TV crushes dark reds), roof `#eee6e1`, sea `#2d3d57`, far
 shore `#4c4760`, sky `#6990cc` overhead to `#ccc7d8` at the horizon,
 grass `#6e5e40` to `#50482b`, rocks `#625a52`, shed `#3b393e`.
+
+References (`references/`, not in git): the frames of 2015-06-06 at 3 s
+and of 2017-01-16 at 2.7 s.

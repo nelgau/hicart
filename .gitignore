@@ -8,3 +8,8 @@ __pycache__/
 
 # Python environments made by uv (mastering/.venv)
 .venv/
+
+# Each scene's references (art/scenes/<subject>/references/): frames of
+# Alex's Vines and his photos, which never go in the repo. A copy is on
+# Nelson's Mac, in Claude/hicart-title/references/.
+art/scenes/*/references/

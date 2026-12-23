@@ -22,3 +22,5 @@ gently.
   pale carpet with the sun from the window on it.
 - Seen from low, behind and to the right of the horse: the seat nearer,
   the head further, facing right.
+
+References (`references/`, not in git): `photo-hobby-horse.jpg`.

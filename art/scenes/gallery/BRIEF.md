@@ -6,7 +6,8 @@ friend, and plays his old Vines. One of them, from 2013, is a rainbow
 umbrella spinning in a white gallery room. The title screen already has the
 umbrella, spinning in 3D. It needs the room around it.
 
-The attached picture is a frame from that Vine. Don't copy it exactly: make
+The attached picture is a frame from that Vine (`references/`: the Vine of
+2013-05-16, bEg9nFjOzqg, at 2 s and 4 s). Don't copy it exactly: make
 the room an N64 game of 1998 would have had. Few polygons, small grey
 textures, and all the shading baked in beforehand, since nothing is lit at
 run time.
