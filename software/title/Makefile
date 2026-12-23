@@ -17,11 +17,23 @@ endif
 
 OUT_Z64 = title.z64
 
+PYTHON ?= python3
+
+# The scenes: each a .glb in art/title/scenes/ (BRIEF.md there has the
+# rules), turned into C before the toolchain runs.
+SCENES_DIR = ../../art/title/scenes
+SCENES = gallery
+SCENE_SRCS = $(SCENES:%=build/scenes/scene_%.c)
+
 .DEFAULT_GOAL := build
 
 .PHONY: build
-build:
+build: $(SCENE_SRCS)
 	$(LIBDRAGON_MAKE) all
+
+build/scenes/scene_%.c: $(SCENES_DIR)/%.glb scripts/glb2c.py
+	@mkdir -p $(dir $@)
+	$(PYTHON) scripts/glb2c.py $< $* $@
 
 .PHONY: clean
 clean:

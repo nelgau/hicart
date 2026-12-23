@@ -1,19 +1,22 @@
-#include <math.h>
-
 #include <libdragon.h>
 #include <GL/gl.h>
 #include <GL/gl_integration.h>
 
+#include "scene.h"
 #include "title.h"
 #include "umbrella.h"
 
-// A first sketch: the umbrella spinning in a light grey room, a box where
-// the logo will go, and PRESS START blinking. The logo keeps its place
-// whatever the scene, so scenes are composed around it.
+// A first sketch: the umbrella spinning in the gallery, a box where the
+// logo will go, and PRESS START blinking. The logo keeps its place whatever
+// the scene, so scenes are composed around it.
+
+// From art/title/scenes/gallery.glb (the build turns it into C).
+extern const scene_t scene_gallery;
 
 #define FONT_TEXT 1
 
-// The gallery's light grey, from the 2013-05-16 Vine's walls.
+// Behind everything, if the scene ever leaves a gap: the gallery's light
+// grey, from the 2013-05-16 Vine's walls.
 static const float GALLERY[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
 
 // Where the logo goes, and PRESS START.
@@ -39,6 +42,8 @@ void title_open(void)
     rdpq_font_style(font, 0, &(rdpq_fontstyle_t){ .color = RGBA32(0x30, 0x30, 0x30, 0xff) });
     rdpq_text_register_font(FONT_TEXT, font);
 
+    scene_open(&scene_gallery);
+
     spin = 0.0f;
     frame = 0;
 }
@@ -48,25 +53,19 @@ static void draw_scene(void)
     glClearColor(GALLERY[0], GALLERY[1], GALLERY[2], GALLERY[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    // A 50-degree lens, the screen's 4:3.
-    float near = 1.0f, far = 20.0f;
-    float half_h = near * tanf(25.0f * (float)M_PI / 180.0f);
-    float half_w = half_h * 4.0f / 3.0f;
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    glFrustum(-half_w, half_w, -half_h, half_h, near, far);
-
-    // The camera a little below the umbrella's middle, looking at it.
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
-    glTranslatef(0.0f, -0.12f, -2.2f);
-    glRotatef(-8.0f, 1.0f, 0.0f, 0.0f);
-    glScalef(1.15f, 1.15f, 1.15f);
-    glRotatef(spin, 0.0f, 0.0f, 1.0f);
+    scene_look(&scene_gallery);
 
     glEnable(GL_DEPTH_TEST);
+    scene_draw(&scene_gallery);
+
+    // The umbrella, where the scene puts it, turning about its own axis.
+    glPushMatrix();
+    glMultMatrixf(scene_gallery.umbrella);
+    glRotatef(spin, 0.0f, 0.0f, 1.0f);
     glShadeModel(GL_FLAT);
     umbrella_draw();
+    glPopMatrix();
+
     glDisable(GL_DEPTH_TEST);
 }
 
@@ -105,6 +104,7 @@ void title_frame(void)
 
 void title_close(void)
 {
+    scene_close(&scene_gallery);
     rdpq_text_unregister_font(FONT_TEXT);
     rdpq_font_free(font);
     font = NULL;

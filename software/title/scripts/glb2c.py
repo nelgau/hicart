@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""A scene for the title screen, from a .glb to C.
+
+    glb2c.py SCENE.glb NAME OUT.c
+
+writes OUT.c, defining `const scene_t scene_NAME` (src/scene.h): the scene's
+triangles in world space, with their colours and texture coordinates, its
+grey textures, the camera, and where the umbrella goes. The rules a .glb
+must follow are art/title/scenes/BRIEF.md's "The contract".
+
+Python's standard library only, so it runs wherever the title builds."""
+
+import json
+import math
+import struct
+import sys
+import zlib
+
+GLB_MAGIC = 0x46546C67      # "glTF"
+CHUNK_JSON = 0x4E4F534A     # "JSON"
+CHUNK_BIN = 0x004E4942      # "BIN\0"
+
+# glTF's accessor component types: the struct letter and the size of each.
+COMPONENT = {
+    5120: ("b", 1),     # BYTE
+    5121: ("B", 1),     # UNSIGNED_BYTE
+    5122: ("h", 2),     # SHORT
+    5123: ("H", 2),     # UNSIGNED_SHORT
+    5125: ("I", 4),     # UNSIGNED_INT
+    5126: ("f", 4),     # FLOAT
+}
+COMPONENT_MAX = {5120: 127, 5121: 255, 5122: 32767, 5123: 65535}
+TYPE_SIZE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+MODE_TRIANGLES = 4
+WRAP_REPEAT = 10497
+WRAP_CLAMP = 33071
+WRAP_MIRROR = 33648
+FILTER_NEAREST = 9728
+
+# The N64's texture memory (TMEM): every texture must fit in it whole.
+TMEM_BYTES = 4096
+
+# Where a .glb leaves the camera's far plane open, ours.
+DEFAULT_ZFAR = 30.0
+
+
+class SceneError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# Reading the file
+
+
+def read_glb(path):
+    """The glTF's JSON, and its binary chunk."""
+    with open(path, "rb") as f:
+        data = f.read()
+    magic, version, length = struct.unpack_from("<III", data, 0)
+    if magic != GLB_MAGIC or version != 2:
+        raise SceneError(f"{path}: not a glTF 2.0 binary (.glb)")
+    gltf = None
+    binary = b""
+    offset = 12
+    while offset < length:
+        chunk_length, chunk_type = struct.unpack_from("<II", data, offset)
+        chunk = data[offset + 8:offset + 8 + chunk_length]
+        if chunk_type == CHUNK_JSON:
+            gltf = json.loads(chunk)
+        elif chunk_type == CHUNK_BIN:
+            binary = chunk
+        offset += 8 + chunk_length
+    if gltf is None:
+        raise SceneError(f"{path}: no JSON chunk")
+    return gltf, binary
+
+
+def buffer_view_bytes(gltf, binary, index):
+    view = gltf["bufferViews"][index]
+    if view.get("buffer", 0) != 0 or "uri" in gltf["buffers"][0]:
+        raise SceneError("everything must be in the .glb's own binary chunk")
+    start = view.get("byteOffset", 0)
+    return binary[start:start + view["byteLength"]], view.get("byteStride")
+
+
+def read_accessor(gltf, binary, index):
+    """An accessor's values, as a list of tuples (one per element). Normalized
+    integers come out as floats from 0 to 1 (or -1 to 1), as glTF says."""
+    accessor = gltf["accessors"][index]
+    if "sparse" in accessor:
+        raise SceneError(f"accessor {index}: sparse accessors aren't supported")
+    letter, size = COMPONENT[accessor["componentType"]]
+    width = TYPE_SIZE[accessor["type"]]
+    count = accessor["count"]
+    if "bufferView" not in accessor:
+        return [(0,) * width] * count
+    data, stride = buffer_view_bytes(gltf, binary, accessor["bufferView"])
+    stride = stride or size * width
+    start = accessor.get("byteOffset", 0)
+    form = "<" + letter * width
+    values = []
+    for n in range(count):
+        values.append(struct.unpack_from(form, data, start + n * stride))
+    if accessor.get("normalized"):
+        top = COMPONENT_MAX[accessor["componentType"]]
+        values = [tuple(max(v / top, -1.0) for v in value) for value in values]
+    return values
+
+
+# ---------------------------------------------------------------------------
+# Matrices: 4x4, as lists of rows (so m[row][col])
+
+
+def identity():
+    return [[1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+
+
+def multiply(a, b):
+    return [[sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+
+
+def node_matrix(node):
+    """A node's own transform: its matrix, or its translation, rotation and
+    scale (applied scale first, then rotation, then translation)."""
+    if "matrix" in node:
+        m = node["matrix"]                      # column-major
+        return [[m[c * 4 + r] for c in range(4)] for r in range(4)]
+    tx, ty, tz = node.get("translation", (0.0, 0.0, 0.0))
+    qx, qy, qz, qw = node.get("rotation", (0.0, 0.0, 0.0, 1.0))
+    sx, sy, sz = node.get("scale", (1.0, 1.0, 1.0))
+    rotation = [
+        [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+        [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+        [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
+    ]
+    return [
+        [rotation[0][0] * sx, rotation[0][1] * sy, rotation[0][2] * sz, tx],
+        [rotation[1][0] * sx, rotation[1][1] * sy, rotation[1][2] * sz, ty],
+        [rotation[2][0] * sx, rotation[2][1] * sy, rotation[2][2] * sz, tz],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
+def rigid_inverse(m):
+    """The inverse of a rotation and translation (a camera's transform)."""
+    rotation_t = [[m[c][r] for c in range(3)] for r in range(3)]
+    t = [m[0][3], m[1][3], m[2][3]]
+    out = identity()
+    for r in range(3):
+        for c in range(3):
+            out[r][c] = rotation_t[r][c]
+        out[r][3] = -sum(rotation_t[r][k] * t[k] for k in range(3))
+    return out
+
+
+def transform_point(m, p):
+    x, y, z = p
+    return tuple(m[r][0] * x + m[r][1] * y + m[r][2] * z + m[r][3] for r in range(3))
+
+
+def column_major(m):
+    """For glLoadMatrixf / glMultMatrixf."""
+    return [m[r][c] for c in range(4) for r in range(4)]
+
+
+def world_matrices(gltf):
+    """Each node's place in the world: (node index, its world matrix), for
+    every node the scene reaches."""
+    scene = gltf["scenes"][gltf.get("scene", 0)]
+    out = []
+
+    def visit(index, parent):
+        node = gltf["nodes"][index]
+        world = multiply(parent, node_matrix(node))
+        out.append((index, world))
+        for child in node.get("children", []):
+            visit(child, world)
+
+    for root in scene["nodes"]:
+        visit(root, identity())
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Colours
+
+
+def linear_to_srgb(v):
+    """glTF's vertex colours and factors are linear; the N64 shows what's in
+    its framebuffer, so it gets sRGB."""
+    v = min(max(v, 0.0), 1.0)
+    if v <= 0.0031308:
+        return v * 12.92
+    return 1.055 * v ** (1 / 2.4) - 0.055
+
+
+def to_byte(v):
+    return int(round(min(max(v, 0.0), 1.0) * 255))
+
+
+# ---------------------------------------------------------------------------
+# Textures: PNG, decoded here (8 bits a channel), kept as grey
+
+
+def decode_png(data):
+    """A PNG's size and its pixels' grey levels (0-255), row by row."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SceneError("textures must be PNG")
+    offset = 8
+    idat = b""
+    while offset < len(data):
+        length, kind = struct.unpack_from(">I4s", data, offset)
+        body = data[offset + 8:offset + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, colour_type, _, _, interlace = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        offset += 12 + length
+    if depth != 8 or interlace != 0:
+        raise SceneError("textures must be 8-bit PNG, not interlaced")
+    channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(colour_type)
+    if channels is None:
+        raise SceneError("textures must be grey or RGB PNG, without a palette")
+    raw = zlib.decompress(idat)
+    row_bytes = width * channels
+    rows = []
+    previous = bytearray(row_bytes)
+    offset = 0
+    for _ in range(height):
+        kind = raw[offset]
+        row = bytearray(raw[offset + 1:offset + 1 + row_bytes])
+        offset += 1 + row_bytes
+        for i in range(row_bytes):
+            left = row[i - channels] if i >= channels else 0
+            up = previous[i]
+            up_left = previous[i - channels] if i >= channels else 0
+            if kind == 1:
+                row[i] = (row[i] + left) & 0xFF
+            elif kind == 2:
+                row[i] = (row[i] + up) & 0xFF
+            elif kind == 3:
+                row[i] = (row[i] + (left + up) // 2) & 0xFF
+            elif kind == 4:
+                p = left + up - up_left
+                pa, pb, pc = abs(p - left), abs(p - up), abs(p - up_left)
+                predictor = left if pa <= pb and pa <= pc else (up if pb <= pc else up_left)
+                row[i] = (row[i] + predictor) & 0xFF
+        rows.append(row)
+        previous = row
+    grey = []
+    for row in rows:
+        for x in range(width):
+            pixel = row[x * channels:x * channels + channels]
+            if channels in (3, 4):
+                r, g, b = pixel[0], pixel[1], pixel[2]
+                grey.append(round(0.2126 * r + 0.7152 * g + 0.0722 * b))
+            else:
+                grey.append(pixel[0])
+    return width, height, grey
+
+
+def read_texture(gltf, binary, index):
+    texture = gltf["textures"][index]
+    image = gltf["images"][texture["source"]]
+    if "bufferView" not in image:
+        raise SceneError(f"texture {index}: images must be embedded in the .glb")
+    data, _ = buffer_view_bytes(gltf, binary, image["bufferView"])
+    width, height, grey = decode_png(data)
+    for size in (width, height):
+        if size & (size - 1) or size > 64:
+            raise SceneError(f"texture {index}: {width}x{height}, but sizes must be powers of two, at most 64")
+    if width * height > TMEM_BYTES:
+        raise SceneError(f"texture {index}: {width}x{height} doesn't fit the N64's 4 KB of texture memory")
+    sampler = gltf.get("samplers", [{}])[texture["sampler"]] if "sampler" in texture else {}
+    return {
+        "width": width,
+        "height": height,
+        "texels": grey,
+        "wrap_s": sampler.get("wrapS", WRAP_REPEAT),
+        "wrap_t": sampler.get("wrapT", WRAP_REPEAT),
+        "nearest": sampler.get("magFilter") == FILTER_NEAREST,
+    }
+
+
+# ---------------------------------------------------------------------------
+# The scene
+
+
+def read_scene(path):
+    gltf, binary = read_glb(path)
+    nodes = world_matrices(gltf)
+
+    textures = []
+    texture_slot = {}           # glTF texture index -> ours
+
+    meshes = []
+    for node_index, world in nodes:
+        node = gltf["nodes"][node_index]
+        if "mesh" not in node:
+            continue
+        mesh = gltf["meshes"][node["mesh"]]
+        for primitive in mesh["primitives"]:
+            if primitive.get("mode", MODE_TRIANGLES) != MODE_TRIANGLES:
+                raise SceneError(f"mesh {mesh.get('name', node['mesh'])}: only TRIANGLES")
+            attributes = primitive["attributes"]
+            positions = read_accessor(gltf, binary, attributes["POSITION"])
+            positions = [transform_point(world, p) for p in positions]
+            count = len(positions)
+
+            material = gltf["materials"][primitive["material"]] if "material" in primitive else {}
+            pbr = material.get("pbrMetallicRoughness", {})
+            factor = pbr.get("baseColorFactor", (1.0, 1.0, 1.0, 1.0))
+
+            if "COLOR_0" in attributes:
+                colours = read_accessor(gltf, binary, attributes["COLOR_0"])
+            else:
+                colours = [(1.0, 1.0, 1.0)] * count
+            colours = [
+                tuple(to_byte(linear_to_srgb(c[i] * factor[i])) for i in range(3)) for c in colours
+            ]
+
+            texture = -1
+            texcoords = None
+            if "baseColorTexture" in pbr:
+                source = pbr["baseColorTexture"]["index"]
+                if source not in texture_slot:
+                    texture_slot[source] = len(textures)
+                    textures.append(read_texture(gltf, binary, source))
+                texture = texture_slot[source]
+                coord_set = pbr["baseColorTexture"].get("texCoord", 0)
+                texcoords = read_accessor(gltf, binary, attributes[f"TEXCOORD_{coord_set}"])
+
+            if "indices" in primitive:
+                indices = [i[0] for i in read_accessor(gltf, binary, primitive["indices"])]
+            else:
+                indices = list(range(count))
+            if count > 65535:
+                raise SceneError(f"mesh {mesh.get('name', node['mesh'])}: more than 65535 vertices")
+
+            meshes.append({
+                "name": f"{node.get('name', node_index)}",
+                "positions": positions,
+                "colours": colours,
+                "texcoords": texcoords,
+                "indices": indices,
+                "texture": texture,
+            })
+
+    camera = None
+    umbrella = identity()
+    for node_index, world in nodes:
+        node = gltf["nodes"][node_index]
+        if node.get("name") == "camera" or ("camera" in node and camera is None):
+            if "camera" not in node:
+                raise SceneError("the node named camera has no camera")
+            lens = gltf["cameras"][node["camera"]]
+            if lens["type"] != "perspective":
+                raise SceneError("the camera must be perspective")
+            p = lens["perspective"]
+            camera = {
+                "yfov": p["yfov"],
+                "aspect": p.get("aspectRatio", 4 / 3),
+                "znear": p["znear"],
+                "zfar": p.get("zfar", DEFAULT_ZFAR),
+                "view": rigid_inverse(world),
+            }
+        if node.get("name") == "umbrella":
+            umbrella = world
+    if camera is None:
+        raise SceneError("no camera: the brief asks for one, on a node named camera")
+
+    return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": umbrella}
+
+
+# ---------------------------------------------------------------------------
+# Writing C
+
+
+def c_float(v):
+    """A float literal C accepts: 1 becomes 1.0f, not 1f."""
+    text = f"{v:.6g}"
+    if "." not in text and "e" not in text:
+        text += ".0"
+    return text + "f"
+
+
+def c_floats(values):
+    return ", ".join(c_float(v) for v in values)
+
+
+def c_rows(items, per_line):
+    lines = []
+    for n in range(0, len(items), per_line):
+        lines.append("    " + ", ".join(items[n:n + per_line]) + ",")
+    return "\n".join(lines)
+
+
+def write_c(scene, name, source, out):
+    lines = [
+        f"// {source}, for the title screen: written by scripts/glb2c.py. Don't edit.",
+        "",
+        '#include "scene.h"',
+        "",
+    ]
+    for t, texture in enumerate(scene["textures"]):
+        texels = [str(v) for v in texture["texels"]]
+        lines.append(f"static const uint8_t texels_{t}[] __attribute__((aligned(8))) = {{")
+        lines.append(c_rows(texels, 16))
+        lines.append("};")
+        lines.append("")
+    if scene["textures"]:
+        lines.append(f"static const scene_texture_t textures[] = {{")
+        for t, texture in enumerate(scene["textures"]):
+            lines.append(
+                f"    {{ .width = {texture['width']}, .height = {texture['height']}, .texels = texels_{t},"
+                f" .repeat_s = {str(texture['wrap_s'] != WRAP_CLAMP).lower()},"
+                f" .repeat_t = {str(texture['wrap_t'] != WRAP_CLAMP).lower()},"
+                f" .mirror_s = {str(texture['wrap_s'] == WRAP_MIRROR).lower()},"
+                f" .mirror_t = {str(texture['wrap_t'] == WRAP_MIRROR).lower()},"
+                f" .nearest = {str(texture['nearest']).lower()} }},"
+            )
+        lines.append("};")
+        lines.append("")
+
+    for m, mesh in enumerate(scene["meshes"]):
+        lines.append(f"// {mesh['name']}: {len(mesh['indices']) // 3} triangles")
+        lines.append(f"static const float positions_{m}[] = {{")
+        lines.append(c_rows([c_floats(p) for p in mesh["positions"]], 2))
+        lines.append("};")
+        lines.append(f"static const uint8_t colours_{m}[] = {{")
+        lines.append(c_rows([", ".join(str(v) for v in c) + ", 255" for c in mesh["colours"]], 4))
+        lines.append("};")
+        if mesh["texcoords"] is not None:
+            lines.append(f"static const float texcoords_{m}[] = {{")
+            lines.append(c_rows([c_floats(t) for t in mesh["texcoords"]], 4))
+            lines.append("};")
+        lines.append(f"static const uint16_t indices_{m}[] = {{")
+        lines.append(c_rows([str(i) for i in mesh["indices"]], 12))
+        lines.append("};")
+        lines.append("")
+
+    lines.append("static const scene_mesh_t meshes[] = {")
+    for m, mesh in enumerate(scene["meshes"]):
+        texcoords = f"texcoords_{m}" if mesh["texcoords"] is not None else "NULL"
+        lines.append(
+            f"    {{ .positions = positions_{m}, .colours = colours_{m}, .texcoords = {texcoords},"
+            f" .indices = indices_{m}, .vertex_count = {len(mesh['positions'])},"
+            f" .index_count = {len(mesh['indices'])}, .texture = {mesh['texture']} }},"
+        )
+    lines.append("};")
+    lines.append("")
+
+    camera = scene["camera"]
+    lines.append(f"const scene_t scene_{name} = {{")
+    lines.append(f"    .meshes = meshes, .mesh_count = {len(scene['meshes'])},")
+    if scene["textures"]:
+        lines.append(f"    .textures = textures, .texture_count = {len(scene['textures'])},")
+    else:
+        lines.append("    .textures = NULL, .texture_count = 0,")
+    lines.append(f"    .yfov_degrees = {c_float(math.degrees(camera['yfov']))},")
+    lines.append(f"    .aspect = {c_float(camera['aspect'])},")
+    lines.append(f"    .znear = {c_float(camera['znear'])}, .zfar = {c_float(camera['zfar'])},")
+    lines.append(f"    .view = {{ {c_floats(column_major(camera['view']))} }},")
+    lines.append(f"    .umbrella = {{ {c_floats(column_major(scene['umbrella']))} }},")
+    lines.append("};")
+    lines.append("")
+
+    with open(out, "w") as f:
+        f.write("\n".join(lines))
+
+
+def summary(scene):
+    triangles = sum(len(m["indices"]) // 3 for m in scene["meshes"])
+    vertices = sum(len(m["positions"]) for m in scene["meshes"])
+    sizes = ", ".join(f"{t['width']}x{t['height']}" for t in scene["textures"]) or "none"
+    return f"{len(scene['meshes'])} meshes, {triangles} triangles, {vertices} vertices, textures: {sizes}"
+
+
+def main():
+    if len(sys.argv) != 4:
+        sys.exit(__doc__.split("\n\n")[1])
+    source, name, out = sys.argv[1:]
+    try:
+        scene = read_scene(source)
+    except SceneError as e:
+        sys.exit(f"glb2c: {e}")
+    write_c(scene, name, source.rsplit("/", 1)[-1], out)
+    print(f"glb2c: {source}: {summary(scene)}")
+
+
+if __name__ == "__main__":
+    main()
