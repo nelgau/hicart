@@ -20,7 +20,7 @@ void render_open(const scene_t *s)
     umbrella_open();
 }
 
-void render_frame(float sway, float bob, float spin, bool tiny, int parts)
+void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint32_t now_ms)
 {
     gl_context_begin();
 
@@ -50,7 +50,7 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts)
         glEnable(GL_DEPTH_TEST);
     }
     if (parts & RENDER_ROOM) {
-        scene_draw(&ready);
+        scene_draw(&ready, now_ms);
     }
 
     // The light, set where the camera has left the world, so it stays put

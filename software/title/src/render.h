@@ -5,6 +5,7 @@
 #define RENDER_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "scene.h"
 
@@ -50,7 +51,7 @@ void render_open(const scene_t *scene);
 // down), the umbrella turned by `spin` degrees about its own axis. `tiny`
 // draws into a 32-by-24 corner instead (a test: the same vertices, almost
 // no pixels). `parts` says what to draw (RENDER_ALL, normally).
-void render_frame(float sway, float bob, float spin, bool tiny, int parts);
+void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint32_t now_ms);
 
 void render_close(void);
 

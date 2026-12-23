@@ -5,8 +5,11 @@
 
 writes OUT.c, defining `const scene_t scene_NAME` (src/scene.h): the scene's
 triangles in world space, with their colours and texture coordinates, its
-textures (grey, or in colour), the camera, and where the umbrella goes (or,
-without one, the point the camera drifts round). The rules a .glb
+textures (grey, or in colour, or cut out), the camera, where the umbrella
+goes (or, without one, the point the camera drifts round), and the objects
+that move: a node with a swing in its extras (swing_degrees,
+swing_seconds, and roll_radius for a rocker) rocks about its own X axis,
+with everything under it. The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
 
 Python's standard library only, so it runs wherever the title builds."""
@@ -165,21 +168,28 @@ def column_major(m):
     return [m[r][c] for c in range(4) for r in range(4)]
 
 
+def is_mover(node):
+    return "swing_degrees" in node.get("extras", {})
+
+
 def world_matrices(gltf):
-    """Each node's place in the world: (node index, its world matrix), for
-    every node the scene reaches."""
+    """Each node's place in the world: (node index, its world matrix, the
+    index of the moving node it's under or is, or None), for every node the
+    scene reaches."""
     scene = gltf["scenes"][gltf.get("scene", 0)]
     out = []
 
-    def visit(index, parent):
+    def visit(index, parent, mover):
         node = gltf["nodes"][index]
         world = multiply(parent, node_matrix(node))
-        out.append((index, world))
+        if is_mover(node):
+            mover = index
+        out.append((index, world, mover))
         for child in node.get("children", []):
-            visit(child, world)
+            visit(child, world, mover)
 
     for root in scene["nodes"]:
-        visit(root, identity())
+        visit(root, identity(), None)
     return out
 
 
@@ -207,7 +217,7 @@ def to_byte(v):
 
 
 def decode_png(data):
-    """A PNG's size and its pixels, row by row, as (r, g, b)."""
+    """A PNG's size and its pixels, row by row, as (r, g, b, a)."""
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise SceneError("textures must be PNG")
     offset = 8
@@ -256,16 +266,18 @@ def decode_png(data):
         for x in range(width):
             pixel = row[x * channels:x * channels + channels]
             if channels in (3, 4):
-                pixels.append((pixel[0], pixel[1], pixel[2]))
+                alpha = pixel[3] if channels == 4 else 255
+                pixels.append((pixel[0], pixel[1], pixel[2], alpha))
             else:
-                pixels.append((pixel[0], pixel[0], pixel[0]))
+                alpha = pixel[1] if channels == 2 else 255
+                pixels.append((pixel[0], pixel[0], pixel[0], alpha))
     return width, height, pixels
 
 
-def rgba16(r, g, b):
+def rgba16(r, g, b, a=255):
     """A colour as the N64 keeps it in 16 bits, high byte first: five bits
-    each of red, green and blue, and one of alpha (opaque)."""
-    value = (round(r * 31 / 255) << 11) | (round(g * 31 / 255) << 6) | (round(b * 31 / 255) << 1) | 1
+    each of red, green and blue, and one of alpha (there, or not)."""
+    value = (round(r * 31 / 255) << 11) | (round(g * 31 / 255) << 6) | (round(b * 31 / 255) << 1) | (a >= 128)
     return [value >> 8, value & 0xFF]
 
 
@@ -279,11 +291,15 @@ def read_texture(gltf, binary, index):
     for size in (width, height):
         if size & (size - 1) or size > 64:
             raise SceneError(f"texture {index}: {width}x{height}, but sizes must be powers of two, at most 64")
-    colour = any(r != g or g != b for r, g, b in pixels)
+    # Cut out: some texels not there (alpha under a half). Those are drawn
+    # in 16 bits, with one bit of alpha, grey or not, and the mesh with
+    # them is drawn with the alpha compared, so the gaps show what's behind.
+    cutout = any(a < 128 for r, g, b, a in pixels)
+    colour = cutout or any(r != g or g != b for r, g, b, a in pixels)
     if colour:
-        texels = [byte for r, g, b in pixels for byte in rgba16(r, g, b)]
+        texels = [byte for r, g, b, a in pixels for byte in rgba16(r, g, b, a)]
     else:
-        texels = [r for r, g, b in pixels]
+        texels = [r for r, g, b, a in pixels]
     if len(texels) > TMEM_BYTES:
         raise SceneError(f"texture {index}: {width}x{height}{' in colour' if colour else ''} "
                          "doesn't fit the N64's 4 KB of texture memory")
@@ -293,6 +309,7 @@ def read_texture(gltf, binary, index):
         "height": height,
         "texels": texels,
         "colour": colour,
+        "cutout": cutout,
         "wrap_s": sampler.get("wrapS", WRAP_REPEAT),
         "wrap_t": sampler.get("wrapT", WRAP_REPEAT),
         "nearest": sampler.get("magFilter") == FILTER_NEAREST,
@@ -311,7 +328,9 @@ def read_scene(path):
     texture_slot = {}           # glTF texture index -> ours
 
     meshes = []
-    for node_index, world in nodes:
+    movers = []                 # node indices, in the order they're first met
+    mover_world = {index: world for index, world, _ in nodes}
+    for node_index, world, mover in nodes:
         node = gltf["nodes"][node_index]
         if "mesh" not in node:
             continue
@@ -320,8 +339,19 @@ def read_scene(path):
             if primitive.get("mode", MODE_TRIANGLES) != MODE_TRIANGLES:
                 raise SceneError(f"mesh {mesh.get('name', node['mesh'])}: only TRIANGLES")
             attributes = primitive["attributes"]
-            positions = read_accessor(gltf, binary, attributes["POSITION"])
-            positions = [transform_point(world, p) for p in positions]
+            local = read_accessor(gltf, binary, attributes["POSITION"])
+            positions = [transform_point(world, p) for p in local]
+            # Under a moving node, the positions drawn are in its frame (its
+            # matrix is applied when it's drawn, turned as it moves); the
+            # world's are kept for the checks.
+            drawn = positions
+            mover_slot = 0
+            if mover is not None:
+                if mover not in movers:
+                    movers.append(mover)
+                mover_slot = movers.index(mover) + 1
+                into_mover = rigid_inverse(mover_world[mover])
+                drawn = [transform_point(into_mover, p) for p in positions]
             count = len(positions)
 
             material = gltf["materials"][primitive["material"]] if "material" in primitive else {}
@@ -357,6 +387,8 @@ def read_scene(path):
             meshes.append({
                 "name": f"{node.get('name', node_index)}",
                 "positions": positions,
+                "drawn_positions": drawn,
+                "mover": mover_slot,
                 "colours": colours,
                 "texcoords": texcoords,
                 "indices": indices,
@@ -366,7 +398,7 @@ def read_scene(path):
     camera = None
     umbrella = None
     focus = None
-    for node_index, world in nodes:
+    for node_index, world, _ in nodes:
         node = gltf["nodes"][node_index]
         if node.get("name") == "camera" or ("camera" in node and camera is None):
             if "camera" not in node:
@@ -393,8 +425,17 @@ def read_scene(path):
     # Where the camera drifts round: the umbrella, if there is one; if not,
     # the empty named focus (or the world's origin).
     anchor = umbrella or focus or identity()
+    mover_list = []
+    for index in movers:
+        extras = gltf["nodes"][index]["extras"]
+        mover_list.append({
+            "matrix": mover_world[index],
+            "swing_degrees": float(extras["swing_degrees"]),
+            "swing_seconds": float(extras.get("swing_seconds", 3.0)),
+            "roll_radius": float(extras.get("roll_radius", 0.0)),
+        })
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
-            "has_umbrella": umbrella is not None}
+            "has_umbrella": umbrella is not None, "movers": mover_list}
 
 
 # The N64's depth buffer has 16 bits a pixel, so its precision is precious:
@@ -452,6 +493,10 @@ def c_rows(items, per_line):
     return "\n".join(lines)
 
 
+def mover_field(mesh):
+    return f", .mover = {mesh['mover']}" if mesh["mover"] else ""
+
+
 def write_c(scene, name, source, out):
     lines = [
         f"// {source}, for the title screen: written by scripts/glb2c.py. Don't edit.",
@@ -475,7 +520,8 @@ def write_c(scene, name, source, out):
                 f" .mirror_s = {str(texture['wrap_s'] == WRAP_MIRROR).lower()},"
                 f" .mirror_t = {str(texture['wrap_t'] == WRAP_MIRROR).lower()},"
                 f" .nearest = {str(texture['nearest']).lower()}"
-                f"{', .colour = true' if texture['colour'] else ''} }},"
+                f"{', .colour = true' if texture['colour'] else ''}"
+                f"{', .cutout = true' if texture['cutout'] else ''} }},"
             )
         lines.append("};")
         lines.append("")
@@ -483,7 +529,7 @@ def write_c(scene, name, source, out):
     for m, mesh in enumerate(scene["meshes"]):
         lines.append(f"// {mesh['name']}: {len(mesh['indices']) // 3} triangles")
         lines.append(f"static const float positions_{m}[] = {{")
-        lines.append(c_rows([c_floats(p) for p in mesh["positions"]], 2))
+        lines.append(c_rows([c_floats(p) for p in mesh["drawn_positions"]], 2))
         lines.append("};")
         lines.append(f"static const uint8_t colours_{m}[] = {{")
         lines.append(c_rows([", ".join(str(v) for v in c) + ", 255" for c in mesh["colours"]], 4))
@@ -503,10 +549,23 @@ def write_c(scene, name, source, out):
         lines.append(
             f"    {{ .positions = positions_{m}, .colours = colours_{m}, .texcoords = {texcoords},"
             f" .indices = indices_{m}, .vertex_count = {len(mesh['positions'])},"
-            f" .index_count = {len(mesh['indices'])}, .texture = {mesh['texture']} }},"
+            f" .index_count = {len(mesh['indices'])}, .texture = {mesh['texture']}"
+            f"{mover_field(mesh)} }},"
         )
     lines.append("};")
     lines.append("")
+
+    if scene["movers"]:
+        lines.append("static const scene_mover_t movers[] = {")
+        for mover in scene["movers"]:
+            lines.append(
+                f"    {{ .matrix = {{ {c_floats(column_major(mover['matrix']))} }},"
+                f" .swing_degrees = {c_float(mover['swing_degrees'])},"
+                f" .swing_seconds = {c_float(mover['swing_seconds'])},"
+                f" .roll_radius = {c_float(mover['roll_radius'])} }},"
+            )
+        lines.append("};")
+        lines.append("")
 
     camera = scene["camera"]
     lines.append(f"const scene_t scene_{name} = {{")
@@ -522,6 +581,8 @@ def write_c(scene, name, source, out):
     lines.append(f"    .umbrella = {{ {c_floats(column_major(scene['umbrella']))} }},")
     if not scene["has_umbrella"]:
         lines.append("    .no_umbrella = true,")
+    if scene["movers"]:
+        lines.append(f"    .movers = movers, .mover_count = {len(scene['movers'])},")
     lines.append("};")
     lines.append("")
 

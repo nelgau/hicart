@@ -42,6 +42,12 @@ static room_t room;
 static room_t room_plain;
 static room_t room_split;
 static room_t room_reload;
+
+// What moves (scene.h): each mover's meshes, in its own frame, and its
+// matrix for each frame in flight.
+#define MAX_MOVERS 4
+static room_t movers[MAX_MOVERS];
+static T3DMat4FP *mover_matrices;
 static T3DMat4FP *identity;
 static T3DMat4FP *umbrella_matrices;
 static int frame_slot;
@@ -156,7 +162,8 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
 
 // `reload`: load the texture again before every batch after the first,
 // to measure what a texture load costs; the loads are counted in `loads`.
-static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textured, bool reload, int *loads)
+// Only the meshes on `mover` (0: the room, still).
+static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textured, bool reload, int *loads, int mover)
 {
     *loads = 0;
     // At most three vertices a triangle, plus one to pad each batch.
@@ -175,9 +182,13 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
     t3d_matrix_push(identity);
     for (int m = 0; m < mesh_count; m++) {
         const scene_mesh_t *mesh = &meshes[m];
+        if (mesh->mover != mover)
+            continue;
         const scene_texture_t *texture = NULL;
         if (textured && mesh->texture >= 0)
             texture = &scene->textures[mesh->texture];
+        // Cut out: where the texture isn't there, nothing is drawn.
+        rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
 
         // The room's light is in its colours: nothing is lit here.
         if (texture != NULL) {
@@ -304,6 +315,7 @@ static scene_mesh_t *split_meshes(void)
         split[m] = (scene_mesh_t){
             .positions = positions, .colours = colours, .texcoords = texcoords, .indices = indices,
             .vertex_count = vertices, .index_count = 12 * triangles, .texture = mesh->texture,
+            .mover = mesh->mover,
         };
     }
     return split;
@@ -329,6 +341,13 @@ void render_open(const scene_t *s)
     for (int m = 0; m < scene->mesh_count; m++)
         for (int i = 0; i < scene->meshes[m].vertex_count * 3; i++)
             reach = fmaxf(reach, fabsf(scene->meshes[m].positions[i]));
+    // A mover's meshes are in its frame: they reach as far as its place,
+    // and further.
+    float mover_reach = 0.0f;
+    for (int m = 0; m < scene->mover_count; m++)
+        for (int r = 12; r < 15; r++)
+            mover_reach = fmaxf(mover_reach, fabsf(scene->movers[m].matrix[r]));
+    reach += mover_reach;
     units = reach * MM > REACH ? REACH / reach : MM;
     t3d_init((T3DInitParams){});
 
@@ -351,17 +370,21 @@ void render_open(const scene_t *s)
                                            TEX_FORMAT_PIX2BYTES(format, texture->width));
     }
     int loads, reloads, unused;
-    room = build_room(scene->meshes, scene->mesh_count, true, false, &loads);
-    room_plain = build_room(scene->meshes, scene->mesh_count, false, false, &unused);
-    room_reload = build_room(scene->meshes, scene->mesh_count, true, true, &reloads);
+    room = build_room(scene->meshes, scene->mesh_count, true, false, &loads, 0);
+    room_plain = build_room(scene->meshes, scene->mesh_count, false, false, &unused, 0);
+    room_reload = build_room(scene->meshes, scene->mesh_count, true, true, &reloads, 0);
     scene_mesh_t *split = split_meshes();
-    room_split = build_room(split, scene->mesh_count, true, false, &unused);
+    room_split = build_room(split, scene->mesh_count, true, false, &unused, 0);
+    assertf(scene->mover_count <= MAX_MOVERS, "%d movers, more than %d", scene->mover_count, MAX_MOVERS);
+    for (int m = 0; m < scene->mover_count; m++)
+        movers[m] = build_room(scene->meshes, scene->mesh_count, true, false, &unused, m + 1);
+    mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
     free_split_meshes(split);
     debugf("the room loads %d textures a frame; loaded for every batch, %d\n", loads, reloads);
     umbrella_open();
 }
 
-void render_frame(float sway, float bob, float spin, bool tiny, int parts)
+void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint32_t now_ms)
 {
     T3DViewport *vp = tiny ? &tiny_viewport : &viewport;
 
@@ -401,6 +424,22 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts)
             rspq_block_run(room_plain.block);
         else
             rspq_block_run(room.block);
+        // What moves: each in its frame, turned and rolled to where it is.
+        for (int m = 0; m < scene->mover_count; m++) {
+            const scene_mover_t *mover = &scene->movers[m];
+            float degrees, roll;
+            scene_mover_pose(mover, now_ms, &degrees, &roll);
+            T3DMat4 frame = from_gl(mover->matrix);
+            T3DMat4 rolled = translation(0.0f, 0.0f, roll * units);
+            T3DMat4 turned = rotation(degrees, 0);
+            T3DMat4 model = times(&frame, &rolled);
+            model = times(&model, &turned);
+            T3DMat4FP *matrix = &mover_matrices[frame_slot * MAX_MOVERS + m];
+            t3d_mat4_to_fixed(matrix, &model);
+            t3d_matrix_push(matrix);
+            rspq_block_run(movers[m].block);
+            t3d_matrix_pop(1);
+        }
     }
 
     // The umbrella, lit: GL's ambient (its own 0.2, and the light's 0.6),
@@ -447,6 +486,9 @@ void render_close(void)
     free_room(&room_plain);
     free_room(&room_split);
     free_room(&room_reload);
+    for (int m = 0; m < scene->mover_count; m++)
+        free_room(&movers[m]);
+    free_uncached(mover_matrices);
     free_uncached(umbrella_matrices);
     free_uncached(identity);
     t3d_destroy();

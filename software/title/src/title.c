@@ -137,7 +137,7 @@ void title_frame(void)
     float sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS));
     float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
     float spin = 360.0f * phase(now_ms, SPIN_MS);
-    render_frame(sway, bob, spin, tiny, parts);
+    render_frame(sway, bob, spin, tiny, parts, now_ms);
 
     draw_overlay();
 

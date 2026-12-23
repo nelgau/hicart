@@ -6,6 +6,7 @@
 #ifndef SCENE_H
 #define SCENE_H
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -17,6 +18,8 @@ typedef struct {
     bool mirror_s, mirror_t;
     bool nearest;               // nearest texel, not the N64's bilinear
     bool colour;                // texels in colour, 16 bits each (RGBA16), not grey
+    bool cutout;                // in colour, some texels not there (alpha 0): drawn
+                                // with the alpha compared, so they show what's behind
 } scene_texture_t;
 
 typedef struct {
@@ -27,7 +30,19 @@ typedef struct {
     int vertex_count;
     int index_count;
     int texture;                // in the scene's textures, or -1 for none
+    int mover;                  // 0, still; or 1 + which of the scene's movers it's on,
+                                // its positions then in that mover's frame
 } scene_mesh_t;
+
+// Something that moves: it rocks about its own X axis, a swing of so many
+// degrees each way, once in so many seconds; a rocker also rolls along its
+// own Z axis as it turns, as a curve of that radius rolls on the floor.
+typedef struct {
+    float matrix[16];           // its frame in the world (column-major)
+    float swing_degrees;
+    float swing_seconds;
+    float roll_radius;          // metres, or 0
+} scene_mover_t;
 
 typedef struct {
     const scene_mesh_t *meshes;
@@ -47,6 +62,21 @@ typedef struct {
     // the camera drifts round.
     float umbrella[16];
     bool no_umbrella;
+
+    const scene_mover_t *movers;
+    int mover_count;
 } scene_t;
+
+// Where a mover is at a moment (milliseconds, whole, so it stays exact
+// however long the title runs): turned by `degrees` about its X axis, and
+// rolled `roll` metres along its Z axis, so a rocker's curve rolls on the
+// floor without slipping.
+static inline void scene_mover_pose(const scene_mover_t *mover, uint32_t now_ms, float *degrees, float *roll)
+{
+    uint32_t period = (uint32_t)(mover->swing_seconds * 1000.0f);
+    float phase = period ? (float)(now_ms % period) / (float)period : 0.0f;
+    *degrees = mover->swing_degrees * sinf(2.0f * (float)M_PI * phase);
+    *roll = mover->roll_radius * *degrees * (float)M_PI / 180.0f;
+}
 
 #endif

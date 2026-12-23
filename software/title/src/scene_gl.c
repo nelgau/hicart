@@ -5,7 +5,7 @@
 
 #include "scene_gl.h"
 
-static void draw_meshes(const scene_ready_t *ready);
+static void draw_meshes(const scene_ready_t *ready, int mover);
 
 static rdpq_texparms_t texture_parms(const scene_texture_t *texture)
 {
@@ -21,6 +21,8 @@ void scene_open(scene_ready_t *ready, const scene_t *scene)
 {
     assertf(scene->texture_count <= SCENE_MAX_TEXTURES, "%d textures, more than %d",
             scene->texture_count, SCENE_MAX_TEXTURES);
+    assertf(scene->mover_count <= SCENE_MAX_MOVERS, "%d movers, more than %d",
+            scene->mover_count, SCENE_MAX_MOVERS);
     ready->scene = scene;
     if (scene->texture_count > 0) {
         glGenTextures(scene->texture_count, ready->textures);
@@ -42,11 +44,18 @@ void scene_open(scene_ready_t *ready, const scene_t *scene)
     }
 
     // The room never changes, so its drawing is worked out once, into a
-    // display list, and replayed each frame.
+    // display list, and replayed each frame; and each mover's, in its own
+    // frame, replayed where it is.
     ready->room_list = glGenLists(1);
     glNewList(ready->room_list, GL_COMPILE);
-    draw_meshes(ready);
+    draw_meshes(ready, 0);
     glEndList();
+    for (int m = 0; m < scene->mover_count; m++) {
+        ready->mover_lists[m] = glGenLists(1);
+        glNewList(ready->mover_lists[m], GL_COMPILE);
+        draw_meshes(ready, m + 1);
+        glEndList();
+    }
 }
 
 void scene_look(const scene_ready_t *ready)
@@ -60,7 +69,8 @@ void scene_look(const scene_ready_t *ready)
     glLoadMatrixf(scene->view);
 }
 
-static void draw_meshes(const scene_ready_t *ready)
+// The meshes on one mover (0: the room, still).
+static void draw_meshes(const scene_ready_t *ready, int mover)
 {
     const scene_t *scene = ready->scene;
     // Floors and walls seen at a slant need their textures in perspective.
@@ -71,6 +81,8 @@ static void draw_meshes(const scene_ready_t *ready)
 
     for (int i = 0; i < scene->mesh_count; i++) {
         const scene_mesh_t *mesh = &scene->meshes[i];
+        if (mesh->mover != mover)
+            continue;
 
         glVertexPointer(3, GL_FLOAT, 0, mesh->positions);
         glColorPointer(4, GL_UNSIGNED_BYTE, 0, mesh->colours);
@@ -84,25 +96,46 @@ static void draw_meshes(const scene_ready_t *ready)
             glDisable(GL_TEXTURE_2D);
             glDisableClientState(GL_TEXTURE_COORD_ARRAY);
         }
+        // Cut out: where the texture isn't there, nothing is drawn.
+        if (mesh->texture >= 0 && scene->textures[mesh->texture].cutout) {
+            glEnable(GL_ALPHA_TEST);
+            glAlphaFunc(GL_GREATER, 0.5f);
+        } else {
+            glDisable(GL_ALPHA_TEST);
+        }
 
         glDrawElements(GL_TRIANGLES, mesh->index_count, GL_UNSIGNED_SHORT, mesh->indices);
     }
 
+    glDisable(GL_ALPHA_TEST);
     glDisable(GL_TEXTURE_2D);
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
     glDisableClientState(GL_COLOR_ARRAY);
     glDisableClientState(GL_VERTEX_ARRAY);
 }
 
-void scene_draw(const scene_ready_t *ready)
+void scene_draw(const scene_ready_t *ready, uint32_t now_ms)
 {
+    const scene_t *scene = ready->scene;
     glCallList(ready->room_list);
+    for (int m = 0; m < scene->mover_count; m++) {
+        float degrees, roll;
+        scene_mover_pose(&scene->movers[m], now_ms, &degrees, &roll);
+        glPushMatrix();
+        glMultMatrixf(scene->movers[m].matrix);
+        glTranslatef(0.0f, 0.0f, roll);
+        glRotatef(degrees, 1.0f, 0.0f, 0.0f);
+        glCallList(ready->mover_lists[m]);
+        glPopMatrix();
+    }
 }
 
 void scene_close(scene_ready_t *ready)
 {
     const scene_t *scene = ready->scene;
     glDeleteLists(ready->room_list, 1);
+    for (int m = 0; m < scene->mover_count; m++)
+        glDeleteLists(ready->mover_lists[m], 1);
     if (scene->texture_count > 0) {
         glDeleteTextures(scene->texture_count, ready->textures);
     }
