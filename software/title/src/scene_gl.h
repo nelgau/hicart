@@ -1,0 +1,32 @@
+// A scene drawn with libdragon's GL (scene_gl.c).
+#ifndef SCENE_GL_H
+#define SCENE_GL_H
+
+#include <GL/gl.h>
+
+#include "scene.h"
+
+// Enough for any scene the brief allows (at most 4).
+#define SCENE_MAX_TEXTURES 8
+
+// A scene made ready to draw: its textures loaded, its room worked out
+// once into a display list.
+typedef struct {
+    const scene_t *scene;
+    GLuint textures[SCENE_MAX_TEXTURES];
+    GLuint room_list;
+} scene_ready_t;
+
+// Makes a scene ready (the GL context must be up).
+void scene_open(scene_ready_t *ready, const scene_t *scene);
+
+// Sets the projection and the camera, leaving the modelview matrix at the
+// world's origin.
+void scene_look(const scene_ready_t *ready);
+
+// Draws the room, in the world as scene_look left it.
+void scene_draw(const scene_ready_t *ready);
+
+void scene_close(scene_ready_t *ready);
+
+#endif

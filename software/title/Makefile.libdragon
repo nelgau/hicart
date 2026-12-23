@@ -6,7 +6,12 @@ BUILD_DIR = build
 LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 
-SRCS = $(wildcard $(SOURCE_DIR)/*.c)
+# What draws the 3D: libdragon's GL, or Tiny3D (render.h). The sources for
+# the other one are left out.
+RENDERER ?= gl
+RENDERERS = gl t3d
+OTHER_RENDERERS = $(filter-out $(RENDERER),$(RENDERERS))
+SRCS = $(filter-out $(foreach r,$(OTHER_RENDERERS),$(SOURCE_DIR)/%_$(r).c),$(wildcard $(SOURCE_DIR)/*.c))
 OBJS = $(SRCS:$(SOURCE_DIR)/%.c=$(BUILD_DIR)/%.o)
 
 # The scenes, as C: scripts/glb2c.py writes them, from the outer Makefile

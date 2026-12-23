@@ -1,10 +1,10 @@
 #include <math.h>
 
-#include <GL/gl.h>
+#include <libdragon.h>
 
 #include "umbrella.h"
 
-#define PANELS 14
+#define PANELS UMBRELLA_PANELS
 
 // Clockwise as you face it, from the black panel on; sampled from a frame
 // of the 2013-05-16 Vine, at each panel's middle.
@@ -52,7 +52,7 @@ static const float RING_HEIGHT[RINGS] = { 0.12f, 0.08f, 0.0f };
 
 // The normal at (x, y) on the canopy; `sag` leans it sideways (towards
 // increasing angle when positive), at a rib.
-static void normal(float x, float y, float sag)
+static void normal(umbrella_vertex_t *v, float x, float y, float sag)
 {
     float r = sqrtf(x * x + y * y);
     float up = sqrtf(SHADING_SPHERE_RADIUS * SHADING_SPHERE_RADIUS - r * r);
@@ -60,35 +60,52 @@ static void normal(float x, float y, float sag)
     float nx = x - lean * y;
     float ny = y + lean * x;
     float length = sqrtf(nx * nx + ny * ny + up * up);
-    glNormal3f(nx / length, ny / length, up / length);
+    v->nx = nx / length;
+    v->ny = ny / length;
+    v->nz = up / length;
 }
+
+// Where the mesh is being written.
+static umbrella_vertex_t *out;
 
 // A point on ring r of a panel, a fraction t of the way across it, on the
 // straight line from its rib at a0 to its rib at a1 (the rim is a 14-sided
 // polygon, as on the real one). On a rib (t = 0 or 1) it's in the shade.
 static void vertex(const unsigned char *rgb, int r, float a0, float a1, float t)
 {
+    umbrella_vertex_t *v = out++;
     float x = RING_RADIUS[r] * ((1.0f - t) * cosf(a0) + t * cosf(a1));
     float y = RING_RADIUS[r] * ((1.0f - t) * sinf(a0) + t * sinf(a1));
 
+    v->rgb[0] = rgb[0];
+    v->rgb[1] = rgb[1];
+    v->rgb[2] = rgb[2];
     if (t == 0.0f || t == 1.0f) {
         // Leaning towards the panel's middle: from a0, towards decreasing
         // angle; from a1, towards increasing.
         float sag = (t == 0.0f ? -SAG_SLOPE : SAG_SLOPE) * RING_RADIUS[r];
-        glColor3f(rgb[0] / 255.0f * RIB_SHADE, rgb[1] / 255.0f * RIB_SHADE, rgb[2] / 255.0f * RIB_SHADE);
-        normal(x, y, sag);
+        v->shade = RIB_SHADE;
+        normal(v, x, y, sag);
     } else {
-        glColor3ub(rgb[0], rgb[1], rgb[2]);
-        normal(x, y, 0.0f);
+        v->shade = 1.0f;
+        normal(v, x, y, 0.0f);
     }
-    glVertex3f(x, y, RING_HEIGHT[r]);
+    v->x = x;
+    v->y = y;
+    v->z = RING_HEIGHT[r];
 }
 
 static void tip(const unsigned char *rgb)
 {
-    glColor3ub(rgb[0], rgb[1], rgb[2]);
-    normal(0.0f, 0.0f, 0.0f);
-    glVertex3f(0.0f, 0.0f, RING_HEIGHT[0]);
+    umbrella_vertex_t *v = out++;
+    v->rgb[0] = rgb[0];
+    v->rgb[1] = rgb[1];
+    v->rgb[2] = rgb[2];
+    v->shade = 1.0f;
+    normal(v, 0.0f, 0.0f, 0.0f);
+    v->x = 0.0f;
+    v->y = 0.0f;
+    v->z = RING_HEIGHT[0];
 }
 
 // The quad between rings r and r + 1, from t0 to t1 across the panel.
@@ -125,27 +142,11 @@ static void panel(int i)
     }
 }
 
-// The canopy never changes (it turns by the matrix it's drawn in), so its
-// vertices, normals and colours are worked out once, into a display list.
-static GLuint canopy_list;
-
-void umbrella_open(void)
+void umbrella_mesh(umbrella_vertex_t vertices[UMBRELLA_VERTICES])
 {
-    canopy_list = glGenLists(1);
-    glNewList(canopy_list, GL_COMPILE);
-    glBegin(GL_TRIANGLES);
+    out = vertices;
     for (int i = 0; i < PANELS; i++)
         panel(i);
-    glEnd();
-    glEndList();
-}
-
-void umbrella_draw(void)
-{
-    glCallList(canopy_list);
-}
-
-void umbrella_close(void)
-{
-    glDeleteLists(canopy_list, 1);
+    assertf(out == vertices + UMBRELLA_VERTICES, "the umbrella has %d vertices, not %d",
+            (int)(out - vertices), UMBRELLA_VERTICES);
 }

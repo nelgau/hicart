@@ -1,0 +1,46 @@
+// What the title asks of whatever draws its 3D: libdragon's GL
+// (render_gl.c) or Tiny3D (render_t3d.c). The build chooses one
+// (make title RENDERER=gl or t3d), so the two can be compared on the cart.
+#ifndef RENDER_H
+#define RENDER_H
+
+#include <stdbool.h>
+
+#include "scene.h"
+
+// What both renderers draw alike.
+
+// Behind everything, if the scene ever leaves a gap: the gallery's light
+// grey, from the 2013-05-16 Vine's walls.
+static const float RENDER_BACKGROUND[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
+
+// The light on the umbrella (the room's light is baked into the room): from
+// above, a little in front and to the right, in the scene's world (+Y up,
+// +Z towards the camera). Gentle, as the gallery's light was: a panel
+// facing the camera keeps its full colour (GL's own ambient 0.2, plus 0.6,
+// plus 0.37 of the light, which meets it at 0.55), and one facing away
+// keeps 80% of it.
+static const float LIGHT_DIRECTION[4] = { 0.4f, 1.0f, 0.7f, 0.0f };
+static const float LIGHT_AMBIENT[4] = { 0.6f, 0.6f, 0.6f, 1.0f };
+static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
+
+// The tiny test's corner.
+#define RENDER_TINY_WIDTH 32
+#define RENDER_TINY_HEIGHT 24
+
+// Makes the scene and the umbrella ready, once.
+void render_open(const scene_t *scene);
+
+// Draws them into the attached framebuffer: the camera turned about the
+// umbrella's centre by `sway` degrees (side to side) and `bob` (up and
+// down), the umbrella turned by `spin` degrees about its own axis. `tiny`
+// draws into a 32-by-24 corner instead (a test: the same vertices, almost
+// no pixels).
+void render_frame(float sway, float bob, float spin, bool tiny);
+
+void render_close(void);
+
+// The name of the renderer, for the log.
+extern const char *const RENDER_NAME;
+
+#endif

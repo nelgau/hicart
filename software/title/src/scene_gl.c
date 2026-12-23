@@ -3,7 +3,7 @@
 #include <GL/gl_integration.h>
 #include <GL/glu.h>
 
-#include "scene.h"
+#include "scene_gl.h"
 
 static void draw_meshes(const scene_ready_t *ready);
 

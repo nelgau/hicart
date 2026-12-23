@@ -1,13 +1,11 @@
 #include <math.h>
 
 #include <libdragon.h>
-#include <GL/gl.h>
-#include <GL/gl_integration.h>
 
 #include "perf.h"
+#include "render.h"
 #include "scene.h"
 #include "title.h"
-#include "umbrella.h"
 
 // A first sketch: the umbrella spinning in the gallery, a box where the
 // logo will go, and PRESS START blinking. The logo keeps its place whatever
@@ -20,26 +18,12 @@ static const scene_t *const SCENE = &scene_gallery_001;
 
 #define FONT_TEXT 1
 
-// Behind everything, if the scene ever leaves a gap: the gallery's light
-// grey, from the 2013-05-16 Vine's walls.
-static const float GALLERY[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
-
 // Where the logo goes, and PRESS START.
 #define LOGO_X0 40
 #define LOGO_Y0 16
 #define LOGO_X1 280
 #define LOGO_Y1 60
 #define PRESS_START_Y 216
-
-// The light on the umbrella (the room's light is baked into the room): from
-// above, a little in front and to the right, in the scene's world (+Y up,
-// +Z towards the camera). Gentle, as the gallery's light was: a panel
-// facing the camera keeps its full colour (GL's own ambient 0.2, plus 0.6,
-// plus 0.37 of the light, which meets it at 0.55), and one facing away
-// keeps 80% of it.
-static const float LIGHT_DIRECTION[4] = { 0.4f, 1.0f, 0.7f, 0.0f };
-static const float LIGHT_AMBIENT[4] = { 0.6f, 0.6f, 0.6f, 1.0f };
-static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
 // to side round the umbrella, and a little up and down, at different
@@ -54,6 +38,9 @@ static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 // (It was 3 degrees a frame; at 60 frames a second, the speed first seen.)
 #define SPIN_MS 2000
 
+// For comparing two builds picture by picture: the build can stop the
+// clock (make CFLAGS_EXTRA=-DFREEZE_MS=1234), so every frame is the same.
+
 // How far through a cycle of `period` milliseconds the clock is, from 0 to
 // 1. In whole milliseconds, so it stays exact however long the title runs.
 static float phase(uint32_t now_ms, uint32_t period)
@@ -67,13 +54,10 @@ static float phase(uint32_t now_ms, uint32_t period)
 // A test: R draws the scene into a tiny corner of the screen, 32 by 24, and
 // back. The vertex work is the same, but there are almost no pixels: if
 // the frame rate barely changes, vertices are the limit, not pixels.
-#define TINY_WIDTH 32
-#define TINY_HEIGHT 24
 static bool tiny;
 
 static rdpq_font_t *font;
 static int frame;
-static scene_ready_t ready;
 
 void title_open(void)
 {
@@ -81,64 +65,10 @@ void title_open(void)
     rdpq_font_style(font, 0, &(rdpq_fontstyle_t){ .color = RGBA32(0x30, 0x30, 0x30, 0xff) });
     rdpq_text_register_font(FONT_TEXT, font);
 
-    scene_open(&ready, SCENE);
-    umbrella_open();
+    render_open(SCENE);
+    debugf("drawn with %s\n", RENDER_NAME);
 
     frame = 0;
-}
-
-static void draw_scene(void)
-{
-    if (tiny) {
-        glViewport(0, 0, TINY_WIDTH, TINY_HEIGHT);
-        glScissor(0, 0, TINY_WIDTH, TINY_HEIGHT);
-        glEnable(GL_SCISSOR_TEST);
-    } else {
-        glViewport(0, 0, 320, 240);
-        glDisable(GL_SCISSOR_TEST);
-    }
-
-    glClearColor(GALLERY[0], GALLERY[1], GALLERY[2], GALLERY[3]);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    scene_look(&ready);
-
-    // The drift: the world turned a little about the umbrella's centre is
-    // the camera moved round it, still looking at it.
-    uint32_t now_ms = get_ticks_ms();
-    const float *umbrella = SCENE->umbrella;
-    glTranslatef(umbrella[12], umbrella[13], umbrella[14]);
-    glRotatef(SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS)), 0.0f, 1.0f, 0.0f);
-    glRotatef(BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS)), 1.0f, 0.0f, 0.0f);
-    glTranslatef(-umbrella[12], -umbrella[13], -umbrella[14]);
-
-    glEnable(GL_DEPTH_TEST);
-    scene_draw(&ready);
-
-    // The light, set where the camera has left the world, so it stays put
-    // as the umbrella turns under it.
-    glLightfv(GL_LIGHT0, GL_POSITION, LIGHT_DIRECTION);
-    glLightfv(GL_LIGHT0, GL_AMBIENT, LIGHT_AMBIENT);
-    glLightfv(GL_LIGHT0, GL_DIFFUSE, LIGHT_DIFFUSE);
-    glEnable(GL_LIGHT0);
-    glEnable(GL_LIGHTING);
-    glEnable(GL_COLOR_MATERIAL);
-    glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
-    glEnable(GL_NORMALIZE);
-
-    // The umbrella, where the scene puts it, turning about its own axis.
-    glPushMatrix();
-    glMultMatrixf(SCENE->umbrella);
-    glRotatef(360.0f * phase(now_ms, SPIN_MS), 0.0f, 0.0f, 1.0f);
-    glShadeModel(GL_SMOOTH);
-    umbrella_draw();
-    glPopMatrix();
-
-    glDisable(GL_NORMALIZE);
-    glDisable(GL_COLOR_MATERIAL);
-    glDisable(GL_LIGHTING);
-
-    glDisable(GL_DEPTH_TEST);
 }
 
 static void draw_overlay(void)
@@ -150,7 +80,11 @@ static void draw_overlay(void)
     rdpq_fill_rectangle(LOGO_X0, LOGO_Y0, LOGO_X0 + 1, LOGO_Y1);
     rdpq_fill_rectangle(LOGO_X1 - 1, LOGO_Y0, LOGO_X1, LOGO_Y1);
 
+#ifdef FREEZE_MS
+    bool shown = true;
+#else
     bool shown = (frame / BLINK_FRAMES) % 2 == 0;
+#endif
     if (shown) {
         rdpq_text_print(&(rdpq_textparms_t){ .width = 320, .align = ALIGN_CENTER },
                         FONT_TEXT, 0, PRESS_START_Y, "PRESS START");
@@ -172,9 +106,16 @@ void title_frame(void)
     perf_wait_end();
     rdpq_attach(disp, display_get_zbuf());
 
-    gl_context_begin();
-    draw_scene();
-    gl_context_end();
+    // The drift, and the umbrella's turn.
+#ifdef FREEZE_MS
+    uint32_t now_ms = FREEZE_MS;
+#else
+    uint32_t now_ms = get_ticks_ms();
+#endif
+    float sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS));
+    float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
+    float spin = 360.0f * phase(now_ms, SPIN_MS);
+    render_frame(sway, bob, spin, tiny);
 
     draw_overlay();
 
@@ -183,8 +124,7 @@ void title_frame(void)
 
 void title_close(void)
 {
-    umbrella_close();
-    scene_close(&ready);
+    render_close();
     rdpq_text_unregister_font(FONT_TEXT);
     rdpq_font_free(font);
     font = NULL;

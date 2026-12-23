@@ -27,11 +27,15 @@ SCENES_DIR = ../../art/scenes
 SCENES = gallery/001
 SCENE_SRCS = $(SCENES:%=build/scenes/%/scene.c)
 
+# What draws the 3D: gl (libdragon's GL) or t3d (Tiny3D). A change of
+# renderer needs a clean build (make clean).
+RENDERER ?= gl
+
 .DEFAULT_GOAL := build
 
 .PHONY: build
 build: $(SCENE_SRCS)
-	$(LIBDRAGON_MAKE) all $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
+	$(LIBDRAGON_MAKE) all RENDERER=$(RENDERER) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py
 	@mkdir -p $(dir $@)
