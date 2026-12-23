@@ -7,11 +7,14 @@
 # 640x480, ...: what the VI puts out, as a TV gets it), one pixel for one,
 # unsmoothed. The console's log is kept beside the pictures.
 #
-#   software/scripts/ares-shot.sh ROM OUT_DIR --at 5,10,20 [--region PAL] [--pak]
+#   software/scripts/ares-shot.sh ROM OUT_DIR --at 5,10,20 [--size 320x240]
+#                                 [--region PAL] [--pak]
 #
 # Times are seconds after ares starts, by the clock, not exact frames: ares
 # runs unpaced here, faster than a console. The pictures are OUT_DIR/at-5s.png
-# and so on; the log is OUT_DIR/log.txt.
+# and so on; the log is OUT_DIR/log.txt. --size says the picture's size;
+# without it, it's guessed (ares-shot-crop.py), and a black screen is said
+# to be black.
 #
 # What the cart shows is still checked on the bench, by Nelson's eyes; this
 # is for seeing what's being made, while it's being made.
@@ -19,7 +22,7 @@
 set -euo pipefail
 
 usage() {
-    echo "usage: $0 ROM OUT_DIR --at SECONDS[,SECONDS...] [--region NTSC|PAL] [--pak]" >&2
+    echo "usage: $0 ROM OUT_DIR --at SECONDS[,SECONDS...] [--size WxH] [--region NTSC|PAL] [--pak]" >&2
     exit 2
 }
 
@@ -29,11 +32,13 @@ OUT="$2"
 shift 2
 
 AT=""
+SIZE=""
 REGION=NTSC
 PAK=false
 while [ $# -gt 0 ]; do
     case "$1" in
         --at)       AT="$2"; shift 2 ;;
+        --size)     SIZE="$2"; shift 2 ;;
         --region)   REGION="$2"; shift 2 ;;
         --pak)      PAK=true; shift ;;
         *)          usage ;;
@@ -111,7 +116,7 @@ for t in $(echo "$AT" | tr ',' ' '); do
     view_y=$(( y + MENU_BAR ))
 
     import -window root -crop "${w}x${view_h}+${x}+${view_y}" +repage "$OUT/view.png"
-    if size="$(python3 "$(dirname "$0")/ares-shot-crop.py" "$OUT/view.png" "$OUT/at-${t}s.png")"; then
+    if size="$(python3 "$(dirname "$0")/ares-shot-crop.py" "$OUT/view.png" "$OUT/at-${t}s.png" $SIZE)"; then
         echo "at ${t}s: $OUT/at-${t}s.png ($size)"
         rm "$OUT/view.png"
     else
