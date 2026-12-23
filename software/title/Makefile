@@ -1,0 +1,40 @@
+V = 0
+
+LIBDRAGON_CLI_VER = 12.2.1
+LIBDRAGON_MAKEFILE = Makefile.libdragon
+NPX ?= npx
+
+# The toolchain runs in the libdragon CLI's container, or, where it's
+# installed locally (N64_INST set: Claude's workspace), directly. Either
+# way it's software/libdragon, the player's own, as software/.libdragon
+# says.
+LIBDRAGON_CLI = $(NPX) --yes libdragon@$(LIBDRAGON_CLI_VER)
+ifeq ($(N64_INST),)
+LIBDRAGON_MAKE = $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
+else
+LIBDRAGON_MAKE = $(MAKE) --no-print-directory -f $(LIBDRAGON_MAKEFILE)
+endif
+
+OUT_Z64 = title.z64
+
+.DEFAULT_GOAL := build
+
+.PHONY: build
+build:
+	$(LIBDRAGON_MAKE) all
+
+.PHONY: clean
+clean:
+	$(LIBDRAGON_MAKE) clean
+
+# In the ares app (on the Mac), as the bring-up does.
+.PHONY: emulate
+emulate: build
+	../../scripts/run_in_ares.sh $(OUT_Z64)
+
+# Pictures of it running, where there's no screen (Claude's workspace):
+# make shots AT=2,5,10 puts them in build/shots/.
+AT ?= 2,5
+.PHONY: shots
+shots: build
+	../scripts/ares-shot.sh $(OUT_Z64) build/shots --at $(AT) --size 320x240

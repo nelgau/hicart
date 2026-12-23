@@ -1,0 +1,11 @@
+// The umbrella: Alex's rainbow one, from his Vines of 2013-05-01 ("Beach
+// ball of doom finds me a home!") and 2013-05-16. Fourteen panels, each a
+// flat colour, as on the real one.
+#ifndef UMBRELLA_H
+#define UMBRELLA_H
+
+// The canopy, drawn with GL in the current matrix: centred on the origin,
+// facing +Z (its tip towards the viewer), one unit across.
+void umbrella_draw(void);
+
+#endif
