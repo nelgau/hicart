@@ -17,7 +17,7 @@ top-level folder, change this list in the same commit.
 - `gateware/`: the FPGA design (the Python package `hicart`) and its tests.
 - `firmware/`: code for the soft cores (RISC-V).
 - `software/`: code for the N64, its programs side by side (the player,
-  the bring-up), sharing one libdragon (Nelson's fork).
+  the bring-up, the title screen), sharing one libdragon (Nelson's fork).
 - `media/`: the sources of Alex's Vines.
 - `mastering/`: step 1, the media to masters.
 - `cards/`: step 2, the masters to the SD cards.

@@ -33,8 +33,9 @@ emulate: build
 	../../scripts/run_in_ares.sh $(OUT_Z64)
 
 # Pictures of it running, where there's no screen (Claude's workspace):
-# make shots AT=2,5,10 puts them in build/shots/.
+# make shots AT=2,5,10 puts them in build/shots/. The VI's picture, 640x480
+# on NTSC, as a TV gets the 320x240 frame.
 AT ?= 2,5
 .PHONY: shots
 shots: build
-	../scripts/ares-shot.sh $(OUT_Z64) build/shots --at $(AT) --size 320x240
+	../scripts/ares-shot.sh $(OUT_Z64) build/shots --at $(AT) --size 640x480

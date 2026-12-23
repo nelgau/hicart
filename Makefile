@@ -91,6 +91,8 @@ help:
 	@echo "  make gateware-test      the gateware's tests (seconds)"
 	@echo "  make gateware-test-full ...with the CIC test too (minutes)"
 	@echo "  make bringup            the bring-up's ROM"
+	@echo "  make title              the title screen on its own; title-emulate,"
+	@echo "                          title-shots (AT=2,5: pictures, where there's no screen)"
 	@echo "  make player             the player's ROM"
 	@echo "  make player-<target>    any of the player's own targets: player-verify,"
 	@echo "                          player-emulate, player-emulate-full, ..."
@@ -99,7 +101,7 @@ help:
 
 # Inside the projects.
 
-.PHONY: firmware gateware gateware-test gateware-test-full bringup player
+.PHONY: firmware gateware gateware-test gateware-test-full bringup player title
 firmware:
 	$(MAKE) -C firmware/cic
 	$(MAKE) -C firmware/mcu
@@ -111,6 +113,11 @@ gateware-test-full:
 	HICART_TEST_CIC=1 $(MAKE) -C gateware test
 bringup:
 	$(MAKE) -C software/bringup build
+# The title screen, made on its own before it joins the player.
+title:
+	$(MAKE) -C software/title build
+title-%: FORCE
+	$(MAKE) -C software/title $*
 # The player's, after the test card and the title screen it reads.
 player:
 	$(MAKE) -C cards card-test

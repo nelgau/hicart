@@ -61,7 +61,7 @@ static void draw_scene(void)
     glLoadIdentity();
     glTranslatef(0.0f, -0.12f, -2.2f);
     glRotatef(-8.0f, 1.0f, 0.0f, 0.0f);
-    glScalef(1.4f, 1.4f, 1.4f);
+    glScalef(1.15f, 1.15f, 1.15f);
     glRotatef(spin, 0.0f, 0.0f, 1.0f);
 
     glEnable(GL_DEPTH_TEST);

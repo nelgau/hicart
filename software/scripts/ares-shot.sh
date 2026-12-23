@@ -3,9 +3,11 @@
 # Pictures of a ROM running in ares, for Claude's workspace, where there's
 # no screen (and no GPU: ares's RDP runs on Mesa's software Vulkan, which
 # workspace-setup.sh installs). The ROM runs on a private Xvfb; at each
-# time asked for, the N64's picture is saved at its own size (320x240,
-# 640x480, ...: what the VI puts out, as a TV gets it), one pixel for one,
-# unsmoothed. The console's log is kept beside the pictures.
+# time asked for, the N64's picture is saved as the VI puts it out, as a TV
+# gets it, unsmoothed by ares: in ares that's 640x480 on NTSC whatever the
+# framebuffer's size (a 320x240 frame comes out drawn twice as wide and as
+# tall, through the VI's own filter). The console's log is kept beside the
+# pictures.
 #
 #   software/scripts/ares-shot.sh ROM OUT_DIR --at 5,10,20 [--size 320x240]
 #                                 [--region PAL] [--pak]
