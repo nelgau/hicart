@@ -64,6 +64,13 @@ static float phase(uint32_t now_ms, uint32_t period)
 // PRESS START is shown for this many frames, then hidden as many.
 #define BLINK_FRAMES 30
 
+// A test: R draws the scene into a tiny corner of the screen, 32 by 24, and
+// back. The vertex work is the same, but there are almost no pixels: if
+// the frame rate barely changes, vertices are the limit, not pixels.
+#define TINY_WIDTH 32
+#define TINY_HEIGHT 24
+static bool tiny;
+
 static rdpq_font_t *font;
 static int frame;
 static scene_ready_t ready;
@@ -82,6 +89,15 @@ void title_open(void)
 
 static void draw_scene(void)
 {
+    if (tiny) {
+        glViewport(0, 0, TINY_WIDTH, TINY_HEIGHT);
+        glScissor(0, 0, TINY_WIDTH, TINY_HEIGHT);
+        glEnable(GL_SCISSOR_TEST);
+    } else {
+        glViewport(0, 0, 320, 240);
+        glDisable(GL_SCISSOR_TEST);
+    }
+
     glClearColor(GALLERY[0], GALLERY[1], GALLERY[2], GALLERY[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -144,6 +160,12 @@ static void draw_overlay(void)
 void title_frame(void)
 {
     frame++;
+
+    joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+    if (pressed.r) {
+        tiny = !tiny;
+        debugf("drawing %s\n", tiny ? "tiny (32 by 24)" : "full size");
+    }
 
     perf_wait_begin();
     surface_t *disp = display_get();
