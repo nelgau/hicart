@@ -61,8 +61,10 @@ it is. If `$N64_INST/bin/mips64-elf-gcc` or ares isn't there, put them back:
 Then the player's checks run here as on Nelson's Mac, from the top:
 `make player-verify`, `make player-verify-smoke`, `make player-verify-full`.
 Never two verify runs at once; kill a stray Xvfb by its PID, never `pkill -f` (it can kill your own
-shell). The ares here draws nothing: what draws is checked by Nelson's
-eyes. The setup is the N64 side only. The gateware builds here too, with
+shell). The ares here draws, on Mesa's software Vulkan (the setup
+installs it): `software/player/scripts/ares-shot.sh ROM DIR --at 5,10`
+takes pictures of a ROM running. What the cart shows is still checked by
+Nelson's eyes. The setup is the N64 side only. The gateware builds here too, with
 uv (`make gateware`; uv fetches Python 3.10 and the packages, the FPGA
 toolchain among them). The firmware builds with apt's `gcc-riscv64-unknown-elf` (an older GCC
 than Nelson's). What goes on the cart is built and checked on his Mac.

@@ -5,8 +5,10 @@
 # libdragon, ARES=..."). A workspace can be replaced and lose all of it; this
 # puts it back:
 #
-#   1. the packages: what ares and the builds need, and Xvfb (ares runs
-#      headless here: it draws nothing; ares-test.sh starts a private Xvfb)
+#   1. the packages: what ares and the builds need; Xvfb, since ares runs
+#      headless here (ares-test.sh and ares-shot.sh start a private one);
+#      and Mesa's software Vulkan (lavapipe), since ares's RDP is Vulkan
+#      and there's no GPU here: without it ares draws nothing
 #   2. libdragon's toolchain, the prebuilt one (DragonMinded's continuous
 #      release, a .deb), in /opt/libdragon
 #   3. our libdragon fork (software/libdragon), built and installed there,
@@ -38,7 +40,7 @@ step "packages"
 $SUDO apt-get update -q >/dev/null
 $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
     build-essential git curl ca-certificates cmake ninja-build pkg-config python3 \
-    xvfb xauth mtools dosfstools ffmpeg \
+    xvfb xauth x11-utils imagemagick mesa-vulkan-drivers mtools dosfstools ffmpeg \
     libgtk-3-dev libsdl2-dev libao-dev libopenal-dev libpulse-dev libasound2-dev \
     libudev-dev libxrandr-dev libxi-dev libgl-dev libglu1-mesa-dev libpng-dev \
     libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
