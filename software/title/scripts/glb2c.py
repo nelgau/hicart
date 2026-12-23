@@ -607,7 +607,10 @@ def write_c(scene, name, source, out):
 # A T-junction: a vertex partway along another triangle's edge, which that
 # triangle doesn't have. The two sides of the edge are drawn from
 # different vertices, so pixels can fall between them: a crack.
-T_JUNCTION_DISTANCE = 0.0005    # metres from the edge
+# How near the edge: a thousandth of its length, at most half a millimetre
+# (a scene's size varies: a room's metres, a desk's millimetres).
+T_JUNCTION_SHARE = 0.001
+T_JUNCTION_DISTANCE = 0.0005
 T_JUNCTION_CELL = 0.25          # metres: the grid that finds nearby vertices
 
 
@@ -652,7 +655,8 @@ def t_junctions(meshes):
                         if t <= 1e-4 or t >= 1 - 1e-4:
                             continue
                         off = [p[i] - (a[i] + t * d[i]) for i in range(3)]
-                        if sum(c * c for c in off) < T_JUNCTION_DISTANCE ** 2:
+                        near = min(T_JUNCTION_SHARE * math.sqrt(length2), T_JUNCTION_DISTANCE)
+                        if sum(c * c for c in off) < near * near:
                             hit = p
                             break
                     if hit:
