@@ -10,9 +10,12 @@
 const char *const RENDER_NAME = "Tiny3D";
 const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD;
 
-// Tiny3D's positions are whole numbers, so the world here is in
-// millimetres: the scene's metres, times this.
+// Tiny3D's positions are 16-bit whole numbers, so the world here is in
+// millimetres, the scene's metres times 1000, unless the scene reaches
+// further than 32 m: then in units as large as it needs (render_open).
 #define MM 1000.0f
+#define REACH 32000.0f          // the largest coordinate, in units
+static float units = MM;        // units in a metre
 
 // The RSP holds this many vertices at once (T3D_VERTEX_CACHE_SIZE).
 #define CACHE_VERTICES 70
@@ -54,7 +57,7 @@ static T3DMat4 from_gl(const float m[16])
             out.m[c][r] = m[c * 4 + r];
     // metres to millimetres: the translation, which carries the units
     for (int r = 0; r < 3; r++)
-        out.m[3][r] *= MM;
+        out.m[3][r] *= units;
     return out;
 }
 
@@ -101,7 +104,7 @@ static T3DMat4 times(const T3DMat4 *a, const T3DMat4 *b)
 
 static int16_t to_mm(float metres)
 {
-    return (int16_t)roundf(metres * MM);
+    return (int16_t)roundf(metres * units);
 }
 
 static uint32_t mesh_rgba(const scene_mesh_t *mesh, int i)
@@ -322,6 +325,11 @@ static void free_split_meshes(scene_mesh_t *split)
 void render_open(const scene_t *s)
 {
     scene = s;
+    float reach = 0.0f;
+    for (int m = 0; m < scene->mesh_count; m++)
+        for (int i = 0; i < scene->meshes[m].vertex_count * 3; i++)
+            reach = fmaxf(reach, fabsf(scene->meshes[m].positions[i]));
+    units = reach * MM > REACH ? REACH / reach : MM;
     t3d_init((T3DInitParams){});
 
     identity = malloc_uncached(sizeof(T3DMat4FP));
@@ -331,15 +339,16 @@ void render_open(const scene_t *s)
     umbrella_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT);
 
     viewport = t3d_viewport_create();
-    t3d_viewport_set_projection(&viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * MM, scene->zfar * MM);
+    t3d_viewport_set_projection(&viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
     tiny_viewport = t3d_viewport_create();
     t3d_viewport_set_area(&tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
-    t3d_viewport_set_projection(&tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * MM, scene->zfar * MM);
+    t3d_viewport_set_projection(&tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
 
     for (int t = 0; t < scene->texture_count; t++) {
         const scene_texture_t *texture = &scene->textures[t];
-        texture_surfaces[t] = surface_make((void *)texture->texels, FMT_I8,
-                                           texture->width, texture->height, texture->width);
+        tex_format_t format = texture->colour ? FMT_RGBA16 : FMT_I8;
+        texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
+                                           TEX_FORMAT_PIX2BYTES(format, texture->width));
     }
     int loads, reloads, unused;
     room = build_room(scene->meshes, scene->mesh_count, true, false, &loads);
@@ -407,11 +416,16 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts)
 
     T3DMat4 spin_z = rotation(spin, 2);
     T3DMat4 model = times(&umbrella, &spin_z);
+    // The umbrella's vertices are in millimetres (umbrella_t3d.c).
+    T3DMat4 to_units;
+    t3d_mat4_identity(&to_units);
+    to_units.m[0][0] = to_units.m[1][1] = to_units.m[2][2] = units / MM;
+    model = times(&model, &to_units);
     T3DMat4FP *matrix = &umbrella_matrices[frame_slot];
     frame_slot = (frame_slot + 1) % FRAMES_IN_FLIGHT;
     t3d_mat4_to_fixed(matrix, &model);
 
-    if (parts & RENDER_UMBRELLA) {
+    if ((parts & RENDER_UMBRELLA) && !scene->no_umbrella) {
         rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
         t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH);
         t3d_matrix_push(matrix);

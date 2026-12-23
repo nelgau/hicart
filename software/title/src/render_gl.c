@@ -65,7 +65,7 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts)
     glEnable(GL_NORMALIZE);
 
     // The umbrella, where the scene puts it, turning about its own axis.
-    if (parts & RENDER_UMBRELLA) {
+    if ((parts & RENDER_UMBRELLA) && !scene->no_umbrella) {
         glPushMatrix();
         glMultMatrixf(scene->umbrella);
         glRotatef(spin, 0.0f, 0.0f, 1.0f);

@@ -5,7 +5,8 @@
 
 writes OUT.c, defining `const scene_t scene_NAME` (src/scene.h): the scene's
 triangles in world space, with their colours and texture coordinates, its
-grey textures, the camera, and where the umbrella goes. The rules a .glb
+textures (grey, or in colour), the camera, and where the umbrella goes (or,
+without one, the point the camera drifts round). The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
 
 Python's standard library only, so it runs wherever the title builds."""
@@ -200,11 +201,13 @@ def to_byte(v):
 
 
 # ---------------------------------------------------------------------------
-# Textures: PNG, decoded here (8 bits a channel), kept as grey
+# Textures: PNG, decoded here (8 bits a channel). A grey one is kept as
+# grey, 8 bits a texel (I8); one in colour, as 16 bits a texel (RGBA16:
+# 5 bits of each of red, green and blue), so half as many fit.
 
 
 def decode_png(data):
-    """A PNG's size and its pixels' grey levels (0-255), row by row."""
+    """A PNG's size and its pixels, row by row, as (r, g, b)."""
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise SceneError("textures must be PNG")
     offset = 8
@@ -248,16 +251,22 @@ def decode_png(data):
                 row[i] = (row[i] + predictor) & 0xFF
         rows.append(row)
         previous = row
-    grey = []
+    pixels = []
     for row in rows:
         for x in range(width):
             pixel = row[x * channels:x * channels + channels]
             if channels in (3, 4):
-                r, g, b = pixel[0], pixel[1], pixel[2]
-                grey.append(round(0.2126 * r + 0.7152 * g + 0.0722 * b))
+                pixels.append((pixel[0], pixel[1], pixel[2]))
             else:
-                grey.append(pixel[0])
-    return width, height, grey
+                pixels.append((pixel[0], pixel[0], pixel[0]))
+    return width, height, pixels
+
+
+def rgba16(r, g, b):
+    """A colour as the N64 keeps it in 16 bits, high byte first: five bits
+    each of red, green and blue, and one of alpha (opaque)."""
+    value = (round(r * 31 / 255) << 11) | (round(g * 31 / 255) << 6) | (round(b * 31 / 255) << 1) | 1
+    return [value >> 8, value & 0xFF]
 
 
 def read_texture(gltf, binary, index):
@@ -266,17 +275,24 @@ def read_texture(gltf, binary, index):
     if "bufferView" not in image:
         raise SceneError(f"texture {index}: images must be embedded in the .glb")
     data, _ = buffer_view_bytes(gltf, binary, image["bufferView"])
-    width, height, grey = decode_png(data)
+    width, height, pixels = decode_png(data)
     for size in (width, height):
         if size & (size - 1) or size > 64:
             raise SceneError(f"texture {index}: {width}x{height}, but sizes must be powers of two, at most 64")
-    if width * height > TMEM_BYTES:
-        raise SceneError(f"texture {index}: {width}x{height} doesn't fit the N64's 4 KB of texture memory")
+    colour = any(r != g or g != b for r, g, b in pixels)
+    if colour:
+        texels = [byte for r, g, b in pixels for byte in rgba16(r, g, b)]
+    else:
+        texels = [r for r, g, b in pixels]
+    if len(texels) > TMEM_BYTES:
+        raise SceneError(f"texture {index}: {width}x{height}{' in colour' if colour else ''} "
+                         "doesn't fit the N64's 4 KB of texture memory")
     sampler = gltf.get("samplers", [{}])[texture["sampler"]] if "sampler" in texture else {}
     return {
         "width": width,
         "height": height,
-        "texels": grey,
+        "texels": texels,
+        "colour": colour,
         "wrap_s": sampler.get("wrapS", WRAP_REPEAT),
         "wrap_t": sampler.get("wrapT", WRAP_REPEAT),
         "nearest": sampler.get("magFilter") == FILTER_NEAREST,
@@ -348,7 +364,8 @@ def read_scene(path):
             })
 
     camera = None
-    umbrella = identity()
+    umbrella = None
+    focus = None
     for node_index, world in nodes:
         node = gltf["nodes"][node_index]
         if node.get("name") == "camera" or ("camera" in node and camera is None):
@@ -367,11 +384,17 @@ def read_scene(path):
             }
         if node.get("name") == "umbrella":
             umbrella = world
+        if node.get("name") == "focus":
+            focus = world
     if camera is None:
         raise SceneError("no camera: the brief asks for one, on a node named camera")
 
     fit_depth_range(meshes, camera)
-    return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": umbrella}
+    # Where the camera drifts round: the umbrella, if there is one; if not,
+    # the empty named focus (or the world's origin).
+    anchor = umbrella or focus or identity()
+    return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
+            "has_umbrella": umbrella is not None}
 
 
 # The N64's depth buffer has 16 bits a pixel, so its precision is precious:
@@ -451,7 +474,8 @@ def write_c(scene, name, source, out):
                 f" .repeat_t = {str(texture['wrap_t'] != WRAP_CLAMP).lower()},"
                 f" .mirror_s = {str(texture['wrap_s'] == WRAP_MIRROR).lower()},"
                 f" .mirror_t = {str(texture['wrap_t'] == WRAP_MIRROR).lower()},"
-                f" .nearest = {str(texture['nearest']).lower()} }},"
+                f" .nearest = {str(texture['nearest']).lower()}"
+                f"{', .colour = true' if texture['colour'] else ''} }},"
             )
         lines.append("};")
         lines.append("")
@@ -496,6 +520,8 @@ def write_c(scene, name, source, out):
     lines.append(f"    .znear = {c_float(camera['znear'])}, .zfar = {c_float(camera['zfar'])},")
     lines.append(f"    .view = {{ {c_floats(column_major(camera['view']))} }},")
     lines.append(f"    .umbrella = {{ {c_floats(column_major(scene['umbrella']))} }},")
+    if not scene["has_umbrella"]:
+        lines.append("    .no_umbrella = true,")
     lines.append("};")
     lines.append("")
 

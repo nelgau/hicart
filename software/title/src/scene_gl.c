@@ -28,8 +28,9 @@ void scene_open(scene_ready_t *ready, const scene_t *scene)
         const scene_texture_t *texture = &scene->textures[i];
         // The texels stay where they are, in the program's data: GL keeps a
         // reference to them, not a copy.
-        surface_t surface = surface_make((void *)texture->texels, FMT_I8,
-                                         texture->width, texture->height, texture->width);
+        tex_format_t format = texture->colour ? FMT_RGBA16 : FMT_I8;
+        surface_t surface = surface_make((void *)texture->texels, format, texture->width, texture->height,
+                                         TEX_FORMAT_PIX2BYTES(format, texture->width));
         rdpq_texparms_t parms = texture_parms(texture);
         GLenum filter = texture->nearest ? GL_NEAREST : GL_LINEAR;
 

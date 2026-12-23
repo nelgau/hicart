@@ -16,6 +16,7 @@ typedef struct {
     bool repeat_s, repeat_t;
     bool mirror_s, mirror_t;
     bool nearest;               // nearest texel, not the N64's bilinear
+    bool colour;                // texels in colour, 16 bits each (RGBA16), not grey
 } scene_texture_t;
 
 typedef struct {
@@ -42,8 +43,10 @@ typedef struct {
     float view[16];
 
     // Where the umbrella goes: the canopy's centre, facing its local +Z
-    // (column-major, for glMultMatrixf).
+    // (column-major, for glMultMatrixf). In a scene without it, the point
+    // the camera drifts round.
     float umbrella[16];
+    bool no_umbrella;
 } scene_t;
 
 #endif
