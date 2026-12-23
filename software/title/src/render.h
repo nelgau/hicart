@@ -35,6 +35,12 @@ static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 #define RENDER_DEPTH 4      // the depth buffer: off, things overlap wrongly
 #define RENDER_ALL (RENDER_ROOM | RENDER_UMBRELLA | RENDER_DEPTH)
 
+// And for measuring what triangles cost, the room drawn differently, where
+// the renderer can (RENDER_CAN):
+#define RENDER_PLAIN 8      // without its textures
+#define RENDER_SPLIT 16     // each triangle cut into four: the same pixels
+extern const int RENDER_CAN;
+
 // Makes the scene and the umbrella ready, once.
 void render_open(const scene_t *scene);
 

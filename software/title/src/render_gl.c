@@ -7,6 +7,7 @@
 #include "umbrella.h"
 
 const char *const RENDER_NAME = "GL";
+const int RENDER_CAN = 0;
 
 static const scene_t *scene;
 static scene_ready_t ready;

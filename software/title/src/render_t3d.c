@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include <libdragon.h>
 #include <t3d/t3d.h>
 #include <t3d/t3dmath.h>
@@ -6,6 +8,7 @@
 #include "umbrella.h"
 
 const char *const RENDER_NAME = "Tiny3D";
+const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT;
 
 // Tiny3D's positions are whole numbers, so the world here is in
 // millimetres: the scene's metres, times this.
@@ -25,8 +28,16 @@ static const scene_t *scene;
 static T3DViewport viewport;
 static T3DViewport tiny_viewport;
 
-static T3DVertPacked *room_vertices;
-static rspq_block_t *room_block;
+// The room, as it's drawn; and for the experiments (render.h), without its
+// textures, and with each triangle cut into four.
+typedef struct {
+    T3DVertPacked *vertices;
+    rspq_block_t *block;
+} room_t;
+
+static room_t room;
+static room_t room_plain;
+static room_t room_split;
 static T3DMat4FP *identity;
 static T3DMat4FP *umbrella_matrices;
 static int frame_slot;
@@ -139,31 +150,27 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
     rdpq_tex_upload(TILE0, surface, &parms);
 }
 
-static void build_room(void)
+static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textured)
 {
     // At most three vertices a triangle, plus one to pad each batch.
     int room_capacity = 0;
     int largest_mesh = 0;
-    for (int m = 0; m < scene->mesh_count; m++) {
-        room_capacity += scene->meshes[m].index_count + scene->meshes[m].index_count / 3 + 2;
-        if (scene->meshes[m].vertex_count > largest_mesh)
-            largest_mesh = scene->meshes[m].vertex_count;
+    for (int m = 0; m < mesh_count; m++) {
+        room_capacity += meshes[m].index_count + meshes[m].index_count / 3 + 2;
+        if (meshes[m].vertex_count > largest_mesh)
+            largest_mesh = meshes[m].vertex_count;
     }
-    room_vertices = malloc_uncached(sizeof(T3DVertPacked) * (room_capacity / 2 + 1));
+    T3DVertPacked *room_vertices = malloc_uncached(sizeof(T3DVertPacked) * (room_capacity / 2 + 1));
     int16_t *slot_of = malloc(sizeof(int16_t) * largest_mesh);
     int used = 0;       // vertices packed so far (always even between batches)
 
-    for (int t = 0; t < scene->texture_count; t++) {
-        const scene_texture_t *texture = &scene->textures[t];
-        texture_surfaces[t] = surface_make((void *)texture->texels, FMT_I8,
-                                           texture->width, texture->height, texture->width);
-    }
-
     rspq_block_begin();
     t3d_matrix_push(identity);
-    for (int m = 0; m < scene->mesh_count; m++) {
-        const scene_mesh_t *mesh = &scene->meshes[m];
-        const scene_texture_t *texture = mesh->texture >= 0 ? &scene->textures[mesh->texture] : NULL;
+    for (int m = 0; m < mesh_count; m++) {
+        const scene_mesh_t *mesh = &meshes[m];
+        const scene_texture_t *texture = NULL;
+        if (textured && mesh->texture >= 0)
+            texture = &scene->textures[mesh->texture];
 
         // The room's light is in its colours: nothing is lit here.
         if (texture != NULL) {
@@ -223,10 +230,82 @@ static void build_room(void)
         used = batch_first + ((batch_size + 1) & ~1);
     }
     t3d_matrix_pop(1);
-    room_block = rspq_block_end();
+    rspq_block_t *room_block = rspq_block_end();
 
     assertf(used <= room_capacity, "the room's vertices overran: %d of %d", used, room_capacity);
     free(slot_of);
+    return (room_t){ room_vertices, room_block };
+}
+
+static void free_room(room_t *r)
+{
+    rspq_block_free(r->block);
+    free_uncached(r->vertices);
+}
+
+// The scene's meshes with each triangle cut into four, at the middles of
+// its edges: the same surfaces, the same pixels, four times the triangles.
+// An edge two triangles share is cut at the same point from both sides, so
+// no gaps open. Each triangle gets its own three new vertices.
+static scene_mesh_t *split_meshes(void)
+{
+    scene_mesh_t *split = malloc(sizeof(scene_mesh_t) * scene->mesh_count);
+    for (int m = 0; m < scene->mesh_count; m++) {
+        const scene_mesh_t *mesh = &scene->meshes[m];
+        int triangles = mesh->index_count / 3;
+        int vertices = mesh->vertex_count + 3 * triangles;
+        assertf(vertices <= 65535, "too many vertices to split mesh %d", m);
+        float *positions = malloc(sizeof(float) * 3 * vertices);
+        uint8_t *colours = malloc(4 * vertices);
+        float *texcoords = mesh->texcoords ? malloc(sizeof(float) * 2 * vertices) : NULL;
+        uint16_t *indices = malloc(sizeof(uint16_t) * 12 * triangles);
+
+        memcpy(positions, mesh->positions, sizeof(float) * 3 * mesh->vertex_count);
+        memcpy(colours, mesh->colours, 4 * mesh->vertex_count);
+        if (texcoords)
+            memcpy(texcoords, mesh->texcoords, sizeof(float) * 2 * mesh->vertex_count);
+
+        int next = mesh->vertex_count;
+        for (int t = 0; t < triangles; t++) {
+            int corner[3], middle[3];
+            for (int k = 0; k < 3; k++)
+                corner[k] = mesh->indices[t * 3 + k];
+            for (int k = 0; k < 3; k++) {
+                int a = corner[k], b = corner[(k + 1) % 3];
+                int v = next++;
+                for (int j = 0; j < 3; j++)
+                    positions[v * 3 + j] = (positions[a * 3 + j] + positions[b * 3 + j]) * 0.5f;
+                for (int j = 0; j < 4; j++)
+                    colours[v * 4 + j] = (uint8_t)((colours[a * 4 + j] + colours[b * 4 + j] + 1) / 2);
+                if (texcoords)
+                    for (int j = 0; j < 2; j++)
+                        texcoords[v * 2 + j] = (texcoords[a * 2 + j] + texcoords[b * 2 + j]) * 0.5f;
+                middle[k] = v;
+            }
+            // corners 0,1,2; middles 0-1, 1-2, 2-0
+            uint16_t *out = &indices[t * 12];
+            out[0] = corner[0]; out[1] = middle[0]; out[2] = middle[2];
+            out[3] = middle[0]; out[4] = corner[1]; out[5] = middle[1];
+            out[6] = middle[2]; out[7] = middle[1]; out[8] = corner[2];
+            out[9] = middle[0]; out[10] = middle[1]; out[11] = middle[2];
+        }
+        split[m] = (scene_mesh_t){
+            .positions = positions, .colours = colours, .texcoords = texcoords, .indices = indices,
+            .vertex_count = vertices, .index_count = 12 * triangles, .texture = mesh->texture,
+        };
+    }
+    return split;
+}
+
+static void free_split_meshes(scene_mesh_t *split)
+{
+    for (int m = 0; m < scene->mesh_count; m++) {
+        free((void *)split[m].positions);
+        free((void *)split[m].colours);
+        free((void *)split[m].texcoords);
+        free((void *)split[m].indices);
+    }
+    free(split);
 }
 
 // ---------------------------------------------------------------------------
@@ -248,7 +327,16 @@ void render_open(const scene_t *s)
     t3d_viewport_set_area(&tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
     t3d_viewport_set_projection(&tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * MM, scene->zfar * MM);
 
-    build_room();
+    for (int t = 0; t < scene->texture_count; t++) {
+        const scene_texture_t *texture = &scene->textures[t];
+        texture_surfaces[t] = surface_make((void *)texture->texels, FMT_I8,
+                                           texture->width, texture->height, texture->width);
+    }
+    room = build_room(scene->meshes, scene->mesh_count, true);
+    room_plain = build_room(scene->meshes, scene->mesh_count, false);
+    scene_mesh_t *split = split_meshes();
+    room_split = build_room(split, scene->mesh_count, true);
+    free_split_meshes(split);
     umbrella_open();
 }
 
@@ -284,7 +372,12 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts)
     t3d_screen_clear_depth();
 
     if (parts & RENDER_ROOM) {
-        rspq_block_run(room_block);
+        if (parts & RENDER_SPLIT)
+            rspq_block_run(room_split.block);
+        else if (parts & RENDER_PLAIN)
+            rspq_block_run(room_plain.block);
+        else
+            rspq_block_run(room.block);
     }
 
     // The umbrella, lit: GL's ambient (its own 0.2, and the light's 0.6),
@@ -322,8 +415,9 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts)
 void render_close(void)
 {
     umbrella_close();
-    rspq_block_free(room_block);
-    free_uncached(room_vertices);
+    free_room(&room);
+    free_room(&room_plain);
+    free_room(&room_split);
     free_uncached(umbrella_matrices);
     free_uncached(identity);
     t3d_destroy();

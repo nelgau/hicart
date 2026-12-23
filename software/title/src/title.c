@@ -58,7 +58,12 @@ static bool tiny;
 
 // What's drawn, and whether each frame is finished before the next
 // (title_test).
-static int parts = RENDER_ALL;
+// A build can start with part of it, to look at in an emulator
+// (make CFLAGS_EXTRA="-DTITLE_PARTS=19": RENDER_ROOM | _UMBRELLA | _SPLIT).
+#ifndef TITLE_PARTS
+#define TITLE_PARTS RENDER_ALL
+#endif
+static int parts = TITLE_PARTS;
 static bool finish;
 
 static rdpq_font_t *font;

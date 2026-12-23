@@ -17,6 +17,13 @@ typedef struct {
 static const experiment_t EXPERIMENTS[] = {
     { "clear only", 0, false },
     { "room", RENDER_ROOM | RENDER_DEPTH, false },
+    { "room, no depth buffer", RENDER_ROOM, false },
+    { "room, tiny", RENDER_ROOM | RENDER_DEPTH, true },
+    // What the triangles cost: no textures, and four times as many.
+    { "room, no textures", RENDER_ROOM | RENDER_PLAIN | RENDER_DEPTH, false },
+    { "room in quarters", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, false },
+    { "room in quarters, no depth buffer", RENDER_ROOM | RENDER_SPLIT, false },
+    { "room in quarters, tiny", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, true },
     { "umbrella", RENDER_UMBRELLA | RENDER_DEPTH, false },
     { "both", RENDER_ALL, false },
     { "both, no depth buffer", RENDER_ROOM | RENDER_UMBRELLA, false },
@@ -28,16 +35,27 @@ static const experiment_t EXPERIMENTS[] = {
 // All of them, twice, to see that the numbers hold.
 #define ROUNDS 2
 
-// Each one runs this long; what's measured starts after the first second,
-// once it has settled.
-#define SETTLE_MS 1000
-#define MEASURE_MS 3000
+// Each one runs this long; what's measured starts after the first half
+// second, once it has settled.
+#define SETTLE_MS 500
+#define MEASURE_MS 2500
 
 static bool running;
 static float fps_after;
 static int current;         // counts through ROUNDS * EXPERIMENT_COUNT
 static uint64_t began_ms;
 static bool measuring;
+
+// Past the experiments this renderer can't do (render.h's RENDER_CAN).
+static void skip_impossible(void)
+{
+    while (current < ROUNDS * (int)EXPERIMENT_COUNT) {
+        int extras = EXPERIMENTS[current % EXPERIMENT_COUNT].parts & (RENDER_PLAIN | RENDER_SPLIT);
+        if ((extras & ~RENDER_CAN) == 0)
+            return;
+        current++;
+    }
+}
 
 static void begin(void)
 {
@@ -53,10 +71,11 @@ void bench_start(float fps)
         return;
     }
     fps_after = fps;
-    debugf("experiments: %d, each for %d seconds, twice\n", (int)EXPERIMENT_COUNT, (SETTLE_MS + MEASURE_MS) / 1000);
+    debugf("experiments: up to %d, each for %d seconds, twice\n", (int)EXPERIMENT_COUNT, (SETTLE_MS + MEASURE_MS) / 1000);
     display_set_fps_limit(0.0f);
     running = true;
     current = 0;
+    skip_impossible();
     begin();
 }
 
@@ -76,6 +95,7 @@ bool bench_frame(void)
 
     perf_report_now(EXPERIMENTS[current % EXPERIMENT_COUNT].name);
     current++;
+    skip_impossible();
     if (current < ROUNDS * (int)EXPERIMENT_COUNT) {
         begin();
         return true;
