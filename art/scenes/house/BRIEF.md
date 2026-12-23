@@ -3,7 +3,7 @@
 Alex lived on Fogo Island, off Newfoundland, and filmed the view from his
 house twice: in summer (his Vine of 2015-06-06, eMDXFIFjgHx, sheets
 blowing on a line) and in winter, in heavy snow (2017-01-16, 53EOTgtWJj0).
-His frames aren't kept here, as none of his media is. This scene is that
+This scene is that
 house, as an N64 game of 1998 would have had it, in summer. The point is
 that he recognizes it: its shape and its details matter more than anything
 else.
@@ -34,5 +34,5 @@ The frame's colours, as sRGB: walls in shade `#1e0b0b` (lift them, toward
 shore `#4c4760`, sky `#6990cc` overhead to `#ccc7d8` at the horizon,
 grass `#6e5e40` to `#50482b`, rocks `#625a52`, shed `#3b393e`.
 
-References (`references/`, not in git): the frames of 2015-06-06 at 3 s
+References (`references/`): the frames of 2015-06-06 at 3 s
 and of 2017-01-16 at 2.7 s.

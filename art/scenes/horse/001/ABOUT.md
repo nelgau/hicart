@@ -1,7 +1,7 @@
 # horse 001
 
 Made by Claude Opus 5.5, the project's own Claude, on 2026-12-23, from
-`../BRIEF.md` and Nelson's photo of Alex's hobby horse (not kept here).
+`../BRIEF.md` and Nelson's photo of Alex's hobby horse (`../references/`).
 Modelled and baked in Blender: `horse.py`
 (`cd art && uv run --group render scenes/horse/001/horse.py` writes
 `scene.glb`).

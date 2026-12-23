@@ -1,7 +1,7 @@
 # Ideas
 
-Subjects Nelson has suggested, not yet tried, each with its references in
-`references/` (not in git: they're Alex's media).
+Subjects Nelson has suggested, not yet tried, with their references in
+`references/`.
 
 - The mask: Alex's Vine of 2014-07-01 (MFVQEOVawPr), the mask on its own.
   In most frames he's wearing it; it's clear at about 1 s.
