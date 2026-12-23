@@ -9,7 +9,10 @@ textures (grey, or in colour, or cut out), the camera, where the umbrella
 goes (or, without one, the point the camera drifts round), and the objects
 that move: a node with a swing in its extras (swing_degrees,
 swing_seconds, and roll_radius for a rocker) rocks about its own X axis,
-with everything under it. The rules a .glb
+with everything under it; one with a slide (slide_metres, slide_seconds)
+slides along its own X axis that far and back to the start, over and over
+(steps moving on by one step). A material whose base colour's alpha is
+under 1 is glass: drawn last, blended with what's behind it. The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
 
 Python's standard library only, so it runs wherever the title builds."""
@@ -169,7 +172,8 @@ def column_major(m):
 
 
 def is_mover(node):
-    return "swing_degrees" in node.get("extras", {})
+    extras = node.get("extras", {})
+    return "swing_degrees" in extras or "slide_metres" in extras
 
 
 def world_matrices(gltf):
@@ -357,6 +361,7 @@ def read_scene(path):
             material = gltf["materials"][primitive["material"]] if "material" in primitive else {}
             pbr = material.get("pbrMetallicRoughness", {})
             factor = pbr.get("baseColorFactor", (1.0, 1.0, 1.0, 1.0))
+            glass_alpha = factor[3] if len(factor) > 3 and factor[3] < 1.0 else None
 
             if "COLOR_0" in attributes:
                 colours = read_accessor(gltf, binary, attributes["COLOR_0"])
@@ -389,6 +394,7 @@ def read_scene(path):
                 "positions": positions,
                 "drawn_positions": drawn,
                 "mover": mover_slot,
+                "glass_alpha": glass_alpha,
                 "colours": colours,
                 "texcoords": texcoords,
                 "indices": indices,
@@ -430,9 +436,11 @@ def read_scene(path):
         extras = gltf["nodes"][index]["extras"]
         mover_list.append({
             "matrix": mover_world[index],
-            "swing_degrees": float(extras["swing_degrees"]),
+            "swing_degrees": float(extras.get("swing_degrees", 0.0)),
             "swing_seconds": float(extras.get("swing_seconds", 3.0)),
             "roll_radius": float(extras.get("roll_radius", 0.0)),
+            "slide_metres": float(extras.get("slide_metres", 0.0)),
+            "slide_seconds": float(extras.get("slide_seconds", 1.0)),
         })
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
             "has_umbrella": umbrella is not None, "movers": mover_list}
@@ -494,7 +502,10 @@ def c_rows(items, per_line):
 
 
 def mover_field(mesh):
-    return f", .mover = {mesh['mover']}" if mesh["mover"] else ""
+    out = f", .mover = {mesh['mover']}" if mesh["mover"] else ""
+    if mesh["glass_alpha"] is not None:
+        out += ", .glass = true"
+    return out
 
 
 def write_c(scene, name, source, out):
@@ -532,7 +543,8 @@ def write_c(scene, name, source, out):
         lines.append(c_rows([c_floats(p) for p in mesh["drawn_positions"]], 2))
         lines.append("};")
         lines.append(f"static const uint8_t colours_{m}[] = {{")
-        lines.append(c_rows([", ".join(str(v) for v in c) + ", 255" for c in mesh["colours"]], 4))
+        alpha = 255 if mesh["glass_alpha"] is None else to_byte(mesh["glass_alpha"])
+        lines.append(c_rows([", ".join(str(v) for v in c) + f", {alpha}" for c in mesh["colours"]], 4))
         lines.append("};")
         if mesh["texcoords"] is not None:
             lines.append(f"static const float texcoords_{m}[] = {{")
@@ -562,7 +574,9 @@ def write_c(scene, name, source, out):
                 f"    {{ .matrix = {{ {c_floats(column_major(mover['matrix']))} }},"
                 f" .swing_degrees = {c_float(mover['swing_degrees'])},"
                 f" .swing_seconds = {c_float(mover['swing_seconds'])},"
-                f" .roll_radius = {c_float(mover['roll_radius'])} }},"
+                f" .roll_radius = {c_float(mover['roll_radius'])},"
+                f" .slide_metres = {c_float(mover['slide_metres'])},"
+                f" .slide_seconds = {c_float(mover['slide_seconds'])} }},"
             )
         lines.append("};")
         lines.append("")

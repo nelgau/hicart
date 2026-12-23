@@ -180,10 +180,18 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
 
     rspq_block_begin();
     t3d_matrix_push(identity);
+    // Glass last: blended with what's already drawn behind it, writing no
+    // depth, so it hides nothing.
+    for (int pass = 0; pass < 2; pass++)
     for (int m = 0; m < mesh_count; m++) {
         const scene_mesh_t *mesh = &meshes[m];
-        if (mesh->mover != mover)
+        if (mesh->mover != mover || mesh->glass != (pass == 1))
             continue;
+        if (mesh->glass) {
+            rdpq_mode_push();
+            rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
+            rdpq_mode_zbuf(true, false);
+        }
         const scene_texture_t *texture = NULL;
         if (textured && mesh->texture >= 0)
             texture = &scene->textures[mesh->texture];
@@ -251,6 +259,8 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
             }
         }
         used = batch_first + ((batch_size + 1) & ~1);
+        if (mesh->glass)
+            rdpq_mode_pop();
     }
     t3d_matrix_pop(1);
     rspq_block_t *room_block = rspq_block_end();
@@ -427,10 +437,10 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
         // What moves: each in its frame, turned and rolled to where it is.
         for (int m = 0; m < scene->mover_count; m++) {
             const scene_mover_t *mover = &scene->movers[m];
-            float degrees, roll;
-            scene_mover_pose(mover, now_ms, &degrees, &roll);
+            float degrees, roll, slide;
+            scene_mover_pose(mover, now_ms, &degrees, &roll, &slide);
             T3DMat4 frame = from_gl(mover->matrix);
-            T3DMat4 rolled = translation(0.0f, 0.0f, roll * units);
+            T3DMat4 rolled = translation(slide * units, 0.0f, roll * units);
             T3DMat4 turned = rotation(degrees, 0);
             T3DMat4 model = times(&frame, &rolled);
             model = times(&model, &turned);

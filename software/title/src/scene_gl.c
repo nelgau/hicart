@@ -79,10 +79,21 @@ static void draw_meshes(const scene_ready_t *ready, int mover)
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_COLOR_ARRAY);
 
+    // Glass last: it's blended with what's already drawn behind it, and
+    // writes no depth, so it hides nothing.
+    for (int pass = 0; pass < 2; pass++)
     for (int i = 0; i < scene->mesh_count; i++) {
         const scene_mesh_t *mesh = &scene->meshes[i];
-        if (mesh->mover != mover)
+        if (mesh->mover != mover || mesh->glass != (pass == 1))
             continue;
+        if (mesh->glass) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+        } else {
+            glDisable(GL_BLEND);
+            glDepthMask(GL_TRUE);
+        }
 
         glVertexPointer(3, GL_FLOAT, 0, mesh->positions);
         glColorPointer(4, GL_UNSIGNED_BYTE, 0, mesh->colours);
@@ -107,6 +118,8 @@ static void draw_meshes(const scene_ready_t *ready, int mover)
         glDrawElements(GL_TRIANGLES, mesh->index_count, GL_UNSIGNED_SHORT, mesh->indices);
     }
 
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
     glDisable(GL_ALPHA_TEST);
     glDisable(GL_TEXTURE_2D);
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
@@ -119,11 +132,11 @@ void scene_draw(const scene_ready_t *ready, uint32_t now_ms)
     const scene_t *scene = ready->scene;
     glCallList(ready->room_list);
     for (int m = 0; m < scene->mover_count; m++) {
-        float degrees, roll;
-        scene_mover_pose(&scene->movers[m], now_ms, &degrees, &roll);
+        float degrees, roll, slide;
+        scene_mover_pose(&scene->movers[m], now_ms, &degrees, &roll, &slide);
         glPushMatrix();
         glMultMatrixf(scene->movers[m].matrix);
-        glTranslatef(0.0f, 0.0f, roll);
+        glTranslatef(slide, 0.0f, roll);
         glRotatef(degrees, 1.0f, 0.0f, 0.0f);
         glCallList(ready->mover_lists[m]);
         glPopMatrix();
