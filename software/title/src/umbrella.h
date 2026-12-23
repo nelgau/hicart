@@ -5,7 +5,8 @@
 #define UMBRELLA_H
 
 // The canopy, drawn with GL in the current matrix: centred on the origin,
-// facing +Z (its tip towards the viewer), one unit across.
+// facing +Z (its tip towards the viewer), one unit across. It gives GL its
+// normals; lit, its panels shade as they turn.
 void umbrella_draw(void);
 
 #endif

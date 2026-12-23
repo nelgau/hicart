@@ -31,7 +31,29 @@ static const unsigned char PANEL_RGB[PANELS][3] = {
 static const float RING_RADIUS[RINGS] = { 0.0f, 0.30f, 0.50f };
 static const float RING_HEIGHT[RINGS] = { 0.12f, 0.08f, 0.0f };
 
-// Each panel spans its rib to the next, and is flat-coloured.
+// How the light falls on it: the normals are bent more than the shallow
+// dome itself, as if it were part of a sphere this big, so the panels turn
+// lighter and darker as they go round.
+#define SHADING_SPHERE_RADIUS 0.8f
+
+// And across each panel: the cloth sags between two ribs, so near a rib it
+// slopes down towards the panel's middle. This much, at the rim.
+#define SAG_SLOPE 0.3f
+
+// The normal at a point on rib angle a, ring radius r, for the panel that
+// lies towards `side` (+1: increasing angle, -1: decreasing) of that rib.
+static void normal(float r, float a, float side)
+{
+    float c = cosf(a), s = sinf(a);
+    float up = sqrtf(SHADING_SPHERE_RADIUS * SHADING_SPHERE_RADIUS - r * r);
+    float sag = SAG_SLOPE * r / RING_RADIUS[RINGS - 1];
+    float nx = r * c + sag * side * -s;
+    float ny = r * s + sag * side * c;
+    float length = sqrtf(nx * nx + ny * ny + up * up);
+    glNormal3f(nx / length, ny / length, up / length);
+}
+
+// Each panel spans its rib to the next, in one colour; the light shades it.
 static void panel(int i)
 {
     float a0 = -2.0f * (float)M_PI * i / PANELS;
@@ -45,13 +67,20 @@ static void panel(int i)
         float ri = RING_RADIUS[r], ro = RING_RADIUS[r + 1];
         float hi = RING_HEIGHT[r], ho = RING_HEIGHT[r + 1];
 
+        // The panel lies from rib a0 towards a1, at decreasing angles.
+        normal(ri, a0, -1.0f);
         glVertex3f(ri * c0, ri * s0, hi);
+        normal(ro, a0, -1.0f);
         glVertex3f(ro * c0, ro * s0, ho);
+        normal(ro, a1, +1.0f);
         glVertex3f(ro * c1, ro * s1, ho);
 
         if (r > 0) {
+            normal(ri, a0, -1.0f);
             glVertex3f(ri * c0, ri * s0, hi);
+            normal(ro, a1, +1.0f);
             glVertex3f(ro * c1, ro * s1, ho);
+            normal(ri, a1, +1.0f);
             glVertex3f(ri * c1, ri * s1, hi);
         }
     }

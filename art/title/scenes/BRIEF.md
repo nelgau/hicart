@@ -23,8 +23,8 @@ run time.
 - On the floor, a white plastic drop sheet, crumpled and loosely spread over
   pale wooden floorboards. The boards show at the lower left. There's a small
   scrap of pink tape on the sheet.
-- A white plinth (a box) stands in front of the umbrella's lower half and
-  hides part of it.
+- A white plinth (a box) stands just behind the umbrella. The umbrella rests
+  in front of it, covering the top of the plinth.
 - The colours: the walls go from about `#d8dadb` to `#c4c7cc`, a little
   cool. The sheet is brighter. The boards are about `#b8a98f`.
 

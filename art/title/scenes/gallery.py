@@ -44,7 +44,9 @@ SLAB_X0, SLAB_X1 = -2.8, -1.35   # the freestanding panel on the left
 SLAB_Y0, SLAB_Y1 = -0.14, -0.06
 SLAB_HEIGHT = 2.6
 PLINTH_X = 0.3              # half its width
-PLINTH_Y0, PLINTH_Y1 = -0.6, -0.15
+# Just behind the umbrella's rim: the umbrella rests in front of it,
+# covering its top, as in the Vine.
+PLINTH_Y0, PLINTH_Y1 = 0.06, 0.5
 PLINTH_HEIGHT = 0.65
 
 UMBRELLA_Z = 1.07           # the canopy's centre
@@ -348,7 +350,7 @@ def build_sheet():
     sheet = Surface("sheet", "plastic", SHEET, (0, 1), 1.0)
     us = [SHEET_X0, -1.35, -1.1, -0.85, -0.6, -0.45, -PLINTH_X, -0.1, 0.1, PLINTH_X, 0.45, 0.65,
           0.85, 1.1, SHEET_X1]
-    vs = [SHEET_Y0, -0.9, -0.75, PLINTH_Y0, -0.375, PLINTH_Y1, 0.0, 0.18, 0.36, 0.54, 0.72, SHEET_Y1]
+    vs = [SHEET_Y0, -0.9, -0.7, -0.5, -0.3, -0.12, PLINTH_Y0, 0.28, PLINTH_Y1, 0.7, SHEET_Y1]
 
     def place(x, y):
         if x in (us[0], us[-1]) or y in (vs[0], vs[-1]):

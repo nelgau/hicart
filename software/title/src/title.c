@@ -26,6 +26,14 @@ static const float GALLERY[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
 #define LOGO_Y1 60
 #define PRESS_START_Y 216
 
+// The light on the umbrella (the room's light is baked into the room): from
+// above, a little in front and to the right, in the scene's world (+Y up,
+// +Z towards the camera). How much of each panel's colour it keeps in the
+// shade, and how much the light adds.
+static const float LIGHT_DIRECTION[4] = { 0.4f, 1.0f, 0.7f, 0.0f };
+static const float LIGHT_AMBIENT[4] = { 0.5f, 0.5f, 0.5f, 1.0f };
+static const float LIGHT_DIFFUSE[4] = { 0.55f, 0.55f, 0.55f, 1.0f };
+
 // The umbrella's turn each frame, in degrees.
 #define SPIN_PER_FRAME 3.0f
 
@@ -58,13 +66,28 @@ static void draw_scene(void)
     glEnable(GL_DEPTH_TEST);
     scene_draw(&scene_gallery);
 
+    // The light, set where the camera has left the world, so it stays put
+    // as the umbrella turns under it.
+    glLightfv(GL_LIGHT0, GL_POSITION, LIGHT_DIRECTION);
+    glLightfv(GL_LIGHT0, GL_AMBIENT, LIGHT_AMBIENT);
+    glLightfv(GL_LIGHT0, GL_DIFFUSE, LIGHT_DIFFUSE);
+    glEnable(GL_LIGHT0);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_COLOR_MATERIAL);
+    glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+    glEnable(GL_NORMALIZE);
+
     // The umbrella, where the scene puts it, turning about its own axis.
     glPushMatrix();
     glMultMatrixf(scene_gallery.umbrella);
     glRotatef(spin, 0.0f, 0.0f, 1.0f);
-    glShadeModel(GL_FLAT);
+    glShadeModel(GL_SMOOTH);
     umbrella_draw();
     glPopMatrix();
+
+    glDisable(GL_NORMALIZE);
+    glDisable(GL_COLOR_MATERIAL);
+    glDisable(GL_LIGHTING);
 
     glDisable(GL_DEPTH_TEST);
 }

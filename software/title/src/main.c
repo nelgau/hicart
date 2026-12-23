@@ -35,9 +35,22 @@ int main(void)
     title_open();
     heap_line("with the title open");
 
+    // How fast it really draws (an emulator's count is the TV's 60 fields a
+    // second, whatever the program does): every few seconds, in the log.
+    uint32_t since = get_ticks_ms();
+    int frames = 0;
+
     for (;;) {
         joypad_poll();
         title_frame();
+
+        frames++;
+        uint32_t now = get_ticks_ms();
+        if (now - since >= 5000) {
+            debugf("%.1f frames a second\n", frames * 1000.0f / (now - since));
+            since = now;
+            frames = 0;
+        }
 
         joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
         if (pressed.start) {
