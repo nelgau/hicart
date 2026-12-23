@@ -39,6 +39,7 @@ static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 // the renderer can (RENDER_CAN):
 #define RENDER_PLAIN 8      // without its textures
 #define RENDER_SPLIT 16     // each triangle cut into four: the same pixels
+#define RENDER_RELOAD 32    // its textures loaded again for every batch
 extern const int RENDER_CAN;
 
 // Makes the scene and the umbrella ready, once.

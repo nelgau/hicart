@@ -21,6 +21,7 @@ static const experiment_t EXPERIMENTS[] = {
     { "room, tiny", RENDER_ROOM | RENDER_DEPTH, true },
     // What the triangles cost: no textures, and four times as many.
     { "room, no textures", RENDER_ROOM | RENDER_PLAIN | RENDER_DEPTH, false },
+    { "room, textures loaded for every batch", RENDER_ROOM | RENDER_RELOAD | RENDER_DEPTH, false },
     { "room in quarters", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, false },
     { "room in quarters, no depth buffer", RENDER_ROOM | RENDER_SPLIT, false },
     { "room in quarters, tiny", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, true },
@@ -50,7 +51,7 @@ static bool measuring;
 static void skip_impossible(void)
 {
     while (current < ROUNDS * (int)EXPERIMENT_COUNT) {
-        int extras = EXPERIMENTS[current % EXPERIMENT_COUNT].parts & (RENDER_PLAIN | RENDER_SPLIT);
+        int extras = EXPERIMENTS[current % EXPERIMENT_COUNT].parts & (RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD);
         if ((extras & ~RENDER_CAN) == 0)
             return;
         current++;

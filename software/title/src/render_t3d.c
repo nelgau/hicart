@@ -8,7 +8,7 @@
 #include "umbrella.h"
 
 const char *const RENDER_NAME = "Tiny3D";
-const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT;
+const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD;
 
 // Tiny3D's positions are whole numbers, so the world here is in
 // millimetres: the scene's metres, times this.
@@ -38,6 +38,7 @@ typedef struct {
 static room_t room;
 static room_t room_plain;
 static room_t room_split;
+static room_t room_reload;
 static T3DMat4FP *identity;
 static T3DMat4FP *umbrella_matrices;
 static int frame_slot;
@@ -150,8 +151,11 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
     rdpq_tex_upload(TILE0, surface, &parms);
 }
 
-static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textured)
+// `reload`: load the texture again before every batch after the first,
+// to measure what a texture load costs; the loads are counted in `loads`.
+static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textured, bool reload, int *loads)
 {
+    *loads = 0;
     // At most three vertices a triangle, plus one to pad each batch.
     int room_capacity = 0;
     int largest_mesh = 0;
@@ -176,6 +180,7 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
         if (texture != NULL) {
             rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
             set_texture(texture, &texture_surfaces[mesh->texture]);
+            (*loads)++;
             t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
         } else {
             rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
@@ -202,6 +207,10 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
             // The batch is full (or the mesh is done): load it and draw it.
             if (last || batch_size + needed > CACHE_VERTICES) {
                 if (batch_size > 0) {
+                    if (reload && texture != NULL && batch_start_index > 0) {
+                        set_texture(texture, &texture_surfaces[mesh->texture]);
+                        (*loads)++;
+                    }
                     t3d_vert_load(room_vertices + batch_first / 2, 0, batch_size);
                     for (int j = batch_start_index; j < i; j += 3)
                         t3d_tri_draw(slot_of[mesh->indices[j]], slot_of[mesh->indices[j + 1]], slot_of[mesh->indices[j + 2]]);
@@ -332,11 +341,14 @@ void render_open(const scene_t *s)
         texture_surfaces[t] = surface_make((void *)texture->texels, FMT_I8,
                                            texture->width, texture->height, texture->width);
     }
-    room = build_room(scene->meshes, scene->mesh_count, true);
-    room_plain = build_room(scene->meshes, scene->mesh_count, false);
+    int loads, reloads, unused;
+    room = build_room(scene->meshes, scene->mesh_count, true, false, &loads);
+    room_plain = build_room(scene->meshes, scene->mesh_count, false, false, &unused);
+    room_reload = build_room(scene->meshes, scene->mesh_count, true, true, &reloads);
     scene_mesh_t *split = split_meshes();
-    room_split = build_room(split, scene->mesh_count, true);
+    room_split = build_room(split, scene->mesh_count, true, false, &unused);
     free_split_meshes(split);
+    debugf("the room loads %d textures a frame; loaded for every batch, %d\n", loads, reloads);
     umbrella_open();
 }
 
@@ -374,6 +386,8 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts)
     if (parts & RENDER_ROOM) {
         if (parts & RENDER_SPLIT)
             rspq_block_run(room_split.block);
+        else if (parts & RENDER_RELOAD)
+            rspq_block_run(room_reload.block);
         else if (parts & RENDER_PLAIN)
             rspq_block_run(room_plain.block);
         else
@@ -418,6 +432,7 @@ void render_close(void)
     free_room(&room);
     free_room(&room_plain);
     free_room(&room_split);
+    free_room(&room_reload);
     free_uncached(umbrella_matrices);
     free_uncached(identity);
     t3d_destroy();
