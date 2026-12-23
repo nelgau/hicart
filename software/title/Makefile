@@ -24,17 +24,14 @@ PYTHON ?= python3
 # turned into C before the toolchain runs, named after its folder
 # (gallery/001 becomes scene_gallery_001).
 SCENES_DIR = ../../art/scenes
-SCENES = gallery/001 gallery/002 gallery/003
+SCENES = gallery/001
 SCENE_SRCS = $(SCENES:%=build/scenes/%/scene.c)
 
 .DEFAULT_GOAL := build
 
 .PHONY: build
-# Which scene comes up first: 0, 1 or 2 (title.c's SCENES).
-FIRST_SCENE ?= 0
-
 build: $(SCENE_SRCS)
-	$(LIBDRAGON_MAKE) all FIRST_SCENE=$(FIRST_SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
+	$(LIBDRAGON_MAKE) all $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py
 	@mkdir -p $(dir $@)

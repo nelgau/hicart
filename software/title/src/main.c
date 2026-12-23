@@ -4,6 +4,7 @@
 #include <GL/gl.h>
 #include <GL/gl_integration.h>
 
+#include "perf.h"
 #include "title.h"
 
 // The title screen, on its own, so it can be made without the player's
@@ -31,8 +32,11 @@ int main(void)
     // Every frame on screen for two of the TV's fields, evenly: on the cart
     // the galleries draw at 35 to 40 frames a second, so unlimited, some
     // frames stayed up for one field and some for two, and the motion
-    // juddered. Half the TV's rate: 30 on NTSC, 25 on PAL.
-    display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
+    // juddered. Half the TV's rate: 30 on NTSC, 25 on PAL. Z lifts the cap
+    // and puts it back, to measure how fast it can go.
+    float fps_cap = get_tv_type() == TV_PAL ? 25.0f : 30.0f;
+    bool capped = true;
+    display_set_fps_limit(fps_cap);
     rdpq_init();
     gl_init();
     joypad_init();
@@ -41,24 +45,24 @@ int main(void)
     title_open();
     heap_line("with the title open");
 
-    // How fast it really draws (an emulator's count is the TV's 60 fields a
-    // second, whatever the program does): every few seconds, in the log.
-    uint32_t since = get_ticks_ms();
-    int frames = 0;
-
     for (;;) {
         joypad_poll();
-        title_frame();
 
-        frames++;
-        uint32_t now = get_ticks_ms();
-        if (now - since >= 5000) {
-            debugf("%.1f frames a second\n", frames * 1000.0f / (now - since));
-            since = now;
-            frames = 0;
-        }
+        perf_frame_begin();
+        title_frame();
+        perf_frame_end();
+
+        // How fast it really draws, and where the time goes (an emulator's
+        // count is the TV's 60 fields a second, whatever the program does):
+        // every few seconds, in the log.
+        perf_report_every(5000, capped ? " (capped)" : " (uncapped)");
 
         joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        if (pressed.z) {
+            capped = !capped;
+            display_set_fps_limit(capped ? fps_cap : 0.0f);
+            debugf("frame-rate cap %s\n", capped ? "on" : "off");
+        }
         if (pressed.start) {
             debugf("start pressed\n");
         }

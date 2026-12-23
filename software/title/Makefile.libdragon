@@ -19,9 +19,8 @@ $(BUILD_DIR)/scenes/%.o: $(BUILD_DIR)/scenes/%.c
 	@echo "    [CC] $<"
 	$(CC) -c $(CFLAGS) -I$(SOURCE_DIR) -o $@ $<
 
-# The scene that comes up first (the outer Makefile passes it on).
-FIRST_SCENE ?= 0
-CFLAGS += -DFIRST_SCENE=$(FIRST_SCENE) $(CFLAGS_EXTRA)
+# Anything more for the compiler (the outer Makefile passes it on).
+CFLAGS += $(CFLAGS_EXTRA)
 
 # As in the player: an empty rule for each header, so a removed one doesn't
 # break the next build.
