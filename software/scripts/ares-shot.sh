@@ -7,7 +7,7 @@
 # 640x480, ...: what the VI puts out, as a TV gets it), one pixel for one,
 # unsmoothed. The console's log is kept beside the pictures.
 #
-#   scripts/ares-shot.sh ROM OUT_DIR --at 5,10,20 [--region PAL] [--pak]
+#   software/scripts/ares-shot.sh ROM OUT_DIR --at 5,10,20 [--region PAL] [--pak]
 #
 # Times are seconds after ares starts, by the clock, not exact frames: ares
 # runs unpaced here, faster than a console. The pictures are OUT_DIR/at-5s.png

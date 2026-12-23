@@ -62,7 +62,7 @@ Then the player's checks run here as on Nelson's Mac, from the top:
 `make player-verify`, `make player-verify-smoke`, `make player-verify-full`.
 Never two verify runs at once; kill a stray Xvfb by its PID, never `pkill -f` (it can kill your own
 shell). The ares here draws, on Mesa's software Vulkan (the setup
-installs it): `software/player/scripts/ares-shot.sh ROM DIR --at 5,10`
+installs it): `software/scripts/ares-shot.sh ROM DIR --at 5,10`
 takes pictures of a ROM running. What the cart shows is still checked by
 Nelson's eyes. The setup is the N64 side only. The gateware builds here too, with
 uv (`make gateware`; uv fetches Python 3.10 and the packages, the FPGA
