@@ -99,5 +99,8 @@ test ROMs in `roms/`, his own copies, not in git: `make flash-testrom` and a gat
 - Baselines (`software/player/tests/baselines/`) change only with Nelson's
   OK, after looking at what changed.
 - What runs on the cart is checked by Nelson, on the bench.
-- Never commit Alex's full media (`media/full/`, the egg's song among it).
+- Never commit `media/full/`: the complete set of Vines is hundreds of
+  megabytes, too much for a git repo; and the egg's song, in it, is media
+  we don't hold the rights to, which stays out whatever its size. A few of
+  Alex's frames and photos are fine, as the scenes' references.
 - Commit messages say why. Simple and clear over clever.
