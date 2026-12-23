@@ -304,7 +304,7 @@ def build_floor():
 def sheet_height(x, y):
     """The drop sheet: lying on the floor, rucked into a few long folds, and
     flat where the plinth stands on it."""
-    h = 0.008
+    h = LAYER_GAP + 0.004
     for fx, fy, angle, height, width in SHEET_FOLDS:
         d = abs((x - fx) * math.sin(angle) - (y - fy) * math.cos(angle))
         if d < width:
@@ -314,7 +314,7 @@ def sheet_height(x, y):
     py = max(0.0, PLINTH_Y0 - y, y - PLINTH_Y1)
     near_plinth = math.hypot(px, py)
     if near_plinth < 0.25:
-        h = 0.008 + (h - 0.008) * (near_plinth / 0.25)
+        h = LAYER_GAP + 0.004 + (h - LAYER_GAP - 0.004) * (near_plinth / 0.25)
     return h
 
 
@@ -333,6 +333,11 @@ SHEET_FOLDS = [
 SHEET_X0, SHEET_X1 = -1.6, 1.4
 SHEET_Y0, SHEET_Y1 = -1.15, 0.93
 SHEET_RAGGED = 0.06
+
+# How far one surface lying on another must sit above it, for the N64's
+# depth buffer to keep them apart at this distance (a few millimetres is
+# its limit at 3 m).
+LAYER_GAP = 0.015
 
 
 def under_plinth(x, y):
@@ -354,10 +359,11 @@ def build_sheet():
 
     def place(x, y):
         if x in (us[0], us[-1]) or y in (vs[0], vs[-1]):
-            # ragged edges, lying flat on the boards
+            # ragged edges, lying flat on the boards: 1.5 cm up, enough for
+            # the N64's depth buffer to keep it in front of them
             x += random.uniform(-SHEET_RAGGED, SHEET_RAGGED)
             y += random.uniform(-SHEET_RAGGED, SHEET_RAGGED)
-            return (x, y, 0.004)
+            return (x, y, LAYER_GAP)
         if on_plinth_outline(x, y):
             return (x, y, sheet_height(x, y))
         x += random.uniform(-0.03, 0.03)
@@ -382,7 +388,7 @@ def build_tape(sheet):
     def place(a, b):
         x, y = cx + a * ux + b * vx, cy + a * uy + b * vy
         hit, _, _, _ = surface.ray_cast((x, y, 1.0), (0.0, 0.0, -1.0))
-        return (x, y, hit.z + 0.004)
+        return (x, y, hit.z + LAYER_GAP)
 
     tape.grid([-1, 1], [-1, 1], place, FACING_UP)
     return tape

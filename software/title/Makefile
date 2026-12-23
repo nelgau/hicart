@@ -22,14 +22,17 @@ PYTHON ?= python3
 # The scenes: each a .glb in art/title/scenes/ (BRIEF.md there has the
 # rules), turned into C before the toolchain runs.
 SCENES_DIR = ../../art/title/scenes
-SCENES = gallery
+SCENES = gallery gallery_opus gallery_fable
 SCENE_SRCS = $(SCENES:%=build/scenes/scene_%.c)
 
 .DEFAULT_GOAL := build
 
 .PHONY: build
+# Which scene comes up first: 0, 1 or 2 (title.c's SCENES).
+FIRST_SCENE ?= 0
+
 build: $(SCENE_SRCS)
-	$(LIBDRAGON_MAKE) all
+	$(LIBDRAGON_MAKE) all FIRST_SCENE=$(FIRST_SCENE)
 
 build/scenes/scene_%.c: $(SCENES_DIR)/%.glb scripts/glb2c.py
 	@mkdir -p $(dir $@)

@@ -83,6 +83,11 @@ nothing else.
 **Geometry.** Use indexed `TRIANGLES`. Node transforms are fine, since we
 apply them. Normals aren't needed. No skins, morph targets or animation.
 
+**Layers.** The N64's depth buffer has 16 bits, so a surface lying on
+another (the sheet on the boards, tape on the sheet) must sit at least
+1.5 cm above it, or the two flicker as the camera moves. Where two surfaces
+meet, end one at the other rather than running it through.
+
 **Seams.** Make seams geometry, not texture: a recessed or dark strip 2 to
 3 cm wide. At this resolution, a seam drawn into a texture disappears.
 

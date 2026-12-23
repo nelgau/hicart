@@ -12,8 +12,25 @@
 // logo will go, and PRESS START blinking. The logo keeps its place whatever
 // the scene, so scenes are composed around it.
 
-// From art/title/scenes/gallery.glb (the build turns it into C).
+// From art/title/scenes/ (the build turns each .glb into C): the gallery
+// three ways, Claude's (Opus 5.5), Opus 5.6's and Fable 5.2's, from the
+// same brief. Left and right on the D-pad go from one to the next, to
+// compare them.
 extern const scene_t scene_gallery;
+extern const scene_t scene_gallery_opus;
+extern const scene_t scene_gallery_fable;
+
+static const scene_t *const SCENES[] = { &scene_gallery, &scene_gallery_opus, &scene_gallery_fable };
+static const char *const SCENE_NAMES[] = { "Opus 5.5", "Opus 5.6", "Fable 5.2" };
+#define SCENE_COUNT 3
+
+// Which comes up first (the build can choose: make FIRST_SCENE=1).
+#ifndef FIRST_SCENE
+#define FIRST_SCENE 0
+#endif
+
+// After a change of scene, its name shows for this many frames.
+#define NAME_FRAMES 90
 
 #define FONT_TEXT 1
 
@@ -63,6 +80,9 @@ static float phase(uint32_t now_ms, uint32_t period)
 
 static rdpq_font_t *font;
 static int frame;
+static int scene_index;
+static const scene_t *scene;
+static int name_frames_left;
 
 void title_open(void)
 {
@@ -70,7 +90,10 @@ void title_open(void)
     rdpq_font_style(font, 0, &(rdpq_fontstyle_t){ .color = RGBA32(0x30, 0x30, 0x30, 0xff) });
     rdpq_text_register_font(FONT_TEXT, font);
 
-    scene_open(&scene_gallery);
+    scene_index = FIRST_SCENE;
+    scene = SCENES[scene_index];
+    scene_open(scene);
+    name_frames_left = NAME_FRAMES;
     umbrella_open();
 
     frame = 0;
@@ -81,19 +104,19 @@ static void draw_scene(void)
     glClearColor(GALLERY[0], GALLERY[1], GALLERY[2], GALLERY[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    scene_look(&scene_gallery);
+    scene_look(scene);
 
     // The drift: the world turned a little about the umbrella's centre is
     // the camera moved round it, still looking at it.
     uint32_t now_ms = get_ticks_ms();
-    const float *umbrella = scene_gallery.umbrella;
+    const float *umbrella = scene->umbrella;
     glTranslatef(umbrella[12], umbrella[13], umbrella[14]);
     glRotatef(SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS)), 0.0f, 1.0f, 0.0f);
     glRotatef(BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS)), 1.0f, 0.0f, 0.0f);
     glTranslatef(-umbrella[12], -umbrella[13], -umbrella[14]);
 
     glEnable(GL_DEPTH_TEST);
-    scene_draw(&scene_gallery);
+    scene_draw(scene);
 
     // The light, set where the camera has left the world, so it stays put
     // as the umbrella turns under it.
@@ -108,7 +131,7 @@ static void draw_scene(void)
 
     // The umbrella, where the scene puts it, turning about its own axis.
     glPushMatrix();
-    glMultMatrixf(scene_gallery.umbrella);
+    glMultMatrixf(scene->umbrella);
     glRotatef(360.0f * phase(now_ms, SPIN_MS), 0.0f, 0.0f, 1.0f);
     glShadeModel(GL_SMOOTH);
     umbrella_draw();
@@ -130,6 +153,11 @@ static void draw_overlay(void)
     rdpq_fill_rectangle(LOGO_X0, LOGO_Y0, LOGO_X0 + 1, LOGO_Y1);
     rdpq_fill_rectangle(LOGO_X1 - 1, LOGO_Y0, LOGO_X1, LOGO_Y1);
 
+    if (name_frames_left > 0) {
+        rdpq_text_print(&(rdpq_textparms_t){ .width = 320, .align = ALIGN_CENTER },
+                        FONT_TEXT, 0, PRESS_START_Y - 12, SCENE_NAMES[scene_index]);
+    }
+
     bool shown = (frame / BLINK_FRAMES) % 2 == 0;
     if (shown) {
         rdpq_text_print(&(rdpq_textparms_t){ .width = 320, .align = ALIGN_CENTER },
@@ -137,9 +165,30 @@ static void draw_overlay(void)
     }
 }
 
+static void change_scene(int step)
+{
+    scene_close(scene);
+    scene_index = (scene_index + step + SCENE_COUNT) % SCENE_COUNT;
+    scene = SCENES[scene_index];
+    scene_open(scene);
+    name_frames_left = NAME_FRAMES;
+    debugf("scene: %s\n", SCENE_NAMES[scene_index]);
+}
+
 void title_frame(void)
 {
     frame++;
+    if (name_frames_left > 0) {
+        name_frames_left--;
+    }
+
+    joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+    if (pressed.d_right) {
+        change_scene(+1);
+    }
+    if (pressed.d_left) {
+        change_scene(-1);
+    }
 
     surface_t *disp = display_get();
     rdpq_attach(disp, display_get_zbuf());
@@ -156,7 +205,7 @@ void title_frame(void)
 void title_close(void)
 {
     umbrella_close();
-    scene_close(&scene_gallery);
+    scene_close(scene);
     rdpq_text_unregister_font(FONT_TEXT);
     rdpq_font_free(font);
     font = NULL;

@@ -370,7 +370,40 @@ def read_scene(path):
     if camera is None:
         raise SceneError("no camera: the brief asks for one, on a node named camera")
 
+    fit_depth_range(meshes, camera)
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": umbrella}
+
+
+# The N64's depth buffer has 16 bits a pixel, so its precision is precious:
+# spread over too deep a range, surfaces close together (a sheet on a
+# floor, a wall's foot) fight over which is in front. Most of it goes to
+# what's near the near plane, so that plane is pushed out as far as it can
+# go: to most of the way to the nearest point the camera can see, with room
+# for the camera's drift. The far plane comes in to just past the farthest.
+NEAR_SHARE = 0.6
+FAR_MARGIN = 1.2
+FRUSTUM_MARGIN = 1.15
+
+
+def fit_depth_range(meshes, camera):
+    view = camera["view"]
+    tan_y = math.tan(camera["yfov"] / 2) * FRUSTUM_MARGIN
+    tan_x = tan_y * camera["aspect"]
+    nearest = None
+    farthest = 0.0
+    for mesh in meshes:
+        for p in mesh["positions"]:
+            x, y, z = transform_point(view, p)
+            depth = -z
+            if depth <= 0:
+                continue
+            farthest = max(farthest, depth)
+            seen = abs(x) <= tan_x * depth and abs(y) <= tan_y * depth
+            if seen and (nearest is None or depth < nearest):
+                nearest = depth
+    if nearest is not None:
+        camera["znear"] = max(camera["znear"], NEAR_SHARE * nearest)
+    camera["zfar"] = min(camera["zfar"], FAR_MARGIN * farthest)
 
 
 # ---------------------------------------------------------------------------
@@ -486,7 +519,8 @@ def main():
     except SceneError as e:
         sys.exit(f"glb2c: {e}")
     write_c(scene, name, source.rsplit("/", 1)[-1], out)
-    print(f"glb2c: {source}: {summary(scene)}")
+    camera = scene["camera"]
+    print(f"glb2c: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
 
 
 if __name__ == "__main__":
