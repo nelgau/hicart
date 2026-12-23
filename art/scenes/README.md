@@ -8,5 +8,5 @@
 - In it, one numbered folder per attempt (`001/`, `002/`, …): `scene.glb`,
   the script that made it, and `ABOUT.md` (who made it, from what).
 
-A new attempt is a new number; the title builds the ones listed in
-`software/title/Makefile` (`SCENES`).
+A new attempt is a new number; the title draws one at a time
+(`make title SCENE=gallery/004`; gallery/001 if none is named).

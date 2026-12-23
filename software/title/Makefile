@@ -18,24 +18,25 @@ endif
 
 PYTHON ?= python3
 
-# The scenes, from art/scenes/ (REQUIREMENTS.md there has the rules): each
-# an attempt at a subject, as subject/number, its file scene.glb. Each is
-# turned into C before the toolchain runs, named after its folder
-# (gallery/001 becomes scene_gallery_001).
+# The scene, from art/scenes/ (REQUIREMENTS.md there has the rules): an
+# attempt at a subject, as subject/number, its file scene.glb. It's turned
+# into C before the toolchain runs, named after its folder (gallery/001
+# becomes scene_gallery_001).
 SCENES_DIR = ../../art/scenes
-SCENES = gallery/001
-SCENE_SRCS = $(SCENES:%=build/scenes/%/scene.c)
+SCENE ?= gallery/001
+SCENE_SRC = build/scenes/$(SCENE)/scene.c
 
-# What draws the 3D: gl (libdragon's GL) or t3d (Tiny3D). Each makes its
-# own ROM: title.z64, or title-t3d.z64.
+# What draws the 3D: gl (libdragon's GL) or t3d (Tiny3D). Each renderer and
+# scene makes its own ROM: title.z64, title-t3d.z64, and for another scene,
+# its name after (title-t3d-gallery-004.z64).
 RENDERER ?= gl
-OUT_Z64 = $(if $(filter t3d,$(RENDERER)),title-t3d.z64,title.z64)
+OUT_Z64 = title$(if $(filter t3d,$(RENDERER)),-t3d)$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE))).z64
 
 .DEFAULT_GOAL := build
 
 .PHONY: build
-build: $(SCENE_SRCS)
-	$(LIBDRAGON_MAKE) all RENDERER=$(RENDERER) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
+build: $(SCENE_SRC)
+	$(LIBDRAGON_MAKE) all RENDERER=$(RENDERER) SCENE=$(SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py
 	@mkdir -p $(dir $@)

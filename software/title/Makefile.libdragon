@@ -1,12 +1,14 @@
 V = 0
 SOURCE_DIR = src
 
-# What draws the 3D: libdragon's GL, or Tiny3D (render.h). Each has its own
-# build folder and its own ROM, so switching never mixes them: title.z64
-# (GL) and title-t3d.z64 (Tiny3D).
+# What draws the 3D: libdragon's GL, or Tiny3D (render.h); and the scene
+# (the outer Makefile). Each pair has its own build folder and its own ROM,
+# so switching never mixes them: title.z64 (GL, gallery/001), title-t3d.z64
+# (Tiny3D), title-t3d-gallery-004.z64 (another scene).
 RENDERER ?= gl
-BUILD_DIR = build/$(RENDERER)
-ROM_NAME = $(if $(filter t3d,$(RENDERER)),title-t3d,title)
+SCENE ?= gallery/001
+BUILD_DIR = build/$(RENDERER)$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
+ROM_NAME = title$(if $(filter t3d,$(RENDERER)),-t3d)$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
 
 # OpenGL is one of libdragon's preview APIs.
 LIBDRAGON_PREVIEW = 2
@@ -35,8 +37,9 @@ endif
 # (outside the toolchain's container, which doesn't see art/), and the
 # C of each attempt is in build/scenes/<subject>/<number>/.
 SCENE_C_DIR = build/scenes
-SCENE_SRCS = $(wildcard $(SCENE_C_DIR)/*/*/scene.c)
+SCENE_SRCS = $(SCENE_C_DIR)/$(SCENE)/scene.c
 OBJS += $(SCENE_SRCS:$(SCENE_C_DIR)/%.c=$(BUILD_DIR)/scenes/%.o)
+CFLAGS += -DTITLE_SCENE=scene_$(subst /,_,$(SCENE))
 
 $(BUILD_DIR)/scenes/%.o: $(SCENE_C_DIR)/%.c
 	@mkdir -p $(dir $@)
@@ -58,6 +61,6 @@ $(BUILD_DIR)/$(ROM_NAME).elf: $(OBJS)
 
 .PHONY: clean
 clean:
-	rm -rf build/gl build/t3d *.z64
+	rm -rf build/gl* build/t3d* *.z64
 
 -include $(wildcard $(BUILD_DIR)/*.d $(BUILD_DIR)/scenes/*/*/*.d)

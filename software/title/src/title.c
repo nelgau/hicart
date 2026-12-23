@@ -11,10 +11,13 @@
 // logo will go, and PRESS START blinking. The logo keeps its place whatever
 // the scene, so scenes are composed around it.
 
-// The gallery, from art/scenes/gallery/001 (the build turns its .glb into
-// C).
-extern const scene_t scene_gallery_001;
-static const scene_t *const SCENE = &scene_gallery_001;
+// The scene, from art/scenes/ (the build turns its .glb into C, and names
+// it: make title SCENE=gallery/004 draws scene_gallery_004).
+#ifndef TITLE_SCENE
+#define TITLE_SCENE scene_gallery_001
+#endif
+extern const scene_t TITLE_SCENE;
+static const scene_t *const SCENE = &TITLE_SCENE;
 
 #define FONT_TEXT 1
 
