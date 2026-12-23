@@ -125,10 +125,27 @@ static void panel(int i)
     }
 }
 
-void umbrella_draw(void)
+// The canopy never changes (it turns by the matrix it's drawn in), so its
+// vertices, normals and colours are worked out once, into a display list.
+static GLuint canopy_list;
+
+void umbrella_open(void)
 {
+    canopy_list = glGenLists(1);
+    glNewList(canopy_list, GL_COMPILE);
     glBegin(GL_TRIANGLES);
     for (int i = 0; i < PANELS; i++)
         panel(i);
     glEnd();
+    glEndList();
+}
+
+void umbrella_draw(void)
+{
+    glCallList(canopy_list);
+}
+
+void umbrella_close(void)
+{
+    glDeleteLists(canopy_list, 1);
 }

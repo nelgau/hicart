@@ -1,3 +1,5 @@
+#include <math.h>
+
 #include <libdragon.h>
 #include <GL/gl.h>
 #include <GL/gl_integration.h>
@@ -36,14 +38,30 @@ static const float LIGHT_DIRECTION[4] = { 0.4f, 1.0f, 0.7f, 0.0f };
 static const float LIGHT_AMBIENT[4] = { 0.6f, 0.6f, 0.6f, 1.0f };
 static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 
-// The umbrella's turn each frame, in degrees.
-#define SPIN_PER_FRAME 3.0f
+// The camera drifts, so the scene isn't still: it swings slowly from side
+// to side round the umbrella, and a little up and down, at different
+// rates. Degrees, and seconds for a whole swing.
+#define SWAY_DEGREES 2.5f
+#define SWAY_MS 14000
+#define BOB_DEGREES 0.8f
+#define BOB_MS 9000
+
+// The umbrella's turn, once in this many milliseconds: by the clock, not
+// the frame, so it turns at the same speed however fast the frames come.
+// (It was 3 degrees a frame; at 60 frames a second, the speed first seen.)
+#define SPIN_MS 2000
+
+// How far through a cycle of `period` milliseconds the clock is, from 0 to
+// 1. In whole milliseconds, so it stays exact however long the title runs.
+static float phase(uint32_t now_ms, uint32_t period)
+{
+    return (float)(now_ms % period) / (float)period;
+}
 
 // PRESS START is shown for this many frames, then hidden as many.
 #define BLINK_FRAMES 30
 
 static rdpq_font_t *font;
-static float spin;
 static int frame;
 
 void title_open(void)
@@ -53,8 +71,8 @@ void title_open(void)
     rdpq_text_register_font(FONT_TEXT, font);
 
     scene_open(&scene_gallery);
+    umbrella_open();
 
-    spin = 0.0f;
     frame = 0;
 }
 
@@ -64,6 +82,15 @@ static void draw_scene(void)
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     scene_look(&scene_gallery);
+
+    // The drift: the world turned a little about the umbrella's centre is
+    // the camera moved round it, still looking at it.
+    uint32_t now_ms = get_ticks_ms();
+    const float *umbrella = scene_gallery.umbrella;
+    glTranslatef(umbrella[12], umbrella[13], umbrella[14]);
+    glRotatef(SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS)), 0.0f, 1.0f, 0.0f);
+    glRotatef(BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS)), 1.0f, 0.0f, 0.0f);
+    glTranslatef(-umbrella[12], -umbrella[13], -umbrella[14]);
 
     glEnable(GL_DEPTH_TEST);
     scene_draw(&scene_gallery);
@@ -82,7 +109,7 @@ static void draw_scene(void)
     // The umbrella, where the scene puts it, turning about its own axis.
     glPushMatrix();
     glMultMatrixf(scene_gallery.umbrella);
-    glRotatef(spin, 0.0f, 0.0f, 1.0f);
+    glRotatef(360.0f * phase(now_ms, SPIN_MS), 0.0f, 0.0f, 1.0f);
     glShadeModel(GL_SMOOTH);
     umbrella_draw();
     glPopMatrix();
@@ -112,7 +139,6 @@ static void draw_overlay(void)
 
 void title_frame(void)
 {
-    spin += SPIN_PER_FRAME;
     frame++;
 
     surface_t *disp = display_get();
@@ -129,6 +155,7 @@ void title_frame(void)
 
 void title_close(void)
 {
+    umbrella_close();
     scene_close(&scene_gallery);
     rdpq_text_unregister_font(FONT_TEXT);
     rdpq_font_free(font);

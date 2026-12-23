@@ -10,6 +10,12 @@
 
 static GLuint texture_names[MAX_TEXTURES];
 
+// The room never changes, so its drawing is worked out once, into a display
+// list, and replayed each frame.
+static GLuint room_list;
+
+static void draw_meshes(const scene_t *scene);
+
 static rdpq_texparms_t texture_parms(const scene_texture_t *texture)
 {
     rdpq_texparms_t parms = { 0 };
@@ -24,10 +30,8 @@ void scene_open(const scene_t *scene)
 {
     assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d",
             scene->texture_count, MAX_TEXTURES);
-    if (scene->texture_count == 0) {
-        return;
-    }
-    glGenTextures(scene->texture_count, texture_names);
+    if (scene->texture_count > 0) {
+        glGenTextures(scene->texture_count, texture_names);
     for (int i = 0; i < scene->texture_count; i++) {
         const scene_texture_t *texture = &scene->textures[i];
         // The texels stay where they are, in the program's data: GL keeps a
@@ -41,7 +45,13 @@ void scene_open(const scene_t *scene)
         glSurfaceTexImageN64(GL_TEXTURE_2D, 0, &surface, &parms);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+        }
     }
+
+    room_list = glGenLists(1);
+    glNewList(room_list, GL_COMPILE);
+    draw_meshes(scene);
+    glEndList();
 }
 
 void scene_look(const scene_t *scene)
@@ -54,7 +64,7 @@ void scene_look(const scene_t *scene)
     glLoadMatrixf(scene->view);
 }
 
-void scene_draw(const scene_t *scene)
+static void draw_meshes(const scene_t *scene)
 {
     // Floors and walls seen at a slant need their textures in perspective.
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
@@ -87,8 +97,14 @@ void scene_draw(const scene_t *scene)
     glDisableClientState(GL_VERTEX_ARRAY);
 }
 
+void scene_draw(const scene_t *scene)
+{
+    glCallList(room_list);
+}
+
 void scene_close(const scene_t *scene)
 {
+    glDeleteLists(room_list, 1);
     if (scene->texture_count > 0) {
         glDeleteTextures(scene->texture_count, texture_names);
     }

@@ -4,9 +4,14 @@
 #ifndef UMBRELLA_H
 #define UMBRELLA_H
 
+// Works the canopy out, once (the GL context must be up).
+void umbrella_open(void);
+
 // The canopy, drawn with GL in the current matrix: centred on the origin,
 // facing +Z (its tip towards the viewer), one unit across. It gives GL its
 // normals; lit, its panels shade as they turn.
 void umbrella_draw(void);
+
+void umbrella_close(void);
 
 #endif

@@ -49,7 +49,7 @@ PLINTH_X = 0.3              # half its width
 PLINTH_Y0, PLINTH_Y1 = 0.06, 0.5
 PLINTH_HEIGHT = 0.65
 
-UMBRELLA_Z = 1.07           # the canopy's centre
+UMBRELLA_Z = 0.98           # the canopy's centre: low enough to hide the plinth's top
 UMBRELLA_SCALE = 1.05       # 1.05 m across
 
 CAMERA = (0.0, -3.0, 1.15)
