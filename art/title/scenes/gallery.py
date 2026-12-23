@@ -77,8 +77,19 @@ PLINTH = srgb("f4f4f2")
 TAPE = srgb("e8508c")       # the scrap of pink tape
 LIGHT = (1.0, 1.0, 1.0)
 
-# What the back wall should come out as, on the screen.
-BACK_WALL_TARGET = srgb("cfd2d6")
+# What a typical point of each surface comes out as, on the screen: taken
+# from the Vine's frame. The bake decides only how the light varies across
+# a surface (its corners, folds and seams), not how bright each one is.
+# The walls all follow the back wall, so the alcove and the panel keep
+# their shade relative to it.
+TARGETS = {
+    "walls": srgb("cdd0d4"),
+    "side_walls": srgb("cdd0d4"),
+    "floor": srgb("c2b89e"),
+    "sheet": srgb("b6b8b2"),
+    "tape": srgb("d84a84"),
+    "plinth": srgb("bfc2c1"),
+}
 
 # ---------------------------------------------------------------------------
 # Textures: grey, small, multiplied by the vertex colours on the N64
@@ -540,6 +551,7 @@ def main():
     print("triangles:", {s.name: s.triangle_count() for s in surfaces},
           "total", sum(s.triangle_count() for s in surfaces))
 
+    surfaces_by_name = {surface.name: surface for surface in surfaces}
     objects = {}
     for surface in surfaces:
         obj = make_object(surface)
@@ -584,12 +596,19 @@ def main():
             if covered(surface.vertices[loop.vertex_index]):
                 light_with_sheet[surface.name][loop.index] = light_without_sheet[surface.name][loop.index]
 
-    # The bake is the light falling on each corner; the colour is that light
-    # on the surface's own colour, scaled so the back wall comes out as
-    # BACK_WALL_TARGET, and lifted where a texture will darken it again.
-    back_wall = light_with_sheet["walls"]
-    exposure = np.array(BACK_WALL_TARGET) / (np.median(back_wall[:, :3], axis=0) * np.array(WALL))
-    exposure = exposure.mean()
+    # The bake is the light falling on each corner. Each surface's colour is
+    # its TARGET, made lighter or darker as its light is more or less than
+    # its typical light (the median), and lifted where a texture will darken
+    # it again.
+    def luminance(light):
+        return light[:, :3] @ np.array([0.2126, 0.7152, 0.0722])
+
+    walls = objects["walls"]
+    back_wall_loops = [loop.index for loop in walls.data.loops
+                       if surfaces_by_name["walls"].vertices[loop.vertex_index][1] == BACK_WALL_Y]
+    typical = {name: float(np.median(luminance(light))) for name, light in light_with_sheet.items()}
+    typical["walls"] = typical["side_walls"] = float(np.median(luminance(light_with_sheet["walls"][back_wall_loops])))
+
     for surface in surfaces:
         obj = objects[surface.name]
         light = light_with_sheet[surface.name]
@@ -598,7 +617,8 @@ def main():
             colours[:, :3] = 1.0
         else:
             texture_mean = textures[surface.texture][1] if surface.texture else 1.0
-            colours[:, :3] = np.clip(light[:, :3] * np.array(surface.albedo) * exposure / texture_mean, 0.0, 1.0)
+            relative = light[:, :3] / typical[surface.name]
+            colours[:, :3] = np.clip(relative * np.array(TARGETS[surface.name]) / texture_mean, 0.0, 1.0)
         set_loop_colours(obj, colours)
 
         obj.data.materials.clear()
