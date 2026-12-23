@@ -3,14 +3,15 @@
 # Pictures of a ROM running in ares, for Claude's workspace, where there's
 # no screen (and no GPU: ares's RDP runs on Mesa's software Vulkan, which
 # workspace-setup.sh installs). The ROM runs on a private Xvfb; at each
-# time asked for, the N64's picture is saved, without ares's menu and status
-# bars. The console's log is kept beside the pictures.
+# time asked for, the N64's picture is saved at its own size (320x240,
+# 640x480, ...: what the VI puts out, as a TV gets it), one pixel for one,
+# unsmoothed. The console's log is kept beside the pictures.
 #
 #   scripts/ares-shot.sh ROM OUT_DIR --at 5,10,20 [--region PAL] [--pak]
 #
 # Times are seconds after ares starts, by the clock, not exact frames: ares
 # runs unpaced here, faster than a console. The pictures are OUT_DIR/at-5s.png
-# and so on, at ares's window size; the log is OUT_DIR/log.txt.
+# and so on; the log is OUT_DIR/log.txt.
 #
 # What the cart shows is still checked on the bench, by Nelson's eyes; this
 # is for seeing what's being made, while it's being made.
@@ -76,6 +77,9 @@ export SDL_AUDIODRIVER=dummy
     --setting Input/Defocus=Allow \
     --setting Nintendo64/ExpansionPak="$PAK" \
     --setting Boot/Prefer="$REGION" \
+    --setting Video/Output=IntegerFixed --setting Video/FixedScale=1 \
+    --setting Video/AspectCorrectionMode=None --setting Video/Shader=None \
+    --setting Video/Quality=SD \
     "$ROM" > "$OUT/log.txt" 2>&1 &
 ARES_PID=$!
 
@@ -100,12 +104,17 @@ for t in $(echo "$AT" | tr ',' ' '); do
         continue
     fi
 
-    # WxH+X+Y, the picture between the bars, 4:3 from its height.
+    # WxH+X+Y: the area between the bars, where ares centers the picture
+    # at 1x, with black around it.
     read -r w h x y <<< "$(echo "$geometry" | tr 'x+' '  ')"
-    pic_h=$(( h - MENU_BAR - STATUS_BAR ))
-    pic_w=$(( pic_h * 4 / 3 ))
-    pic_y=$(( y + MENU_BAR ))
+    view_h=$(( h - MENU_BAR - STATUS_BAR ))
+    view_y=$(( y + MENU_BAR ))
 
-    import -window root -crop "${pic_w}x${pic_h}+${x}+${pic_y}" +repage "$OUT/at-${t}s.png"
-    echo "at ${t}s: $OUT/at-${t}s.png"
+    import -window root -crop "${w}x${view_h}+${x}+${view_y}" +repage "$OUT/view.png"
+    if size="$(python3 "$(dirname "$0")/ares-shot-crop.py" "$OUT/view.png" "$OUT/at-${t}s.png")"; then
+        echo "at ${t}s: $OUT/at-${t}s.png ($size)"
+        rm "$OUT/view.png"
+    else
+        echo "at ${t}s: no picture found (see $OUT/view.png)" >&2
+    fi
 done
