@@ -13,7 +13,7 @@ centre of its bows' curve, whose extras give its swing (title/src/scene.h).
 
 Blender's axes: the horse faces +Y, its right is +X, Z up, its bows' lowest
 point on the floor at the origin. The wall is to its left (-X), the camera
-behind and to its right."""
+in front and to its right, looking back past its head, as in the photo."""
 
 import math
 import random
@@ -34,8 +34,8 @@ np.random.seed(2017_05_01)
 # ---------------------------------------------------------------------------
 # Where things are, in metres
 
-CAMERA = (1.12, -1.02, 0.56)
-LOOK_AT = (-0.04, 0.1, 0.36)
+CAMERA = (1.3, 0.72, 0.6)
+LOOK_AT = (0.0, 0.08, 0.36)
 FOCUS = (0.0, 0.05, 0.4)
 
 # The rocking: about the centre of the bows' curve, gently.
@@ -46,7 +46,7 @@ SWING_SECONDS = 2.8
 
 # The room
 WALL_X = -0.42
-ROOM_Y = (-2.5, 6.0)
+ROOM_Y = (-6.0, 6.0)
 FLOOR_X1 = 2.2
 BASEBOARD = (0.11, 0.015)       # height, how far it stands out
 SILL = (0.74, 0.80, 0.07)       # its underside, its top, how far it stands out
@@ -404,8 +404,8 @@ def build_frame(s):
 
 
 def build_backrest(painted, plain):
-    """The backrest, leaning back a little: its back, toward the camera,
-    painted; its edges and front plain red."""
+    """The backrest, leaning back a little: its front, where the rider
+    leans, painted (the camera's in front); its edges and back plain red."""
     y0, y1 = -0.355, -0.335     # inside the seat's top, not on its back edge
     lean = 0.04
     bottom, top = 0.44, 0.69
@@ -413,8 +413,8 @@ def build_backrest(painted, plain):
     corners = [(-w, y0, bottom), (w, y0, bottom), (w, y1, bottom), (-w, y1, bottom),
                (-w, y0 - lean, top), (w, y0 - lean, top), (w, y1 - lean, top), (-w, y1 - lean, top)]
     c = [np.array(p) for p in corners]
-    painted.quad(c[1], c[0], c[4], c[5], ((1, 0), (0, 0), (0, 1), (1, 1)), facing=(0, -1, 0.2))
-    box(plain, corners, COLOURS["seat"], skip=("side0", "bottom"))
+    painted.quad(c[3], c[2], c[6], c[7], ((1, 0), (0, 0), (0, 1), (1, 1)), facing=(0, 1, 0.2))
+    box(plain, corners, COLOURS["seat"], skip=("side2", "bottom"))
 
 
 # The mask: rings along it, from the back of the head to the nose: (y,
@@ -448,7 +448,7 @@ def ring_point(i, k):
     return np.array((hw * math.cos(a), y, z + hh * math.sin(a)))
 
 
-HEAD_TURN = math.radians(18)    # the mask turned toward the camera (+X), as in the photo
+HEAD_TURN = math.radians(-12)   # the mask turned a little toward the wall, its side to the camera, as in the photo
 HEAD_PIVOT_Y = 0.1
 
 
