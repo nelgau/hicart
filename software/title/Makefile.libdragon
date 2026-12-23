@@ -1,26 +1,45 @@
 V = 0
 SOURCE_DIR = src
-BUILD_DIR = build
+
+# What draws the 3D: libdragon's GL, or Tiny3D (render.h). Each has its own
+# build folder and its own ROM, so switching never mixes them: title.z64
+# (GL) and title-t3d.z64 (Tiny3D).
+RENDERER ?= gl
+BUILD_DIR = build/$(RENDERER)
+ROM_NAME = $(if $(filter t3d,$(RENDERER)),title-t3d,title)
 
 # OpenGL is one of libdragon's preview APIs.
 LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 
-# What draws the 3D: libdragon's GL, or Tiny3D (render.h). The sources for
-# the other one are left out.
-RENDERER ?= gl
+# The sources for the other renderer are left out.
 RENDERERS = gl t3d
 OTHER_RENDERERS = $(filter-out $(RENDERER),$(RENDERERS))
 SRCS = $(filter-out $(foreach r,$(OTHER_RENDERERS),$(SOURCE_DIR)/%_$(r).c),$(wildcard $(SOURCE_DIR)/*.c))
 OBJS = $(SRCS:$(SOURCE_DIR)/%.c=$(BUILD_DIR)/%.o)
 
+# Tiny3D: ../tiny3d (a submodule), built here, in the same container, and
+# linked in by its own t3d.mk. Its headers want C23.
+ifeq ($(RENDERER),t3d)
+include ../tiny3d/t3d.mk
+CFLAGS += -std=gnu2x
+TINY3D_LIB = ../tiny3d/build/libt3d.a
+$(TINY3D_LIB):
+	$(MAKE) -C ../tiny3d
+# Built first; t3d.mk links it (so not a normal prerequisite: it would be
+# linked twice).
+$(BUILD_DIR)/$(ROM_NAME).elf: | $(TINY3D_LIB)
+endif
+
 # The scenes, as C: scripts/glb2c.py writes them, from the outer Makefile
 # (outside the toolchain's container, which doesn't see art/), and the
 # C of each attempt is in build/scenes/<subject>/<number>/.
-SCENE_SRCS = $(wildcard $(BUILD_DIR)/scenes/*/*/scene.c)
-OBJS += $(SCENE_SRCS:%.c=%.o)
+SCENE_C_DIR = build/scenes
+SCENE_SRCS = $(wildcard $(SCENE_C_DIR)/*/*/scene.c)
+OBJS += $(SCENE_SRCS:$(SCENE_C_DIR)/%.c=$(BUILD_DIR)/scenes/%.o)
 
-$(BUILD_DIR)/scenes/%.o: $(BUILD_DIR)/scenes/%.c
+$(BUILD_DIR)/scenes/%.o: $(SCENE_C_DIR)/%.c
+	@mkdir -p $(dir $@)
 	@echo "    [CC] $<"
 	$(CC) -c $(CFLAGS) -I$(SOURCE_DIR) -o $@ $<
 
@@ -32,13 +51,13 @@ CFLAGS += $(CFLAGS_EXTRA)
 CFLAGS += -MP
 
 .PHONY: all
-all: title.z64
+all: $(ROM_NAME).z64
 
-title.z64: N64_ROM_TITLE="Home Invader 64 TS"
-$(BUILD_DIR)/title.elf: $(OBJS)
+$(ROM_NAME).z64: N64_ROM_TITLE="Home Invader 64 TS"
+$(BUILD_DIR)/$(ROM_NAME).elf: $(OBJS)
 
 .PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR) *.z64
+	rm -rf build/gl build/t3d *.z64
 
--include $(wildcard $(BUILD_DIR)/*.d)
+-include $(wildcard $(BUILD_DIR)/*.d $(BUILD_DIR)/scenes/*/*/*.d)

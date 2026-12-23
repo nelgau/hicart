@@ -1,8 +1,6 @@
 #include <unistd.h>
 
 #include <libdragon.h>
-#include <GL/gl.h>
-#include <GL/gl_integration.h>
 
 #include "perf.h"
 #include "title.h"
@@ -38,7 +36,6 @@ int main(void)
     bool capped = true;
     display_set_fps_limit(fps_cap);
     rdpq_init();
-    gl_init();
     joypad_init();
 
     heap_line("before the title");

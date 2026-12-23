@@ -14,6 +14,7 @@ static scene_ready_t ready;
 void render_open(const scene_t *s)
 {
     scene = s;
+    gl_init();
     scene_open(&ready, scene);
     umbrella_open();
 }
@@ -79,4 +80,5 @@ void render_close(void)
 {
     umbrella_close();
     scene_close(&ready);
+    gl_close();
 }

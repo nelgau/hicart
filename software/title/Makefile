@@ -15,7 +15,6 @@ else
 LIBDRAGON_MAKE = $(MAKE) --no-print-directory -f $(LIBDRAGON_MAKEFILE)
 endif
 
-OUT_Z64 = title.z64
 
 PYTHON ?= python3
 
@@ -27,9 +26,10 @@ SCENES_DIR = ../../art/scenes
 SCENES = gallery/001
 SCENE_SRCS = $(SCENES:%=build/scenes/%/scene.c)
 
-# What draws the 3D: gl (libdragon's GL) or t3d (Tiny3D). A change of
-# renderer needs a clean build (make clean).
+# What draws the 3D: gl (libdragon's GL) or t3d (Tiny3D). Each makes its
+# own ROM: title.z64, or title-t3d.z64.
 RENDERER ?= gl
+OUT_Z64 = $(if $(filter t3d,$(RENDERER)),title-t3d.z64,title.z64)
 
 .DEFAULT_GOAL := build
 
