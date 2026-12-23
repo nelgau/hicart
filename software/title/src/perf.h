@@ -23,4 +23,18 @@ void perf_frame_end(void);
 // Logs a line every `ms` milliseconds; `note` goes at its end.
 void perf_report_every(uint32_t ms, const char *note);
 
+// For the experiments (bench.c), which finish each frame before starting
+// the next: the time from having a framebuffer to the frame being drawn,
+// CPU, RSP and RDP together.
+void perf_draw_begin(void);
+void perf_draw_end(void);
+
+// Forgets what's been measured so far, and starts again.
+void perf_restart(void);
+
+// Logs a line for what's been measured since perf_restart, `label` at its
+// start: frames a second, the time to draw a frame, and the RDP's three
+// counters, in milliseconds a frame.
+void perf_report_now(const char *label);
+
 #endif

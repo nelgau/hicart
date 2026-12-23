@@ -19,7 +19,7 @@ void render_open(const scene_t *s)
     umbrella_open();
 }
 
-void render_frame(float sway, float bob, float spin, bool tiny)
+void render_frame(float sway, float bob, float spin, bool tiny, int parts)
 {
     gl_context_begin();
 
@@ -45,8 +45,12 @@ void render_frame(float sway, float bob, float spin, bool tiny)
     glRotatef(bob, 1.0f, 0.0f, 0.0f);
     glTranslatef(-umbrella[12], -umbrella[13], -umbrella[14]);
 
-    glEnable(GL_DEPTH_TEST);
-    scene_draw(&ready);
+    if (parts & RENDER_DEPTH) {
+        glEnable(GL_DEPTH_TEST);
+    }
+    if (parts & RENDER_ROOM) {
+        scene_draw(&ready);
+    }
 
     // The light, set where the camera has left the world, so it stays put
     // as the umbrella turns under it.
@@ -60,12 +64,14 @@ void render_frame(float sway, float bob, float spin, bool tiny)
     glEnable(GL_NORMALIZE);
 
     // The umbrella, where the scene puts it, turning about its own axis.
-    glPushMatrix();
-    glMultMatrixf(scene->umbrella);
-    glRotatef(spin, 0.0f, 0.0f, 1.0f);
-    glShadeModel(GL_SMOOTH);
-    umbrella_draw();
-    glPopMatrix();
+    if (parts & RENDER_UMBRELLA) {
+        glPushMatrix();
+        glMultMatrixf(scene->umbrella);
+        glRotatef(spin, 0.0f, 0.0f, 1.0f);
+        glShadeModel(GL_SMOOTH);
+        umbrella_draw();
+        glPopMatrix();
+    }
 
     glDisable(GL_NORMALIZE);
     glDisable(GL_COLOR_MATERIAL);

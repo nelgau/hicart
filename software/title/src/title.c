@@ -56,6 +56,11 @@ static float phase(uint32_t now_ms, uint32_t period)
 // the frame rate barely changes, vertices are the limit, not pixels.
 static bool tiny;
 
+// What's drawn, and whether each frame is finished before the next
+// (title_test).
+static int parts = RENDER_ALL;
+static bool finish;
+
 static rdpq_font_t *font;
 static int frame;
 
@@ -104,6 +109,15 @@ void title_frame(void)
     perf_wait_begin();
     surface_t *disp = display_get();
     perf_wait_end();
+    if (finish) {
+        perf_draw_begin();
+    }
+#ifdef RDP_LOG_FRAME
+    // One frame's RDP commands, in the log (make CFLAGS_EXTRA="-DRDP_LOG_FRAME=300").
+    if (frame == RDP_LOG_FRAME) {
+        rdpq_debug_log(true);
+    }
+#endif
     rdpq_attach(disp, display_get_zbuf());
 
     // The drift, and the umbrella's turn.
@@ -115,11 +129,29 @@ void title_frame(void)
     float sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS));
     float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
     float spin = 360.0f * phase(now_ms, SPIN_MS);
-    render_frame(sway, bob, spin, tiny);
+    render_frame(sway, bob, spin, tiny, parts);
 
     draw_overlay();
 
     rdpq_detach_show();
+    if (finish) {
+        rspq_wait();
+        perf_draw_end();
+    }
+#ifdef RDP_LOG_FRAME
+    if (frame == RDP_LOG_FRAME) {
+        rspq_wait();
+        rdpq_debug_log(false);
+        debugf("end of the RDP log\n");
+    }
+#endif
+}
+
+void title_test(int test_parts, bool test_tiny, bool test_finish)
+{
+    parts = test_parts;
+    tiny = test_tiny;
+    finish = test_finish;
 }
 
 void title_close(void)

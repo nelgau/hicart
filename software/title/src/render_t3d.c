@@ -252,7 +252,7 @@ void render_open(const scene_t *s)
     umbrella_open();
 }
 
-void render_frame(float sway, float bob, float spin, bool tiny)
+void render_frame(float sway, float bob, float spin, bool tiny, int parts)
 {
     T3DViewport *vp = tiny ? &tiny_viewport : &viewport;
 
@@ -273,6 +273,9 @@ void render_frame(float sway, float bob, float spin, bool tiny)
 
     t3d_frame_start();
     rdpq_mode_antialias(AA_NONE);   // as GL draws: no coverage
+    if (!(parts & RENDER_DEPTH)) {
+        rdpq_mode_zbuf(false, false);
+    }
     t3d_viewport_attach(vp);
 
     color_t background = RGBA32((uint8_t)(RENDER_BACKGROUND[0] * 255), (uint8_t)(RENDER_BACKGROUND[1] * 255),
@@ -280,7 +283,9 @@ void render_frame(float sway, float bob, float spin, bool tiny)
     t3d_screen_clear_color(background);
     t3d_screen_clear_depth();
 
-    rspq_block_run(room_block);
+    if (parts & RENDER_ROOM) {
+        rspq_block_run(room_block);
+    }
 
     // The umbrella, lit: GL's ambient (its own 0.2, and the light's 0.6),
     // and the light from above, fixed in the world.
@@ -299,11 +304,13 @@ void render_frame(float sway, float bob, float spin, bool tiny)
     frame_slot = (frame_slot + 1) % FRAMES_IN_FLIGHT;
     t3d_mat4_to_fixed(matrix, &model);
 
-    rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
-    t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH);
-    t3d_matrix_push(matrix);
-    umbrella_draw();
-    t3d_matrix_pop(1);
+    if (parts & RENDER_UMBRELLA) {
+        rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
+        t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH);
+        t3d_matrix_push(matrix);
+        umbrella_draw();
+        t3d_matrix_pop(1);
+    }
 
     // Back to the whole screen, for the overlay (in the tiny test, GL leaves
     // its scissor too, so the overlay is cut there as well).

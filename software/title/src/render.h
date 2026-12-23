@@ -28,6 +28,13 @@ static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 #define RENDER_TINY_WIDTH 32
 #define RENDER_TINY_HEIGHT 24
 
+// What render_frame draws: all of it, or (for the experiments, bench.c)
+// some of it. The screen is always cleared.
+#define RENDER_ROOM 1
+#define RENDER_UMBRELLA 2
+#define RENDER_DEPTH 4      // the depth buffer: off, things overlap wrongly
+#define RENDER_ALL (RENDER_ROOM | RENDER_UMBRELLA | RENDER_DEPTH)
+
 // Makes the scene and the umbrella ready, once.
 void render_open(const scene_t *scene);
 
@@ -35,8 +42,8 @@ void render_open(const scene_t *scene);
 // umbrella's centre by `sway` degrees (side to side) and `bob` (up and
 // down), the umbrella turned by `spin` degrees about its own axis. `tiny`
 // draws into a 32-by-24 corner instead (a test: the same vertices, almost
-// no pixels).
-void render_frame(float sway, float bob, float spin, bool tiny);
+// no pixels). `parts` says what to draw (RENDER_ALL, normally).
+void render_frame(float sway, float bob, float spin, bool tiny, int parts);
 
 void render_close(void);
 

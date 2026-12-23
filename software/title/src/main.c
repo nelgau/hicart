@@ -2,6 +2,7 @@
 
 #include <libdragon.h>
 
+#include "bench.h"
 #include "perf.h"
 #include "title.h"
 
@@ -36,6 +37,9 @@ int main(void)
     bool capped = true;
     display_set_fps_limit(fps_cap);
     rdpq_init();
+#ifdef RDP_LOG_FRAME
+    rdpq_debug_start();
+#endif
     joypad_init();
 
     heap_line("before the title");
@@ -49,12 +53,30 @@ int main(void)
         title_frame();
         perf_frame_end();
 
+        joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+
+        // L: the experiments (bench.c), a minute of them. While they run,
+        // they keep the log, and lift the cap; after, it's as it was.
+        if (pressed.l) {
+            bench_start(capped ? fps_cap : 0.0f);
+        }
+#ifdef BENCH_START_MS
+        // In an emulator, with no hand on L (make CFLAGS_EXTRA=-DBENCH_START_MS=8000).
+        static bool bench_started;
+        if (!bench_started && get_ticks_ms() >= BENCH_START_MS) {
+            bench_started = true;
+            bench_start(capped ? fps_cap : 0.0f);
+        }
+#endif
+        if (bench_frame()) {
+            continue;
+        }
+
         // How fast it really draws, and where the time goes (an emulator's
         // count is the TV's 60 fields a second, whatever the program does):
         // every few seconds, in the log.
         perf_report_every(5000, capped ? " (capped)" : " (uncapped)");
 
-        joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
         if (pressed.z) {
             capped = !capped;
             display_set_fps_limit(capped ? fps_cap : 0.0f);
