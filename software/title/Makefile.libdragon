@@ -10,8 +10,9 @@ SRCS = $(wildcard $(SOURCE_DIR)/*.c)
 OBJS = $(SRCS:$(SOURCE_DIR)/%.c=$(BUILD_DIR)/%.o)
 
 # The scenes, as C: scripts/glb2c.py writes them, from the outer Makefile
-# (outside the toolchain's container, which doesn't see art/).
-SCENE_SRCS = $(wildcard $(BUILD_DIR)/scenes/*.c)
+# (outside the toolchain's container, which doesn't see art/), and the
+# C of each attempt is in build/scenes/<subject>/<number>/.
+SCENE_SRCS = $(wildcard $(BUILD_DIR)/scenes/*/*/scene.c)
 OBJS += $(SCENE_SRCS:%.c=%.o)
 
 $(BUILD_DIR)/scenes/%.o: $(BUILD_DIR)/scenes/%.c

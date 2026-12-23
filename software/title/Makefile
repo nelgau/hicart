@@ -19,11 +19,13 @@ OUT_Z64 = title.z64
 
 PYTHON ?= python3
 
-# The scenes: each a .glb in art/title/scenes/ (SCENES.md there has the
-# rules), turned into C before the toolchain runs.
-SCENES_DIR = ../../art/title/scenes
-SCENES = gallery gallery_opus gallery_fable
-SCENE_SRCS = $(SCENES:%=build/scenes/scene_%.c)
+# The scenes, from art/scenes/ (REQUIREMENTS.md there has the rules): each
+# an attempt at a subject, as subject/number, its file scene.glb. Each is
+# turned into C before the toolchain runs, named after its folder
+# (gallery/001 becomes scene_gallery_001).
+SCENES_DIR = ../../art/scenes
+SCENES = gallery/001 gallery/002 gallery/003
+SCENE_SRCS = $(SCENES:%=build/scenes/%/scene.c)
 
 .DEFAULT_GOAL := build
 
@@ -32,11 +34,11 @@ SCENE_SRCS = $(SCENES:%=build/scenes/scene_%.c)
 FIRST_SCENE ?= 0
 
 build: $(SCENE_SRCS)
-	$(LIBDRAGON_MAKE) all FIRST_SCENE=$(FIRST_SCENE) CFLAGS_EXTRA="$(CFLAGS_EXTRA)"
+	$(LIBDRAGON_MAKE) all FIRST_SCENE=$(FIRST_SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
-build/scenes/scene_%.c: $(SCENES_DIR)/%.glb scripts/glb2c.py
+build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py
 	@mkdir -p $(dir $@)
-	$(PYTHON) scripts/glb2c.py $< $* $@
+	$(PYTHON) scripts/glb2c.py $< $(subst /,_,$*) $@
 
 .PHONY: clean
 clean:

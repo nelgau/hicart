@@ -21,8 +21,8 @@ top-level folder, change this list in the same commit.
 - `media/`: the sources of Alex's Vines.
 - `mastering/`: step 1, the media to masters.
 - `cards/`: step 2, the masters to the SD cards.
-- `art/`: the drawn things: the title screen.
-- `music/`: sketches for the cart's music.
+- `art/`: the drawn things: the title screen the player shows
+  (`home-invaders/`), and the 3D scenes being tried for it (`scenes/`).
 - `scripts/`: the bench.
 - `docs/`: the notes, and references.
 - `roms/`: test ROMs, your own copies (not in git).

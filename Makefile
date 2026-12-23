@@ -9,7 +9,8 @@
 #   mastering/   step 1: media → masters          (mastering/build/)
 #   cards/       step 2: masters → the SD cards   (cards/build/)
 #   software/    step 3: the N64 program          (software/player/build/)
-#   art/         the drawn things: the title screen (art/build/)
+#   art/         the drawn things: the title screen the player shows (art/build/),
+#                and the 3D scenes being tried for it (art/scenes/)
 #
 #   make help                everything below, and the cart's commands; also what a
 #                            bare `make` does
@@ -203,13 +204,13 @@ run-player run-bringup run-testrom: run-%:
 masters:
 	cd mastering && uv run master build
 
-# The title screen, drawn (art/title/title.py), again when what draws it
+# The title screen, drawn (art/home-invaders/title.py), again when what draws it
 # changes. The player reads it from art/build/.
 .PHONY: art
 art: art/build/.title
-ART_SOURCES = art/title/title.py art/fonts/Bungee-Regular.ttf art/pyproject.toml
+ART_SOURCES = art/home-invaders/title.py art/fonts/Bungee-Regular.ttf art/pyproject.toml
 art/build/.title: $(ART_SOURCES)
-	cd art && uv run title/title.py
+	cd art && uv run home-invaders/title.py
 	touch $@
 
 CARDS_TARGETS = card-test card-dev card-full card-test-encode card-test-feed card-dev-feed card-full-feed media-image

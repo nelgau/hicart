@@ -3,9 +3,9 @@
 have it. Few polygons, three small grey textures, and the light baked into
 the vertex colours with Blender's Cycles beforehand, as 1998's tools did.
 
-    cd art && uv run --group render title/scenes/gallery.py
+    cd art && uv run --group render scenes/gallery/001/gallery.py
 
-writes title/scenes/gallery.glb, by SCENES.md's requirements, and its textures
+writes scene.glb beside it, by REQUIREMENTS.md, and its textures
 in build/scenes/ to look at.
 
 Blender's axes: X to the right, Y into the room, Z up (the .glb is Y up;
@@ -20,8 +20,8 @@ import bpy
 import numpy as np
 from PIL import Image
 
-ART = Path(__file__).resolve().parents[2]
-OUT = ART / "title" / "scenes" / "gallery.glb"
+ART = Path(__file__).resolve().parents[3]
+OUT = Path(__file__).resolve().parent / "scene.glb"
 BUILD = ART / "build" / "scenes"
 BUILD.mkdir(parents=True, exist_ok=True)
 

@@ -12,16 +12,15 @@
 // logo will go, and PRESS START blinking. The logo keeps its place whatever
 // the scene, so scenes are composed around it.
 
-// From art/title/scenes/ (the build turns each .glb into C): the gallery
-// three ways, Claude's (Opus 5.5), Opus 5.6's and Fable 5.2's, from the
-// same brief. Left and right on the D-pad go from one to the next, to
-// compare them.
-extern const scene_t scene_gallery;
-extern const scene_t scene_gallery_opus;
-extern const scene_t scene_gallery_fable;
+// From art/scenes/ (the build turns each .glb into C): three attempts at
+// the gallery, from the same brief. Left and right on the D-pad go from one
+// to the next, to compare them.
+extern const scene_t scene_gallery_001;
+extern const scene_t scene_gallery_002;
+extern const scene_t scene_gallery_003;
 
-static const scene_t *const SCENES[] = { &scene_gallery, &scene_gallery_opus, &scene_gallery_fable };
-static const char *const SCENE_NAMES[] = { "Opus 5.5", "Opus 5.6", "Fable 5.2" };
+static const scene_t *const SCENES[] = { &scene_gallery_001, &scene_gallery_002, &scene_gallery_003 };
+static const char *const SCENE_NAMES[] = { "gallery 001", "gallery 002", "gallery 003" };
 #define SCENE_COUNT 3
 
 // Which comes up first (the build can choose: make FIRST_SCENE=1).

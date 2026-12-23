@@ -1,7 +1,7 @@
 """Home Invaders, the title screen: the living room, invaded, as pixel art
 at the N64's 320x240, drawn pixel by pixel (the canvas's board 8, 11-03).
 
-    cd art && uv run title/title.py
+    cd art && uv run home-invaders/title.py
 
 writes build/title.png (the screen, 1x) and build/title-3x.png (to look at).
 Every colour is one of the palette below; the lamp's light is ordered

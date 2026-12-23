@@ -82,7 +82,7 @@ build/stream-test.img: build/test.img scripts/make-stream-test-image.sh | $(TOOL
 build/two-decoders.img: build/test.img scripts/make-two-decoders-image.sh | $(TOOLS_READY)
 	$(TOOLS) scripts/make-two-decoders-image.sh build/test.img $@
 
-# The title screen, drawn by the art step (art/title/title.py; at the top:
+# The title screen, drawn by the art step (art/home-invaders/title.py; at the top:
 # make art), put here the same way, as build/art/: the ROMs' filesystem
 # makes sprites of them (Makefile.libdragon).
 ART = ../../art/build
