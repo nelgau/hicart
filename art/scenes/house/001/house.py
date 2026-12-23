@@ -72,7 +72,9 @@ SKY_TOP = 260.0
 
 def shore(x):
     """How far the grass goes, at x: the shoreline."""
-    return 21.0 + 1.4 * math.sin(x / 5.0) + 0.9 * math.sin(x / 2.3 + 1.0) + max(0.0, -x - 2.0) * 0.12
+    # A point of land where the shed stands, on the shore.
+    point = 5.5 * math.exp(-((x - SHED_CENTRE[0]) / 4.0) ** 2)
+    return 21.0 + 1.4 * math.sin(x / 5.0) + 0.9 * math.sin(x / 2.3 + 1.0) + max(0.0, -x - 2.0) * 0.12 + point
 
 
 def ground_height(x, y):
@@ -171,7 +173,11 @@ def smooth_noise(height, width, cells_y, cells_x=None):
     return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy
 
 
-SIDING_REPEAT = 0.8             # metres: 8 boards
+# 8 boards to the repeat. Real clapboard shows about 10 cm; at the house's
+# distance that's under 2 pixels, and lines that fine shimmer as the camera
+# drifts (the N64 doesn't shrink textures smoothly), so the boards here are
+# wider and their shadows softer.
+SIDING_REPEAT = 1.2
 
 
 def siding_texture():
@@ -179,7 +185,7 @@ def siding_texture():
     board's lower edge."""
     size = 32
     t = np.zeros((size, size))
-    rows = [244, 240, 232, 168]
+    rows = [242, 238, 232, 204]
     for y in range(size):
         t[y, :] = rows[y % 4]
     t += 5 * (smooth_noise(size, size, 4) - 0.5) + 2 * (np.random.rand(size, size) - 0.5)
@@ -678,7 +684,7 @@ def build_sea_and_far_shore(surfaces, line):
     kept = [t for t in triangles if inside(centroid(xy, t), sea)]
     surfaces["sea"].add([(x, y, 0.0) for x, y in xy], [(0, 0)] * len(xy), kept, (0, 0, 1))
 
-    heights = [4.0 + 3.0 * math.sin(x / 37.0) + 2.0 * math.sin(x / 13.0 + 1.0) for x in far_xs]
+    heights = [2.2 + 1.2 * math.sin(x / 37.0) + 0.8 * math.sin(x / 13.0 + 1.0) for x in far_xs]
     verts, tris = [], []
     for i, x in enumerate(far_xs):
         verts.append((float(x), SEA_FAR, 0.0))
