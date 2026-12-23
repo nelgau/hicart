@@ -12,5 +12,9 @@ Subjects Nelson has suggested, not yet tried, with their references in
   are in his Vine of 2013-10-30 (hDjT2iniIPv).
 - The chair: a photo of Alex tangled in a white chair on green, painted
   pink round him (`photo-chair-pink-and-green.jpg`).
-- An escalator (he loved them), a typewriter, his typewritten business
-  card, and two pieces of movable type, A and F: no references yet.
+- Two pieces of movable type, A and F, for Alex Ferko, on a dark wooden
+  desk by a brass dish, warm, as Instagram had it
+  (`photo-type-a-and-f.jpg`).
+- The escalator close up: his Vine of 2015-05-05 (eZ6ZtaHUe95), all glass
+  and steps. (The one from the side is `escalator/001`.)
+- A typewriter, and his typewritten business card: no references yet.
