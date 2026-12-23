@@ -12,7 +12,8 @@ const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD;
 
 // Tiny3D's positions are 16-bit whole numbers, so the world here is in
 // millimetres, the scene's metres times 1000, unless the scene reaches
-// further than 32 m: then in units as large as it needs (render_open).
+// further than 32 m, or less than a metre: then in units as large, or as
+// small, as it needs (render_open).
 #define MM 1000.0f
 #define REACH 32000.0f          // the largest coordinate, in units
 static float units = MM;        // units in a metre
@@ -358,7 +359,20 @@ void render_open(const scene_t *s)
         for (int r = 12; r < 15; r++)
             mover_reach = fmaxf(mover_reach, fabsf(scene->movers[m].matrix[r]));
     reach += mover_reach;
-    units = reach * MM > REACH ? REACH / reach : MM;
+    // A scene reaching further than 32 m gets larger units; one smaller
+    // than a metre (a desk top, close up), smaller ones, so its millimetres
+    // aren't its whole detail. Everything between stays in millimetres.
+    // The camera too: the view's translation is in units, and must fit.
+    // (The view is a rotation and a translation: the camera is at -R^T t.)
+    const float *v = scene->view;
+    for (int r = 0; r < 3; r++) {
+        float c = -(v[r * 4 + 0] * v[12] + v[r * 4 + 1] * v[13] + v[r * 4 + 2] * v[14]);
+        reach = fmaxf(reach, fabsf(c));
+    }
+    if (reach * MM > REACH || reach < 1.0f)
+        units = REACH / reach;
+    else
+        units = MM;
     t3d_init((T3DInitParams){});
 
     identity = malloc_uncached(sizeof(T3DMat4FP));
