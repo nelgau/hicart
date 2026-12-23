@@ -36,7 +36,7 @@ static const experiment_t EXPERIMENTS[] = {
 static bool running;
 static float fps_after;
 static int current;         // counts through ROUNDS * EXPERIMENT_COUNT
-static uint32_t began_ms;
+static uint64_t began_ms;
 static bool measuring;
 
 static void begin(void)
@@ -65,7 +65,7 @@ bool bench_frame(void)
     if (!running) {
         return false;
     }
-    uint32_t elapsed = get_ticks_ms() - began_ms;
+    uint64_t elapsed = get_ticks_ms() - began_ms;
     if (!measuring && elapsed >= SETTLE_MS) {
         perf_restart();
         measuring = true;

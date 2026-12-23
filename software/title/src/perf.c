@@ -13,18 +13,18 @@
 // frequency), and against DP_CLOCK. They should agree.
 #define DP_COUNTER_MASK 0xFFFFFF
 
-static uint32_t frame_start;    // CPU ticks
-static uint32_t wait_start;
+static uint64_t frame_start;    // CPU ticks
+static uint64_t wait_start;
 static uint32_t last_dp_busy;
 static uint32_t last_dp_clock;
 static uint32_t last_dp_pipe;
 static uint32_t last_dp_tmem;
-static uint32_t draw_start;
+static uint64_t draw_start;
 static bool started;
 
 // Over the window since the last report:
-static uint32_t window_start;   // CPU ticks
-static uint32_t window_start_ms;
+static uint64_t window_start;   // CPU ticks
+static uint64_t window_start_ms;
 static int frames;
 static uint64_t working_ticks;      // spent working, not waiting
 static uint64_t waiting_ticks;
@@ -64,7 +64,7 @@ void perf_wait_end(void)
 
 void perf_frame_end(void)
 {
-    uint32_t now = get_ticks();
+    uint64_t now = get_ticks();
     working_ticks += now - frame_start;
 
     uint32_t dp_busy = *DP_BUSY & DP_COUNTER_MASK;
@@ -127,7 +127,7 @@ void perf_report_now(const char *label)
 
 void perf_report_every(uint32_t ms, const char *note)
 {
-    uint32_t now_ms = get_ticks_ms();
+    uint64_t now_ms = get_ticks_ms();
     if (!started || now_ms - window_start_ms < ms || frames == 0) {
         return;
     }
