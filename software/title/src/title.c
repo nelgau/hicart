@@ -28,11 +28,13 @@ static const float GALLERY[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
 
 // The light on the umbrella (the room's light is baked into the room): from
 // above, a little in front and to the right, in the scene's world (+Y up,
-// +Z towards the camera). How much of each panel's colour it keeps in the
-// shade, and how much the light adds.
+// +Z towards the camera). Gentle, as the gallery's light was: a panel
+// facing the camera keeps its full colour (GL's own ambient 0.2, plus 0.6,
+// plus 0.37 of the light, which meets it at 0.55), and one facing away
+// keeps 80% of it.
 static const float LIGHT_DIRECTION[4] = { 0.4f, 1.0f, 0.7f, 0.0f };
-static const float LIGHT_AMBIENT[4] = { 0.5f, 0.5f, 0.5f, 1.0f };
-static const float LIGHT_DIFFUSE[4] = { 0.55f, 0.55f, 0.55f, 1.0f };
+static const float LIGHT_AMBIENT[4] = { 0.6f, 0.6f, 0.6f, 1.0f };
+static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 
 // The umbrella's turn each frame, in degrees.
 #define SPIN_PER_FRAME 3.0f

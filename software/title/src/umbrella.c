@@ -31,59 +31,106 @@ static const unsigned char PANEL_RGB[PANELS][3] = {
 static const float RING_RADIUS[RINGS] = { 0.0f, 0.30f, 0.50f };
 static const float RING_HEIGHT[RINGS] = { 0.12f, 0.08f, 0.0f };
 
-// How the light falls on it: the normals are bent more than the shallow
-// dome itself, as if it were part of a sphere this big, so the panels turn
-// lighter and darker as they go round.
-#define SHADING_SPHERE_RADIUS 0.8f
+// How it's shaded, as in the Vine: each panel's middle keeps its full
+// colour, alive; the shade is at the ribs, where the cloth sags away. So
+// each panel has a line of points down its middle as well as its two ribs.
+//
+// The ribs are darker by this much, always.
+#define RIB_SHADE 0.82f
 
-// And across each panel: the cloth sags between two ribs, so near a rib it
-// slopes down towards the panel's middle. This much, at the rim.
-#define SAG_SLOPE 0.3f
+// And the light, kept gentle: the normals lean as if the dome were part of
+// a sphere this big (a little rounder than it is), so the panels brighten
+// and dim a little as they go round; at a rib, the cloth also slopes
+// towards the panel's middle, this much at the rim.
+#define SHADING_SPHERE_RADIUS 1.6f
+#define SAG_SLOPE 0.35f
 
-// The normal at a point on rib angle a, ring radius r, for the panel that
-// lies towards `side` (+1: increasing angle, -1: decreasing) of that rib.
-static void normal(float r, float a, float side)
+// The normal at radius r, angle a; `sag` leans it sideways (towards
+// increasing angle when positive), at a rib.
+static void normal(float r, float a, float sag)
 {
     float c = cosf(a), s = sinf(a);
     float up = sqrtf(SHADING_SPHERE_RADIUS * SHADING_SPHERE_RADIUS - r * r);
-    float sag = SAG_SLOPE * r / RING_RADIUS[RINGS - 1];
-    float nx = r * c + sag * side * -s;
-    float ny = r * s + sag * side * c;
+    float lean = sag * r / RING_RADIUS[RINGS - 1];
+    float nx = r * c - lean * s;
+    float ny = r * s + lean * c;
     float length = sqrtf(nx * nx + ny * ny + up * up);
     glNormal3f(nx / length, ny / length, up / length);
 }
 
-// Each panel spans its rib to the next, in one colour; the light shades it.
+typedef struct {
+    float x, y, z;
+} point_t;
+
+// A point of panel i on ring r: on its rib at angle a, or in its middle.
+static point_t at(int r, float a)
+{
+    point_t p = { RING_RADIUS[r] * cosf(a), RING_RADIUS[r] * sinf(a), RING_HEIGHT[r] };
+    return p;
+}
+
+static void rib_vertex(const unsigned char *rgb, int r, float a, float sag)
+{
+    glColor3f(rgb[0] / 255.0f * RIB_SHADE, rgb[1] / 255.0f * RIB_SHADE, rgb[2] / 255.0f * RIB_SHADE);
+    normal(RING_RADIUS[r], a, sag);
+    point_t p = at(r, a);
+    glVertex3f(p.x, p.y, p.z);
+}
+
+// The middle of a panel's edge is on the straight line between its ribs
+// (the rim is a 14-sided polygon, as on the real one).
+static void middle_vertex(const unsigned char *rgb, int r, float a_middle)
+{
+    glColor3ub(rgb[0], rgb[1], rgb[2]);
+    normal(RING_RADIUS[r], a_middle, 0.0f);
+    float inward = cosf((float)M_PI / PANELS);
+    point_t p = at(r, a_middle);
+    glVertex3f(p.x * inward, p.y * inward, p.z);
+}
+
+static void tip_vertex(const unsigned char *rgb)
+{
+    glColor3ub(rgb[0], rgb[1], rgb[2]);
+    normal(0.0f, 0.0f, 0.0f);
+    glVertex3f(0.0f, 0.0f, RING_HEIGHT[0]);
+}
+
+// Each panel spans from its rib at a0 to the next at a1 (decreasing
+// angles), in one colour: two triangles from the tip to the first ring,
+// four from there to the rim.
 static void panel(int i)
 {
+    const unsigned char *rgb = PANEL_RGB[i];
     float a0 = -2.0f * (float)M_PI * i / PANELS;
     float a1 = -2.0f * (float)M_PI * (i + 1) / PANELS;
-    float c0 = cosf(a0), s0 = sinf(a0);
-    float c1 = cosf(a1), s1 = sinf(a1);
+    float am = (a0 + a1) / 2.0f;
 
-    glColor3ub(PANEL_RGB[i][0], PANEL_RGB[i][1], PANEL_RGB[i][2]);
+    // Leaning towards the panel's middle: from a0, towards decreasing angle.
+    float sag0 = -SAG_SLOPE, sag1 = +SAG_SLOPE;
 
-    for (int r = 0; r < RINGS - 1; r++) {
-        float ri = RING_RADIUS[r], ro = RING_RADIUS[r + 1];
-        float hi = RING_HEIGHT[r], ho = RING_HEIGHT[r + 1];
+    tip_vertex(rgb);
+    rib_vertex(rgb, 1, a0, sag0);
+    middle_vertex(rgb, 1, am);
 
-        // The panel lies from rib a0 towards a1, at decreasing angles.
-        normal(ri, a0, -1.0f);
-        glVertex3f(ri * c0, ri * s0, hi);
-        normal(ro, a0, -1.0f);
-        glVertex3f(ro * c0, ro * s0, ho);
-        normal(ro, a1, +1.0f);
-        glVertex3f(ro * c1, ro * s1, ho);
+    tip_vertex(rgb);
+    middle_vertex(rgb, 1, am);
+    rib_vertex(rgb, 1, a1, sag1);
 
-        if (r > 0) {
-            normal(ri, a0, -1.0f);
-            glVertex3f(ri * c0, ri * s0, hi);
-            normal(ro, a1, +1.0f);
-            glVertex3f(ro * c1, ro * s1, ho);
-            normal(ri, a1, +1.0f);
-            glVertex3f(ri * c1, ri * s1, hi);
-        }
-    }
+    rib_vertex(rgb, 1, a0, sag0);
+    rib_vertex(rgb, 2, a0, sag0);
+    middle_vertex(rgb, 2, am);
+
+    rib_vertex(rgb, 1, a0, sag0);
+    middle_vertex(rgb, 2, am);
+    middle_vertex(rgb, 1, am);
+
+    middle_vertex(rgb, 1, am);
+    middle_vertex(rgb, 2, am);
+    rib_vertex(rgb, 2, a1, sag1);
+
+    middle_vertex(rgb, 1, am);
+    rib_vertex(rgb, 2, a1, sag1);
+    rib_vertex(rgb, 1, a1, sag1);
 }
 
 void umbrella_draw(void)
