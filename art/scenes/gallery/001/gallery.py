@@ -214,7 +214,7 @@ class Surface:
                 self.faces.append(quad)
 
     def triangle_count(self):
-        return 2 * len(self.faces)
+        return sum(len(face) - 2 for face in self.faces)
 
 
 def normal_of(vertices, quad):
@@ -281,42 +281,103 @@ def build_walls():
     return [walls, side_walls]
 
 
-def under_sheet(x, y):
-    """Whether a point of the floor is surely under the drop sheet (the
-    sheet's edges wander by up to SHEET_RAGGED)."""
-    margin = SHEET_RAGGED + 0.04
-    return (SHEET_X0 + margin < x < SHEET_X1 - margin) and (SHEET_Y0 + margin < y < SHEET_Y1 - margin)
+# ---------------------------------------------------------------------------
+# Where surfaces meet: shared edges, never one through or on another
+#
+# The N64's depth buffer can't tell apart surfaces a few millimetres apart,
+# so nothing here passes through or lies on anything else (REQUIREMENTS.md).
+# The floor is triangulated around the walls' feet, the panel's foot and the
+# sheet's edge, so it meets each of them along an edge they share. The sheet
+# is triangulated around the plinth's foot and the tape: the plinth stands
+# on the sheet's own vertices, and the tape is a piece of the sheet.
 
 
-def build_floor():
-    floor = Surface("floor", "boards", BOARDS, (0, 1), (0.48, 1.6))
-    margin = SHEET_RAGGED + 0.04
-    xs = [-3.2, -2.6, -2.0, SHEET_X0 - 0.1, SHEET_X0 + margin, 0.0,
-          SHEET_X1 - margin, SHEET_X1 + 0.06, RIGHT_WALL_X - 0.08, RIGHT_WALL_X]
-    xs = sorted(set(xs + [ALCOVE_EDGE_X]))
-    ys = [-1.2, SHEET_Y0 + margin, -0.2, SHEET_Y1 - margin, SHEET_Y1 + 0.03, BACK_WALL_Y]
-    floor.grid(xs, ys, lambda x, y: (x, y, 0.0), FACING_UP, keep=lambda x, y: not under_sheet(x, y))
-    alcove_xs = [x for x in xs if x <= ALCOVE_EDGE_X]
-    floor.grid(alcove_xs, spaced(BACK_WALL_Y, ALCOVE_Y, near_b=(0.08,)), lambda x, y: (x, y, 0.0), FACING_UP)
-    return floor
+def inside(point, polygon):
+    """Whether a point is inside a polygon (a list of (x, y)), by counting
+    the edges a ray from it crosses."""
+    x, y = point
+    crossings = 0
+    for (x0, y0), (x1, y1) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (y0 > y) != (y1 > y):
+            if x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                crossings += 1
+    return crossings % 2 == 1
 
 
-def sheet_height(x, y):
-    """The drop sheet: lying on the floor, rucked into a few long folds, and
-    flat where the plinth stands on it."""
-    h = LAYER_GAP + 0.004
-    for fx, fy, angle, height, width in SHEET_FOLDS:
-        d = abs((x - fx) * math.sin(angle) - (y - fy) * math.cos(angle))
-        if d < width:
-            h += height * (1 - d / width)
-    # flatter under and around the plinth
-    px = max(0.0, abs(x) - PLINTH_X)
-    py = max(0.0, PLINTH_Y0 - y, y - PLINTH_Y1)
-    near_plinth = math.hypot(px, py)
-    if near_plinth < 0.25:
-        h = LAYER_GAP + 0.004 + (h - LAYER_GAP - 0.004) * (near_plinth / 0.25)
-    return h
+def distance_to_outline(point, polygon):
+    x, y = point
+    nearest = 99.0
+    for (x0, y0), (x1, y1) in zip(polygon, polygon[1:] + polygon[:1]):
+        dx, dy = x1 - x0, y1 - y0
+        t = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+        nearest = min(nearest, math.hypot(x - (x0 + t * dx), y - (y0 + t * dy)))
+    return nearest
 
+
+def triangulate(points, loops):
+    """Triangles over points (a list of (x, y)), each loop (a list of
+    indices into points, closed) kept as edges. Returns the points as the
+    triangulation has them, the triangles as triples of indices into them,
+    and for each point, the indices of the points given that it came from."""
+    from mathutils import Vector
+    from mathutils.geometry import delaunay_2d_cdt
+    edges = []
+    for loop in loops:
+        edges += [(a, b) for a, b in zip(loop, loop[1:] + loop[:1])]
+    out_points, _, triangles, origins, _, _ = delaunay_2d_cdt([Vector(p) for p in points], edges, [], 0, 1e-6)
+    return [(p.x, p.y) for p in out_points], [list(t) for t in triangles], [set(o) for o in origins]
+
+
+class Points:
+    """Points for a triangulation, each added once."""
+
+    def __init__(self):
+        self.points = []
+        self.index = {}
+
+    def add(self, point):
+        key = (round(point[0], 5), round(point[1], 5))
+        if key not in self.index:
+            self.index[key] = len(self.points)
+            self.points.append(key)
+        return self.index[key]
+
+    def loop(self, polygon):
+        return [self.add(p) for p in polygon]
+
+
+def add_triangles(surface, vertices, triangles, facing):
+    """Triangles into a surface, each turned to face the given way."""
+    first = len(surface.vertices)
+    surface.vertices += vertices
+    for t in triangles:
+        face = [first + k for k in t]
+        if np.dot(normal_of(surface.vertices, face + face[:1]), facing) < 0:
+            face.reverse()
+        surface.faces.append(face)
+
+
+def ring(x0, y0, x1, y1, step):
+    """A rectangle's outline, anticlockwise, with points along its sides at
+    most `step` apart."""
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    out = []
+    for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+        n = max(1, math.ceil(math.hypot(bx - ax, by - ay) / step))
+        out += [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(n)]
+    return out
+
+
+# ---------------------------------------------------------------------------
+# The sheet, the plinth on it, the tape in it
+
+SHEET_X0, SHEET_X1 = -1.25, 1.4    # clear of the panel's foot on the left
+SHEET_Y0, SHEET_Y1 = -1.15, 0.93
+SHEET_RAGGED = 0.06
+
+# Where the sheet isn't folded, how far it stands off the boards (its edge
+# is on them); and the plinth stands on it there.
+SHEET_BASE = 0.008
 
 # Each fold: a point on its ridge, the ridge's direction, its height, and
 # how far to either side it reaches.
@@ -325,85 +386,150 @@ SHEET_FOLDS = [
     (0.7, 0.4, 2.2, 0.07, 0.25),
     (-0.2, 0.75, 0.2, 0.09, 0.22),       # bunched toward the wall
     (1.0, -0.5, 1.7, 0.06, 0.22),
-    (-1.2, -0.6, 2.6, 0.05, 0.2),
+    (-1.0, -0.6, 2.6, 0.05, 0.2),
     (0.5, -0.95, 0.4, 0.05, 0.2),
 ]
 
+PLINTH_OUTLINE = ring(-PLINTH_X, PLINTH_Y0, PLINTH_X, PLINTH_Y1, 0.22)
 
-SHEET_X0, SHEET_X1 = -1.6, 1.4
-SHEET_Y0, SHEET_Y1 = -1.15, 0.93
-SHEET_RAGGED = 0.06
-
-# How far one surface lying on another must sit above it, for the N64's
-# depth buffer to keep them apart at this distance (a few millimetres is
-# its limit at 3 m).
-LAYER_GAP = 0.015
+TAPE_CENTRE = (-0.95, -0.62)
+TAPE_ANGLE = math.radians(20)
+TAPE_HALF = (0.07, 0.02)
 
 
-def under_plinth(x, y):
-    return -PLINTH_X < x < PLINTH_X and PLINTH_Y0 < y < PLINTH_Y1
+def tape_outline():
+    cx, cy = TAPE_CENTRE
+    c, s = math.cos(TAPE_ANGLE), math.sin(TAPE_ANGLE)
+    hx, hy = TAPE_HALF
+    return [(cx + a * hx * c - b * hy * s, cy + a * hx * s + b * hy * c)
+            for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 
-def on_plinth_outline(x, y):
-    return ((x in (-PLINTH_X, PLINTH_X) and PLINTH_Y0 <= y <= PLINTH_Y1)
-            or (y in (PLINTH_Y0, PLINTH_Y1) and -PLINTH_X <= x <= PLINTH_X))
+def sheet_outline():
+    """The sheet's ragged edge, where it lies on the boards."""
+    return [(x + random.uniform(-SHEET_RAGGED, SHEET_RAGGED), y + random.uniform(-SHEET_RAGGED, SHEET_RAGGED))
+            for x, y in ring(SHEET_X0, SHEET_Y0, SHEET_X1, SHEET_Y1, 0.25)]
 
 
-def build_sheet():
-    """The sheet's grid has lines along the plinth's foot, and nothing under
-    it."""
+def sheet_height(x, y, outline):
+    """The drop sheet: down on the boards at its edge, rucked into a few long
+    folds, and flat where the plinth stands on it."""
+    folds = 0.0
+    for fx, fy, angle, height, width in SHEET_FOLDS:
+        d = abs((x - fx) * math.sin(angle) - (y - fy) * math.cos(angle))
+        if d < width:
+            folds += height * (1 - d / width)
+    # flat round the plinth's foot
+    px = max(0.0, abs(x) - PLINTH_X)
+    py = max(0.0, PLINTH_Y0 - y, y - PLINTH_Y1)
+    folds *= min(1.0, math.hypot(px, py) / 0.25)
+    # and coming down to the boards at the edge
+    lift = min(1.0, distance_to_outline((x, y), outline) / 0.2)
+    lift = lift * lift * (3 - 2 * lift)
+    return lift * (SHEET_BASE + folds)
+
+
+def build_sheet(outline):
+    """The sheet, and the tape that's a piece of it."""
     sheet = Surface("sheet", "plastic", SHEET, (0, 1), 1.0)
-    us = [SHEET_X0, -1.35, -1.1, -0.85, -0.6, -0.45, -PLINTH_X, -0.1, 0.1, PLINTH_X, 0.45, 0.65,
-          0.85, 1.1, SHEET_X1]
-    vs = [SHEET_Y0, -0.9, -0.7, -0.5, -0.3, -0.12, PLINTH_Y0, 0.28, PLINTH_Y1, 0.7, SHEET_Y1]
-
-    def place(x, y):
-        if x in (us[0], us[-1]) or y in (vs[0], vs[-1]):
-            # ragged edges, lying flat on the boards: 1.5 cm up, enough for
-            # the N64's depth buffer to keep it in front of them
-            x += random.uniform(-SHEET_RAGGED, SHEET_RAGGED)
-            y += random.uniform(-SHEET_RAGGED, SHEET_RAGGED)
-            return (x, y, LAYER_GAP)
-        if on_plinth_outline(x, y):
-            return (x, y, sheet_height(x, y))
-        x += random.uniform(-0.03, 0.03)
-        y += random.uniform(-0.03, 0.03)
-        return (x, y, sheet_height(x, y) + random.uniform(0, 0.025))
-
-    sheet.grid(us, vs, place, FACING_UP, keep=lambda x, y: not under_plinth(x, y))
-    return sheet
-
-
-def build_tape(sheet):
-    """The scrap of pink tape, lying on the sheet: each corner set just above
-    the sheet's surface beneath it."""
-    from mathutils.bvhtree import BVHTree
-    surface = BVHTree.FromPolygons(sheet.vertices, sheet.faces)
-
     tape = Surface("tape", None, TAPE, (0, 1), 1.0)
-    cx, cy, angle = -1.0, -0.62, math.radians(20)
-    ux, uy = 0.07 * math.cos(angle), 0.07 * math.sin(angle)
-    vx, vy = -0.02 * math.sin(angle), 0.02 * math.cos(angle)
+    tape_ring = tape_outline()
 
-    def place(a, b):
-        x, y = cx + a * ux + b * vx, cy + a * uy + b * vy
-        hit, _, _, _ = surface.ray_cast((x, y, 1.0), (0.0, 0.0, -1.0))
-        return (x, y, hit.z + LAYER_GAP)
+    points = Points()
+    edge = points.loop(outline)
+    foot = points.loop(PLINTH_OUTLINE)
+    piece = points.loop(tape_ring)
+    fixed = set(edge) | set(foot) | set(piece)
 
-    tape.grid([-1, 1], [-1, 1], place, FACING_UP)
-    return tape
+    # The sheet's own points, inside: a loose grid, a little shaken.
+    for j in range(11):
+        for i in range(14):
+            x = SHEET_X0 + (SHEET_X1 - SHEET_X0) * (i + 0.5) / 14 + random.uniform(-0.04, 0.04)
+            y = SHEET_Y0 + (SHEET_Y1 - SHEET_Y0) * (j + 0.5) / 11 + random.uniform(-0.04, 0.04)
+            clear = min(distance_to_outline((x, y), outline), distance_to_outline((x, y), PLINTH_OUTLINE),
+                        distance_to_outline((x, y), tape_ring))
+            if inside((x, y), outline) and not inside((x, y), PLINTH_OUTLINE) and clear > 0.06:
+                points.add((x, y))
+
+    xy, triangles, origins = triangulate(points.points, [edge, foot, piece])
+
+    # Each point's height, once, so the sheet and the tape agree on it.
+    edge, foot = set(edge), set(foot)
+    heights = []
+    for (x, y), origin in zip(xy, origins):
+        if origin & edge:
+            heights.append(0.0)
+        elif origin & foot:
+            heights.append(SHEET_BASE)
+        else:
+            jitter = 0.0 if origin & fixed else random.uniform(0, 0.02)
+            heights.append(sheet_height(x, y, outline) + jitter * min(1.0, distance_to_outline((x, y), outline) / 0.2))
+    vertices = [(x, y, z) for (x, y), z in zip(xy, heights)]
+
+    sheet_triangles, tape_triangles = [], []
+    for t in triangles:
+        centre = (sum(xy[k][0] for k in t) / 3, sum(xy[k][1] for k in t) / 3)
+        if not inside(centre, outline) or inside(centre, PLINTH_OUTLINE):
+            continue
+        (tape_triangles if inside(centre, tape_ring) else sheet_triangles).append(t)
+    add_triangles(sheet, vertices, sheet_triangles, FACING_UP)
+    add_triangles(tape, vertices, tape_triangles, FACING_UP)
+    return sheet, tape
+
+
+def build_floor(walls, outline):
+    """The boards: everywhere the walls, the panel and the sheet leave, and
+    meeting each of them on their own vertices."""
+    floor = Surface("floor", "boards", BOARDS, (0, 1), (0.48, 1.6))
+    room = [(-3.2, -1.2), (RIGHT_WALL_X, -1.2), (RIGHT_WALL_X, BACK_WALL_Y - 0.05),
+            (BACK_WALL_END_X, BACK_WALL_Y),
+            (SEAM_X + SEAM_HALF, BACK_WALL_Y), (SEAM_X + SEAM_HALF, BACK_WALL_Y + SEAM_DEPTH),
+            (SEAM_X - SEAM_HALF, BACK_WALL_Y + SEAM_DEPTH), (SEAM_X - SEAM_HALF, BACK_WALL_Y),
+            (ALCOVE_EDGE_X, BACK_WALL_Y), (ALCOVE_EDGE_X, ALCOVE_Y), (-3.2, ALCOVE_Y)]
+    panel_foot = [(SLAB_X0, SLAB_Y0), (SLAB_X1, SLAB_Y0), (SLAB_X1, SLAB_Y1), (SLAB_X0, SLAB_Y1)]
+
+    points = Points()
+    loops = [points.loop(room), points.loop(panel_foot), points.loop(outline)]
+    # The walls' feet, so the floor's edge has a vertex wherever theirs do.
+    for surface in walls:
+        for x, y, z in surface.vertices:
+            if z == 0.0:
+                points.add((x, y))
+
+    # Inside: closer together toward the walls, where the corners darken.
+    xs = [-2.9, -2.4, -1.9, -1.5, -0.9, -0.3, 0.3, 0.9, 1.25, 1.43, 1.52]
+    ys = [-1.0, -0.6, -0.2, 0.2, 0.55, 0.78, 0.92, 1.1, 1.3]
+    holes = [panel_foot, outline]
+    for y in ys:
+        for x in xs:
+            p = (x, y)
+            near = min(distance_to_outline(p, loop) for loop in [room] + holes)
+            if inside(p, room) and not any(inside(p, h) for h in holes) and near > 0.05:
+                points.add(p)
+
+    xy, triangles, _ = triangulate(points.points, loops)
+    vertices = [(x, y, 0.0) for x, y in xy]
+    kept = []
+    for t in triangles:
+        centre = (sum(xy[k][0] for k in t) / 3, sum(xy[k][1] for k in t) / 3)
+        if inside(centre, room) and not any(inside(centre, h) for h in holes):
+            kept.append(t)
+    add_triangles(floor, vertices, kept, FACING_UP)
+    return floor
 
 
 def build_plinth():
+    """Standing on the sheet: its foot is the sheet's own outline round it,
+    at the sheet's height there."""
     plinth = Surface("plinth", None, PLINTH, (0, 2), 1.0)
-    xs = [-PLINTH_X, -PLINTH_X + 0.08, PLINTH_X - 0.08, PLINTH_X]
-    zs = [0.0, 0.05, 0.18, 0.4, PLINTH_HEIGHT]
-    ys = [PLINTH_Y0, PLINTH_Y0 + 0.08, PLINTH_Y1 - 0.08, PLINTH_Y1]
+    xs = sorted({x for x, y in PLINTH_OUTLINE})
+    ys = sorted({y for x, y in PLINTH_OUTLINE})
+    zs = [SHEET_BASE, 0.05, 0.18, 0.4, PLINTH_HEIGHT]
     plinth.grid(xs, zs, lambda x, z: (x, PLINTH_Y0, z), FACING_CAMERA)
     plinth.grid(ys, zs, lambda y, z: (PLINTH_X, y, z), FACING_RIGHT)
     plinth.grid(ys, zs, lambda y, z: (-PLINTH_X, y, z), FACING_LEFT)
     plinth.grid(xs, ys, lambda x, y: (x, y, PLINTH_HEIGHT), FACING_UP)
-    plinth.grid([-PLINTH_X, PLINTH_X], [0.0, PLINTH_HEIGHT], lambda x, z: (x, PLINTH_Y1, z), FACING_BACK)
+    plinth.grid(xs, [SHEET_BASE, PLINTH_HEIGHT], lambda x, z: (x, PLINTH_Y1, z), FACING_BACK)
     return plinth
 
 
@@ -554,8 +680,10 @@ def main():
         "plastic": plastic_texture(),
     }
 
-    sheet = build_sheet()
-    surfaces = build_walls() + [build_floor(), sheet, build_tape(sheet), build_plinth(), build_light()]
+    walls = build_walls()
+    outline = sheet_outline()
+    sheet, tape = build_sheet(outline)
+    surfaces = walls + [build_floor(walls, outline), sheet, tape, build_plinth(), build_light()]
     print("triangles:", {s.name: s.triangle_count() for s in surfaces},
           "total", sum(s.triangle_count() for s in surfaces))
 
@@ -567,42 +695,10 @@ def main():
         obj.data.materials.append(bake_material(surface.name, surface.albedo, emission))
         objects[surface.name] = obj
 
-    # The light at every corner of every surface, with everything there but
-    # the tape: so close to the sheet, it would tint it pink all round.
-    objects["tape"].hide_render = True
-    bake([obj for name, obj in objects.items() if name != "tape"])
-    light_with_sheet = {name: loop_colours(obj) for name, obj in objects.items() if name != "tape"}
-    objects["tape"].hide_render = False
-    bake([objects["tape"]])
-    light_with_sheet["tape"] = loop_colours(objects["tape"])
-
-    # The feet of the walls and the plinth stand under the sheet, where no
-    # light reaches; but those corners' colours run up the faces above the
-    # sheet. So for them, the light as if the sheet weren't there: the
-    # corner's own shadow, without the sheet's.
-    sheet_objects = [objects["sheet"], objects["tape"]]
-    for obj in sheet_objects:
-        obj.hide_render = True
-    standing = [obj for obj in objects.values() if obj not in sheet_objects]
-    bake(standing)
-    light_without_sheet = {obj.name: loop_colours(obj) for obj in standing}
-    for obj in sheet_objects:
-        obj.hide_render = False
-
-    from mathutils.bvhtree import BVHTree
-    sheet_surface = BVHTree.FromPolygons(sheet.vertices, sheet.faces)
-
-    def covered(point):
-        hit, _, _, _ = sheet_surface.ray_cast((point[0], point[1], 1.0), (0.0, 0.0, -1.0))
-        return hit is not None and hit.z > point[2]
-
-    for surface in surfaces:
-        if surface.name not in light_without_sheet:
-            continue
-        obj = objects[surface.name]
-        for loop in obj.data.loops:
-            if covered(surface.vertices[loop.vertex_index]):
-                light_with_sheet[surface.name][loop.index] = light_without_sheet[surface.name][loop.index]
+    # The light at every corner of every surface. Nothing is under anything
+    # now, so one bake does it.
+    bake(list(objects.values()))
+    light_with_sheet = {name: loop_colours(obj) for name, obj in objects.items()}
 
     # The bake is the light falling on each corner. Each surface's colour is
     # its TARGET, made lighter or darker as its light is more or less than

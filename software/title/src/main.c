@@ -27,6 +27,12 @@ int main(void)
 
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE,
                  FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
+
+    // Every frame on screen for two of the TV's fields, evenly: on the cart
+    // the galleries draw at 35 to 40 frames a second, so unlimited, some
+    // frames stayed up for one field and some for two, and the motion
+    // juddered. Half the TV's rate: 30 on NTSC, 25 on PAL.
+    display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
     rdpq_init();
     gl_init();
     joypad_init();
