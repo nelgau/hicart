@@ -117,7 +117,10 @@ bringup:
 # The title screen, made on its own before it joins the player.
 title:
 	$(MAKE) -C software/title build
-title-%: FORCE
+# Named one by one: a pattern (title-%) would also claim a ROM called
+# title-something, as make flash-testrom's TESTROM.
+TITLE_GOALS = clean emulate shots
+$(TITLE_GOALS:%=title-%): title-%: FORCE
 	$(MAKE) -C software/title $*
 # The player's, after the test card and the title screen it reads.
 player:
