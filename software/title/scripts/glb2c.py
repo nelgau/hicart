@@ -6,7 +6,7 @@
 writes OUT.c, defining `const scene_t scene_NAME` (src/scene.h): the scene's
 triangles in world space, with their colours and texture coordinates, its
 grey textures, the camera, and where the umbrella goes. The rules a .glb
-must follow are art/title/scenes/BRIEF.md's "The contract".
+must follow are in art/title/scenes/SCENES.md.
 
 Python's standard library only, so it runs wherever the title builds."""
 

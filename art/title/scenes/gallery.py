@@ -5,7 +5,7 @@ the vertex colours with Blender's Cycles beforehand, as 1998's tools did.
 
     cd art && uv run --group render title/scenes/gallery.py
 
-writes title/scenes/gallery.glb, by BRIEF.md's contract, and its textures
+writes title/scenes/gallery.glb, by SCENES.md's requirements, and its textures
 in build/scenes/ to look at.
 
 Blender's axes: X to the right, Y into the room, Z up (the .glb is Y up;

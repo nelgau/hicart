@@ -1,5 +1,5 @@
 // A scene for the title screen: a room, made elsewhere as a .glb and turned
-// into C by scripts/glb2c.py (the rules are art/title/scenes/BRIEF.md). Its
+// into C by scripts/glb2c.py (the rules are art/title/scenes/SCENES.md). Its
 // triangles are already in world space, coloured with their shading baked
 // in; a few carry a grey texture, multiplied by those colours. The scene
 // brings its camera, and the place where the umbrella goes.
