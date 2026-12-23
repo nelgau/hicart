@@ -32,7 +32,7 @@ SCENE_SRCS = $(SCENES:%=build/scenes/scene_%.c)
 FIRST_SCENE ?= 0
 
 build: $(SCENE_SRCS)
-	$(LIBDRAGON_MAKE) all FIRST_SCENE=$(FIRST_SCENE)
+	$(LIBDRAGON_MAKE) all FIRST_SCENE=$(FIRST_SCENE) CFLAGS_EXTRA="$(CFLAGS_EXTRA)"
 
 build/scenes/scene_%.c: $(SCENES_DIR)/%.glb scripts/glb2c.py
 	@mkdir -p $(dir $@)

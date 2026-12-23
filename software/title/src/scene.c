@@ -5,16 +5,7 @@
 
 #include "scene.h"
 
-// Enough for any scene the brief allows (at most 4).
-#define MAX_TEXTURES 8
-
-static GLuint texture_names[MAX_TEXTURES];
-
-// The room never changes, so its drawing is worked out once, into a display
-// list, and replayed each frame.
-static GLuint room_list;
-
-static void draw_meshes(const scene_t *scene);
+static void draw_meshes(const scene_ready_t *ready);
 
 static rdpq_texparms_t texture_parms(const scene_texture_t *texture)
 {
@@ -26,12 +17,13 @@ static rdpq_texparms_t texture_parms(const scene_texture_t *texture)
     return parms;
 }
 
-void scene_open(const scene_t *scene)
+void scene_open(scene_ready_t *ready, const scene_t *scene)
 {
-    assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d",
-            scene->texture_count, MAX_TEXTURES);
+    assertf(scene->texture_count <= SCENE_MAX_TEXTURES, "%d textures, more than %d",
+            scene->texture_count, SCENE_MAX_TEXTURES);
+    ready->scene = scene;
     if (scene->texture_count > 0) {
-        glGenTextures(scene->texture_count, texture_names);
+        glGenTextures(scene->texture_count, ready->textures);
     for (int i = 0; i < scene->texture_count; i++) {
         const scene_texture_t *texture = &scene->textures[i];
         // The texels stay where they are, in the program's data: GL keeps a
@@ -41,21 +33,24 @@ void scene_open(const scene_t *scene)
         rdpq_texparms_t parms = texture_parms(texture);
         GLenum filter = texture->nearest ? GL_NEAREST : GL_LINEAR;
 
-        glBindTexture(GL_TEXTURE_2D, texture_names[i]);
+        glBindTexture(GL_TEXTURE_2D, ready->textures[i]);
         glSurfaceTexImageN64(GL_TEXTURE_2D, 0, &surface, &parms);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
         }
     }
 
-    room_list = glGenLists(1);
-    glNewList(room_list, GL_COMPILE);
-    draw_meshes(scene);
+    // The room never changes, so its drawing is worked out once, into a
+    // display list, and replayed each frame.
+    ready->room_list = glGenLists(1);
+    glNewList(ready->room_list, GL_COMPILE);
+    draw_meshes(ready);
     glEndList();
 }
 
-void scene_look(const scene_t *scene)
+void scene_look(const scene_ready_t *ready)
 {
+    const scene_t *scene = ready->scene;
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     gluPerspective(scene->yfov_degrees, scene->aspect, scene->znear, scene->zfar);
@@ -64,8 +59,9 @@ void scene_look(const scene_t *scene)
     glLoadMatrixf(scene->view);
 }
 
-static void draw_meshes(const scene_t *scene)
+static void draw_meshes(const scene_ready_t *ready)
 {
+    const scene_t *scene = ready->scene;
     // Floors and walls seen at a slant need their textures in perspective.
     glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
     glShadeModel(GL_SMOOTH);
@@ -80,7 +76,7 @@ static void draw_meshes(const scene_t *scene)
 
         if (mesh->texture >= 0) {
             glEnable(GL_TEXTURE_2D);
-            glBindTexture(GL_TEXTURE_2D, texture_names[mesh->texture]);
+            glBindTexture(GL_TEXTURE_2D, ready->textures[mesh->texture]);
             glEnableClientState(GL_TEXTURE_COORD_ARRAY);
             glTexCoordPointer(2, GL_FLOAT, 0, mesh->texcoords);
         } else {
@@ -97,15 +93,16 @@ static void draw_meshes(const scene_t *scene)
     glDisableClientState(GL_VERTEX_ARRAY);
 }
 
-void scene_draw(const scene_t *scene)
+void scene_draw(const scene_ready_t *ready)
 {
-    glCallList(room_list);
+    glCallList(ready->room_list);
 }
 
-void scene_close(const scene_t *scene)
+void scene_close(scene_ready_t *ready)
 {
-    glDeleteLists(room_list, 1);
+    const scene_t *scene = ready->scene;
+    glDeleteLists(ready->room_list, 1);
     if (scene->texture_count > 0) {
-        glDeleteTextures(scene->texture_count, texture_names);
+        glDeleteTextures(scene->texture_count, ready->textures);
     }
 }

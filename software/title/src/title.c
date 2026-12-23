@@ -29,6 +29,9 @@ static const char *const SCENE_NAMES[] = { "Opus 5.5", "Opus 5.6", "Fable 5.2" }
 #define FIRST_SCENE 0
 #endif
 
+// For testing the change of scene: the build can make it happen by itself,
+// every so many frames (make CFLAGS_EXTRA=-DSCENE_CYCLE_FRAMES=5).
+
 // After a change of scene, its name shows for this many frames.
 #define NAME_FRAMES 90
 
@@ -81,7 +84,7 @@ static float phase(uint32_t now_ms, uint32_t period)
 static rdpq_font_t *font;
 static int frame;
 static int scene_index;
-static const scene_t *scene;
+static scene_ready_t ready[SCENE_COUNT];
 static int name_frames_left;
 
 void title_open(void)
@@ -90,9 +93,13 @@ void title_open(void)
     rdpq_font_style(font, 0, &(rdpq_fontstyle_t){ .color = RGBA32(0x30, 0x30, 0x30, 0xff) });
     rdpq_text_register_font(FONT_TEXT, font);
 
+    // All of them made ready at once, and kept so: changing scene is then
+    // only a matter of which is drawn. (Closing a scene and opening it
+    // again hung the RSP, in ares, after a few changes; why is still open.)
+    for (int i = 0; i < SCENE_COUNT; i++) {
+        scene_open(&ready[i], SCENES[i]);
+    }
     scene_index = FIRST_SCENE;
-    scene = SCENES[scene_index];
-    scene_open(scene);
     name_frames_left = NAME_FRAMES;
     umbrella_open();
 
@@ -104,19 +111,19 @@ static void draw_scene(void)
     glClearColor(GALLERY[0], GALLERY[1], GALLERY[2], GALLERY[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    scene_look(scene);
+    scene_look(&ready[scene_index]);
 
     // The drift: the world turned a little about the umbrella's centre is
     // the camera moved round it, still looking at it.
     uint32_t now_ms = get_ticks_ms();
-    const float *umbrella = scene->umbrella;
+    const float *umbrella = SCENES[scene_index]->umbrella;
     glTranslatef(umbrella[12], umbrella[13], umbrella[14]);
     glRotatef(SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS)), 0.0f, 1.0f, 0.0f);
     glRotatef(BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS)), 1.0f, 0.0f, 0.0f);
     glTranslatef(-umbrella[12], -umbrella[13], -umbrella[14]);
 
     glEnable(GL_DEPTH_TEST);
-    scene_draw(scene);
+    scene_draw(&ready[scene_index]);
 
     // The light, set where the camera has left the world, so it stays put
     // as the umbrella turns under it.
@@ -131,7 +138,7 @@ static void draw_scene(void)
 
     // The umbrella, where the scene puts it, turning about its own axis.
     glPushMatrix();
-    glMultMatrixf(scene->umbrella);
+    glMultMatrixf(SCENES[scene_index]->umbrella);
     glRotatef(360.0f * phase(now_ms, SPIN_MS), 0.0f, 0.0f, 1.0f);
     glShadeModel(GL_SMOOTH);
     umbrella_draw();
@@ -167,10 +174,7 @@ static void draw_overlay(void)
 
 static void change_scene(int step)
 {
-    scene_close(scene);
     scene_index = (scene_index + step + SCENE_COUNT) % SCENE_COUNT;
-    scene = SCENES[scene_index];
-    scene_open(scene);
     name_frames_left = NAME_FRAMES;
     debugf("scene: %s\n", SCENE_NAMES[scene_index]);
 }
@@ -189,6 +193,11 @@ void title_frame(void)
     if (pressed.d_left) {
         change_scene(-1);
     }
+#ifdef SCENE_CYCLE_FRAMES
+    if (frame % SCENE_CYCLE_FRAMES == 0) {
+        change_scene(+1);
+    }
+#endif
 
     surface_t *disp = display_get();
     rdpq_attach(disp, display_get_zbuf());
@@ -205,7 +214,9 @@ void title_frame(void)
 void title_close(void)
 {
     umbrella_close();
-    scene_close(scene);
+    for (int i = 0; i < SCENE_COUNT; i++) {
+        scene_close(&ready[i]);
+    }
     rdpq_text_unregister_font(FONT_TEXT);
     rdpq_font_free(font);
     font = NULL;
