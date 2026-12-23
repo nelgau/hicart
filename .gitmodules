@@ -5,3 +5,6 @@
 [submodule "hardware/lib/nelgau-kicad-lib"]
 	path = hardware/lib/nelgau-kicad-lib
 	url = https://github.com/nelgau/nelgau-kicad-lib.git
+[submodule "software/tiny3d"]
+	path = software/tiny3d
+	url = https://github.com/HailToDodongo/tiny3d
