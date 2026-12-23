@@ -6,8 +6,9 @@ scene is below: first the hard requirements, which the converter and the N64
 need, then the few principles learned so far. Keep this file short. Add only
 what we've seen to be true.
 
-`BRIEF.md` was the first brief (the gallery, December 2026). The look of
-each scene belongs in its own brief, not here.
+`BRIEF.md` was the first brief (the gallery, December 2026). Anything for
+one scene alone (what's in it, its look, where its umbrella goes) belongs
+in that scene's brief, not here.
 
 ## Requirements
 
@@ -15,12 +16,8 @@ each scene belongs in its own brief, not here.
 
 **Units and axes.** Metres, +Y up. The floor is at y = 0.
 
-**The camera.** One perspective camera, on a node named `camera`, with
-`yfov` 0.8727 (50°) and `aspectRatio` 1.3333 (the screen is 320×240).
-
-**The umbrella.** An empty node named `umbrella` where the umbrella's centre
-goes. At scale 1 the umbrella is 1.0 m across and 0.12 m deep, faces along
-the node's local +Z, and spins about it.
+**The camera.** One perspective camera, on a node named `camera`, with an
+`aspectRatio` of 1.3333 (the screen is 320×240).
 
 **The screen's bands.** The logo covers rows 16 to 60 of 240, and PRESS START
 covers rows 210 to 224.
