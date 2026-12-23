@@ -503,6 +503,66 @@ def write_c(scene, name, source, out):
         f.write("\n".join(lines))
 
 
+# A T-junction: a vertex partway along another triangle's edge, which that
+# triangle doesn't have. The two sides of the edge are drawn from
+# different vertices, so pixels can fall between them: a crack.
+T_JUNCTION_DISTANCE = 0.0005    # metres from the edge
+T_JUNCTION_CELL = 0.25          # metres: the grid that finds nearby vertices
+
+
+def t_junctions(meshes):
+    """Where vertices sit partway along an edge of a triangle (of any mesh)
+    that doesn't use them: the points, at most one for each edge."""
+    def key(p):
+        return tuple(round(c, 5) for c in p)
+    points = {}
+    edges = set()
+    for mesh in meshes:
+        positions = mesh["positions"]
+        indices = mesh["indices"]
+        for p in positions:
+            points[key(p)] = p
+        for t in range(0, len(indices), 3):
+            corners = [key(positions[indices[t + k]]) for k in range(3)]
+            for k in range(3):
+                a, b = corners[k], corners[(k + 1) % 3]
+                if a != b:
+                    edges.add((min(a, b), max(a, b)))
+
+    grid = {}
+    for p in points:
+        cell = tuple(int(math.floor(c / T_JUNCTION_CELL)) for c in p)
+        grid.setdefault(cell, []).append(p)
+
+    found = []
+    for a, b in edges:
+        lo = [int(math.floor(min(a[i], b[i]) / T_JUNCTION_CELL)) for i in range(3)]
+        hi = [int(math.floor(max(a[i], b[i]) / T_JUNCTION_CELL)) for i in range(3)]
+        d = [b[i] - a[i] for i in range(3)]
+        length2 = sum(c * c for c in d)
+        hit = None
+        for cx in range(lo[0], hi[0] + 1):
+            for cy in range(lo[1], hi[1] + 1):
+                for cz in range(lo[2], hi[2] + 1):
+                    for p in grid.get((cx, cy, cz), ()):
+                        if p == a or p == b:
+                            continue
+                        t = sum((p[i] - a[i]) * d[i] for i in range(3)) / length2
+                        if t <= 1e-4 or t >= 1 - 1e-4:
+                            continue
+                        off = [p[i] - (a[i] + t * d[i]) for i in range(3)]
+                        if sum(c * c for c in off) < T_JUNCTION_DISTANCE ** 2:
+                            hit = p
+                            break
+                    if hit:
+                        break
+                if hit:
+                    break
+        if hit:
+            found.append(hit)
+    return found
+
+
 def summary(scene):
     triangles = sum(len(m["indices"]) // 3 for m in scene["meshes"])
     vertices = sum(len(m["positions"]) for m in scene["meshes"])
@@ -521,6 +581,11 @@ def main():
     write_c(scene, name, source.rsplit("/", 1)[-1], out)
     camera = scene["camera"]
     print(f"glb2c: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
+    junctions = t_junctions(scene["meshes"])
+    if junctions:
+        where = ", ".join(f"({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f})" for p in junctions[:4])
+        print(f"glb2c: warning: {len(junctions)} T-junctions, where cracks can show (a vertex partway along "
+              f"another triangle's edge), at {where}{' and more' if len(junctions) > 4 else ''}", file=sys.stderr)
 
 
 if __name__ == "__main__":

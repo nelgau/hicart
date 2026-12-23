@@ -253,8 +253,10 @@ RIGHT_WALL_RECT = ((-1.2, BACK_WALL_Y - 0.05), (0.0, WALL_HEIGHT))
 PANEL_RECT = ((SLAB_X0, SLAB_X1), (0.0, SLAB_HEIGHT))
 
 # The narrow faces (the seam's sides, the alcove's end, the panel's end)
-# keep their light in vertex colours, on a few rows.
-EDGE_ZS = [0.0, 0.2, 1.1, WALL_HEIGHT]
+# keep their light in vertex colours, as single quads: they meet the big
+# quads along whole edges, so no vertex sits partway along another's edge
+# (a T-junction, which leaves a crack of missing pixels).
+EDGE_ZS = [0.0, WALL_HEIGHT]
 
 
 def build_walls():
@@ -420,7 +422,9 @@ def tape_outline():
 
 def sheet_outline():
     """The sheet's ragged edge, where it lies on the boards."""
-    return [(x + random.uniform(-SHEET_RAGGED, SHEET_RAGGED), y + random.uniform(-SHEET_RAGGED, SHEET_RAGGED))
+    # Kept inside the room's front edge (y = -1.2), so the floor's edge
+    # there isn't crossed.
+    return [(x + random.uniform(-SHEET_RAGGED, SHEET_RAGGED), max(-1.19, y + random.uniform(-SHEET_RAGGED, SHEET_RAGGED)))
             for x, y in ring(SHEET_X0, SHEET_Y0, SHEET_X1, SHEET_Y1, 0.25)]
 
 
@@ -549,7 +553,7 @@ def build_plinth():
     plinth.grid(ys, zs, lambda y, z: (PLINTH_X, y, z), FACING_RIGHT)
     plinth.grid(ys, zs, lambda y, z: (-PLINTH_X, y, z), FACING_LEFT)
     plinth.grid(xs, ys, lambda x, y: (x, y, PLINTH_HEIGHT), FACING_UP)
-    plinth.grid(xs, [SHEET_BASE, PLINTH_HEIGHT], lambda x, z: (x, PLINTH_Y1, z), FACING_BACK)
+    plinth.grid(xs, zs, lambda x, z: (x, PLINTH_Y1, z), FACING_BACK)     # rows as its sides', no T-junctions
     return plinth
 
 
