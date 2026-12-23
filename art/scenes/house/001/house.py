@@ -49,7 +49,8 @@ WALL_HEIGHT = 2.6
 ROOF_PITCH = math.radians(35)
 EAVE = 0.3                      # the roof past the long walls
 RAKE = 0.15                     # and past the gable ends
-TRIM = 0.12                     # the white corner boards
+TRIM = 0.18                     # the white corner boards (hinted: real ones are
+                                # about 12 cm, under a pixel on the gable end)
 
 SHED_CENTRE = (-4.0, 22.5)
 SHED_YAW = math.radians(-15)
@@ -117,6 +118,7 @@ TARGETS = {
     "siding": srgb("7a2626"),
     "trim": srgb("e4e2de"),
     "openings": srgb("e8e6e2"),
+    "gable_window": srgb("e8e6e2"),
     "roof": srgb("e6e0dc"),
     "shed": srgb("5c5a5e"),
     "shed_roof": srgb("c4c8cf"),
@@ -129,7 +131,7 @@ TARGETS = {
 
 # What Cycles sees: roughly the same, so the light bounces as it should.
 ALBEDO = {
-    "siding": srgb("8a2424"), "trim": srgb("e8e8e4"), "openings": srgb("d8d8d4"),
+    "siding": srgb("8a2424"), "trim": srgb("e8e8e4"), "openings": srgb("d8d8d4"), "gable_window": srgb("d8d8d4"),
     "roof": srgb("e0dcd8"), "shed": srgb("5c5a5e"), "shed_roof": srgb("c4c8cf"),
     "pole": srgb("1c1a1a"), "grass": srgb("7a6c44"), "rock": srgb("7a736a"),
     "sea": srgb("2d4262"), "far_shore": srgb("55526a"), "sky": (1.0, 1.0, 1.0),
@@ -208,28 +210,44 @@ def roof_texture():
     return save_texture("roof", t)
 
 
+# The openings are hinted, as a font's strokes are: each white frame and
+# bar is drawn at least a pixel and a half wide where it is on the screen,
+# wider than it is, so it doesn't shimmer or vanish as the camera drifts.
+# The window on the long side is about 15 pixels across; the door, on the
+# gable end, seen edge-on, about 7; the gable's window about 5.
+WHITE = np.array([238, 236, 232], dtype=float)
+GLASS = np.array([40, 46, 60], dtype=float)
+DOOR_RED = np.array([122, 36, 34], dtype=float)
+
+
 def openings_texture():
-    """One window (the top half) and one door (the bottom), in colour (32
-    by 64, all the 16-bit texels the 4 KB holds): white frames and glazing
-    bars, dark glass with a little sky in it; the door's two leaves red, a
-    small window high in each."""
-    white = np.array([238, 236, 232], dtype=float)
-    glass = np.array([40, 46, 60], dtype=float)
-    red = np.array([122, 36, 34], dtype=float)
+    """The long side's window (the top half) and the door (the bottom), in
+    colour (32 by 64, all the 16-bit texels the 4 KB holds)."""
     t = np.zeros((64, 32, 3))
-    t[:] = white
-    # The window: a frame 3 texels wide, four panes, a bar between.
-    for y in range(3, 29):
-        for x in range(3, 29):
-            if x in (15, 16) or y in (15, 16):
+    t[:] = WHITE
+    # The window: 32 texels over 15 pixels. A frame of 4 texels, a bar of
+    # 3 between its four panes.
+    for y in range(4, 28):
+        for x in range(4, 28):
+            if 14 <= x < 17 or 14 <= y < 17:
                 continue
-            t[y, x] = glass + (y < 9) * np.array([30, 36, 50]) + 4 * random.random()
-    # The door: a frame, two leaves, a small window high in each.
-    t[34:64, 3:15] = red
-    t[34:64, 17:29] = red
-    for x0 in (6, 20):
-        t[38:44, x0:x0 + 6] = glass
+            t[y, x] = GLASS + (y < 9) * np.array([30, 36, 50]) + 4 * random.random()
+    # The door: 32 texels over 7 pixels. Frame, leaf, bar, leaf, frame,
+    # 6, 7, 6, 7, 6 texels: each white a pixel and a half, each leaf red.
+    t[35:64, 6:13] = DOOR_RED
+    t[35:64, 19:26] = DOOR_RED
     return save_texture("openings", t)
+
+
+def gable_window_texture():
+    """The gable's window: 16 by 32 texels over 5 pixels by 19. At that
+    size its four panes can't show: a white frame, the glass, one bar
+    across."""
+    t = np.zeros((32, 16, 3))
+    t[:] = WHITE
+    t[3:29, 5:11] = GLASS + np.array([20, 24, 34])
+    t[15:18, 5:11] = WHITE
+    return save_texture("gable_window", t)
 
 
 def grass_texture():
@@ -391,16 +409,16 @@ def wall(surfaces, origin, along, width, gable, openings, facing):
     def place(u, v):
         return np.array(origin) + u * np.array(along) + v * np.array((0.0, 0.0, 1.0))
 
-    groups = {"siding": [], "trim": [], "openings": []}
+    groups = {"siding": [], "trim": [], "openings": [], "gable_window": []}
     for t in triangles:
         c = centroid(xy, t)
         if not inside(c, outline):
             continue
         kind = "siding"
         uv_of = None
-        for _, u0, v0, u1, v1, (s0, t0, s1, t1) in openings:
+        for material, u0, v0, u1, v1, (s0, t0, s1, t1) in openings:
             if u0 < c[0] < u1 and v0 < c[1] < v1:
-                kind = "openings"
+                kind = material
                 uv_of = (u0, v0, u1, v1, s0, t0, s1, t1)
         if kind == "siding" and (c[0] < TRIM or c[0] > W - TRIM) and c[1] < H:
             kind = "trim"
@@ -408,7 +426,7 @@ def wall(surfaces, origin, along, width, gable, openings, facing):
     for kind, entries in groups.items():
         for t, uv_of in entries:
             vertices = [place(*xy[k]) for k in t]
-            if kind == "openings":
+            if uv_of is not None:
                 u0, v0, u1, v1, s0, t0, s1, t1 = uv_of
                 uvs = [(s0 + (xy[k][0] - u0) / (u1 - u0) * (s1 - s0), t0 + (xy[k][1] - v0) / (v1 - v0) * (t1 - t0))
                        for k in t]
@@ -442,10 +460,10 @@ def build_house(surfaces):
     # front: the long side; a window a little left of its middle
     foot = []
     walls = [
-        (corners[0], world_dir(1, 0), L, False, [("window", 2.9, 0.9, 3.8, 2.1, WINDOW_UV)], front),
+        (corners[0], world_dir(1, 0), L, False, [("openings", 2.9, 0.9, 3.8, 2.1, WINDOW_UV)], front),
         (corners[1], world_dir(0, 1), D, True,
-         [("door", D / 2 - 0.55, 0.12, D / 2 + 0.55, 2.0, DOOR_UV),
-          ("window", D / 2 - 0.38, 2.75, D / 2 + 0.38, 3.75, WINDOW_UV)], right),
+         [("openings", D / 2 - 0.55, 0.12, D / 2 + 0.55, 2.0, DOOR_UV),
+          ("gable_window", D / 2 - 0.38, 2.75, D / 2 + 0.38, 3.75, (0.0, 0.0, 1.0, 1.0))], right),
         (corners[2], world_dir(-1, 0), L, False, [], back),
         (corners[3], world_dir(0, -1), D, True, [], left),
     ]
@@ -820,14 +838,16 @@ def main():
     scene = setup_scene()
     textures = {
         "siding": siding_texture(), "roof": roof_texture(), "openings": openings_texture(),
+        "gable_window": gable_window_texture(),
         "grass": grass_texture(), "rock": rock_texture(), "sky": sky_texture(),
     }
     # Which texture each material draws with, and whether it repeats.
     texture_of = {"siding": ("siding", True), "shed": ("siding", True), "roof": ("roof", True),
-                  "shed_roof": ("roof", True), "openings": ("openings", False), "grass": ("grass", True),
+                  "shed_roof": ("roof", True), "openings": ("openings", False),
+                  "gable_window": ("gable_window", False), "grass": ("grass", True),
                   "rock": ("rock", True), "sky": ("sky", False)}
 
-    names = ["siding", "trim", "openings", "roof", "shed", "shed_roof", "pole", "grass", "rock", "sea",
+    names = ["siding", "trim", "openings", "gable_window", "roof", "shed", "shed_roof", "pole", "grass", "rock", "sea",
              "far_shore", "sky"]
     surfaces = {name: Surface(name, name) for name in names}
     house_foot = build_house(surfaces)
@@ -873,7 +893,8 @@ def main():
         obj = objects[name]
         colours = np.ones((len(obj.data.loops), 4))
         if name != "sky":
-            relative = light[name][:, :3] / (walls_typical if name in ("siding", "trim", "openings") else sunlit)
+            on_walls = name in ("siding", "trim", "openings", "gable_window")
+            relative = light[name][:, :3] / (walls_typical if on_walls else sunlit)
             texture = texture_of.get(name)
             mean = textures[texture[0]][1] if texture else 1.0
             colours[:, :3] = np.clip(relative * np.array(TARGETS[name]) / mean, 0.0, 1.0)
