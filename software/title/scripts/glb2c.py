@@ -30,10 +30,10 @@ as the cart draws: no mipmaps and no smoothed edges, so a line finer than
 a pixel or two breaks up and a fine pattern turns to moire, here as on the
 TV; the shading only what's in the file; 16 bits of colour, dithered. The
 grey box is where the logo will go, and PRESS START is at the bottom. A
-gallery's umbrella, drawn and lit by the title, is a plain stand-in here,
-in its colours. It estimates the room's time on the cart, from what each
-thing costs there (measured), against the room's share of a frame, and
-says where the time goes.
+gallery's umbrella is drawn as the title draws and lights it. It
+estimates the scene's time on the cart (the umbrella's included), from
+what each thing costs there (measured), against a scene's share of a
+frame, and says where the time goes.
 
 Near enough, not exact: the cart's own filtering and dither differ a
 little, and the time is an estimate, good to about 8%. Converting
@@ -814,9 +814,10 @@ COST_NS = {
     "loads": 42073.9,           # a texture loaded (every frame, for each surface with one)
     "load_bytes": 7.5,          # and each byte of it, palette included
 }
-# The room's share of a frame (ours): 33 ms at 30 frames a second, less the
-# clear, the umbrella, the logo, what's still to come, and a margin.
-ROOM_BUDGET_MS = 20.0
+# A scene's share of a frame (ours), the umbrella included if it has one:
+# 33 ms at 30 frames a second, less the clear, the logo, a crossfade, and a
+# margin.
+SCENE_BUDGET_MS = 22.0
 
 np = None   # numpy, imported only for the preview: the build doesn't need it
 
@@ -914,17 +915,6 @@ class Frame:
         self.fog_pixels = 0
         self.hidden_pixels = 0      # opaque pixels behind what's drawn (cheaper: not written)
 
-    COUNTS = ("pixels", "glass_pixels", "triangles", "rows", "textured_pixels", "fog_pixels", "hidden_pixels")
-
-    def counts(self):
-        return {name: getattr(self, name) for name in self.COUNTS}
-
-    def take_out(self, before, after):
-        """Forgets what was counted between two counts (the umbrella's: the
-        title draws it, and it isn't the room's to pay for)."""
-        for name in self.COUNTS:
-            setattr(self, name, getattr(self, name) - (after[name] - before[name]))
-
     def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
         """One triangle, in clip space, cut at the near plane first. `carried`
         is what's blended across it, a row for each corner: colour, then
@@ -1021,29 +1011,77 @@ class Frame:
             self.depth[rows, cols] = depth
 
 
-# The umbrella's panels, as umbrella.c has them (the Vine's colours, each
-# panel's middle), for the preview's stand-in.
+# The umbrella, as umbrella.c builds it and render_t3d.c lights it: 14
+# panels, each from the tip to the rim in three bands (shaded at the ribs,
+# bright between), on a shallow dome; lit by a light from above, fixed in
+# the world, and a strong ambient.
 UMBRELLA_PANELS = ((0x17, 0x1b, 0x23), (0xaa, 0x45, 0x75), (0x3f, 0x0b, 0x18), (0x49, 0x09, 0x14),
                    (0xa1, 0x16, 0x18), (0xbf, 0x6a, 0x10), (0xb7, 0xaf, 0x39), (0xc5, 0xd1, 0x56),
                    (0xcd, 0xdb, 0x32), (0x85, 0xd7, 0x7c), (0x2d, 0x7b, 0x82), (0x8f, 0xc4, 0xe3),
                    (0x1d, 0x63, 0xbd), (0x0b, 0x42, 0x9f))
+UMBRELLA_RING_RADIUS = (0.0, 0.30, 0.50)
+UMBRELLA_RING_HEIGHT = (0.12, 0.08, 0.0)
+UMBRELLA_RIB_BAND, UMBRELLA_RIB_SHADE = 0.12, 0.8
+UMBRELLA_SPHERE, UMBRELLA_SAG = 1.6, 0.35
+UMBRELLA_AMBIENT = 204 / 255                    # render_t3d.c
+UMBRELLA_DIFFUSE = 0.37                         # render.h, LIGHT_DIFFUSE
+UMBRELLA_LIGHT = (0.4, 1.0, 0.7)                # render.h, LIGHT_DIRECTION, in the world
 
 
-def umbrella_stand_in():
-    """The title draws the umbrella itself, lit; here, a stand-in near
-    enough to judge a room by: its 14 panels in their colours, a shallow
-    dome 1 m across and 0.12 m deep, facing the node's +Z, unlit."""
-    positions, colours, indices = [], [], []
+def umbrella_mesh():
+    """umbrella.c's mesh: positions, colours (each panel's, darker at the
+    ribs) and normals, three corners a triangle."""
+    positions, colours, normals = [], [], []
     panels = len(UMBRELLA_PANELS)
-    for k, rgb in enumerate(UMBRELLA_PANELS):
-        base = len(positions)
-        positions.append((0.0, 0.0, 0.12))
-        for a in (k, k + 1):
-            angle = 2 * math.pi * a / panels
-            positions.append((0.5 * math.cos(angle), 0.5 * math.sin(angle), 0.0))
-        colours += [rgb] * 3
-        indices += [base, base + 1, base + 2]
-    return {"drawn_positions": positions, "colours": colours, "indices": indices,
+
+    def corner(rgb, r, a0, a1, t, tip=False):
+        if tip:
+            x = y = sag = 0.0
+            shade = 1.0
+        else:
+            x = UMBRELLA_RING_RADIUS[r] * ((1 - t) * math.cos(a0) + t * math.cos(a1))
+            y = UMBRELLA_RING_RADIUS[r] * ((1 - t) * math.sin(a0) + t * math.sin(a1))
+            on_rib = t in (0.0, 1.0)
+            shade = UMBRELLA_RIB_SHADE if on_rib else 1.0
+            sag = ((-UMBRELLA_SAG if t == 0.0 else UMBRELLA_SAG) * UMBRELLA_RING_RADIUS[r]) if on_rib else 0.0
+        rr = math.hypot(x, y)
+        up = math.sqrt(UMBRELLA_SPHERE ** 2 - rr * rr)
+        lean = sag / UMBRELLA_RING_RADIUS[-1]
+        n = (x - lean * y, y + lean * x, up)
+        length = math.sqrt(sum(c * c for c in n))
+        positions.append((x, y, UMBRELLA_RING_HEIGHT[0 if tip else r]))
+        colours.append(tuple(min(255, int(c * shade + 0.5)) for c in rgb))
+        normals.append(tuple(c / length for c in n))
+
+    across = (0.0, UMBRELLA_RIB_BAND, 1 - UMBRELLA_RIB_BAND, 1.0)
+    for i, rgb in enumerate(UMBRELLA_PANELS):
+        a0, a1 = -2 * math.pi * i / panels, -2 * math.pi * (i + 1) / panels
+        for k in range(3):
+            corner(rgb, 0, a0, a1, 0, tip=True)
+            corner(rgb, 1, a0, a1, across[k])
+            corner(rgb, 1, a0, a1, across[k + 1])
+        for r in range(1, len(UMBRELLA_RING_RADIUS) - 1):
+            for k in range(3):
+                t0, t1 = across[k], across[k + 1]
+                for rr, t in ((r, t0), (r + 1, t0), (r + 1, t1), (r, t0), (r + 1, t1), (r, t1)):
+                    corner(rgb, rr, a0, a1, t)
+    return positions, colours, normals
+
+
+def umbrella_lit(model):
+    """The umbrella as the title draws it, at `model` (its node, turned):
+    each corner's colour times the light, as Tiny3D lights it."""
+    positions, colours, normals = umbrella_mesh()
+    light = np.array(UMBRELLA_LIGHT, float)
+    light /= np.linalg.norm(light)
+    turn = np.asarray(model, float)[:3, :3]
+    lit = []
+    for rgb, n in zip(colours, normals):
+        world = turn @ np.array(n)
+        world /= np.linalg.norm(world)
+        amount = min(1.0, UMBRELLA_AMBIENT + UMBRELLA_DIFFUSE * max(0.0, float(world @ light)))
+        lit.append(tuple(c * amount for c in rgb))
+    return {"drawn_positions": positions, "colours": lit, "indices": list(range(len(positions))),
             "texcoords": None, "texture": -1, "glass_alpha": None, "alphas": None, "mover": 0}
 
 
@@ -1100,14 +1138,13 @@ def draw_frame(scene, rgbas, now_ms):
                     draw(mesh, models[mover])
         if not glass and scene["has_umbrella"]:
             spin = 360 * (now_ms % SPIN_MS) / SPIN_MS
-            before = frame.counts()
-            draw(umbrella_stand_in(), anchor @ rotation_z(spin))
-            frame.take_out(before, frame.counts())
+            model = anchor @ rotation_z(spin)
+            draw(umbrella_lit(model), model)
     return frame
 
 
 def spend(scene, frame):
-    """What the room hands the RDP in a frame, as COST_NS counts it."""
+    """What the scene hands the RDP in a frame, as COST_NS counts it."""
     textured = [scene["textures"][m["texture"]] for m in scene["meshes"] if m["texture"] >= 0]
     return {
         "triangles": frame.triangles,
@@ -1120,8 +1157,9 @@ def spend(scene, frame):
     }
 
 
-def room_ms(scene, frame):
-    """The room's time on the cart, estimated, in milliseconds."""
+def scene_ms(scene, frame):
+    """The scene's time on the cart (the room, and the umbrella if it has
+    one), estimated, in milliseconds."""
     counts = spend(scene, frame)
     return sum(COST_NS[k] * v for k, v in counts.items()) / 1e6
 
@@ -1165,19 +1203,20 @@ def preview(scene, out):
 
 
 def preview_report(scene, frames):
-    """The room's time on the cart, estimated, at the worst of the moments
+    """The scene's time on the cart, estimated, at the worst of the moments
     drawn, and where it goes."""
-    worst = max(frames, key=lambda f: room_ms(scene, f))
+    worst = max(frames, key=lambda f: scene_ms(scene, f))
     counts = spend(scene, worst)
     ms = {k: COST_NS[k] * v / 1e6 for k, v in counts.items()}
     total = sum(ms.values())
     screen = PREVIEW_W * PREVIEW_H
     in_file = sum(len(m["indices"]) // 3 for m in scene["meshes"])
-    verdict = "within" if total <= ROOM_BUDGET_MS else "OVER"
+    verdict = "within" if total <= SCENE_BUDGET_MS else "OVER"
     return "\n".join([
-        f"  the room's time on the cart, estimated: {total:.1f} ms, {verdict} its {ROOM_BUDGET_MS:.0f} ms "
+        f"  the scene's time on the cart, estimated: {total:.1f} ms, {verdict} its {SCENE_BUDGET_MS:.0f} ms "
         f"(at the worst of the four moments; the estimate is good to about 8%)",
-        f"    triangles   {ms['triangles']:5.1f} ms   {counts['triangles']:,} on the screen, of {in_file:,} in the file",
+        f"    triangles   {ms['triangles']:5.1f} ms   {counts['triangles']:,} on the screen, of {in_file:,} in the file"
+        f"{' and the umbrella' if scene['has_umbrella'] else ''}",
         f"    their rows  {ms['rows']:5.1f} ms   {counts['rows']:,} rows of pixels: a triangle costs most by its height",
         f"    pixels      {ms['drawn_pixels'] + ms['hidden_pixels']:5.1f} ms   "
         f"{counts['drawn_pixels'] / screen:.1f} screens drawn, {counts['hidden_pixels'] / screen:.1f} hidden behind "

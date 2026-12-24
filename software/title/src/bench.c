@@ -16,10 +16,12 @@ typedef struct {
 
 #ifdef BENCH_COST
 // For the cost bench (scripts/cost-bench.sh): only what a scene costs, a
-// frame cleared and a frame with the room, so each test scene takes seconds.
+// frame cleared, one with the room, and one with the room and the umbrella
+// (the same, in a scene without one), so each test scene takes seconds.
 static const experiment_t EXPERIMENTS[] = {
     { "clear only", 0, false },
     { "room", RENDER_ROOM | RENDER_DEPTH, false },
+    { "both", RENDER_ALL, false },
 };
 #else
 static const experiment_t EXPERIMENTS[] = {

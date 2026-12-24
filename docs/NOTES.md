@@ -23,8 +23,10 @@ tests alone; it predicts the real scenes within 8%
 - A texture load: 42 µs, and 7.5 ns a byte.
 
 So time is the measure, not triangles: the scene requirements now give
-the room 20 ms, as glb2c.py --preview estimates it (with where the time
-goes), in place of 2,000 triangles. Worth trying: drawing near surfaces
+a scene 22 ms, the umbrella included where there is one, as glb2c.py
+--preview estimates it (with where the time goes), in place of 2,000
+triangles. The preview draws the umbrella as umbrella.c builds it and
+the title lights it, and the short bench times the room with it ("both"). Worth trying: drawing near surfaces
 first, so more pixels are hidden (19 ns, not 51).
 
 ## 2026-12-24, morning: every scene's ROM named after it

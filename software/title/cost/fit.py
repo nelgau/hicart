@@ -4,8 +4,9 @@
     cost/fit.py DIR
 
 reads DIR/names.txt and DIR/logs/<name>.log: for each scene, the bench's
-"clear only" and "room" lines, twice each. A scene's cost is the room's
-time less the clear frame's, in milliseconds a frame: the RDP's busy time
+"clear only" and "both" lines (the room and the umbrella; "room" in runs
+from before "both"), twice each. A scene's cost is its time less the
+clear frame's, in milliseconds a frame: the RDP's busy time
 (the same counter as the title's "RDP busy"), its pipe's, and the whole
 frame's (CPU, RSP and RDP). What each scene hands the RDP is counted by
 the preview (glb2c.py), over the camera's drift: triangles, their rows of
@@ -35,24 +36,27 @@ UNITS = {"triangles": "a triangle", "rows": "a row of a triangle", "drawn_pixels
 # The moments counted, over one swing of the drift (title.c: 14 s).
 MOMENTS_MS = range(0, 14000, 2000)
 
-LINE = re.compile(r"^(clear only|room): ([\d.]+) frames a second; drawn in ([\d.]+) ms; RDP pipe ([\d.]+) ms, "
+LINE = re.compile(r"^(clear only|room|both): ([\d.]+) frames a second; drawn in ([\d.]+) ms; RDP pipe ([\d.]+) ms, "
                   r"texture memory ([\d.]+), commands waiting ([\d.]+)")
 
 
 def measured(path):
     """(drawn, pipe, busy) ms a frame, the room's less the clear frame's,
     and how far apart the two rounds were (busy)."""
-    runs = {"clear only": [], "room": []}
+    runs = {"clear only": [], "room": [], "both": []}
     with open(path, errors="replace") as f:
         for line in f:
             m = LINE.search(line.strip())
             if m:
                 runs[m.group(1)].append([float(m.group(i)) for i in (3, 4, 6)])
-    if not runs["clear only"] or not runs["room"]:
+    # The whole scene: the room and the umbrella ("both"), where it was
+    # measured; before it was (the first run), the room.
+    scene = runs["both"] or runs["room"]
+    if not runs["clear only"] or not scene:
         return None
     mean = lambda rows: [sum(r[i] for r in rows) / len(rows) for i in range(3)]
-    clear, room = mean(runs["clear only"]), mean(runs["room"])
-    busy = [r[2] for r in runs["room"]]
+    clear, room = mean(runs["clear only"]), mean(scene)
+    busy = [r[2] for r in scene]
     return [room[i] - clear[i] for i in range(3)], max(busy) - min(busy)
 
 

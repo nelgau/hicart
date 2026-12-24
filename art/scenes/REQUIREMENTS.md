@@ -38,11 +38,11 @@ say so (see "What to send back").
 **The screen's bands.** The logo covers rows 16 to 60 of 240, and PRESS START
 covers rows 210 to 224. Keep them calm, so the words read.
 
-**Time.** The room draws in 20 ms or less, as `glb2c.py --preview`
-estimates it, at the worst moment of the camera's drift. (Ours: a frame
-has 33 ms, and the rest is for the umbrella, the logo, what's still to
-come, and a margin. The estimate comes from costs measured on the cart,
-and is good to about 8%.)
+**Time.** The scene draws in 22 ms or less, as `glb2c.py --preview`
+estimates it, at the worst moment of the camera's drift: everything in
+it, and the umbrella too if it has one. (Ours: a frame has 33 ms, and the
+rest is for the logo, a crossfade between scenes, and a margin. The
+estimate comes from costs measured on the cart, and is good to about 8%.)
 
 **Geometry.** Indexed `TRIANGLES`. No skins, morph targets or animation
 (for what can move, see below).
