@@ -13,7 +13,10 @@ with everything under it; one with a slide (slide_metres, slide_seconds)
 slides along its own X axis that far and back to the start, over and over
 (steps moving on by one step); swing_phase and slide_phase start each
 cycle that far through it (0 to 1), so things alike can be out of step.
-Up to MAX_MOVERS of them. A material whose base colour's alpha is
+Up to MAX_MOVERS of them. A node with background in its extras is
+background, with everything under it: drawn first, in order, without the
+depth buffer (it must be behind everything else; it can't move or be
+glass). A material whose base colour's alpha is
 under 1 is glass: drawn last, blended with what's behind it, that alpha
 times each vertex colour's own. The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
@@ -219,6 +222,25 @@ def is_mover(node):
     return "swing_degrees" in extras or "slide_metres" in extras
 
 
+def background_nodes(gltf):
+    """The nodes that are background: one with background in its extras,
+    and everything under it."""
+    scene = gltf["scenes"][gltf.get("scene", 0)]
+    found = set()
+
+    def visit(index, inside):
+        node = gltf["nodes"][index]
+        inside = inside or bool(node.get("extras", {}).get("background"))
+        if inside:
+            found.add(index)
+        for child in node.get("children", []):
+            visit(child, inside)
+
+    for root in scene["nodes"]:
+        visit(root, False)
+    return found
+
+
 def world_matrices(gltf):
     """Each node's place in the world: (node index, its world matrix, the
     index of the moving node it's under or is, or None), for every node the
@@ -421,6 +443,7 @@ def read_scene(path):
     meshes = []
     movers = []                 # node indices, in the order they're first met
     mover_world = {index: world for index, world, _ in nodes}
+    backgrounds = background_nodes(gltf)
     for node_index, world, mover in nodes:
         node = gltf["nodes"][node_index]
         if "mesh" not in node:
@@ -492,7 +515,13 @@ def read_scene(path):
                 "texcoords": texcoords,
                 "indices": indices,
                 "texture": texture,
+                "background": node_index in backgrounds,
             })
+            name = node.get("name", node_index)
+            if node_index in backgrounds and mover is not None:
+                raise SceneError(f"{name}: background can't move (it's under a node that moves)")
+            if node_index in backgrounds and glass_alpha is not None:
+                raise SceneError(f"{name}: background can't be glass")
 
     camera = None
     umbrella = None
@@ -618,6 +647,8 @@ def mover_field(mesh):
     out = f", .mover = {mesh['mover']}" if mesh["mover"] else ""
     if mesh["glass_alpha"] is not None:
         out += ", .glass = true"
+    if mesh["background"]:
+        out += ", .background = true"
     return out
 
 
@@ -837,7 +868,17 @@ COST_NS = {
     "glass_pixels": 54.6,       # a glass pixel, over what's behind it
     "loads": 42073.9,           # a texture loaded (every frame, for each surface with one)
     "load_bytes": 7.5,          # and each byte of it, palette included
+    # The background, drawn without depth (cost/runs/2026-12-24-b): a row
+    # costs a sixth, a pixel two fifths.
+    "bg_triangles": 3584.7,
+    "bg_rows": 170.2,
+    "bg_pixels": 20.5,
 }
+# How much nearer than what's drawn over it the background may be before
+# the preview says it's in front (depth units, of 65,536: things standing on
+# the floor touch it).
+BACKGROUND_SLIVER = 256
+
 # A scene's share of a frame (ours), the umbrella included if it has one:
 # 33 ms at 30 frames a second, less the clear, the logo, a crossfade, and a
 # margin.
@@ -938,6 +979,15 @@ class Frame:
         self.textured_pixels = 0
         self.fog_pixels = 0
         self.hidden_pixels = 0      # opaque pixels behind what's drawn (cheaper: not written)
+        # The background, drawn first without depth: what it costs, how near
+        # it is at each pixel (to check it's behind what's drawn after it).
+        self.bg_triangles = 0
+        self.bg_rows = 0
+        self.bg_pixels = 0
+        self.bg_depth = np.full((PREVIEW_H, PREVIEW_W), 65536, np.int32)
+        self.in_front = 0           # pixels where the background is nearer than what's drawn over it
+
+    background = False              # set while the background is drawn
 
     def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
         """One triangle, in clip space, cut at the near plane first. `carried`
@@ -993,20 +1043,30 @@ class Frame:
         if not inside.any():
             return
         rows, cols = np.nonzero(inside)
-        self.triangles += 1
-        self.rows += len(np.unique(rows))
+        if self.background:
+            self.bg_triangles += 1
+            self.bg_rows += len(np.unique(rows))
+        else:
+            self.triangles += 1
+            self.rows += len(np.unique(rows))
         rows, cols = rows + y0, cols + x0
         l = np.stack([l0[inside], l1[inside], l2[inside]], -1)
         depth = np.floor(np.clip(l @ z, 0, 1) * 65535).astype(np.int32)
-        if glass:
-            self.glass_pixels += len(depth)
+        if self.background:
+            # No depth test, none written: each pixel drawn, over what's there.
+            self.bg_pixels += len(depth)
+            self.bg_depth[rows, cols] = np.minimum(self.bg_depth[rows, cols], depth)
+            nearer = np.ones(len(depth), bool)
         else:
-            self.pixels += len(depth)
-        if texture is not None:
-            self.textured_pixels += len(depth)
-        if fogs is not None:
-            self.fog_pixels += len(depth)
-        nearer = depth < self.depth[rows, cols]
+            if glass:
+                self.glass_pixels += len(depth)
+            else:
+                self.pixels += len(depth)
+            if texture is not None:
+                self.textured_pixels += len(depth)
+            if fogs is not None:
+                self.fog_pixels += len(depth)
+            nearer = depth < self.depth[rows, cols]
         if not glass:
             self.hidden_pixels += int((~nearer).sum())
         if not nearer.any():
@@ -1030,6 +1090,8 @@ class Frame:
         if glass:
             a = (l @ alphas / 255)[:, None]
             self.colour[rows, cols] = rgb * a + self.colour[rows, cols] * (1 - a)
+        elif self.background:
+            self.colour[rows, cols] = rgb
         else:
             self.colour[rows, cols] = rgb
             self.depth[rows, cols] = depth
@@ -1156,17 +1218,30 @@ def draw_frame(scene, rgbas, now_ms):
             frame.triangle(clip[k], carried[k], texture, rgba, mesh["glass_alpha"] is not None,
                            fog[2] if fog else None)
 
-    # As render_t3d.c: the room, then what moves, then the umbrella, then
-    # the glass, the room's and the movers', over all of it.
+    # As render_t3d.c: the background first, without depth; then the room,
+    # what moves, the umbrella, and the glass, the room's and the movers',
+    # over all of it.
+    frame.background = True
+    for mesh in scene["meshes"]:
+        if mesh.get("background"):
+            draw(mesh, models[0])
+    frame.background = False
     for glass in (False, True):
         for mover in range(len(models)):
             for mesh in scene["meshes"]:
+                if mesh.get("background"):
+                    continue
                 if mesh["mover"] == mover and (mesh["glass_alpha"] is not None) == glass:
                     draw(mesh, models[mover])
         if not glass and scene["has_umbrella"]:
             spin = 360 * (now_ms % SPIN_MS) / SPIN_MS
             model = anchor @ rotation_z(spin)
             draw(umbrella_lit(model), model)
+    # The background must be behind everything drawn after it: where it's
+    # nearer (by more than a sliver, for things standing on it), what's
+    # drawn after covers it on the cart, though it should be hidden.
+    drawn = frame.depth < 65536
+    frame.in_front = int((drawn & (frame.bg_depth + BACKGROUND_SLIVER < frame.depth)).sum())
     return frame
 
 
@@ -1181,6 +1256,9 @@ def spend(scene, frame):
         "glass_pixels": frame.glass_pixels,
         "loads": len(textured),
         "load_bytes": sum(len(t["texels"]) + 2 * len(t["palette"] or ()) for t in textured),
+        "bg_triangles": frame.bg_triangles,
+        "bg_rows": frame.bg_rows,
+        "bg_pixels": frame.bg_pixels,
     }
 
 
@@ -1210,7 +1288,7 @@ def holes(frame):
     undrawn with most of its eight neighbours drawn (a crack, a dropped
     triangle, a seam that opens), not the background a scene shows on
     purpose, around it."""
-    empty = frame.depth == 65536
+    empty = (frame.depth == 65536) & (frame.bg_depth == 65536)     # nothing drawn, background included
     padded = np.pad(~empty, 1, constant_values=False)
     drawn = sum(padded[1 + dy:1 + dy + PREVIEW_H, 1 + dx:1 + dx + PREVIEW_W].astype(np.int8)
                 for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
@@ -1309,7 +1387,15 @@ def preview_report(scene, frames):
         f"    glass       {ms['glass_pixels']:5.1f} ms   {counts['glass_pixels'] / screen:.1f} screens",
         f"    textures    {ms['loads'] + ms['load_bytes']:5.1f} ms   {counts['loads']} loads a frame, "
         f"{counts['load_bytes'] / 1024:.0f} KB ({len(scene['textures'])} textures, at most {MAX_TEXTURES})",
-    ])
+    ] + ([
+        f"    background  {ms['bg_triangles'] + ms['bg_rows'] + ms['bg_pixels']:5.1f} ms   "
+        f"{counts['bg_triangles']:,} triangles, {counts['bg_rows']:,} rows, {counts['bg_pixels'] / screen:.1f} screens, "
+        f"drawn first without depth",
+    ] if counts["bg_triangles"] else []) + ([
+        f"  WARNING: the background is in front of what's drawn after it, at {max(f.in_front for f in frames):,} "
+        f"pixels at worst: on the cart those things show through it. Only what's behind everything can be "
+        f"background.",
+    ] if any(f.in_front for f in frames) else []))
 
 
 def summary(scene):

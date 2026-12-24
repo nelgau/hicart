@@ -29,6 +29,9 @@ ART_SCENES = os.path.join(HERE, "..", "..", "..", "art", "scenes")
 # The cart's own scenes, measured beside the tests (RDP busy at 30 frames a
 # second, measured before: 41, 51, 64, 77 and 100%).
 REAL = ["type/001", "stage/001", "jacket/002", "mask/001", "escalator/002", "gallery/001"]
+# And real scenes with parts tagged as background (drawn first, without
+# depth), to check what that saves: (scene, its name here, the nodes tagged).
+TAGGED = [("gallery/001", "real_gallery_001_shell", ["boards", "wall"])]
 
 YFOV = math.radians(50)
 DISTANCE = 1.0
@@ -257,6 +260,21 @@ def main():
         name = "real_" + real.replace("/", "_")
         os.makedirs(os.path.join(out, name), exist_ok=True)
         shutil.copy(os.path.join(ART_SCENES, real, "scene.glb"), os.path.join(out, name, "scene.glb"))
+        names.append(name)
+    for real, name, tagged in TAGGED:
+        with open(os.path.join(ART_SCENES, real, "scene.glb"), "rb") as f:
+            data = f.read()
+        length = struct.unpack_from("<I", data, 12)[0]
+        gltf = json.loads(data[20:20 + length])
+        for node in gltf["nodes"]:
+            if node.get("name") in tagged:
+                node.setdefault("extras", {})["background"] = True
+        text = json.dumps(gltf).encode()
+        text += b" " * (-len(text) % 4)
+        body = struct.pack("<I4s", len(text), b"JSON") + text + data[20 + length:]
+        os.makedirs(os.path.join(out, name), exist_ok=True)
+        with open(os.path.join(out, name, "scene.glb"), "wb") as f:
+            f.write(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
         names.append(name)
     with open(os.path.join(out, "names.txt"), "w") as f:
         f.write("\n".join(names) + "\n")

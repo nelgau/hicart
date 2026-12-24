@@ -109,7 +109,8 @@ def counted(path):
     totals = dict.fromkeys(FEATURES, 0.0)
     for ms in MOMENTS_MS:
         for name, value in glb2c.spend(scene, glb2c.draw_frame(scene, rgbas, ms)).items():
-            totals[name] += value
+            if name in totals:
+                totals[name] += value
     return {k: v / len(MOMENTS_MS) for k, v in totals.items()}
 
 
@@ -144,6 +145,13 @@ def main():
         rows.append((name, counted(os.path.join(base, name, "scene.glb")), drawn, pipe, busy, spread))
 
     second_run(np, base, names, {r[0]: r[1] for r in rows})
+    for name, _, drawn, pipe, busy, _ in rows:
+        scene = glb2c.read_scene(os.path.join(base, name, "scene.glb"))
+        if any(m.get("background") for m in scene["meshes"]):
+            rgbas = [glb2c.texture_rgba(t) for t in scene["textures"]]
+            estimate = sum(glb2c.scene_ms(scene, glb2c.draw_frame(scene, rgbas, ms)) for ms in MOMENTS_MS) / len(MOMENTS_MS)
+            print(f"\nWith a background drawn first, without depth: {name} measured {pipe:.2f} ms (RDP pipe), "
+                  f"the preview estimates {estimate:.2f}")
     tests = [r for r in rows if not r[0].startswith("real_")]
     real = [r for r in rows if r[0].startswith("real_")]
     if len(tests) < len(FEATURES):

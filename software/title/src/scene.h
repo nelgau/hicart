@@ -37,6 +37,8 @@ typedef struct {
                                 // its positions then in that mover's frame
     bool glass;                 // see-through: its colours' alpha says how much of it shows;
                                 // drawn after the rest, blended, without writing depth
+    bool background;            // behind everything else: drawn first, in order, without
+                                // the depth buffer (most of a pixel's and a row's cost)
 } scene_mesh_t;
 
 // Something that moves: it rocks about its own X axis, a swing of so many

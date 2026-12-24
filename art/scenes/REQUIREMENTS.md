@@ -90,6 +90,16 @@ as the camera moves. The converter warns of them.
   its cycle that far through, so two alike can move out of step, or a row
   of them can make a wave travel along it. They move rigidly: nothing
   bends.
+- **Background, drawn first without depth.** A node with `background:
+  true` in its extras is background, with everything under it: drawn
+  first, in the file's order, with no depth test and no depth written,
+  which makes its rows and pixels far cheaper (a row 0.17 µs, a pixel 20
+  ns). It must be behind everything else in the scene, from every moment
+  of the drift: a room's walls, floor and ceiling seen from inside, a sky,
+  far hills. Inside it, later covers earlier (a room's shell, seen from
+  inside, never overlaps itself; outdoors, sky first). It can't move or
+  be glass. The preview warns if any of it lands in front of what's drawn
+  after it.
 - **Fog**, in the scene's extras: `fog_near` and `fog_far` in metres,
   `fog_colour` as hex. Fog and glass can't share a scene.
 - **A background colour**, in the scene's extras: `background` as hex.

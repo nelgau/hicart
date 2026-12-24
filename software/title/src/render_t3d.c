@@ -41,6 +41,7 @@ typedef struct {
     T3DVertPacked *vertices;
     rspq_block_t *block;
     rspq_block_t *glass;
+    rspq_block_t *background;   // drawn first, without depth (or NULL)
 } room_t;
 
 static room_t room;
@@ -212,17 +213,29 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
 
     // Glass in its own block, drawn last: blended with what's already drawn
     // behind it, writing no depth, so it hides nothing.
-    bool any_glass = false;
-    for (int m = 0; m < mesh_count; m++)
+    // And the background in its own, drawn first: behind everything else,
+    // so it needs no depth test and writes no depth, which is most of what
+    // its pixels and rows would cost (NOTES, "the depth buffer is most of a
+    // scene's time"); what's drawn after it, with depth, lands in front.
+    bool any_glass = false, any_background = false;
+    for (int m = 0; m < mesh_count; m++) {
         any_glass |= meshes[m].mover == mover && meshes[m].glass;
-    rspq_block_t *blocks[2] = { NULL, NULL };
-    for (int pass = 0; pass < (any_glass ? 2 : 1); pass++) {
+        any_background |= meshes[m].mover == mover && meshes[m].background;
+    }
+    rspq_block_t *blocks[3] = { NULL, NULL, NULL };     // the background, the rest, the glass
+    for (int pass = 0; pass < 3; pass++) {
+        if ((pass == 0 && !any_background) || (pass == 2 && !any_glass))
+            continue;
         rspq_block_begin();
         t3d_matrix_push(identity);
+        if (pass == 0) {
+            rdpq_mode_push();
+            rdpq_mode_zbuf(false, false);
+        }
         bool tlut = false;
         for (int m = 0; m < mesh_count; m++) {
             const scene_mesh_t *mesh = &meshes[m];
-            if (mesh->mover != mover || mesh->glass != (pass == 1))
+            if (mesh->mover != mover || mesh->glass != (pass == 2) || mesh->background != (pass == 0))
                 continue;
             bool tlut_outside = tlut;   // a glass mesh's modes are popped at its end
             if (mesh->glass) {
@@ -321,18 +334,22 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
                 tlut = tlut_outside;
         }
         set_palette_mode(&tlut, false);
+        if (pass == 0)
+            rdpq_mode_pop();
         t3d_matrix_pop(1);
         blocks[pass] = rspq_block_end();
     }
 
     assertf(used <= room_capacity, "the room's vertices overran: %d of %d", used, room_capacity);
     free(slot_of);
-    return (room_t){ room_vertices, blocks[0], blocks[1] };
+    return (room_t){ room_vertices, blocks[1], blocks[2], blocks[0] };
 }
 
 static void free_room(room_t *r)
 {
     rspq_block_free(r->block);
+    if (r->background)
+        rspq_block_free(r->background);
     if (r->glass)
         rspq_block_free(r->glass);
     free_uncached(r->vertices);
@@ -387,7 +404,7 @@ static scene_mesh_t *split_meshes(void)
         split[m] = (scene_mesh_t){
             .positions = positions, .colours = colours, .texcoords = texcoords, .indices = indices,
             .vertex_count = vertices, .index_count = 12 * triangles, .texture = mesh->texture,
-            .mover = mesh->mover,
+            .mover = mesh->mover, .glass = mesh->glass, .background = mesh->background,
         };
     }
     return split;
@@ -530,6 +547,8 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
                             : (parts & RENDER_LERP) ? &room_lerp
                             : (parts & RENDER_PLAIN) ? &room_plain
                             : &room;
+        if (drawn->background)
+            rspq_block_run(drawn->background);
         rspq_block_run(drawn->block);
         // What moves: each in its frame, turned and rolled to where it is.
         for (int m = 0; m < scene->mover_count; m++) {

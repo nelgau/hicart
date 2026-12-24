@@ -3,6 +3,22 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, afternoon: background, drawn first without depth
+
+The depth buffer is most of a scene's time (below), and a scene's
+background needs none of it. A node with background in its extras is now
+background, with everything under it: render_t3d.c draws it first, in its
+own block, depth off (mode push and pop), then the rest with depth as
+before. It can't move or be glass. The preview draws it the same way,
+prices it at the costs measured without depth, and warns where any of it
+lands in front of what's drawn after it: in gallery 001, tagging the walls
+made it warn at the strip of light seen through the corner's slit, which
+shares a mesh with the plinth, and ares showed that very place drawn
+wrong. With only the floor tagged, ares draws it the same as untagged.
+Scenes without background convert to the same C and draw the same. The
+estimate for 001 with its floor and walls as background: 11.7 ms against
+20.6; the bench's real_gallery_001_shell checks that on the cart.
+
 ## 2026-12-24, afternoon: the depth buffer is most of a scene's time
 
 The cost bench's second run (cost/runs/2026-12-24-b): every scene measured
