@@ -50,11 +50,12 @@ static room_t room_split;
 static room_t room_reload;
 static room_t room_lerp;
 
-// For timing two-colour lightmaps (RENDER_LERP): while room_lerp is built,
-// a texture blends from the vertex colour to an environment colour, set for
-// each mesh, as a grey lightmap would between shade and light: one cycle
-// a pixel, like the multiply. The colours come out wrong; the time is what
-// it's for.
+// Two colours (a mesh's two_colour): its texture blends from its shade
+// colour, in the environment colour, where texels are dark, to the vertex
+// colour where they're light: (SHADE - ENV) x TEX0 + ENV. One cycle a pixel,
+// like the multiply, and measured as free (NOTES). And for timing it on
+// every textured mesh (RENDER_LERP): while room_lerp is built, all of them
+// blend so, to a stand-in colour.
 static bool building_lerp;
 #define RDPQ_COMBINER_LERP RDPQ_COMBINER1((SHADE, ENV, TEX0, ENV), (TEX0, 0, SHADE, 0))
 
@@ -250,12 +251,16 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
             rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
 
             // The room's light is in its colours: nothing is lit here.
-            if (texture != NULL && building_lerp) {
+            bool two_colour = texture != NULL && (building_lerp || mesh->two_colour);
+            if (two_colour) {
                 rdpq_mode_combiner(RDPQ_COMBINER_LERP);
-                rdpq_set_env_color(RGBA32(0xF0, 0xE0, 0xC8, 0xFF));
+                if (mesh->two_colour)
+                    rdpq_set_env_color(RGBA32(mesh->shade_colour[0], mesh->shade_colour[1], mesh->shade_colour[2], 0xFF));
+                else
+                    rdpq_set_env_color(RGBA32(0xF0, 0xE0, 0xC8, 0xFF));
             }
             if (texture != NULL) {
-                if (!building_lerp)
+                if (!two_colour)
                     rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
                 set_palette_mode(&tlut, texture->palette != NULL);
                 set_texture(texture, &texture_surfaces[mesh->texture]);

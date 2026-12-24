@@ -63,8 +63,8 @@ counts), and one per surface (the cart's: two at once would halve how fast
 it fills pixels).
 
 **Materials.** Only `baseColorFactor`, `baseColorTexture` and `TEXCOORD_0`
-are used. A `baseColorFactor` alpha under 1 makes the material glass (see
-below).
+are used, and one extra (below). A `baseColorFactor` alpha under 1 makes
+the material glass (see below).
 
 **No surface passes through or lies on another.** The N64's depth buffer
 can't reliably tell apart two surfaces a few millimetres apart, and with
@@ -90,6 +90,12 @@ as the camera moves. The converter warns of them.
   its cycle that far through, so two alike can move out of step, or a row
   of them can make a wave travel along it. They move rigidly: nothing
   bends.
+- **Two colours in a texture.** A textured material with `shade_colour`
+  (hex, sRGB) in its extras blends from that colour where its texels are
+  dark to the vertex colours where they're light, instead of from black.
+  With a grey lightmap, the shade can be cool while the light is warm,
+  across any surface, with no triangles cut along the light's edge. It
+  costs nothing more than the plain multiply.
 - **Background, drawn first without depth.** A node with `background:
   true` in its extras is background, with everything under it: drawn
   first, in the file's order, with no depth test and no depth written,

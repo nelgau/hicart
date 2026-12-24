@@ -3,6 +3,17 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, afternoon: two colours in a texture
+
+Gallery 006's idea, measured as free: a textured material with
+shade_colour in its extras is drawn with the combiner (SHADE - ENV) x TEX0
++ ENV, the shade colour in ENV (set for each mesh), so a grey lightmap
+blends from the shade colour to the vertex colours, not from black: warm
+light, cool shade, across folds, without cutting triangles along the
+light's edge. The preview blends the same way; a test of a plain and a
+two-colour panel draws in ares as in the preview. Scenes without it
+convert and draw the same.
+
 ## 2026-12-24, afternoon: background, drawn first without depth
 
 The depth buffer is most of a scene's time (below), and a scene's

@@ -39,6 +39,8 @@ typedef struct {
                                 // drawn after the rest, blended, without writing depth
     bool background;            // behind everything else: drawn first, in order, without
                                 // the depth buffer (most of a pixel's and a row's cost)
+    bool two_colour;            // its texture blends from shade_colour (dark texels) to
+    uint8_t shade_colour[3];    // the vertex colours (light), not from black (sRGB)
 } scene_mesh_t;
 
 // Something that moves: it rocks about its own X axis, a swing of so many

@@ -13,7 +13,9 @@ with everything under it; one with a slide (slide_metres, slide_seconds)
 slides along its own X axis that far and back to the start, over and over
 (steps moving on by one step); swing_phase and slide_phase start each
 cycle that far through it (0 to 1), so things alike can be out of step.
-Up to MAX_MOVERS of them. A node with background in its extras is
+Up to MAX_MOVERS of them. A textured material with shade_colour
+(hex) in its extras blends from it (dark texels) to the vertex colours
+(light ones), not from black. A node with background in its extras is
 background, with everything under it: drawn first, in order, without the
 depth buffer (it must be behind everything else; it can't move or be
 glass). A material whose base colour's alpha is
@@ -471,6 +473,13 @@ def read_scene(path):
             material = gltf["materials"][primitive["material"]] if "material" in primitive else {}
             pbr = material.get("pbrMetallicRoughness", {})
             factor = pbr.get("baseColorFactor", (1.0, 1.0, 1.0, 1.0))
+            # Two colours: the texture blends from this (dark texels) to the
+            # vertex colours (light ones), instead of from black.
+            shade_colour = material.get("extras", {}).get("shade_colour")
+            if shade_colour is not None:
+                shade_colour = hex_colour(shade_colour)
+                if "baseColorTexture" not in pbr:
+                    raise SceneError(f"mesh {mesh.get('name', node['mesh'])}: shade_colour needs a texture to blend by")
             glass_alpha = factor[3] if len(factor) > 3 and factor[3] < 1.0 else None
 
             if "COLOR_0" in attributes:
@@ -516,6 +525,7 @@ def read_scene(path):
                 "indices": indices,
                 "texture": texture,
                 "background": node_index in backgrounds,
+                "shade_colour": shade_colour,
             })
             name = node.get("name", node_index)
             if node_index in backgrounds and mover is not None:
@@ -649,6 +659,8 @@ def mover_field(mesh):
         out += ", .glass = true"
     if mesh["background"]:
         out += ", .background = true"
+    if mesh.get("shade_colour") is not None:
+        out += ", .two_colour = true, .shade_colour = { " + ", ".join(str(c) for c in mesh["shade_colour"]) + " }"
     return out
 
 
@@ -991,6 +1003,7 @@ class Frame:
         self.in_front = 0           # pixels where the background is nearer than what's drawn over it
 
     background = False              # set while the background is drawn
+    shade_colour = None             # set while a two-colour mesh is drawn
 
     def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
         """One triangle, in clip space, cut at the near plane first. `carried`
@@ -1084,7 +1097,11 @@ class Frame:
             if texture["cutout"]:
                 there = texel[:, 3] >= 128
                 rows, cols, l, depth, shade, texel = (a[there] for a in (rows, cols, l, depth, shade, texel))
-            rgb = texel[:, :3] * shade / 255
+            if self.shade_colour is not None:
+                low = np.asarray(self.shade_colour, np.float32)
+                rgb = low + (shade - low) * texel[:, :3] / 255
+            else:
+                rgb = texel[:, :3] * shade / 255
         else:
             rgb = shade
         if fogs is not None:
@@ -1216,6 +1233,7 @@ def draw_frame(scene, rgbas, now_ms):
         rgba = rgbas[mesh["texture"]] if texture is not None else None
         carried = np.column_stack([a for a in (colours, uvs, alphas, fogs) if a is not None])
         indices = mesh["indices"]
+        frame.shade_colour = mesh.get("shade_colour")
         for t in range(0, len(indices), 3):
             k = indices[t:t + 3]
             frame.triangle(clip[k], carried[k], texture, rgba, mesh["glass_alpha"] is not None,
