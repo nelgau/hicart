@@ -33,10 +33,13 @@ static T3DViewport viewport;
 static T3DViewport tiny_viewport;
 
 // The room, as it's drawn; and for the experiments (render.h), without its
-// textures, and with each triangle cut into four.
+// textures, and with each triangle cut into four. Its glass is a block of
+// its own (or none), drawn after everything else, the movers too: drawn
+// before them, it would be drawn over by what moves behind it.
 typedef struct {
     T3DVertPacked *vertices;
     rspq_block_t *block;
+    rspq_block_t *glass;
 } room_t;
 
 static room_t room;
@@ -179,113 +182,120 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
     int16_t *slot_of = malloc(sizeof(int16_t) * largest_mesh);
     int used = 0;       // vertices packed so far (always even between batches)
 
-    rspq_block_begin();
-    t3d_matrix_push(identity);
-    // Glass last: blended with what's already drawn behind it, writing no
-    // depth, so it hides nothing.
-    for (int pass = 0; pass < 2; pass++)
-    for (int m = 0; m < mesh_count; m++) {
-        const scene_mesh_t *mesh = &meshes[m];
-        if (mesh->mover != mover || mesh->glass != (pass == 1))
-            continue;
-        if (mesh->glass) {
-            rdpq_mode_push();
-            rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
-            rdpq_mode_zbuf(true, false);
-        }
-        const scene_texture_t *texture = NULL;
-        if (textured && mesh->texture >= 0)
-            texture = &scene->textures[mesh->texture];
-        // Cut out: where the texture isn't there, nothing is drawn.
-        rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
+    // Glass in its own block, drawn last: blended with what's already drawn
+    // behind it, writing no depth, so it hides nothing.
+    bool any_glass = false;
+    for (int m = 0; m < mesh_count; m++)
+        any_glass |= meshes[m].mover == mover && meshes[m].glass;
+    rspq_block_t *blocks[2] = { NULL, NULL };
+    for (int pass = 0; pass < (any_glass ? 2 : 1); pass++) {
+        rspq_block_begin();
+        t3d_matrix_push(identity);
+        for (int m = 0; m < mesh_count; m++) {
+            const scene_mesh_t *mesh = &meshes[m];
+            if (mesh->mover != mover || mesh->glass != (pass == 1))
+                continue;
+            if (mesh->glass) {
+                rdpq_mode_push();
+                rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
+                rdpq_mode_zbuf(true, false);
+            }
+            const scene_texture_t *texture = NULL;
+            if (textured && mesh->texture >= 0)
+                texture = &scene->textures[mesh->texture];
+            // Cut out: where the texture isn't there, nothing is drawn.
+            rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
 
-        // The room's light is in its colours: nothing is lit here.
-        if (texture != NULL) {
-            rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
-            set_texture(texture, &texture_surfaces[mesh->texture]);
-            (*loads)++;
-            t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
-        } else {
-            rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
-            t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
-        }
+            // The room's light is in its colours: nothing is lit here.
+            if (texture != NULL) {
+                rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
+                set_texture(texture, &texture_surfaces[mesh->texture]);
+                (*loads)++;
+                t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
+            } else {
+                rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
+                t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
+            }
 
 #ifdef RDP_LOG_MESH
-        // One mesh's triangles in the log, every frame (with RDP_LOG_FRAME
-        // set past the end, to start the debugger): for looking at cracks.
-        extern int __rdpq_debug_log_flags;
-        __rdpq_debug_log_flags = 1;     // RDPQ_LOG_FLAG_SHOWTRIS
-        if (m == RDP_LOG_MESH)
-            rdpq_debug_log(true);
+            // One mesh's triangles in the log, every frame (with RDP_LOG_FRAME
+            // set past the end, to start the debugger): for looking at cracks.
+            extern int __rdpq_debug_log_flags;
+            __rdpq_debug_log_flags = 1;     // RDPQ_LOG_FLAG_SHOWTRIS
+            if (m == RDP_LOG_MESH)
+                rdpq_debug_log(true);
 #endif
-        for (int v = 0; v < mesh->vertex_count; v++)
-            slot_of[v] = -1;
-        int batch_first = used;     // where this batch's vertices start
-        int batch_size = 0;
-        int batch_start_index = 0;  // its first triangle, in the mesh's indices
+            for (int v = 0; v < mesh->vertex_count; v++)
+                slot_of[v] = -1;
+            int batch_first = used;     // where this batch's vertices start
+            int batch_size = 0;
+            int batch_start_index = 0;  // its first triangle, in the mesh's indices
 
-        for (int i = 0; i <= mesh->index_count; i += 3) {
-            bool last = i == mesh->index_count;
-            int needed = 0;
-            if (!last) {
+            for (int i = 0; i <= mesh->index_count; i += 3) {
+                bool last = i == mesh->index_count;
+                int needed = 0;
+                if (!last) {
+                    for (int k = 0; k < 3; k++) {
+                        int v = mesh->indices[i + k];
+                        bool repeated = (k > 0 && mesh->indices[i] == v) || (k > 1 && mesh->indices[i + 1] == v);
+                        if (slot_of[v] < 0 && !repeated)
+                            needed++;
+                    }
+                }
+                // The batch is full (or the mesh is done): load it and draw it.
+                if (last || batch_size + needed > CACHE_VERTICES) {
+                    if (batch_size > 0) {
+                        if (reload && texture != NULL && batch_start_index > 0) {
+                            set_texture(texture, &texture_surfaces[mesh->texture]);
+                            (*loads)++;
+                        }
+                        t3d_vert_load(room_vertices + batch_first / 2, 0, batch_size);
+                        for (int j = batch_start_index; j < i; j += 3)
+                            t3d_tri_draw(slot_of[mesh->indices[j]], slot_of[mesh->indices[j + 1]], slot_of[mesh->indices[j + 2]]);
+                        t3d_tri_sync();
+                    }
+                    if (last)
+                        break;
+                    // The next batch: vertices in this one start over.
+                    for (int j = batch_start_index; j < i; j++)
+                        slot_of[mesh->indices[j]] = -1;
+                    used = batch_first + ((batch_size + 1) & ~1);
+                    batch_first = used;
+                    batch_size = 0;
+                    batch_start_index = i;
+                }
                 for (int k = 0; k < 3; k++) {
                     int v = mesh->indices[i + k];
-                    bool repeated = (k > 0 && mesh->indices[i] == v) || (k > 1 && mesh->indices[i + 1] == v);
-                    if (slot_of[v] < 0 && !repeated)
-                        needed++;
-                }
-            }
-            // The batch is full (or the mesh is done): load it and draw it.
-            if (last || batch_size + needed > CACHE_VERTICES) {
-                if (batch_size > 0) {
-                    if (reload && texture != NULL && batch_start_index > 0) {
-                        set_texture(texture, &texture_surfaces[mesh->texture]);
-                        (*loads)++;
+                    if (slot_of[v] < 0) {
+                        slot_of[v] = batch_size;
+                        int at = batch_first + batch_size;
+                        pack(&room_vertices[at / 2], at % 2, mesh, v, texture);
+                        batch_size++;
                     }
-                    t3d_vert_load(room_vertices + batch_first / 2, 0, batch_size);
-                    for (int j = batch_start_index; j < i; j += 3)
-                        t3d_tri_draw(slot_of[mesh->indices[j]], slot_of[mesh->indices[j + 1]], slot_of[mesh->indices[j + 2]]);
-                    t3d_tri_sync();
-                }
-                if (last)
-                    break;
-                // The next batch: vertices in this one start over.
-                for (int j = batch_start_index; j < i; j++)
-                    slot_of[mesh->indices[j]] = -1;
-                used = batch_first + ((batch_size + 1) & ~1);
-                batch_first = used;
-                batch_size = 0;
-                batch_start_index = i;
-            }
-            for (int k = 0; k < 3; k++) {
-                int v = mesh->indices[i + k];
-                if (slot_of[v] < 0) {
-                    slot_of[v] = batch_size;
-                    int at = batch_first + batch_size;
-                    pack(&room_vertices[at / 2], at % 2, mesh, v, texture);
-                    batch_size++;
                 }
             }
-        }
-        used = batch_first + ((batch_size + 1) & ~1);
+            used = batch_first + ((batch_size + 1) & ~1);
 #ifdef RDP_LOG_MESH
-        if (m == RDP_LOG_MESH)
-            rdpq_debug_log(false);
+            if (m == RDP_LOG_MESH)
+                rdpq_debug_log(false);
 #endif
-        if (mesh->glass)
-            rdpq_mode_pop();
+            if (mesh->glass)
+                rdpq_mode_pop();
+        }
+        t3d_matrix_pop(1);
+        blocks[pass] = rspq_block_end();
     }
-    t3d_matrix_pop(1);
-    rspq_block_t *room_block = rspq_block_end();
 
     assertf(used <= room_capacity, "the room's vertices overran: %d of %d", used, room_capacity);
     free(slot_of);
-    return (room_t){ room_vertices, room_block };
+    return (room_t){ room_vertices, blocks[0], blocks[1] };
 }
 
 static void free_room(room_t *r)
 {
     rspq_block_free(r->block);
+    if (r->glass)
+        rspq_block_free(r->glass);
     free_uncached(r->vertices);
 }
 
@@ -464,14 +474,11 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
     t3d_screen_clear_depth();
 
     if (parts & RENDER_ROOM) {
-        if (parts & RENDER_SPLIT)
-            rspq_block_run(room_split.block);
-        else if (parts & RENDER_RELOAD)
-            rspq_block_run(room_reload.block);
-        else if (parts & RENDER_PLAIN)
-            rspq_block_run(room_plain.block);
-        else
-            rspq_block_run(room.block);
+        const room_t *drawn = (parts & RENDER_SPLIT) ? &room_split
+                            : (parts & RENDER_RELOAD) ? &room_reload
+                            : (parts & RENDER_PLAIN) ? &room_plain
+                            : &room;
+        rspq_block_run(drawn->block);
         // What moves: each in its frame, turned and rolled to where it is.
         for (int m = 0; m < scene->mover_count; m++) {
             const scene_mover_t *mover = &scene->movers[m];
@@ -486,6 +493,16 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
             t3d_mat4_to_fixed(matrix, &model);
             t3d_matrix_push(matrix);
             rspq_block_run(movers[m].block);
+            t3d_matrix_pop(1);
+        }
+        // Then the glass, the room's and the movers', over all of it.
+        if (drawn->glass)
+            rspq_block_run(drawn->glass);
+        for (int m = 0; m < scene->mover_count; m++) {
+            if (!movers[m].glass)
+                continue;
+            t3d_matrix_push(&mover_matrices[frame_slot * MAX_MOVERS + m]);
+            rspq_block_run(movers[m].glass);
             t3d_matrix_pop(1);
         }
     }

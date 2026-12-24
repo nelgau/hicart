@@ -15,8 +15,8 @@
 typedef struct {
     const scene_t *scene;
     GLuint textures[SCENE_MAX_TEXTURES];
-    GLuint room_list;
-    GLuint mover_lists[SCENE_MAX_MOVERS];
+    GLuint room_lists[2];       // everything but the glass; the glass
+    GLuint mover_lists[SCENE_MAX_MOVERS][2];
 } scene_ready_t;
 
 // Makes a scene ready (the GL context must be up).

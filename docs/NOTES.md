@@ -3,6 +3,26 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-23, evening: glass in front of what moves
+
+Found by the close-up escalator (escalator 002), whose steps move behind
+the near glass: **the steps were drawn over the glass.** Each renderer
+drew the room (its glass last, blended, writing no depth), then each
+mover; a mover behind the room's glass passed the depth test against
+what's behind the glass and was drawn over it. The side-view escalator
+(001) had it too, unnoticed: its steps' edges, behind the near glass,
+were drawn untinted.
+
+- **The fix, in both renderers:** the glass is drawn after everything
+  else, the movers too. Tiny3D: each room (and each mover) has its glass
+  in a block of its own, run after the movers' blocks. GL: each has two
+  display lists, the glass and the rest, called in two passes.
+- **Checked** with the clock frozen (FREEZE_MS=1000), before and after:
+  gallery 001, mask 001 (glass on a mover) and horse 001 in both
+  renderers, and stage 001 in Tiny3D (its fog is Tiny3D's only),
+  unchanged within dither noise; the two escalators changed only where
+  their glass is in front of their steps.
+
 ## 2026-12-23, afternoon: the fireflies (cracks between triangles)
 
 Nelson saw them on the cart in the type scene: a bright pixel, now and

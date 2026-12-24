@@ -5,7 +5,7 @@
 
 #include "scene_gl.h"
 
-static void draw_meshes(const scene_ready_t *ready, int mover);
+static void draw_meshes(const scene_ready_t *ready, int mover, bool glass);
 
 static rdpq_texparms_t texture_parms(const scene_texture_t *texture)
 {
@@ -45,16 +45,17 @@ void scene_open(scene_ready_t *ready, const scene_t *scene)
 
     // The room never changes, so its drawing is worked out once, into a
     // display list, and replayed each frame; and each mover's, in its own
-    // frame, replayed where it is.
-    ready->room_list = glGenLists(1);
-    glNewList(ready->room_list, GL_COMPILE);
-    draw_meshes(ready, 0);
-    glEndList();
-    for (int m = 0; m < scene->mover_count; m++) {
-        ready->mover_lists[m] = glGenLists(1);
-        glNewList(ready->mover_lists[m], GL_COMPILE);
-        draw_meshes(ready, m + 1);
-        glEndList();
+    // frame, replayed where it is. Glass has lists of its own, drawn after
+    // everything else, the movers too: drawn before them, it would be drawn
+    // over by what moves behind it.
+    for (int m = 0; m <= scene->mover_count; m++) {
+        GLuint *lists = m == 0 ? ready->room_lists : ready->mover_lists[m - 1];
+        for (int glass = 0; glass < 2; glass++) {
+            lists[glass] = glGenLists(1);
+            glNewList(lists[glass], GL_COMPILE);
+            draw_meshes(ready, m, glass);
+            glEndList();
+        }
     }
 }
 
@@ -69,8 +70,8 @@ void scene_look(const scene_ready_t *ready)
     glLoadMatrixf(scene->view);
 }
 
-// The meshes on one mover (0: the room, still).
-static void draw_meshes(const scene_ready_t *ready, int mover)
+// The meshes on one mover (0: the room, still): its glass, or the rest.
+static void draw_meshes(const scene_ready_t *ready, int mover, bool glass)
 {
     const scene_t *scene = ready->scene;
     // Floors and walls seen at a slant need their textures in perspective.
@@ -79,12 +80,11 @@ static void draw_meshes(const scene_ready_t *ready, int mover)
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_COLOR_ARRAY);
 
-    // Glass last: it's blended with what's already drawn behind it, and
-    // writes no depth, so it hides nothing.
-    for (int pass = 0; pass < 2; pass++)
+    // Glass is blended with what's already drawn behind it, and writes no
+    // depth, so it hides nothing.
     for (int i = 0; i < scene->mesh_count; i++) {
         const scene_mesh_t *mesh = &scene->meshes[i];
-        if (mesh->mover != mover || mesh->glass != (pass == 1))
+        if (mesh->mover != mover || mesh->glass != glass)
             continue;
         if (mesh->glass) {
             glEnable(GL_BLEND);
@@ -130,25 +130,31 @@ static void draw_meshes(const scene_ready_t *ready, int mover)
 void scene_draw(const scene_ready_t *ready, uint32_t now_ms)
 {
     const scene_t *scene = ready->scene;
-    glCallList(ready->room_list);
-    for (int m = 0; m < scene->mover_count; m++) {
-        float degrees, roll, slide;
-        scene_mover_pose(&scene->movers[m], now_ms, &degrees, &roll, &slide);
-        glPushMatrix();
-        glMultMatrixf(scene->movers[m].matrix);
-        glTranslatef(slide, 0.0f, roll);
-        glRotatef(degrees, 1.0f, 0.0f, 0.0f);
-        glCallList(ready->mover_lists[m]);
-        glPopMatrix();
+    // Everything but the glass, then the glass.
+    for (int glass = 0; glass < 2; glass++) {
+        glCallList(ready->room_lists[glass]);
+        for (int m = 0; m < scene->mover_count; m++) {
+            float degrees, roll, slide;
+            scene_mover_pose(&scene->movers[m], now_ms, &degrees, &roll, &slide);
+            glPushMatrix();
+            glMultMatrixf(scene->movers[m].matrix);
+            glTranslatef(slide, 0.0f, roll);
+            glRotatef(degrees, 1.0f, 0.0f, 0.0f);
+            glCallList(ready->mover_lists[m][glass]);
+            glPopMatrix();
+        }
     }
 }
 
 void scene_close(scene_ready_t *ready)
 {
     const scene_t *scene = ready->scene;
-    glDeleteLists(ready->room_list, 1);
-    for (int m = 0; m < scene->mover_count; m++)
-        glDeleteLists(ready->mover_lists[m], 1);
+    glDeleteLists(ready->room_lists[0], 1);
+    glDeleteLists(ready->room_lists[1], 1);
+    for (int m = 0; m < scene->mover_count; m++) {
+        glDeleteLists(ready->mover_lists[m][0], 1);
+        glDeleteLists(ready->mover_lists[m][1], 1);
+    }
     if (scene->texture_count > 0) {
         glDeleteTextures(scene->texture_count, ready->textures);
     }
