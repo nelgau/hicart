@@ -3,6 +3,17 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, afternoon: a small scene's units, held to what the projection takes
+
+mask/002 (a mask close up, under a metre across) crashed the title in
+t3d_viewport_attach: a float to fixed-point overflow. A scene smaller than
+a metre gets finer units than millimetres (REACH / reach: 47,059 a metre
+here), and the projection's depth term, 2 far near / (far - near), went
+over what 16.16 fixed point holds (49,061 units). render_t3d.c now holds
+the units down to keep that term within REACH. No other scene came near
+(the closest, jacket/002, at 22,558), so for them nothing changes: three
+scenes' frames before and after match, within the dither.
+
 ## 2026-12-24, late morning: what the RDP spends, measured
 
 Five measured scenes didn't fit a simple model (the jacket drew fewer

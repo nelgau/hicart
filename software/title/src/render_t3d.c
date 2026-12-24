@@ -415,6 +415,13 @@ void render_open(const scene_t *s)
         units = REACH / reach;
     else
         units = MM;
+    // The projection holds a depth term, 2 far near / (far - near), in
+    // units, and goes to the RSP in fixed point too: a small scene's fine
+    // units can overflow it (a mask close up, its far plane a metre away),
+    // so they're held to what it can take.
+    float depth_term = 2.0f * scene->zfar * scene->znear / (scene->zfar - scene->znear);
+    if (depth_term * units > REACH)
+        units = REACH / depth_term;
     t3d_init((T3DInitParams){});
 
     identity = malloc_uncached(sizeof(T3DMat4FP));
