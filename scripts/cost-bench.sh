@@ -38,7 +38,7 @@ for name in $NAMES; do
     echo "== running $n of $COUNT: $name"
     rm -f "$OUT/logs/$name.log"
     make run-testrom TESTROM="software/title/title-cost-$name.z64" >/dev/null || exit 1
-    make log LOG_ARGS="--until 'experiments: done' --seconds 60 --save $OUT/logs/$name.log" \
+    make log LOG_ARGS="--until 'experiments: done' --seconds 90 --save $OUT/logs/$name.log" \
         || echo "   (no 'experiments: done' from $name: its log is kept as it is)"
 done
 
