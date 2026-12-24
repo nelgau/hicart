@@ -127,6 +127,18 @@ def waves(base, rows):
         print(f"  {name:12} {moved}{against}")
 
 
+def soft_glass(rows):
+    """Glass with its alpha in its texture, against glass_1 (the same full
+    screen of glass, untextured): the RDP's time."""
+    plain = {r[0]: r for r in rows}.get("glass_1")
+    textured = [r for r in rows if r[0] != "glass_1"]
+    if not plain or not textured:
+        return
+    print("\nGlass with its alpha in its texture: a full screen of it, against glass_1 untextured")
+    for name, _, drawn, pipe, busy, _ in textured:
+        print(f"  {name:16} RDP pipe {pipe:6.2f} ms ({pipe - plain[3]:+.2f}), busy {busy:6.2f} ({busy - plain[4]:+.2f})")
+
+
 def counted(path):
     scene = glb2c.read_scene(path)
     rgbas = [glb2c.texture_rgba(t) for t in scene["textures"]]
@@ -177,7 +189,8 @@ def main():
             print(f"\nWith a background drawn first, without depth: {name} measured {pipe:.2f} ms (RDP pipe), "
                   f"the preview estimates {estimate:.2f}")
     waves(base, [r for r in rows if r[0].startswith("wave_")])
-    tests = [r for r in rows if not r[0].startswith(("real_", "wave_"))]
+    soft_glass([r for r in rows if r[0].startswith("glass_1")])
+    tests = [r for r in rows if not r[0].startswith(("real_", "wave_", "glass_1_"))]
     real = [r for r in rows if r[0].startswith("real_")]
     if len(tests) < len(FEATURES):
         sys.exit(f"fit: {len(tests)} test scenes measured, too few to fit {len(FEATURES)} costs")

@@ -235,6 +235,23 @@ def tests():
                 g.mesh(FULL, g.material(glass=0.5), z=0.02 * k)
         t[f"glass_{n}"] = glass
 
+    # Glass with its alpha in its texture, in each format, beside glass_1:
+    # a full screen of it over one opaque, the texture's alpha soft.
+    def soft(size, colour):
+        rows = []
+        for y in range(size):
+            row = []
+            for x in range(size):
+                a = 64 + (noise(x, y) >> 1)
+                row += (noise(x, y, 1), noise(x, y, 2), noise(x, y, 3), a) if colour else (noise(x, y), a)
+            rows.append(row)
+        return png(size, size, rows, 6 if colour else 4)
+    for name, size, colour in (("ia16", 32, False), ("ia8", 64, False), ("rgba32", 32, True)):
+        def glass_tex(g, size=size, colour=colour):
+            g.mesh(FULL, g.material(), z=-0.1)
+            g.mesh(FULL, g.material(soft(size, colour), glass=0.9), z=0.0, uv_repeat=8)
+        t[f"glass_1_{name}"] = glass_tex
+
     # Fog over four layers.
     def fog(g):
         layers(g, 4, g.material())
