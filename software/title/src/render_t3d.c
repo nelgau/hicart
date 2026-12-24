@@ -210,6 +210,14 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
             t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
         }
 
+#ifdef RDP_LOG_MESH
+        // One mesh's triangles in the log, every frame (with RDP_LOG_FRAME
+        // set past the end, to start the debugger): for looking at cracks.
+        extern int __rdpq_debug_log_flags;
+        __rdpq_debug_log_flags = 1;     // RDPQ_LOG_FLAG_SHOWTRIS
+        if (m == RDP_LOG_MESH)
+            rdpq_debug_log(true);
+#endif
         for (int v = 0; v < mesh->vertex_count; v++)
             slot_of[v] = -1;
         int batch_first = used;     // where this batch's vertices start
@@ -260,6 +268,10 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
             }
         }
         used = batch_first + ((batch_size + 1) & ~1);
+#ifdef RDP_LOG_MESH
+        if (m == RDP_LOG_MESH)
+            rdpq_debug_log(false);
+#endif
         if (mesh->glass)
             rdpq_mode_pop();
     }

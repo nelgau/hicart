@@ -3,6 +3,52 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-23, afternoon: the fireflies (cracks between triangles)
+
+Nelson saw them on the cart in the type scene: a bright pixel, now and
+then, on the desk and on the type's shaded side, gone a moment later.
+**The background, showing through a crack one pixel wide.** Not the
+model (no T-junctions there; the triangles share the edge exactly), and
+not Tiny3D alone: libdragon's triangle setup, which Tiny3D's is
+written from, does the same.
+
+- **Why.** Without antialiasing, the RDP draws a pixel only if one
+  sample is covered: the pixel's top-left corner, on its first quarter
+  scanline. It walks each edge's X down a quarter scanline at a time
+  (each step DxDy/4, rounded down to even), keeping X to 1/8 pixel plus
+  a sticky bit for anything finer. XH and XM start at the scanline above
+  the top vertex; XL starts at YM, and the setup sent it as X2. So an
+  edge that's XH in one triangle and XL in the next is walked from two
+  places, and can come out 4/65536 of a pixel apart: in the frame we
+  caught, 117.000000 in one, 117.000061 in the other. Where the edge
+  crosses a pixel's corner, that puts the sample outside both.
+- **How we found it.** `-DBACKGROUND_MAGENTA -DCRACK_HUNT` paints the
+  background magenta and searches every frame for it, with time stepped
+  33 ms a frame, so a crack's time brings it back with `FREEZE_MS`. ares
+  shows them as the cart does (its RDP is paraLLEl-RDP). Then the one
+  mesh's triangles logged (`RDP_LOG_MESH`), and the RDP's rules applied
+  to them (`software/title/scripts/rdp_coverage.py`, from
+  angrylion-rdp-plus).
+- **The fix, in Tiny3D's triangle setup** (`rspq_triangle.rspl`): XL is
+  made as the RDP would have reached YM walking the edge from its top
+  vertex, X2 at the scanline above (as XH and XM are from X1), stepped
+  down to YM. A shared edge then comes out the same, bit for bit.
+  Checked: the type, which cracked in 4% of frames, had none in 300;
+  five scenes' frozen frames are unchanged except the closed cracks
+  (within dither noise, which differs run to run); the unchanged source
+  through today's RSPL gives the same frames as the committed ucode.
+  **Cost:** about 0.5 µs of RSP per triangle (gallery 001: 5.1 to 5.5
+  ms; its quarters, 2,800 triangles, 14.2 to 15.7), in ares, whose RSP
+  timing matches the cart's. The ucode fits with 16 bytes to spare.
+- **Where it lives:** a branch `watertight-xl` in the Tiny3D submodule,
+  and `software/patches/tiny3d-watertight-xl.patch` until it has a home
+  (a fork, nelgau/tiny3d, is what I'd suggest). Worth offering upstream,
+  and to libdragon (`rsp_rdpq_tri.inc` sends XL the same way).
+- **What's left is modelling:** gaps that stay put, frame to frame
+  (gallery 004's right wall base; the escalator's truss foot, and its
+  T-junctions). glb2c warns of T-junctions; a gap it can't see, the
+  magenta hunt does.
+
 ## 2026-12-22, afternoon: the ROM's header and the region
 
 Nelson's worry: that the console might want three things to agree, its

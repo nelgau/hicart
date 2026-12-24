@@ -104,6 +104,43 @@ static void draw_overlay(void)
     }
 }
 
+#ifdef CRACK_HUNT
+// Looking for cracks between triangles (make CFLAGS_EXTRA="-DCRACK_HUNT
+// -DBACKGROUND_MAGENTA"): time steps a fixed 33 ms a frame, whatever the
+// frame took, and every frame is searched for the background's magenta. A
+// frame with any is logged, with its time, so FREEZE_MS can bring it back.
+static int hunted, cracked;
+
+static void hunt_cracks(surface_t *disp, uint32_t now_ms)
+{
+    rspq_wait();
+    const uint16_t *pixels = disp->buffer;
+    data_cache_hit_invalidate(disp->buffer, disp->stride * disp->height);
+    const uint16_t magenta = color_to_packed16(RGBA32(0xff, 0x00, 0xff, 0xff));
+    int count = 0, first_x = -1, first_y = -1;
+    for (int y = 0; y < disp->height; y++) {
+        const uint16_t *row = pixels + y * (disp->stride / 2);
+        for (int x = 0; x < disp->width; x++) {
+            if ((row[x] & 0xfffe) == (magenta & 0xfffe)) {
+                if (count++ == 0) {
+                    first_x = x;
+                    first_y = y;
+                }
+            }
+        }
+    }
+    hunted++;
+    if (count > 0) {
+        cracked++;
+        debugf("crack: frame %d, %lu ms: %d pixels, the first at (%d, %d)\n", frame, (unsigned long)now_ms, count,
+               first_x, first_y);
+    }
+    if (hunted % 300 == 0) {
+        debugf("hunted %d frames, %d with cracks\n", hunted, cracked);
+    }
+}
+#endif
+
 void title_frame(void)
 {
     frame++;
@@ -121,8 +158,12 @@ void title_frame(void)
         perf_draw_begin();
     }
 #ifdef RDP_LOG_FRAME
-    // One frame's RDP commands, in the log (make CFLAGS_EXTRA="-DRDP_LOG_FRAME=300").
+    // One frame's RDP commands, in the log (make CFLAGS_EXTRA="-DRDP_LOG_FRAME=300"),
+    // every triangle. A big frame's log is slower than rspq's wait allows,
+    // and crashes: then log one mesh's (render_t3d.c, RDP_LOG_MESH).
     if (frame == RDP_LOG_FRAME) {
+        extern int __rdpq_debug_log_flags;
+        __rdpq_debug_log_flags = 1;     // RDPQ_LOG_FLAG_SHOWTRIS: every triangle, not a count
         rdpq_debug_log(true);
     }
 #endif
@@ -131,6 +172,8 @@ void title_frame(void)
     // The drift, and the umbrella's turn.
 #ifdef FREEZE_MS
     uint32_t now_ms = FREEZE_MS;
+#elif defined(CRACK_HUNT)
+    uint32_t now_ms = (uint32_t)frame * 33;
 #else
     uint32_t now_ms = get_ticks_ms();
 #endif
@@ -138,6 +181,9 @@ void title_frame(void)
     float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
     float spin = 360.0f * phase(now_ms, SPIN_MS);
     render_frame(sway, bob, spin, tiny, parts, now_ms);
+#ifdef CRACK_HUNT
+    hunt_cracks(disp, now_ms);
+#endif
 
     draw_overlay();
 
