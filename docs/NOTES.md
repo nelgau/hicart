@@ -15,9 +15,14 @@ lands in front of what's drawn after it: in gallery 001, tagging the walls
 made it warn at the strip of light seen through the corner's slit, which
 shares a mesh with the plinth, and ares showed that very place drawn
 wrong. With only the floor tagged, ares draws it the same as untagged.
-Scenes without background convert to the same C and draw the same. The
-estimate for 001 with its floor and walls as background: 11.7 ms against
-20.6; the bench's real_gallery_001_shell checks that on the cart.
+Scenes without background convert to the same C and draw the same.
+
+On the cart (cost/runs/2026-12-24-c): gallery 001, room and umbrella,
+20.5 ms as it was, 12.8 with its floor and walls as background, 37% less
+from one tag on two nodes. The preview had said 11.6: its costs without
+depth (fitted on test scenes drawn wholly without it) are now scaled by
+1.27 to this measurement, so the estimate errs safe until more scenes
+use background and can be fitted.
 
 ## 2026-12-24, afternoon: the depth buffer is most of a scene's time
 

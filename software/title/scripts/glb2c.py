@@ -868,11 +868,14 @@ COST_NS = {
     "glass_pixels": 54.6,       # a glass pixel, over what's behind it
     "loads": 42073.9,           # a texture loaded (every frame, for each surface with one)
     "load_bytes": 7.5,          # and each byte of it, palette included
-    # The background, drawn without depth (cost/runs/2026-12-24-b): a row
-    # costs a sixth, a pixel two fifths.
-    "bg_triangles": 3584.7,
-    "bg_rows": 170.2,
-    "bg_pixels": 20.5,
+    # The background, drawn without depth (cost/runs/2026-12-24-b: a row
+    # costs a sixth, a pixel two fifths), scaled by 1.27 to what gallery 001
+    # with its shell as background measured (cost/runs/2026-12-24-c: 12.80
+    # ms, where these said 11.62), so the estimate errs safe. One scene:
+    # to refit as more use background.
+    "bg_triangles": 4552.6,
+    "bg_rows": 216.2,
+    "bg_pixels": 26.0,
 }
 # How much nearer than what's drawn over it the background may be before
 # the preview says it's in front (depth units, of 65,536: things standing on
