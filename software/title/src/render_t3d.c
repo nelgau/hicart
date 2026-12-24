@@ -42,6 +42,7 @@ typedef struct {
     rspq_block_t *block;
     rspq_block_t *glass;
     rspq_block_t *background;   // drawn first, without depth (or NULL)
+    int vertex_count;           // in vertices, packed two to a T3DVertPacked
 } room_t;
 
 static room_t room;
@@ -68,6 +69,32 @@ static surface_t dissolve_snapshot;
 // matrix for each frame in flight.
 #define MAX_MOVERS 8
 static room_t movers[MAX_MOVERS];
+
+// A mover with a wave (scene.h, scene_wave): its cloth's vertices move, not
+// just its frame. Its draw list is built once for each frame in flight, each
+// with its own vertices, and where they rest kept aside; before one is
+// drawn, the CPU moves its vertices to where the wave has them now. The RSP
+// reads a copy only a few frames after it was written, as with the movers'
+// matrices.
+typedef struct {
+    room_t room;
+    int16_t *rest;              // x, y, z of each vertex, as packed
+} wave_copy_t;
+static wave_copy_t waves[MAX_MOVERS][FRAMES_IN_FLIGHT];
+
+static int16_t *position_of(T3DVertPacked *vertices, int i)
+{
+    return (i & 1) ? vertices[i >> 1].posB : vertices[i >> 1].posA;
+}
+
+static void wave_move(const scene_mover_t *mover, wave_copy_t *copy, uint32_t now_ms)
+{
+    for (int i = 0; i < copy->room.vertex_count; i++) {
+        const int16_t *rest = &copy->rest[i * 3];
+        float push = scene_wave(mover, now_ms, rest[0], rest[1], units);
+        position_of(copy->room.vertices, i)[2] = (int16_t)(rest[2] + push);
+    }
+}
 static T3DMat4FP *mover_matrices;
 static T3DMat4FP *identity;
 static T3DMat4FP *umbrella_matrices;
@@ -347,7 +374,7 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
 
     assertf(used <= room_capacity, "the room's vertices overran: %d of %d", used, room_capacity);
     free(slot_of);
-    return (room_t){ room_vertices, blocks[1], blocks[2], blocks[0] };
+    return (room_t){ room_vertices, blocks[1], blocks[2], blocks[0], used };
 }
 
 static void free_room(room_t *r)
@@ -495,8 +522,18 @@ void render_open(const scene_t *s)
     scene_mesh_t *split = split_meshes();
     room_split = build_room(split, scene->mesh_count, true, false, &unused, 0);
     assertf(scene->mover_count <= MAX_MOVERS, "%d movers, more than %d", scene->mover_count, MAX_MOVERS);
-    for (int m = 0; m < scene->mover_count; m++)
+    for (int m = 0; m < scene->mover_count; m++) {
         movers[m] = build_room(scene->meshes, scene->mesh_count, true, false, &unused, m + 1);
+        if (scene->movers[m].wave_metres > 0.0f) {
+            for (int s = 0; s < FRAMES_IN_FLIGHT; s++) {
+                wave_copy_t *copy = &waves[m][s];
+                copy->room = build_room(scene->meshes, scene->mesh_count, true, false, &unused, m + 1);
+                copy->rest = malloc(sizeof(int16_t) * 3 * copy->room.vertex_count);
+                for (int i = 0; i < copy->room.vertex_count; i++)
+                    memcpy(&copy->rest[i * 3], position_of(copy->room.vertices, i), sizeof(int16_t) * 3);
+            }
+        }
+    }
     mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
     free_split_meshes(split);
     debugf("the room loads %d textures a frame; loaded for every batch, %d\n", loads, reloads);
@@ -568,7 +605,12 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
             T3DMat4FP *matrix = &mover_matrices[frame_slot * MAX_MOVERS + m];
             t3d_mat4_to_fixed(matrix, &model);
             t3d_matrix_push(matrix);
-            rspq_block_run(movers[m].block);
+            if (mover->wave_metres > 0.0f) {
+                wave_move(mover, &waves[m][frame_slot], now_ms);
+                rspq_block_run(waves[m][frame_slot].room.block);
+            } else {
+                rspq_block_run(movers[m].block);
+            }
             t3d_matrix_pop(1);
         }
         // Then the glass, the room's and the movers', over all of it.
@@ -648,8 +690,15 @@ void render_close(void)
         surface_free(&dissolve_snapshot);
         dissolve_snapshot = (surface_t){ 0 };
     }
-    for (int m = 0; m < scene->mover_count; m++)
+    for (int m = 0; m < scene->mover_count; m++) {
         free_room(&movers[m]);
+        if (scene->movers[m].wave_metres > 0.0f) {
+            for (int s = 0; s < FRAMES_IN_FLIGHT; s++) {
+                free_room(&waves[m][s].room);
+                free(waves[m][s].rest);
+            }
+        }
+    }
     free_uncached(mover_matrices);
     free_uncached(umbrella_matrices);
     free_uncached(identity);

@@ -221,7 +221,7 @@ def column_major(m):
 
 def is_mover(node):
     extras = node.get("extras", {})
-    return "swing_degrees" in extras or "slide_metres" in extras
+    return "swing_degrees" in extras or "slide_metres" in extras or "wave_metres" in extras
 
 
 def background_nodes(gltf):
@@ -575,6 +575,10 @@ def read_scene(path):
             "slide_seconds": float(extras.get("slide_seconds", 1.0)),
             "swing_phase": float(extras.get("swing_phase", 0.0)) % 1.0,
             "slide_phase": float(extras.get("slide_phase", 0.0)) % 1.0,
+            "wave_metres": float(extras.get("wave_metres", 0.0)),
+            "wave_seconds": float(extras.get("wave_seconds", 2.0)),
+            "wave_length": float(extras.get("wave_length", 1.0)),
+            "wave_depth": 0.0,
         })
     # The scene's own settings, from its extras (Blender's scene properties):
     # fog_near and fog_far in metres, fog_colour and background as sRGB hex.
@@ -585,6 +589,16 @@ def read_scene(path):
         if any(m["glass_alpha"] is not None for m in meshes):
             raise SceneError("fog and glass together: both are the vertices' alpha, so a scene has one or the other")
     background = hex_colour(extras["background"]) if "background" in extras else None
+    # A wave grows to its full height at its cloth's lowest point.
+    for slot, mover in enumerate(mover_list, 1):
+        if mover["wave_metres"]:
+            cloth = [m for m in meshes if m["mover"] == slot]
+            if any(m["glass_alpha"] is not None for m in cloth):
+                raise SceneError("a wave can't move glass")
+            lowest = max((-p[1] for m in cloth for p in m["drawn_positions"]), default=0.0)
+            if lowest <= 0:
+                raise SceneError("a wave's cloth must hang below its node's X axis (its -Y)")
+            mover["wave_depth"] = lowest
     if len(mover_list) > MAX_MOVERS:
         raise SceneError(f"{len(mover_list)} things that move, more than {MAX_MOVERS} (REQUIREMENTS.md)")
     if len(textures) > MAX_TEXTURES:
@@ -743,6 +757,8 @@ def write_c(scene, name, source, out):
                 f" .slide_metres = {c_float(mover['slide_metres'])},"
                 f" .slide_seconds = {c_float(mover['slide_seconds'])}"
                 + "".join(f", .{k} = {c_float(mover[k])}" for k in ("swing_phase", "slide_phase") if mover[k])
+                + ("".join(f", .{k} = {c_float(mover[k])}" for k in ("wave_metres", "wave_seconds", "wave_length", "wave_depth"))
+                   if mover["wave_metres"] else "")
                 + " },"
             )
         lines.append("};")
@@ -1221,6 +1237,14 @@ def draw_frame(scene, rgbas, now_ms):
     def draw(mesh, model):
         world_to_eye = view @ model
         local = np.array(mesh["drawn_positions"], float)
+        mover = scene["movers"][mesh["mover"] - 1] if mesh["mover"] else None
+        if mover and mover["wave_metres"]:
+            # As scene.h's scene_wave: along Z, growing as it hangs lower,
+            # a sine travelling along X.
+            period = int(mover["wave_seconds"] * 1000)
+            phase = (now_ms % period) / period if period else 0.0
+            hang = np.clip(-local[:, 1] / mover["wave_depth"], 0, 1)
+            local[:, 2] += mover["wave_metres"] * hang * np.sin(2 * np.pi * (local[:, 0] / mover["wave_length"] - phase))
         eye = (world_to_eye @ np.c_[local, np.ones(len(local))].T).T
         clip = (projection @ eye.T).T
         colours = np.array(mesh["colours"], np.float32)
