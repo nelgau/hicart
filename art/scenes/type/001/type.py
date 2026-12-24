@@ -38,17 +38,17 @@ np.random.seed(1984)
 # ---------------------------------------------------------------------------
 # Where things are, in metres
 
-CAMERA = (-0.008, -0.036, 0.075)
+CAMERA = (-0.012, -0.048, 0.060)
 LOOK_AT = (0.010, 0.008, 0.010)
 FOCUS = (0.003, 0.0, 0.014)
 FOV_DEGREES = 48
 
-SORT = (0.0122, 0.0122, 0.0233)     # across, back, up to its shoulder (type-high)
+SORT = (0.0105, 0.0150, 0.0233)     # across, along the letters (taller), up to its shoulder (type-high)
 RELIEF = 0.0009                     # the letter above the shoulder
 TURN = math.radians(-14)            # both sorts, the same way
 # As in the photo: side by side, touching, the F a little toward the
 # letters' feet. In the sorts' own frame: across, toward the letters' tops.
-F_FROM_A = (SORT[0] + 0.0002, -0.55 * SORT[1])
+F_FROM_A = (SORT[0] + 0.0002, -0.45 * SORT[1])
 
 
 def sort_centres():
@@ -240,12 +240,14 @@ class Points:
 
 # ---------------------------------------------------------------------------
 # The letters, on the face's own square (0 to 1 across, 0 to 1 up the
-# face, toward its back): serif capitals with thick and thin strokes, as
-# Alex's are, drawn upright and then slanted into his italic. The thinnest
-# strokes are 0.07 of the face (0.85 mm), about four pixels where the
-# camera sees them.
+# face, toward its back; the face is taller than wide): serif capitals
+# with thick and thin strokes, as Alex's are, drawn upright and then
+# slanted into his italic, which leans left, the reverse of the usual. His
+# A has its thick stroke on the left, as a usual A's is on the right. The
+# thinnest strokes are 0.07 of the face across (0.7 mm), about four pixels
+# where the camera sees them.
 
-SLANT = 0.22        # across, for each unit up (about 12 degrees)
+SLANT = -0.22       # across, for each unit up: leaning left, about 12 degrees
 SQUEEZE = 0.84      # across, so the slanted letter stays on its face
 
 
@@ -302,7 +304,12 @@ def _letter(shape):
     return outline, holes
 
 
-LETTERS = {"A": _letter(_A()), "F": _letter(_F())}
+def _mirrored(shape):
+    outline, holes = shape
+    return [(1 - u, v) for u, v in outline], [[(1 - u, v) for u, v in hole] for hole in holes]
+
+
+LETTERS = {"A": _letter(_mirrored(_A())), "F": _letter(_F())}
 
 
 def build_sorts(face, sides):
