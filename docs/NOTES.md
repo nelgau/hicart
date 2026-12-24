@@ -3,6 +3,15 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, morning: every scene's ROM named after it
+
+gallery/001 built as title.z64, a leftover from when it was the only
+scene; now it's title-gallery-001.z64, like every other
+(title-<subject>-<number>.z64), built in build/t3d-gallery-001. It's still
+the scene `make title` builds when none is named. Proven with `make -n`:
+the other scenes' commands are the same, and gallery/001's are the same
+with only the names changed.
+
 ## 2026-12-24, morning: GL removed
 
 The title drew with libdragon's GL and with Tiny3D side by side, to compare

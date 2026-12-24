@@ -2,11 +2,11 @@ V = 0
 SOURCE_DIR = src
 
 # The scene (the outer Makefile). Each has its own build folder and its own
-# ROM, so switching never mixes them: title.z64 (gallery/001),
-# title-stage-001.z64 (another scene).
+# ROM, so switching never mixes them: build/t3d-stage-001 makes
+# title-stage-001.z64.
 SCENE ?= gallery/001
-BUILD_DIR = build/t3d$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
-ROM_NAME = title$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
+BUILD_DIR = build/t3d-$(subst /,-,$(SCENE))
+ROM_NAME = title-$(subst /,-,$(SCENE))
 
 include $(N64_INST)/include/n64.mk
 

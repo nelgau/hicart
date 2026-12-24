@@ -26,9 +26,8 @@ SCENES_DIR = ../../art/scenes
 SCENE ?= gallery/001
 SCENE_SRC = build/scenes/$(SCENE)/scene.c
 
-# Each scene makes its own ROM: title.z64 for gallery/001, and for another
-# scene, its name after (title-stage-001.z64).
-OUT_Z64 = title$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE))).z64
+# Each scene makes its own ROM, named after it: title-stage-001.z64.
+OUT_Z64 = title-$(subst /,-,$(SCENE)).z64
 
 .DEFAULT_GOAL := build
 
