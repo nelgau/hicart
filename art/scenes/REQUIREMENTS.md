@@ -57,9 +57,10 @@ colour from a palette, at 4 bits a texel for up to 16 colours (up to
 64×64), or 8 bits for up to 256 (up to 2,048 texels). Sides are powers of
 two, at most 64. 8-bit PNG, grey, RGB or with a palette, with alpha if you
 like, not interlaced. Texels with alpha under a half are cut out: holes
-you see through (a texture with holes is kept in colour). At most 32
-textures (ours: each costs a load every frame), and one per surface (the
-cart's: two at once would halve how fast it fills pixels).
+you see through (a texture with holes is kept in colour). At most 64
+textures (ours: each costs a load every frame, which the time estimate
+counts), and one per surface (the cart's: two at once would halve how fast
+it fills pixels).
 
 **Materials.** Only `baseColorFactor`, `baseColorTexture` and `TEXCOORD_0`
 are used. A `baseColorFactor` alpha under 1 makes the material glass (see
@@ -81,11 +82,14 @@ as the camera moves. The converter warns of them.
 - **Glass.** A material whose `baseColorFactor` alpha is under 1 is drawn
   last, blended with what's behind it, that alpha times each vertex's own
   (so it can be clearer in places). It writes no depth.
-- **Things that move**, up to 4: a node with extras `swing_degrees` and
+- **Things that move**, up to 8: a node with extras `swing_degrees` and
   `swing_seconds` rocks about its own X axis (`roll_radius` too, for a
   rocker); one with `slide_metres` and `slide_seconds` slides along its
   own X axis that far, then starts over (steps, waves). Everything under
-  the node moves with it.
+  the node moves with it. `swing_phase` and `slide_phase` (0 to 1) start
+  its cycle that far through, so two alike can move out of step, or a row
+  of them can make a wave travel along it. They move rigidly: nothing
+  bends.
 - **Fog**, in the scene's extras: `fog_near` and `fog_far` in metres,
   `fog_colour` as hex. Fog and glass can't share a scene.
 - **A background colour**, in the scene's extras: `background` as hex.

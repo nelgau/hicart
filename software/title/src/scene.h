@@ -52,6 +52,8 @@ typedef struct {
     float roll_radius;          // metres, or 0
     float slide_metres;         // or 0
     float slide_seconds;
+    float swing_phase;          // where in its cycle each starts, 0 to 1 (so
+    float slide_phase;          // two alike can be out of step)
 } scene_mover_t;
 
 typedef struct {
@@ -92,12 +94,15 @@ typedef struct {
 static inline void scene_mover_pose(const scene_mover_t *mover, uint32_t now_ms, float *degrees, float *roll,
                                     float *slide)
 {
+    // A phase starts the cycle that far through: in whole milliseconds too.
     uint32_t period = (uint32_t)(mover->swing_seconds * 1000.0f);
-    float phase = period ? (float)(now_ms % period) / (float)period : 0.0f;
+    uint32_t ahead = (uint32_t)(mover->swing_phase * (float)period);
+    float phase = period ? (float)((now_ms + ahead) % period) / (float)period : 0.0f;
     *degrees = mover->swing_degrees * sinf(2.0f * (float)M_PI * phase);
     *roll = mover->roll_radius * *degrees * (float)M_PI / 180.0f;
     uint32_t slide_period = (uint32_t)(mover->slide_seconds * 1000.0f);
-    float slide_phase = slide_period ? (float)(now_ms % slide_period) / (float)slide_period : 0.0f;
+    uint32_t slide_ahead = (uint32_t)(mover->slide_phase * (float)slide_period);
+    float slide_phase = slide_period ? (float)((now_ms + slide_ahead) % slide_period) / (float)slide_period : 0.0f;
     *slide = mover->slide_metres * slide_phase;
 }
 

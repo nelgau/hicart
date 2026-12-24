@@ -3,6 +3,18 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, afternoon: phases, 8 movers, 64 textures
+
+From the first round's notes: the chair's three swinging pieces were out
+of step only because their periods differed, and the house used all four
+movers and wished for more. A mover's swing_phase and slide_phase (0 to 1)
+now start its cycle that far through, in whole milliseconds as before, so
+two alike can be out of step and a row of them can make a wave travel (the
+house's washing, stepped by a third: ares and the preview agree). Up to 8
+movers, and 64 textures: time is the real limit, and the estimate counts
+every load. The converter writes the same C for every scene without
+phases, and three mover scenes draw the same before and after.
+
 ## 2026-12-24, afternoon: a small scene's units, held to what the projection takes
 
 mask/002 (a mask close up, under a metre across) crashed the title in

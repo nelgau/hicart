@@ -23,7 +23,7 @@ static float units = MM;        // units in a metre
 
 // As many as the requirements allow (art/scenes/REQUIREMENTS.md), which
 // glb2c checks too. Each costs a load a frame (about 50 µs), not memory.
-#define MAX_TEXTURES 32
+#define MAX_TEXTURES 64
 
 // The RSP reads a matrix when it reaches it, so each frame in flight gets
 // its own (the display has three framebuffers).
@@ -50,7 +50,7 @@ static room_t room_reload;
 
 // What moves (scene.h): each mover's meshes, in its own frame, and its
 // matrix for each frame in flight.
-#define MAX_MOVERS 4
+#define MAX_MOVERS 8
 static room_t movers[MAX_MOVERS];
 static T3DMat4FP *mover_matrices;
 static T3DMat4FP *identity;

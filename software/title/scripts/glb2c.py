@@ -11,7 +11,9 @@ that move: a node with a swing in its extras (swing_degrees,
 swing_seconds, and roll_radius for a rocker) rocks about its own X axis,
 with everything under it; one with a slide (slide_metres, slide_seconds)
 slides along its own X axis that far and back to the start, over and over
-(steps moving on by one step). A material whose base colour's alpha is
+(steps moving on by one step); swing_phase and slide_phase start each
+cycle that far through it (0 to 1), so things alike can be out of step.
+Up to MAX_MOVERS of them. A material whose base colour's alpha is
 under 1 is glass: drawn last, blended with what's behind it, that alpha
 times each vertex colour's own. The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
@@ -81,7 +83,9 @@ class SceneError(Exception):
 
 # The most textures a scene can have (REQUIREMENTS.md; render_t3d.c's
 # MAX_TEXTURES): each costs a load a frame, about 50 µs.
-MAX_TEXTURES = 32
+MAX_TEXTURES = 64
+# The most things that move (render_t3d.c's MAX_MOVERS).
+MAX_MOVERS = 8
 
 
 # ---------------------------------------------------------------------------
@@ -519,6 +523,8 @@ def read_scene(path):
             "roll_radius": float(extras.get("roll_radius", 0.0)),
             "slide_metres": float(extras.get("slide_metres", 0.0)),
             "slide_seconds": float(extras.get("slide_seconds", 1.0)),
+            "swing_phase": float(extras.get("swing_phase", 0.0)) % 1.0,
+            "slide_phase": float(extras.get("slide_phase", 0.0)) % 1.0,
         })
     # The scene's own settings, from its extras (Blender's scene properties):
     # fog_near and fog_far in metres, fog_colour and background as sRGB hex.
@@ -529,6 +535,8 @@ def read_scene(path):
         if any(m["glass_alpha"] is not None for m in meshes):
             raise SceneError("fog and glass together: both are the vertices' alpha, so a scene has one or the other")
     background = hex_colour(extras["background"]) if "background" in extras else None
+    if len(mover_list) > MAX_MOVERS:
+        raise SceneError(f"{len(mover_list)} things that move, more than {MAX_MOVERS} (REQUIREMENTS.md)")
     if len(textures) > MAX_TEXTURES:
         raise SceneError(f"{len(textures)} textures, more than {MAX_TEXTURES} (REQUIREMENTS.md)")
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
@@ -679,7 +687,9 @@ def write_c(scene, name, source, out):
                 f" .swing_seconds = {c_float(mover['swing_seconds'])},"
                 f" .roll_radius = {c_float(mover['roll_radius'])},"
                 f" .slide_metres = {c_float(mover['slide_metres'])},"
-                f" .slide_seconds = {c_float(mover['slide_seconds'])} }},"
+                f" .slide_seconds = {c_float(mover['slide_seconds'])}"
+                + "".join(f", .{k} = {c_float(mover[k])}" for k in ("swing_phase", "slide_phase") if mover[k])
+                + " },"
             )
         lines.append("};")
         lines.append("")
@@ -1099,11 +1109,14 @@ def draw_frame(scene, rgbas, now_ms):
 
     models = [np.eye(4)]
     for mover in scene["movers"]:
+        # As scene.h's scene_mover_pose: a phase starts the cycle that far in.
         period = int(mover["swing_seconds"] * 1000)
-        degrees = mover["swing_degrees"] * math.sin(2 * math.pi * (now_ms % period) / period) if period else 0.0
+        ahead = int(mover["swing_phase"] * period)
+        degrees = mover["swing_degrees"] * math.sin(2 * math.pi * ((now_ms + ahead) % period) / period) if period else 0.0
         roll = mover["roll_radius"] * math.radians(degrees)
         slide_period = int(mover["slide_seconds"] * 1000)
-        slide = mover["slide_metres"] * ((now_ms % slide_period) / slide_period if slide_period else 0.0)
+        slide_ahead = int(mover["slide_phase"] * slide_period)
+        slide = mover["slide_metres"] * (((now_ms + slide_ahead) % slide_period) / slide_period if slide_period else 0.0)
         models.append(np.array(mover["matrix"], float) @ translation_matrix(slide, 0, roll) @ rotation_x(degrees))
 
     frame = Frame(scene["background"] or TITLE_BACKGROUND)
