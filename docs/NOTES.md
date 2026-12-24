@@ -3,6 +3,47 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-23, night: one try at each scene, and what each found
+
+Before the scenes' requirements are written, each candidate was tried
+once, to find what blocks, not to finish it (Nelson: "the point is not to
+do this efficiently, it's to do it well"; "we're not trying to tweak
+things right now"). Measured by Nelson on the cart, through the capture
+adapter; RDP busy is at 30 frames a second unless it says otherwise.
+
+- **type 001** (two pieces of type on a desk): 41%.
+- **mask 001** (a clear plastic mask, swinging): 77%. Its glass is one
+  object, but every glass pixel is blended with what's behind it.
+- **house 002** (the house in winter fog): fog works, still one cycle a
+  pixel.
+- **jacket 001** (a fine print, diamonds of 8 texels, about 8 pixels): no
+  shimmer.
+- **chair 001**: 1,374 triangles, 966 of them the backdrop's soft shadow,
+  in a grid of vertices.
+- **stage 001** (the fishing stage): water that moves (a slide mover, one
+  texture repeat and start over) is seamless and looks right; land meets
+  water steeply, so the depth buffer holds the line. 2,067 triangles.
+- **escalator 002** (close up: glass over most of the screen, fine
+  grooves): 100%, 23.3 frames a second, and the grooves alias. Not a scene
+  to choose. It found the glass-order bug (the entry below).
+- **jacket 002** (Opus 5.6's character, made with no requirements; a bust
+  on black): 1,619 triangles, 64%, no shimmer. Its checks are a few pixels
+  each.
+
+What it suggests, for the requirements (to decide with Nelson):
+
+- **Glass small and local**, never a layer across the screen.
+- **No detail finer than a pixel or two.** Grooves two texels apart beat
+  into moire at 240 lines; checks a few pixels across held. Mipmaps and
+  edge antialiasing would help, and cost RDP time.
+- **A character of about 1,600 triangles fits**, with room.
+- **Colour textures at most 4 KB** (32 by 64, or 64 by 32): Opus 5.6's
+  skin was 64 by 64 in colour, and had to become grey.
+- Not decided: whether soft light on big surfaces goes in textures rather
+  than vertex grids (the mask's wall, 1,072 triangles; the chair's sweep,
+  966). Not decided either: how saturated colours may be, until a
+  composite TV can judge the reds.
+
 ## 2026-12-23, evening: glass in front of what moves
 
 Found by the close-up escalator (escalator 002), whose steps move behind
