@@ -7,10 +7,12 @@ Newest entries at the top.
 
 gallery/001 built as title.z64, a leftover from when it was the only
 scene; now it's title-gallery-001.z64, like every other
-(title-<subject>-<number>.z64), built in build/t3d-gallery-001. It's still
-the scene `make title` builds when none is named. Proven with `make -n`:
-the other scenes' commands are the same, and gallery/001's are the same
-with only the names changed.
+(title-<subject>-<number>.z64). The build folders lose their t3d (from
+when GL had folders beside them): build/stage-001, build/gallery-001.
+gallery/001 is still the scene `make title` builds when none is named.
+Proven with `make -n`: the same commands, with only the names changed.
+`make clean` now removes all of build/ (the converted scenes and the
+shots too; they're made again as needed).
 
 ## 2026-12-24, morning: GL removed
 
