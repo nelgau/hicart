@@ -12,7 +12,8 @@ swing_seconds, and roll_radius for a rocker) rocks about its own X axis,
 with everything under it; one with a slide (slide_metres, slide_seconds)
 slides along its own X axis that far and back to the start, over and over
 (steps moving on by one step). A material whose base colour's alpha is
-under 1 is glass: drawn last, blended with what's behind it. The rules a .glb
+under 1 is glass: drawn last, blended with what's behind it, that alpha
+times each vertex colour's own. The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
 
 Python's standard library only, so it runs wherever the title builds."""
@@ -367,6 +368,11 @@ def read_scene(path):
                 colours = read_accessor(gltf, binary, attributes["COLOR_0"])
             else:
                 colours = [(1.0, 1.0, 1.0)] * count
+            # Glass takes its alpha from the material, times each vertex's own
+            # (so it can be clearer in places, and less clear in others).
+            alphas = None
+            if glass_alpha is not None:
+                alphas = [to_byte(glass_alpha * (c[3] if len(c) > 3 else 1.0)) for c in colours]
             colours = [
                 tuple(to_byte(linear_to_srgb(c[i] * factor[i])) for i in range(3)) for c in colours
             ]
@@ -396,6 +402,7 @@ def read_scene(path):
                 "mover": mover_slot,
                 "glass_alpha": glass_alpha,
                 "colours": colours,
+                "alphas": alphas,
                 "texcoords": texcoords,
                 "indices": indices,
                 "texture": texture,
@@ -543,8 +550,8 @@ def write_c(scene, name, source, out):
         lines.append(c_rows([c_floats(p) for p in mesh["drawn_positions"]], 2))
         lines.append("};")
         lines.append(f"static const uint8_t colours_{m}[] = {{")
-        alpha = 255 if mesh["glass_alpha"] is None else to_byte(mesh["glass_alpha"])
-        lines.append(c_rows([", ".join(str(v) for v in c) + f", {alpha}" for c in mesh["colours"]], 4))
+        alphas = mesh["alphas"] or [255] * len(mesh["colours"])
+        lines.append(c_rows([", ".join(str(v) for v in c) + f", {a}" for c, a in zip(mesh["colours"], alphas)], 4))
         lines.append("};")
         if mesh["texcoords"] is not None:
             lines.append(f"static const float texcoords_{m}[] = {{")
