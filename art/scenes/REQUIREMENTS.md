@@ -1,14 +1,17 @@
 # Making a scene for an N64 title screen
 
 This is what's expected of any scene you make for this title screen. A
-separate brief says which scene to make.
+separate brief says which scene to make. The requirements are few and
+firm; past them, what things cost is here so you can spend as you choose.
 
 ## Where your scene goes
 
 The title screen runs on a real Nintendo 64, from a cartridge. It draws a
 small 3D room behind the game's logo and the words PRESS START, at 320×240,
-with 16 bits of colour a pixel. The camera drifts slowly, so the room is
-seen from slightly different places from moment to moment.
+with 16 bits of colour a pixel, at 30 frames a second. The camera drifts
+slowly, so the room is seen from slightly different places from moment to
+moment. There are no mipmaps and no smoothed edges: each texel and each
+triangle's edge lands on the screen as it is.
 
 You make the room as one `.glb` file. A converter turns it into the
 cartridge's code exactly as it is: what's in the file is what the N64 draws.
@@ -17,11 +20,11 @@ be in the file.
 
 ## Requirements
 
-The converter needs these, so they're firm.
+The converter or the cart needs these, so they're firm.
 
 **The file.** glTF 2.0, binary (`.glb`), everything embedded in it.
 
-**Units and axes.** Metres, +Y up. The floor is at y = 0.
+**Units and axes.** Metres, +Y up.
 
 **The camera.** One perspective camera, on a node named `camera`, with an
 `aspectRatio` of 1.3333 (the screen is 320×240).
@@ -29,20 +32,25 @@ The converter needs these, so they're firm.
 **The screen's bands.** The logo covers rows 16 to 60 of 240, and PRESS START
 covers rows 210 to 224. Keep them calm, so the words read.
 
-**Size.** No more than 1,000 triangles. This is a guess, not yet measured on
-the N64.
+**Size.** No more than 2,000 triangles in all.
 
-**Geometry.** Indexed `TRIANGLES`. No skins, morph targets or animation.
+**Geometry.** Indexed `TRIANGLES`. No skins, morph targets or animation
+(for what can move, see below).
 
 **Shading.** All of it in vertex colours, as `COLOR_0` on every primitive,
 baked. They are linear, as glTF says, so convert if you think in sRGB.
 
-**Textures.** Optional, greyscale, and multiplied by the vertex colours: at
-most 4, each at most 64×64, power-of-two sizes, embedded as 8-bit PNG. No
-alpha.
+**Textures.** Optional, and multiplied by the vertex colours. Each fits
+the N64's 4 KB of texture memory: grey at 8 bits a texel (up to 64×64), or
+colour at 16 bits a texel (up to 2,048 texels: 64×32, 32×64, 32×32). Sides
+are powers of two, at most 64. 8-bit PNG, grey or RGB, with alpha if you
+like, no palette, not interlaced. Texels with alpha under a half are cut
+out: holes you see through (a texture with holes is kept as colour). At
+most 8 textures, and one per surface.
 
 **Materials.** Only `baseColorFactor`, `baseColorTexture` and `TEXCOORD_0`
-are used.
+are used. A `baseColorFactor` alpha under 1 makes the material glass (see
+below).
 
 **No surface passes through or lies on another.** The N64's depth buffer
 can't reliably tell apart two surfaces a few millimetres apart, and with
@@ -51,7 +59,41 @@ on a surface (a seam, a strip of light, a piece of tape) is cut into that
 surface's own mesh, not laid on top of it. A surface hidden under another
 is left out.
 
+**Where surfaces meet, they share their vertices.** No vertex partway
+along another triangle's edge (a T-junction): pixels fall through the gap
+as the camera moves. The converter warns of them.
+
+## What the pipeline can do
+
+- **Glass.** A material whose `baseColorFactor` alpha is under 1 is drawn
+  last, blended with what's behind it, that alpha times each vertex's own
+  (so it can be clearer in places). It writes no depth.
+- **Things that move**, up to 4: a node with extras `swing_degrees` and
+  `swing_seconds` rocks about its own X axis (`roll_radius` too, for a
+  rocker); one with `slide_metres` and `slide_seconds` slides along its
+  own X axis that far, then starts over (steps, waves). Everything under
+  the node moves with it.
+- **Fog**, in the scene's extras: `fog_near` and `fog_far` in metres,
+  `fog_colour` as hex. Fog and glass can't share a scene.
+- **A background colour**, in the scene's extras: `background` as hex.
+
+## What things cost
+
+Measured on the cart. A frame has 33 ms of the RDP's time (the part that
+draws); a scene should leave some of it free.
+
+- **A triangle:** about 7 µs, beyond filling its pixels.
+- **A texture load:** about 50 µs, as much as 7 triangles.
+- **A pixel:** each one drawn costs, and one drawn twice costs twice.
+  Glass costs more than solid surfaces, since it reads what's behind it.
+- **Whole scenes:** the fishing stage, 2,067 triangles filling the screen
+  with fog, uses about 51%. A character of 1,619 triangles on black, 64%.
+  A clear mask, swinging, 77%. An escalator close up, glass over most of
+  the screen, 100%, and it couldn't keep 30 frames a second.
+
 ## Principles
+
+What we've learned so far; ways of working, not rules.
 
 - **Put vertices where the light changes.** Shading lives at the vertices
   and is blended across each triangle. Place vertices in corners, at the
@@ -59,6 +101,18 @@ is left out.
 - **A hard line needs an edge.** A crease or a sharp change of colour reads
   only where triangle edges run along it, with its vertices split if the
   colour jumps.
+- **Nothing finer than a pixel or two on screen.** A thin line (a window's
+  trim, a wire) needs to be two pixels or more, or it breaks up as the
+  camera drifts. A pattern reads when its marks are a few pixels across;
+  grooves a pixel apart turned to moire.
+- **Soft light on a big surface can be a texture.** A grid of vertices for
+  a soft shadow spends triangles fast (one backdrop's took 966); a grey
+  texture over a few big triangles costs one load. A surface's pattern and
+  its light then share its one texture.
+- **Glass small and local.** One clear object is fine; glass across the
+  screen costs too much.
+- **Go easy on strong reds.** Saturated reds smear the most on a TV over
+  composite. This hasn't been judged on one yet.
 
 ## What to send back
 
