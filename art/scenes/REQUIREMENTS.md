@@ -20,7 +20,10 @@ be in the file.
 
 ## Requirements
 
-The converter or the cart needs these, so they're firm.
+The converter or the cart needs these, so they're firm. Most are the
+cart's own; two are choices of ours, made so a scene stays inside the
+frame's time, and they're marked. If one of those held your work back,
+say so (see "What to send back").
 
 **The file.** glTF 2.0, binary (`.glb`), everything embedded in it.
 
@@ -32,7 +35,8 @@ The converter or the cart needs these, so they're firm.
 **The screen's bands.** The logo covers rows 16 to 60 of 240, and PRESS START
 covers rows 210 to 224. Keep them calm, so the words read.
 
-**Size.** No more than 2,000 triangles in all.
+**Size.** No more than 2,000 triangles in all. (Ours, from what scenes
+have cost so far.)
 
 **Geometry.** Indexed `TRIANGLES`. No skins, morph targets or animation
 (for what can move, see below).
@@ -41,14 +45,15 @@ covers rows 210 to 224. Keep them calm, so the words read.
 baked. They are linear, as glTF says, so convert if you think in sRGB.
 
 **Textures.** Optional, and multiplied by the vertex colours. Each fits
-the N64's 4 KB of texture memory: grey at 8 bits a texel (up to 64×64);
+the N64's 4 KB of texture memory (the cart's limit): grey at 8 bits a texel (up to 64×64);
 colour at 16 bits a texel (up to 2,048 texels: 64×32, 32×64, 32×32); or
 colour from a palette, at 4 bits a texel for up to 16 colours (up to
 64×64), or 8 bits for up to 256 (up to 2,048 texels). Sides are powers of
 two, at most 64. 8-bit PNG, grey, RGB or with a palette, with alpha if you
 like, not interlaced. Texels with alpha under a half are cut out: holes
 you see through (a texture with holes is kept in colour). At most 32
-textures, and one per surface.
+textures (ours: each costs a load every frame), and one per surface (the
+cart's: two at once would halve how fast it fills pixels).
 
 **Materials.** Only `baseColorFactor`, `baseColorTexture` and `TEXCOORD_0`
 are used. A `baseColorFactor` alpha under 1 makes the material glass (see
@@ -113,6 +118,12 @@ What we've learned so far; ways of working, not rules.
   a soft shadow spends triangles fast (one backdrop's took 966); a grey
   texture over a few big triangles costs one load. A surface's pattern and
   its light then share its one texture.
+- **Few colours, a palette.** A texture saved as a PNG with a palette goes
+  onto the cart as one: up to 16 colours take a quarter of the memory of
+  16-bit colour, so 64×64 fits where colour stops at 32×32, and up to 256
+  take half. The palette's colours are kept as they are, at the same 16
+  bits as colour texels, so nothing is lost. Nothing is turned into a
+  palette for you: a PNG saved as RGB stays 16-bit colour.
 - **Glass small and local.** One clear object is fine; glass across the
   screen costs too much.
 - **Go easy on strong reds.** Saturated reds smear the most on a TV over
@@ -125,5 +136,8 @@ What we've learned so far; ways of working, not rules.
 3. If you can make one, a 320×240 preview from the camera.
 4. A short note: the triangle count, the textures and their sizes, how you
    baked the shading, and anything you decided that the brief didn't say.
+   And if one limit held your work back more than any other, name it, say
+   what you'd do with more of it, and what you'd give up elsewhere to pay
+   for it.
 
 Check the file by loading it back before sending it.
