@@ -3,6 +3,34 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, afternoon: waves through cloth
+
+Nelson wanted cloth that ripples. A mover can carry a wave (wave_metres,
+wave_seconds, wave_length in its node's extras): each vertex of its cloth
+is pushed along the node's Z by a sine travelling along its X, growing
+from nothing at the line it hangs from (its X axis) to all of it at its
+lowest point. The CPU moves the vertices each frame into one of three
+copies of its draw list, so the RSP only reads a copy written a few
+frames before. sin(kx - phase) is sin(kx) cos(phase) - cos(kx) sin(phase),
+so each vertex keeps its two, worked out once: a frame costs two sines in
+all (a sine a vertex was 5.5 us a vertex, in ares).
+
+With the light baked, a waving cloth read as a moving pattern, not cloth.
+wave_shade lights its folds: each vertex's colour times 1 + wave_shade x
+how far it hangs x the wave's slope, from the cosine it already keeps.
+
+Measured on the cart (cost/runs/2026-12-24-d), a cloth of 1,040 vertices:
+plain, 0.75 us a vertex (0.77 ms a frame); lit, 1.97 us (2.05 ms); the
+RDP's pipe 0.4 to 0.5 ms more than the cloth still, for its moving shape.
+ares said 1 and 2.02 us: its CPU timing is good for this. The CPU's time,
+not the 22 ms: the CPU waits about 31 ms of every frame. Writing the
+vertices through the cache was slower in ares, and left out.
+
+The preview draws the same wave and folds, and ares matches it, on a
+test sheet and on house 003a with its towels, small wash and sheet
+waving (not committed; Nelson: "it adds a lot of life to the scene").
+Scenes without waves convert to the same C.
+
 ## 2026-12-24, afternoon: two colours in a texture
 
 Gallery 006's idea, measured as free: a textured material with

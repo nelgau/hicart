@@ -1,0 +1,30 @@
+heap before the title: used 587 KB, fragmented 0 KB, top 952 KB
+the room loads 0 textures a frame; loaded for every batch, 0
+drawn with Tiny3D
+heap with the title open: used 1031 KB, fragmented 47 KB, top 1440 KB
+30.2 frames a second; RDP busy 31% (31% of its clock); CPU 1.4 ms a frame, waiting 31.6 (of 33.1) (capped)
+  waves: 0.78 ms a frame, for 1040 vertices (0.75 us each)
+experiments: up to 6, each for 3 seconds, twice
+clear only: 59.8 frames a second; drawn in 1.98 ms; RDP pipe 1.02 ms, texture memory 0.01, commands waiting 0.89
+room: 59.8 frames a second; drawn in 11.71 ms; RDP pipe 10.00 ms, texture memory 0.01, commands waiting 9.67
+  waves: 0.77 ms a frame, for 1040 vertices (0.74 us each)
+both: 59.9 frames a second; drawn in 11.69 ms; RDP pipe 9.96 ms, texture memory 0.01, commands waiting 9.63
+  waves: 0.77 ms a frame, for 1040 vertices (0.74 us each)
+room without depth: 59.8 frames a second; drawn in 6.20 ms; RDP pipe 4.49 ms, texture memory 0.01, commands waiting 4.14
+  waves: 0.77 ms a frame, for 1040 vertices (0.75 us each)
+room in two colours: 59.8 frames a second; drawn in 11.69 ms; RDP pipe 9.99 ms, texture memory 0.01, commands waiting 9.63
+  waves: 0.77 ms a frame, for 1040 vertices (0.74 us each)
+both dissolving: 59.8 frames a second; drawn in 16.48 ms; RDP pipe 14.52 ms, texture memory 1.15, commands waiting 14.14
+  waves: 0.78 ms a frame, for 1040 vertices (0.75 us each)
+clear only: 59.8 frames a second; drawn in 1.98 ms; RDP pipe 1.02 ms, texture memory 0.01, commands waiting 0.89
+room: 59.8 frames a second; drawn in 11.69 ms; RDP pipe 9.97 ms, texture memory 0.01, commands waiting 9.63
+  waves: 0.77 ms a frame, for 1040 vertices (0.74 us each)
+both: 59.8 frames a second; drawn in 11.70 ms; RDP pipe 9.97 ms, texture memory 0.01, commands waiting 9.65
+  waves: 0.77 ms a frame, for 1040 vertices (0.74 us each)
+room without depth: 59.9 frames a second; drawn in 6.19 ms; RDP pipe 4.50 ms, texture memory 0.01, commands waiting 4.14
+  waves: 0.78 ms a frame, for 1040 vertices (0.75 us each)
+room in two colours: 59.8 frames a second; drawn in 11.70 ms; RDP pipe 9.99 ms, texture memory 0.01, commands waiting 9.66
+  waves: 0.78 ms a frame, for 1040 vertices (0.75 us each)
+both dissolving: 59.8 frames a second; drawn in 16.47 ms; RDP pipe 14.53 ms, texture memory 1.15, commands waiting 14.13
+  waves: 0.78 ms a frame, for 1040 vertices (0.75 us each)
+experiments: done

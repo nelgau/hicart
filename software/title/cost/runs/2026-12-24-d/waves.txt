@@ -1,0 +1,5 @@
+Waves (a cloth of 1,040 vertices): the CPU moving it, and the frame against it still
+  wave_still   nothing moved
+  wave_plain   CPU 0.77 ms a frame for 1040 vertices, 0.75 us each; drawn +1.19 ms, RDP pipe +0.38 against still
+  wave_lit     CPU 2.05 ms a frame for 1040 vertices, 1.97 us each; drawn +2.44 ms, RDP pipe +0.50 against still
+
