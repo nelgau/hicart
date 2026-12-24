@@ -14,13 +14,21 @@ the scene's.
 
 ## What we're after
 
-In Nelson's words: open and spacious. Light that fills the room, bouncing
-between the white walls, with bright patches and real shade: many
-different values across the walls, and contrast.
+In Nelson's words: open and spacious. Soft gallery light from above, with
+very little directional light: no sunbeams, no window shapes on the walls;
+too much of it is drama that's trying too hard. The contrast comes from
+the room itself: bright spots where light gets in (like the slit between
+the walls at the right-hand corner), soft shade into corners and behind
+things, and walls broken up by their texture. A good range of values
+across the scene and across each wall.
+
+`references/gallery-001-the-light-we-like.png` is an earlier attempt
+(gallery 001), drawn by the preview: the light we like. Its drop cloth is
+the part to do better.
 
 ## What we've learned
 
-From the attempts so far (`005-A`, and before it `001`):
+From the attempts so far (`001`, `005-A`, `005-B`, `006-A`):
 
 - The drop cloth's folds, traced from the frames, are what made the room
   recognizable. They're worth the care.
@@ -30,3 +38,9 @@ From the attempts so far (`005-A`, and before it `001`):
 - Thin dark seams at the foot of the walls broke into dashes, and the
   crinkled edge of the cloth against the floor read as a glitch at 240
   lines, though both are true to the Vine.
+- Strong sun through windows, and beams across the walls, made the room
+  dramatic, and made the umbrella look pasted on: the title lights it
+  softly from above, mostly ambient, and a room whose light agrees with
+  that makes it belong.
+- A small umbrella in a big room reads as spacious; the closer the
+  camera, the smaller the room feels.
