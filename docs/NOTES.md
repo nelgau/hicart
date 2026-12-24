@@ -40,10 +40,10 @@ written from, does the same.
   **Cost:** about 0.5 µs of RSP per triangle (gallery 001: 5.1 to 5.5
   ms; its quarters, 2,800 triangles, 14.2 to 15.7), in ares, whose RSP
   timing matches the cart's. The ucode fits with 16 bytes to spare.
-- **Where it lives:** a branch `watertight-xl` in the Tiny3D submodule,
-  and `software/patches/tiny3d-watertight-xl.patch` until it has a home
-  (a fork, nelgau/tiny3d, is what I'd suggest). Worth offering upstream,
-  and to libdragon (`rsp_rdpq_tri.inc` sends XL the same way).
+- **Where it lives:** Nelson's fork of Tiny3D, nelgau/tiny3d, on its
+  `hicart` branch (upstream's `main` and this one commit, 3d63901); the
+  submodule follows it. Worth offering upstream, and to libdragon
+  (`rsp_rdpq_tri.inc` sends XL the same way).
 - **What's left is modelling:** gaps that stay put, frame to frame
   (gallery 004's right wall base; the escalator's truss foot, and its
   T-junctions). glb2c warns of T-junctions; a gap it can't see, the
