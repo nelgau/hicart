@@ -46,6 +46,15 @@ void perf_wave(uint64_t ticks, int vertices)
     wave_vertices += vertices;
 }
 
+static void report_waves(void)
+{
+    if (wave_vertices) {
+        float wave_ms = 1000.0f * wave_ticks / TICKS_PER_SECOND / frames;
+        debugf("  waves: %.2f ms a frame, for %d vertices (%.2f us each)\n", wave_ms,
+               (int)(wave_vertices / frames), 1e6f * wave_ticks / TICKS_PER_SECOND / wave_vertices);
+    }
+}
+
 void perf_frame_begin(void)
 {
     frame_start = get_ticks();
@@ -132,6 +141,7 @@ void perf_report_now(const char *label)
     float draw_ms = 1000.0f * drawing_ticks / TICKS_PER_SECOND / frames;
     debugf("%s: %.1f frames a second; drawn in %.2f ms; RDP pipe %.2f ms, texture memory %.2f, commands waiting %.2f\n",
            label, frames / seconds, draw_ms, rcp_ms(rdp_pipe), rcp_ms(rdp_tmem), rcp_ms(rdp_busy));
+    report_waves();
     perf_restart();
 }
 
@@ -153,11 +163,7 @@ void perf_report_every(uint32_t ms, const char *note)
     debugf("%.1f frames a second; RDP busy %d%% (%d%% of its clock); CPU %.1f ms a frame, waiting %.1f (of %.1f)%s\n",
            frames / seconds, (int)(100.0f * rdp_share + 0.5f), (int)(100.0f * rdp_share_of_clock + 0.5f),
            work_ms, wait_ms, frame_ms, note);
-    if (wave_vertices) {
-        float wave_ms = 1000.0f * wave_ticks / TICKS_PER_SECOND / frames;
-        debugf("  waves: %.2f ms a frame, for %d vertices (%.2f us each)\n", wave_ms,
-               (int)(wave_vertices / frames), 1e6f * wave_ticks / TICKS_PER_SECOND / wave_vertices);
-    }
+    report_waves();
 
     perf_restart();
 }

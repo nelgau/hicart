@@ -241,6 +241,20 @@ def tests():
         return {"fog_near": 0.5, "fog_far": 1.5, "fog_colour": "808080"}
     t["fog_4"] = fog
 
+    # Waves (a cloth's vertices moved by the CPU each frame): one cloth of
+    # 260 squares (1,040 vertices) hanging from a line, still, waving, and
+    # waving with its folds lit. The CPU's time is what's new; the RDP's
+    # should barely change.
+    def cloth(g, wave=None):
+        g.mesh([(x0, y0 + 78, x1, y1 + 78) for x0, y0, x1, y1 in grid(20, 13, 12, 12)], g.material())
+        node = g.gltf["nodes"][-1]
+        node["translation"] = [0, 78 * PIXEL, 0]
+        if wave:
+            node["extras"] = dict({"wave_metres": 0.05, "wave_seconds": 2.0, "wave_length": 0.4}, **wave)
+    t["wave_still"] = lambda g: cloth(g)
+    t["wave_plain"] = lambda g: cloth(g, {})
+    t["wave_lit"] = lambda g: cloth(g, {"wave_shade": 0.4})
+
     # A clear frame and nothing else: one triangle, a pixel big.
     t["empty"] = lambda g: g.mesh([(0, 0, 1, 1)], g.material())
     return t

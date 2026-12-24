@@ -103,6 +103,30 @@ def measured(path):
     return [room[i] - clear[i] for i in range(3)], max(busy) - min(busy)
 
 
+WAVES = re.compile(r"waves: ([\d.]+) ms a frame, for (\d+) vertices \(([\d.]+) us each\)")
+
+
+def waves(base, rows):
+    """The wave tests: the CPU's time moving the cloth, and the frame's
+    time against the same cloth still."""
+    if not rows:
+        return
+    print("\nWaves (a cloth of 1,040 vertices): the CPU moving it, and the frame against it still")
+    still = {r[0]: r for r in rows}.get("wave_still")
+    for name, _, drawn, pipe, busy, _ in rows:
+        found = []
+        with open(os.path.join(base, "logs", name + ".log"), errors="replace") as log:
+            for line in log:
+                m = WAVES.search(line)
+                if m:
+                    found.append((float(m.group(1)), int(m.group(2)), float(m.group(3))))
+        moved = (f"CPU {sum(w[0] for w in found) / len(found):.2f} ms a frame for {found[0][1]} vertices, "
+                 f"{sum(w[2] for w in found) / len(found):.2f} us each") if found else "nothing moved"
+        against = (f"; drawn {drawn - still[2]:+.2f} ms, RDP pipe {pipe - still[3]:+.2f} against still"
+                   if still and name != "wave_still" else "")
+        print(f"  {name:12} {moved}{against}")
+
+
 def counted(path):
     scene = glb2c.read_scene(path)
     rgbas = [glb2c.texture_rgba(t) for t in scene["textures"]]
@@ -152,7 +176,8 @@ def main():
             estimate = sum(glb2c.scene_ms(scene, glb2c.draw_frame(scene, rgbas, ms)) for ms in MOMENTS_MS) / len(MOMENTS_MS)
             print(f"\nWith a background drawn first, without depth: {name} measured {pipe:.2f} ms (RDP pipe), "
                   f"the preview estimates {estimate:.2f}")
-    tests = [r for r in rows if not r[0].startswith("real_")]
+    waves(base, [r for r in rows if r[0].startswith("wave_")])
+    tests = [r for r in rows if not r[0].startswith(("real_", "wave_"))]
     real = [r for r in rows if r[0].startswith("real_")]
     if len(tests) < len(FEATURES):
         sys.exit(f"fit: {len(tests)} test scenes measured, too few to fit {len(FEATURES)} costs")
