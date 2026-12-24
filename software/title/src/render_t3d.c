@@ -585,7 +585,9 @@ void render_open(const scene_t *s)
     assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d", scene->texture_count, MAX_TEXTURES);
     for (int t = 0; t < scene->texture_count; t++) {
         const scene_texture_t *texture = &scene->textures[t];
-        tex_format_t format = texture->palette != NULL ? (texture->index_bits == 4 ? FMT_CI4 : FMT_CI8)
+        tex_format_t format = texture->soft_alpha ? (texture->colour ? FMT_RGBA32
+                                                     : texture->soft_alpha == 8 ? FMT_IA16 : FMT_IA8)
+                            : texture->palette != NULL ? (texture->index_bits == 4 ? FMT_CI4 : FMT_CI8)
                             : texture->colour ? FMT_RGBA16 : FMT_I8;
         texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
                                            TEX_FORMAT_PIX2BYTES(format, texture->width));

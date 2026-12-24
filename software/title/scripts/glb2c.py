@@ -379,7 +379,7 @@ def rgba16(r, g, b, a=255):
     return [value >> 8, value & 0xFF]
 
 
-def read_texture(gltf, binary, index):
+def read_texture(gltf, binary, index, glass=False):
     texture = gltf["textures"][index]
     image = gltf["images"][texture["source"]]
     if "bufferView" not in image:
@@ -395,6 +395,8 @@ def read_texture(gltf, binary, index):
         "wrap_t": sampler.get("wrapT", WRAP_REPEAT),
         "nearest": sampler.get("magFilter") == FILTER_NEAREST,
     }
+    if glass and any(a < 255 for r, g, b, a in pixels):
+        return soft_texture(index, width, height, pixels, wrap)
     if palette is not None:
         # A palette, kept as it is: each texel an index (4 bits for up to 16
         # colours, 8 for up to 256), the colours in 16 bits each, as the
@@ -431,6 +433,30 @@ def read_texture(gltf, binary, index):
                 palette=None, index_bits=0)
 
 
+def soft_texture(index, width, height, pixels, wrap):
+    """Glass's texture, with its alpha kept, in steps: how much of the glass
+    shows, texel by texel, times its vertices' own. Grey (its brightness
+    times the vertex colours, which tint it) in 16 bits a texel, 8 of
+    brightness and 8 of alpha (IA16), or, too big for that, 8 bits, 4 and 4
+    (IA8); in colour, 32 bits a texel (RGBA32), 32x32 at most."""
+    grey = all(r == g == b for r, g, b, a in pixels)
+    if grey and width * height * 2 <= TMEM_BYTES:
+        texels = [v for r, g, b, a in pixels for v in (r, a)]
+        bits = 8
+    elif grey:
+        texels = [(r >> 4) << 4 | a >> 4 for r, g, b, a in pixels]
+        bits = 4
+    else:
+        if width * height * 4 > TMEM_BYTES:
+            raise SceneError(f"texture {index}: {width}x{height}, glass's in colour with its alpha, takes "
+                             f"{width * height * 4} bytes, more than the N64's 4 KB of texture memory: 32x32 "
+                             "at most (in grey, it can be 64x64)")
+        texels = [v for p in pixels for v in p]
+        bits = 8
+    return dict(wrap, width=width, height=height, texels=texels, colour=not grey, cutout=False,
+                palette=None, index_bits=0, soft_alpha=bits)
+
+
 # ---------------------------------------------------------------------------
 # The scene
 
@@ -441,6 +467,7 @@ def read_scene(path):
 
     textures = []
     texture_slot = {}           # glTF texture index -> ours
+    texture_glass = {}          # glTF texture index -> first read for glass
 
     meshes = []
     movers = []                 # node indices, in the order they're first met
@@ -499,9 +526,14 @@ def read_scene(path):
             texcoords = None
             if "baseColorTexture" in pbr:
                 source = pbr["baseColorTexture"]["index"]
+                glass = glass_alpha is not None
                 if source not in texture_slot:
                     texture_slot[source] = len(textures)
-                    textures.append(read_texture(gltf, binary, source))
+                    textures.append(read_texture(gltf, binary, source, glass))
+                    texture_glass[source] = glass
+                elif texture_glass[source] != glass and read_texture(gltf, binary, source, True).get("soft_alpha"):
+                    raise SceneError(f"texture {source}: its alpha is glass's on one mesh and a cut-out's "
+                                     "on another; give the glass its own copy")
                 texture = texture_slot[source]
                 coord_set = pbr["baseColorTexture"].get("texCoord", 0)
                 texcoords = read_accessor(gltf, binary, attributes[f"TEXCOORD_{coord_set}"])
@@ -710,6 +742,7 @@ def write_c(scene, name, source, out):
                 f" .nearest = {str(texture['nearest']).lower()}"
                 f"{', .colour = true' if texture['colour'] else ''}"
                 f"{', .cutout = true' if texture['cutout'] else ''}"
+                f"{', .soft_alpha = ' + str(texture['soft_alpha']) if texture.get('soft_alpha') else ''}"
                 + (f", .palette = palette_{t}, .palette_colours = {len(texture['palette'])},"
                    f" .index_bits = {texture['index_bits']}" if texture["palette"] is not None else "")
                 + " },"
@@ -957,7 +990,16 @@ def texture_rgba(texture):
                          ((v & 1) * 255).astype(np.uint8)], -1)
     w, h = texture["width"], texture["height"]
     texels = np.asarray(texture["texels"], np.uint8)
-    if texture["palette"] is not None:
+    if texture.get("soft_alpha"):
+        if texture["colour"]:
+            rgba = texels.reshape(-1, 4)
+        elif texture["soft_alpha"] == 8:
+            i, a = texels[0::2], texels[1::2]
+            rgba = np.stack([i, i, i, a], -1)
+        else:
+            i, a = (texels >> 4) * 17, (texels & 15) * 17
+            rgba = np.stack([i, i, i, a], -1)
+    elif texture["palette"] is not None:
         if texture["index_bits"] == 4:
             indices = np.stack([texels >> 4, texels & 15], -1).reshape(-1)
         else:
@@ -1127,6 +1169,8 @@ class Frame:
             rgb = rgb * (1 - f) + np.asarray(fog_colour, np.float32) * f
         if glass:
             a = (l @ alphas / 255)[:, None]
+            if texture is not None:
+                a = a * texel[:, 3:4] / 255             # times the texture's own
             self.colour[rows, cols] = rgb * a + self.colour[rows, cols] * (1 - a)
         elif self.background:
             self.colour[rows, cols] = rgb

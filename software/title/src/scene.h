@@ -23,6 +23,8 @@ typedef struct {
     const uint16_t *palette;    // or, texels as indices into these colours (RGBA16),
     int palette_colours;        // this many (16 for 4-bit indices, up to 256 for 8),
     int index_bits;             // 4 bits each (two to a byte, the first high) or 8
+    int soft_alpha;             // or glass's, with its alpha kept: 0, or its alpha's bits,
+                                // 8 (colour: RGBA32; grey: IA16) or 4 (grey: IA8)
 } scene_texture_t;
 
 typedef struct {
