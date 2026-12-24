@@ -1,22 +1,20 @@
 """Jacket head, made by an Opus 5.6 instance in its own viewer
 (jacket-head-64.html, beside this), brought into the title as it is.
 
-    cd art && uv run --group render scenes/jacket/002/convert.py
+    cd art && uv run scenes/jacket/002/convert.py
 
 writes scene.glb beside it, straight from the viewer's page: its meshes
 (MESH), its textures (TEX), and the view it opens with.
 
 Kept as the viewer has them: every vertex, every triangle, the light baked
-into the vertex colours (its TV glow), the textures and how they wrap, the
-camera (34 degrees, 14.4 away, turned 0.35 radians), the dark background.
+into the vertex colours (its TV glow), the textures, byte for byte, and how
+they wrap, the camera (34 degrees, 14.4 away, turned 0.35 radians), the
+dark background. Three of the textures are PNGs with palettes (the skin's
+is 64 by 64 in 15 colours), and go onto the cart as palette textures, as
+they are.
 
 Changed, because the cart can't take them as they are:
 
-- The skin texture is 64 by 64 in colour, 8 KB, and the N64's texture
-  memory holds 4. Its texels are all one hue (pink, browner at the brows),
-  so it goes in as grey at its full size (4 KB), and the hue moves into the
-  skin's vertex colours: each texel's red becomes its grey, and every skin
-  vertex is multiplied by the texture's mean colour over its mean red.
 - No mipmaps (the viewer has three levels on the checks), and the eyes
   don't follow anything: the title has no pointer.
 
@@ -24,14 +22,12 @@ The viewer's axes are glTF's (+Y up), so nothing is turned. Its units go in
 as metres: he's about six metres across, which changes nothing on screen."""
 
 import base64
-import io
 import json
 import math
 import re
 import struct
 from pathlib import Path
 
-from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "jacket-head-64.html"
@@ -46,27 +42,6 @@ BACKGROUND = "0d0a0f"           # its clear colour, (0.05, 0.04, 0.06)
 
 WRAP = {"c": 33071, "m": 33648, "r": 10497}
 LINEAR = 9729
-
-
-# ---------------------------------------------------------------------------
-# PNG, in and out
-
-
-def png_decode(data):
-    """Width, height, and rows of (r, g, b)."""
-    image = Image.open(io.BytesIO(data)).convert("RGB")
-    width, height = image.size
-    flat = list(image.getdata())
-    return width, height, [flat[y * width:(y + 1) * width] for y in range(height)]
-
-
-def png_encode(width, height, rows, grey=False):
-    """Rows of (r, g, b), or of grey values, as an 8-bit PNG."""
-    image = Image.new("L" if grey else "RGB", (width, height))
-    image.putdata([v for row in rows for v in row])
-    out = io.BytesIO()
-    image.save(out, "PNG")
-    return out.getvalue()
 
 
 # ---------------------------------------------------------------------------
@@ -152,20 +127,10 @@ def main():
     tex = json.loads(re.search(r"const TEX=(\{.*?\});\n", page, re.S).group(1))
     glb = Glb()
 
-    # The textures: each as a PNG in the file, wrapped as the viewer wraps it.
+    # The textures: each the viewer's own PNG, wrapped as the viewer wraps it.
     material_of = {}
-    tint = (1.0, 1.0, 1.0)
     for name, t in tex.items():
-        width, height, pixels = png_decode(base64.b64decode(t["src"].split(",", 1)[1]))
-        if name == "skin":
-            # Too big in colour (module doc): grey, its red; the hue to the
-            # vertices.
-            n = width * height
-            mean = [sum(px[i] for row in pixels for px in row) / n for i in range(3)]
-            tint = (1.0, mean[1] / mean[0], mean[2] / mean[0])
-            png = png_encode(width, height, [[px[0] for px in row] for row in pixels], grey=True)
-        else:
-            png = png_encode(width, height, pixels)
+        png = base64.b64decode(t["src"].split(",", 1)[1])
         glb.gltf["images"].append({"bufferView": glb.view(png), "mimeType": "image/png", "name": name})
         glb.gltf["samplers"].append({"magFilter": LINEAR, "minFilter": LINEAR,
                                      "wrapS": WRAP[t["wrap"][0]], "wrapT": WRAP[t["wrap"][1]]})
@@ -185,8 +150,7 @@ def main():
     for name, m in mesh.items():
         positions = [tuple(m["pos"][i:i + 3]) for i in range(0, len(m["pos"]), 3)]
         uvs = [tuple(m["uv"][i:i + 2]) for i in range(0, len(m["uv"]), 2)]
-        scale = tint if m["mat"] == "skin" else (1.0, 1.0, 1.0)
-        colours = [tuple(to_linear(min(255.0, m["c0"][i + k] * scale[k])) for k in range(3)) + (1.0,)
+        colours = [tuple(to_linear(m["c0"][i + k]) for k in range(3)) + (1.0,)
                    for i in range(0, len(m["c0"]), 3)]
         attributes = {"POSITION": glb.accessor(positions, "VEC3", 5126, "f", minmax=True),
                       "COLOR_0": glb.accessor(colours, "VEC4", 5126, "f")}
@@ -210,7 +174,7 @@ def main():
     glb.gltf["scenes"] = [{"nodes": scene_nodes, "extras": {"background": BACKGROUND}}]
     glb.gltf["scene"] = 0
     glb.write(OUT)
-    print(f"wrote {OUT}: {triangles} triangles; the skin's hue {tuple(round(v, 3) for v in tint)}")
+    print(f"wrote {OUT}: {triangles} triangles")
 
 
 main()
