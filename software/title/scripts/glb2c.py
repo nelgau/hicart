@@ -30,8 +30,8 @@ as the cart draws: no mipmaps and no smoothed edges, so a line finer than
 a pixel or two breaks up and a fine pattern turns to moire, here as on the
 TV; the shading only what's in the file; 16 bits of colour, dithered. The
 grey box is where the logo will go, and PRESS START is at the bottom. A
-gallery's umbrella, drawn by the title, is a flat disc of coloured slices
-here. It prints what the scene spends (triangles, texture loads, pixels),
+gallery's umbrella, drawn and lit by the title, is a plain stand-in here,
+in its colours. It prints what the scene spends (triangles, texture loads, pixels),
 beside scenes measured on the cart.
 
 Near enough, not exact: the cart's own filtering and dither differ a
@@ -1002,19 +1002,28 @@ class Frame:
             self.depth[rows, cols] = depth
 
 
+# The umbrella's panels, as umbrella.c has them (the Vine's colours, each
+# panel's middle), for the preview's stand-in.
+UMBRELLA_PANELS = ((0x17, 0x1b, 0x23), (0xaa, 0x45, 0x75), (0x3f, 0x0b, 0x18), (0x49, 0x09, 0x14),
+                   (0xa1, 0x16, 0x18), (0xbf, 0x6a, 0x10), (0xb7, 0xaf, 0x39), (0xc5, 0xd1, 0x56),
+                   (0xcd, 0xdb, 0x32), (0x85, 0xd7, 0x7c), (0x2d, 0x7b, 0x82), (0x8f, 0xc4, 0xe3),
+                   (0x1d, 0x63, 0xbd), (0x0b, 0x42, 0x9f))
+
+
 def umbrella_stand_in():
-    """The title draws the umbrella itself; here, a flat disc of 12 coloured
-    slices, 1 m across, facing the node's +Z, like the umbrella at scale 1."""
-    positions, colours, indices = [(0.0, 0.0, 0.0)], [(255, 255, 255)], []
-    for k in range(12):
-        hue = k / 12
-        rgb = tuple(int(255 * max(0.0, min(1.0, abs((hue * 6 + o) % 6 - 3) - 1))) for o in (0, 4, 2))
+    """The title draws the umbrella itself, lit; here, a stand-in near
+    enough to judge a room by: its 14 panels in their colours, a shallow
+    dome 1 m across and 0.12 m deep, facing the node's +Z, unlit."""
+    positions, colours, indices = [], [], []
+    panels = len(UMBRELLA_PANELS)
+    for k, rgb in enumerate(UMBRELLA_PANELS):
+        base = len(positions)
+        positions.append((0.0, 0.0, 0.12))
         for a in (k, k + 1):
-            angle = 2 * math.pi * a / 12
+            angle = 2 * math.pi * a / panels
             positions.append((0.5 * math.cos(angle), 0.5 * math.sin(angle), 0.0))
-            colours.append(rgb)
-        indices += [0, len(positions) - 2, len(positions) - 1]
-    colours[0] = colours[1]
+        colours += [rgb] * 3
+        indices += [base, base + 1, base + 2]
     return {"drawn_positions": positions, "colours": colours, "indices": indices,
             "texcoords": None, "texture": -1, "glass_alpha": None, "alphas": None, "mover": 0}
 
