@@ -158,7 +158,9 @@ What we've learned so far; ways of working, not rules.
 
 1. The `.glb`.
 2. The script that wrote it, so the scene can be changed later.
-3. The preview: what `glb2c.py --preview` wrote.
+3. The preview: what `glb2c.py --preview` wrote, and the film from
+   `glb2c.py --film` (one swing of the drift, with what moves moving, and
+   its check for holes over every frame).
 4. A short note: the triangle count, the textures and their sizes, how you
    baked the shading, and anything you decided that the brief didn't say.
    And if one limit held your work back more than any other, name it, say

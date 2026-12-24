@@ -35,7 +35,18 @@ grey box is where the logo will go, and PRESS START is at the bottom. A
 gallery's umbrella is drawn as the title draws and lights it. It
 estimates the scene's time on the cart (the umbrella's included), from
 what each thing costs there (measured), against a scene's share of a
-frame, and says where the time goes.
+frame, and says where the time goes. And it looks for holes: the
+background showing through a gap, where most of a pixel's neighbours are
+drawn (a crack, a missing triangle, or a notch a pixel wide where an
+outline meets the background: the film marks where, to tell which).
+
+    glb2c.py --film SCENE.glb [OUT.gif]
+
+draws one whole swing of the camera's drift (14 s), with everything that
+moves moving, as an animated GIF at the cart's size (15 frames a second,
+half the cart's rate), and checks the time and the holes over every
+frame, marking the worst holes, if any, in OUT-holes.png. It takes a
+minute or two.
 
 Near enough, not exact: the cart's own filtering and dither differ a
 little, and the time is an estimate, good to about 8%. Converting
@@ -808,6 +819,9 @@ SPIN_MS = 2000                      # the umbrella's turn
 # The moments drawn: the camera as the file has it, then three along the drift
 # (swung right, dipped, swung left).
 PREVIEW_MOMENTS_MS = (0, 3500, 7000, 10500)
+# The film (--film): one whole swing of the drift, at half the cart's rate.
+FILM_SECONDS = SWAY_MS / 1000
+FILM_FPS = 15
 # The cart's dither, a 4 by 4 Bayer square, over the 5 bits a channel.
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
@@ -1191,6 +1205,28 @@ def to_screen(frame):
     return image
 
 
+def holes(frame):
+    """Where the background shows through a gap in the scene: a pixel left
+    undrawn with most of its eight neighbours drawn (a crack, a dropped
+    triangle, a seam that opens), not the background a scene shows on
+    purpose, around it."""
+    empty = frame.depth == 65536
+    padded = np.pad(~empty, 1, constant_values=False)
+    drawn = sum(padded[1 + dy:1 + dy + PREVIEW_H, 1 + dx:1 + dx + PREVIEW_W].astype(np.int8)
+                for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
+    return empty & (drawn >= 6)
+
+
+def holes_report(found):
+    """found: (moment in ms, number of hole pixels) for each moment with any."""
+    if not found:
+        return "  holes: none (no background showing through a gap)"
+    worst = max(found, key=lambda f: f[1])
+    return (f"  holes: background shows through gaps at {len(found)} of the moments drawn, at most "
+            f"{worst[1]} pixels (at {worst[0] / 1000:.1f} s): cracks, a triangle missing, or a notch a "
+            f"pixel wide in an outline against the background (--film marks where)")
+
+
 def preview(scene, out):
     """Draws the scene at the moments of PREVIEW_MOMENTS_MS into one picture,
     and says what it counted."""
@@ -1212,12 +1248,48 @@ def preview(scene, out):
     for k, screen in enumerate(screens):
         sheet.paste(screen, ((k % 2) * PREVIEW_W, 2 * PREVIEW_H + gap + (k // 2) * PREVIEW_H))
     sheet.save(out)
-    return frames
+    found = [(ms, int(holes(f).sum())) for ms, f in zip(PREVIEW_MOMENTS_MS, frames)]
+    return frames, [f for f in found if f[1]]
+
+
+def film(scene, out):
+    """One whole swing of the drift, with what moves moving, as an animated
+    GIF at the cart's size; and the time and the holes over every frame."""
+    global np
+    try:
+        import numpy
+        from PIL import Image
+    except ImportError:
+        sys.exit("glb2c: the film needs numpy and Pillow: pip install numpy pillow")
+    np = numpy
+    rgbas = [texture_rgba(t) for t in scene["textures"]]
+    images, frames, found = [], [], []
+    marked = None
+    count = int(FILM_SECONDS * FILM_FPS)
+    for k in range(count):
+        ms = int(k * 1000 / FILM_FPS)
+        frame = draw_frame(scene, rgbas, ms)
+        image = to_screen(frame)
+        gaps = holes(frame)
+        if gaps.any():
+            found.append((ms, int(gaps.sum())))
+            if marked is None or found[-1][1] >= max(f[1] for f in found):
+                marked = image.copy()
+                pixels = marked.load()
+                for y, x in zip(*np.nonzero(gaps)):
+                    pixels[int(x), int(y)] = (255, 0, 255)
+        images.append(image.convert("P", palette=Image.ADAPTIVE))
+        frames.append(frame)
+    images[0].save(out, save_all=True, append_images=images[1:], duration=int(1000 / FILM_FPS), loop=0)
+    if marked is not None:
+        marked.resize((2 * PREVIEW_W, 2 * PREVIEW_H), Image.NEAREST).save(out.rsplit(".", 1)[0] + "-holes.png")
+    return frames, found
 
 
 def preview_report(scene, frames):
     """The scene's time on the cart, estimated, at the worst of the moments
     drawn, and where it goes."""
+    count = len(frames)
     worst = max(frames, key=lambda f: scene_ms(scene, f))
     counts = spend(scene, worst)
     ms = {k: COST_NS[k] * v / 1e6 for k, v in counts.items()}
@@ -1227,7 +1299,7 @@ def preview_report(scene, frames):
     verdict = "within" if total <= SCENE_BUDGET_MS else "OVER"
     return "\n".join([
         f"  the scene's time on the cart, estimated: {total:.1f} ms, {verdict} its {SCENE_BUDGET_MS:.0f} ms "
-        f"(at the worst of the four moments; the estimate is good to about 8%)",
+        f"(at the worst of the {count} moments drawn; the estimate is good to about 8%)",
         f"    triangles   {ms['triangles']:5.1f} ms   {counts['triangles']:,} on the screen, of {in_file:,} in the file"
         f"{' and the umbrella' if scene['has_umbrella'] else ''}",
         f"    their rows  {ms['rows']:5.1f} ms   {counts['rows']:,} rows of pixels: a triangle costs most by its height",
@@ -1248,9 +1320,11 @@ def summary(scene):
 
 
 def main():
-    previewing = len(sys.argv) in (3, 4) and sys.argv[1] == "--preview"
+    mode = sys.argv[1] if len(sys.argv) in (3, 4) and sys.argv[1] in ("--preview", "--film") else None
+    previewing = mode is not None
     if len(sys.argv) != 4 and not previewing:
-        sys.exit(__doc__.split("\n\n")[1] + "\n" + __doc__.split("\n\n")[4])
+        sys.exit(__doc__.split("\n\n")[1] + "\n" + __doc__.split("\n\n")[4]
+                 + "\n    glb2c.py --film SCENE.glb [OUT.gif]")
     source = sys.argv[2] if previewing else sys.argv[1]
     try:
         scene = read_scene(source)
@@ -1258,10 +1332,19 @@ def main():
         sys.exit(f"glb2c: {e}")
     camera = scene["camera"]
     if previewing:
-        out = sys.argv[3] if len(sys.argv) == 4 else source.rsplit(".", 1)[0] + "-preview.png"
-        frames = preview(scene, out)
-        print(f"glb2c: {source}: wrote {out}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
+        stem = source.rsplit(".", 1)[0]
+        if mode == "--film":
+            out = sys.argv[3] if len(sys.argv) == 4 else stem + "-film.gif"
+            frames, found = film(scene, out)
+            what = f"{len(frames)} frames, {FILM_SECONDS:.0f} s at {FILM_FPS} a second"
+        else:
+            out = sys.argv[3] if len(sys.argv) == 4 else stem + "-preview.png"
+            frames, found = preview(scene, out)
+            what = "four moments"
+        print(f"glb2c: {source}: wrote {out} ({what}); depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
         print(preview_report(scene, frames))
+        print(holes_report(found) + (f"; marked in {out.rsplit('.', 1)[0]}-holes.png"
+                                     if found and mode == "--film" else ""))
     else:
         name, out = sys.argv[2:]
         write_c(scene, name, source.rsplit("/", 1)[-1], out)
