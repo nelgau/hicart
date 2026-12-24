@@ -449,8 +449,22 @@ def read_scene(path):
             "slide_metres": float(extras.get("slide_metres", 0.0)),
             "slide_seconds": float(extras.get("slide_seconds", 1.0)),
         })
+    # The scene's own settings, from its extras (Blender's scene properties):
+    # fog_near and fog_far in metres, fog_colour and background as sRGB hex.
+    extras = gltf["scenes"][gltf.get("scene", 0)].get("extras", {})
+    fog = None
+    if float(extras.get("fog_far", 0.0)) > 0.0:
+        fog = (float(extras.get("fog_near", 0.0)), float(extras["fog_far"]), hex_colour(extras["fog_colour"]))
+        if any(m["glass_alpha"] is not None for m in meshes):
+            raise SceneError("fog and glass together: both are the vertices' alpha, so a scene has one or the other")
+    background = hex_colour(extras["background"]) if "background" in extras else None
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
-            "has_umbrella": umbrella is not None, "movers": mover_list}
+            "has_umbrella": umbrella is not None, "movers": mover_list, "fog": fog, "background": background}
+
+
+def hex_colour(text):
+    text = str(text).lstrip("#")
+    return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
 
 
 # The N64's depth buffer has 16 bits a pixel, so its precision is precious:
@@ -604,6 +618,12 @@ def write_c(scene, name, source, out):
         lines.append("    .no_umbrella = true,")
     if scene["movers"]:
         lines.append(f"    .movers = movers, .mover_count = {len(scene['movers'])},")
+    if scene["fog"]:
+        near, far, colour = scene["fog"]
+        lines.append(f"    .fog_near = {c_float(near)}, .fog_far = {c_float(far)}, "
+                     f".fog_colour = {{ {', '.join(str(v) for v in colour)} }},")
+    if scene["background"]:
+        lines.append(f"    .has_background = true, .background = {{ {', '.join(str(v) for v in scene['background'])} }},")
     lines.append("};")
     lines.append("")
 

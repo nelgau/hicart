@@ -446,8 +446,20 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
     }
     t3d_viewport_attach(vp);
 
-    color_t background = RGBA32((uint8_t)(RENDER_BACKGROUND[0] * 255), (uint8_t)(RENDER_BACKGROUND[1] * 255),
-                                (uint8_t)(RENDER_BACKGROUND[2] * 255), 0xFF);
+    // Fog: Tiny3D puts each vertex's distance into its alpha, between the
+    // scene's near and far, and the RDP's blender fades the pixel to the
+    // fog's colour by it (one pass, so still one cycle a pixel).
+    if (scene->fog_far > 0.0f) {
+        t3d_fog_set_range(scene->fog_near * units, scene->fog_far * units);
+        t3d_fog_set_enabled(true);
+        rdpq_mode_fog(RDPQ_FOG_STANDARD);
+        rdpq_set_fog_color(RGBA32(scene->fog_colour[0], scene->fog_colour[1], scene->fog_colour[2], 0xFF));
+    }
+
+    color_t background = scene->has_background
+        ? RGBA32(scene->background[0], scene->background[1], scene->background[2], 0xFF)
+        : RGBA32((uint8_t)(RENDER_BACKGROUND[0] * 255), (uint8_t)(RENDER_BACKGROUND[1] * 255),
+                 (uint8_t)(RENDER_BACKGROUND[2] * 255), 0xFF);
     t3d_screen_clear_color(background);
     t3d_screen_clear_depth();
 

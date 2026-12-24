@@ -72,6 +72,14 @@ typedef struct {
 
     const scene_mover_t *movers;
     int mover_count;
+
+    // Fog, when fog_far is more than 0: from fog_near to fog_far metres
+    // from the camera, what's drawn fades to fog_colour (sRGB).
+    float fog_near, fog_far;
+    uint8_t fog_colour[3];
+    // Behind everything (sRGB), when the scene says; otherwise render.h's.
+    bool has_background;
+    uint8_t background[3];
 } scene_t;
 
 // Where a mover is at a moment (milliseconds, whole, so it stays exact

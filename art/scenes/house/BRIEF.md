@@ -36,3 +36,12 @@ grass `#6e5e40` to `#50482b`, rocks `#625a52`, shed `#3b393e`.
 
 References (`references/`): the frames of 2015-06-06 at 3 s
 and of 2017-01-16 at 2.7 s.
+
+## In winter
+
+His Vine of 2015-11-25 (izEMVOi7uPJ, at 2.4 s): the house at the left
+edge, seen from up on the rocks below it, looking out to sea; snow on the
+roof and dusting the rocks, dry grass to the right, a thin braced post in
+front, and fog so thick the sea is gone and the house is muted. Sky
+`#b9b7bb`, fog at the horizon `#c0b5af`, the house's red in the fog
+`#695053`, snow `#cbbfb6`, rocks `#34313d`, grass `#b6a08d`.
