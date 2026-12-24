@@ -41,12 +41,14 @@ covers rows 210 to 224. Keep them calm, so the words read.
 baked. They are linear, as glTF says, so convert if you think in sRGB.
 
 **Textures.** Optional, and multiplied by the vertex colours. Each fits
-the N64's 4 KB of texture memory: grey at 8 bits a texel (up to 64×64), or
-colour at 16 bits a texel (up to 2,048 texels: 64×32, 32×64, 32×32). Sides
-are powers of two, at most 64. 8-bit PNG, grey or RGB, with alpha if you
-like, no palette, not interlaced. Texels with alpha under a half are cut
-out: holes you see through (a texture with holes is kept as colour). At
-most 8 textures, and one per surface.
+the N64's 4 KB of texture memory: grey at 8 bits a texel (up to 64×64);
+colour at 16 bits a texel (up to 2,048 texels: 64×32, 32×64, 32×32); or
+colour from a palette, at 4 bits a texel for up to 16 colours (up to
+64×64), or 8 bits for up to 256 (up to 2,048 texels). Sides are powers of
+two, at most 64. 8-bit PNG, grey, RGB or with a palette, with alpha if you
+like, not interlaced. Texels with alpha under a half are cut out: holes
+you see through (a texture with holes is kept in colour). At most 32
+textures, and one per surface.
 
 **Materials.** Only `baseColorFactor`, `baseColorTexture` and `TEXCOORD_0`
 are used. A `baseColorFactor` alpha under 1 makes the material glass (see
@@ -83,7 +85,9 @@ Measured on the cart. A frame has 33 ms of the RDP's time (the part that
 draws); a scene should leave some of it free.
 
 - **A triangle:** about 7 µs, beyond filling its pixels.
-- **A texture load:** about 50 µs, as much as 7 triangles.
+- **A texture load:** about 50 µs, as much as 7 triangles, every frame,
+  for each surface that has a texture. 32 of them are about 5% of the
+  frame.
 - **A pixel:** each one drawn costs, and one drawn twice costs twice.
   Glass costs more than solid surfaces, since it reads what's behind it.
 - **Whole scenes:** the fishing stage, 2,067 triangles filling the screen
