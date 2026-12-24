@@ -1,6 +1,6 @@
-// What the title asks of whatever draws its 3D: libdragon's GL
-// (render_gl.c) or Tiny3D (render_t3d.c). The build chooses one
-// (make title RENDERER=gl or t3d), so the two can be compared on the cart.
+// What the title asks of what draws its 3D: Tiny3D (render_t3d.c). (It
+// once had libdragon's GL beside it, render_gl.c, to compare on the cart;
+// NOTES, "GL removed".)
 #ifndef RENDER_H
 #define RENDER_H
 
@@ -9,7 +9,6 @@
 
 #include "scene.h"
 
-// What both renderers draw alike.
 
 // Behind everything, if the scene ever leaves a gap: the gallery's light
 // grey, from the 2013-05-16 Vine's walls.

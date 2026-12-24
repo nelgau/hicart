@@ -2,8 +2,8 @@
 // ball of doom finds me a home!") and 2013-05-16. Fourteen panels, each a
 // flat colour, as on the real one.
 //
-// Its shape is worked out here, once, as a list of triangles; whatever
-// draws it (umbrella_gl.c, umbrella_t3d.c) turns that into its own form.
+// Its shape is worked out here, once, as a list of triangles;
+// umbrella_t3d.c turns that into what Tiny3D draws.
 #ifndef UMBRELLA_H
 #define UMBRELLA_H
 

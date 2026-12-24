@@ -1,28 +1,20 @@
 V = 0
 SOURCE_DIR = src
 
-# What draws the 3D: libdragon's GL, or Tiny3D (render.h); and the scene
-# (the outer Makefile). Each pair has its own build folder and its own ROM,
-# so switching never mixes them: title.z64 (GL, gallery/001), title-t3d.z64
-# (Tiny3D), title-t3d-gallery-004.z64 (another scene).
-RENDERER ?= gl
+# The scene (the outer Makefile). Each has its own build folder and its own
+# ROM, so switching never mixes them: title.z64 (gallery/001),
+# title-stage-001.z64 (another scene).
 SCENE ?= gallery/001
-BUILD_DIR = build/$(RENDERER)$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
-ROM_NAME = title$(if $(filter t3d,$(RENDERER)),-t3d)$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
+BUILD_DIR = build/t3d$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
+ROM_NAME = title$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE)))
 
-# OpenGL is one of libdragon's preview APIs.
-LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 
-# The sources for the other renderer are left out.
-RENDERERS = gl t3d
-OTHER_RENDERERS = $(filter-out $(RENDERER),$(RENDERERS))
-SRCS = $(filter-out $(foreach r,$(OTHER_RENDERERS),$(SOURCE_DIR)/%_$(r).c),$(wildcard $(SOURCE_DIR)/*.c))
+SRCS = $(wildcard $(SOURCE_DIR)/*.c)
 OBJS = $(SRCS:$(SOURCE_DIR)/%.c=$(BUILD_DIR)/%.o)
 
 # Tiny3D: ../tiny3d (a submodule), built here, in the same container, and
 # linked in by its own t3d.mk. Its headers want C23.
-ifeq ($(RENDERER),t3d)
 include ../tiny3d/t3d.mk
 CFLAGS += -std=gnu2x
 TINY3D_LIB = ../tiny3d/build/libt3d.a
@@ -31,7 +23,6 @@ $(TINY3D_LIB):
 # Built first; t3d.mk links it (so not a normal prerequisite: it would be
 # linked twice).
 $(BUILD_DIR)/$(ROM_NAME).elf: | $(TINY3D_LIB)
-endif
 
 # The scenes, as C: scripts/glb2c.py writes them, from the outer Makefile
 # (outside the toolchain's container, which doesn't see art/), and the

@@ -3,6 +3,21 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, morning: GL removed
+
+The title drew with libdragon's GL and with Tiny3D side by side, to compare
+them on the cart. Tiny3D won (the firefly fix and fog are Tiny3D's, and
+it's faster), so GL is gone: render_gl.c, scene_gl.c and .h, umbrella_gl.c,
+and the RENDERER switch. A scene's ROM is now title.z64 (gallery/001) or
+title-<subject>-<number>.z64 (`make title SCENE=stage/001`, then
+`make run-testrom TESTROM=software/title/title-stage-001.z64`).
+
+Proven unchanged: six scenes (gallery 001, stage 001, mask 001, jacket 002,
+escalator 002, horse 001), built before and after with the clock frozen,
+draw the same frames, and their ROMs differ only in the table of contents
+that names the ELF inside (title-t3d-…elf became title-…elf) and its
+checksum: the program's bytes are the same.
+
 ## 2026-12-23, night: one try at each scene, and what each found
 
 Before the scenes' requirements are written, each candidate was tried

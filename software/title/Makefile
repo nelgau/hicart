@@ -26,17 +26,15 @@ SCENES_DIR = ../../art/scenes
 SCENE ?= gallery/001
 SCENE_SRC = build/scenes/$(SCENE)/scene.c
 
-# What draws the 3D: gl (libdragon's GL) or t3d (Tiny3D). Each renderer and
-# scene makes its own ROM: title.z64, title-t3d.z64, and for another scene,
-# its name after (title-t3d-gallery-004.z64).
-RENDERER ?= gl
-OUT_Z64 = title$(if $(filter t3d,$(RENDERER)),-t3d)$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE))).z64
+# Each scene makes its own ROM: title.z64 for gallery/001, and for another
+# scene, its name after (title-stage-001.z64).
+OUT_Z64 = title$(if $(filter-out gallery/001,$(SCENE)),-$(subst /,-,$(SCENE))).z64
 
 .DEFAULT_GOAL := build
 
 .PHONY: build
 build: $(SCENE_SRC)
-	$(LIBDRAGON_MAKE) all RENDERER=$(RENDERER) SCENE=$(SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
+	$(LIBDRAGON_MAKE) all SCENE=$(SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py
 	@mkdir -p $(dir $@)
