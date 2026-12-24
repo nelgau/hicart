@@ -22,6 +22,12 @@ static const experiment_t EXPERIMENTS[] = {
     { "clear only", 0, false },
     { "room", RENDER_ROOM | RENDER_DEPTH, false },
     { "both", RENDER_ALL, false },
+    // The second run's questions: what the room costs without the depth
+    // buffer; with its textures blending two colours; and the whole scene
+    // with a crossfade's snapshot over it.
+    { "room without depth", RENDER_ROOM, false },
+    { "room in two colours", RENDER_ROOM | RENDER_DEPTH | RENDER_LERP, false },
+    { "both dissolving", RENDER_ALL | RENDER_DISSOLVE, false },
 };
 #else
 static const experiment_t EXPERIMENTS[] = {

@@ -44,6 +44,10 @@ static const float LIGHT_DIFFUSE[4] = { 0.37f, 0.37f, 0.37f, 1.0f };
 #define RENDER_PLAIN 8      // without its textures
 #define RENDER_SPLIT 16     // each triangle cut into four: the same pixels
 #define RENDER_RELOAD 32    // its textures loaded again for every batch
+#define RENDER_LERP 64      // its textures blending two colours, not multiplying
+                            // one (shade to the environment colour; for timing)
+#define RENDER_DISSOLVE 128 // a full-screen picture blended over it all, as a
+                            // crossfade's snapshot would be (for timing)
 extern const int RENDER_CAN;
 
 // Makes the scene and the umbrella ready, once.

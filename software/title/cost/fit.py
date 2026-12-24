@@ -36,8 +36,51 @@ UNITS = {"triangles": "a triangle", "rows": "a row of a triangle", "drawn_pixels
 # The moments counted, over one swing of the drift (title.c: 14 s).
 MOMENTS_MS = range(0, 14000, 2000)
 
-LINE = re.compile(r"^(clear only|room|both): ([\d.]+) frames a second; drawn in ([\d.]+) ms; RDP pipe ([\d.]+) ms, "
+LINE = re.compile(r"^(clear only|room|both|room without depth|room in two colours|both dissolving): ([\d.]+) frames a second; drawn in ([\d.]+) ms; RDP pipe ([\d.]+) ms, "
                   r"texture memory ([\d.]+), commands waiting ([\d.]+)")
+
+
+def lines(path):
+    """Each experiment's (drawn, pipe, busy) ms a frame, averaged over its
+    rounds, by its name."""
+    runs = {}
+    with open(path, errors="replace") as f:
+        for line in f:
+            m = LINE.search(line.strip())
+            if m:
+                runs.setdefault(m.group(1), []).append([float(m.group(i)) for i in (3, 4, 6)])
+    return {k: [sum(r[i] for r in v) / len(v) for i in range(3)] for k, v in runs.items()}
+
+
+def second_run(np, base, names, a_of):
+    """The second run's questions, where its experiments were measured: the
+    room without the depth buffer (refitted), textures blending two colours
+    (against multiplying one), and a crossfade's snapshot over the scene."""
+    found = {n: lines(os.path.join(base, "logs", n + ".log")) for n in names
+             if os.path.exists(os.path.join(base, "logs", n + ".log"))}
+    found = {n: l for n, l in found.items() if "room without depth" in l}
+    if not found:
+        return
+    pipe = 1
+    tests = [n for n in found if not n.startswith("real_")]
+    if len(tests) >= len(FEATURES):
+        a = np.array([[a_of[n][f] for f in FEATURES] for n in tests])
+        b = np.array([found[n]["room without depth"][pipe] - found[n]["clear only"][pipe] for n in tests])
+        with_depth = np.array([found[n]["room"][pipe] - found[n]["clear only"][pipe] for n in tests])
+        x = nonnegative_fit(np, a, b)
+        x0 = nonnegative_fit(np, a, with_depth)
+        print("\nWithout the depth buffer (RDP pipe): what each thing costs, beside with it")
+        for f, v, v0 in zip(FEATURES, x, x0):
+            print(f"  {UNITS[f]:28} {v * 1e6:9.1f} ns   (with depth {v0 * 1e6:9.1f})")
+    print("\nTwo-colour textures against one, RDP pipe ms (the room's, each way):")
+    for n, l in found.items():
+        if "room in two colours" in l and a_of[n]["loads"]:
+            print(f"    {n:24} {l['room'][pipe] - l['clear only'][pipe]:6.2f} -> "
+                  f"{l['room in two colours'][pipe] - l['clear only'][pipe]:6.2f}")
+    dissolve = [l["both dissolving"][pipe] - l["both"][pipe] for l in found.values() if "both dissolving" in l]
+    if dissolve:
+        print(f"\nA crossfade's snapshot over the scene: {sum(dissolve) / len(dissolve):.2f} ms more "
+              f"(from {min(dissolve):.2f} to {max(dissolve):.2f}, over {len(dissolve)} scenes)")
 
 
 def measured(path):
@@ -48,7 +91,7 @@ def measured(path):
         for line in f:
             m = LINE.search(line.strip())
             if m:
-                runs[m.group(1)].append([float(m.group(i)) for i in (3, 4, 6)])
+                runs.setdefault(m.group(1), []).append([float(m.group(i)) for i in (3, 4, 6)])
     # The whole scene: the room and the umbrella ("both"), where it was
     # measured; before it was (the first run), the room.
     scene = runs["both"] or runs["room"]
@@ -100,6 +143,7 @@ def main():
         (drawn, pipe, busy), spread = result
         rows.append((name, counted(os.path.join(base, name, "scene.glb")), drawn, pipe, busy, spread))
 
+    second_run(np, base, names, {r[0]: r[1] for r in rows})
     tests = [r for r in rows if not r[0].startswith("real_")]
     real = [r for r in rows if r[0].startswith("real_")]
     if len(tests) < len(FEATURES):

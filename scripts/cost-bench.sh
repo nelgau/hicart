@@ -8,7 +8,9 @@
 #
 # Builds every scene's title first (each with the short bench, started by
 # itself: BENCH_COST, BENCH_START_MS), so a build error shows before the
-# cart is touched. Then, for each: flashes it, runs it, and keeps the
+# cart is touched. Its build folders are its own (build/cost-*), always
+# built with those flags: a flag changed doesn't rebuild what's built, so
+# the bench's are never mixed with the title's. Then, for each: flashes it, runs it, and keeps the
 # console's log in software/title/build/cost/logs/, until the bench says
 # it's done. Through the top Makefile's own targets, as anything that
 # touches the cart must be. At the end, the fit, kept in

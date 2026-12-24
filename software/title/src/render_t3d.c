@@ -8,7 +8,7 @@
 #include "umbrella.h"
 
 const char *const RENDER_NAME = "Tiny3D";
-const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD;
+const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD | RENDER_LERP | RENDER_DISSOLVE;
 
 // Tiny3D's positions are 16-bit whole numbers, so the world here is in
 // millimetres, the scene's metres times 1000, unless the scene reaches
@@ -47,6 +47,20 @@ static room_t room;
 static room_t room_plain;
 static room_t room_split;
 static room_t room_reload;
+static room_t room_lerp;
+
+// For timing two-colour lightmaps (RENDER_LERP): while room_lerp is built,
+// a texture blends from the vertex colour to an environment colour, set for
+// each mesh, as a grey lightmap would between shade and light: one cycle
+// a pixel, like the multiply. The colours come out wrong; the time is what
+// it's for.
+static bool building_lerp;
+#define RDPQ_COMBINER_LERP RDPQ_COMBINER1((SHADE, ENV, TEX0, ENV), (TEX0, 0, SHADE, 0))
+
+// For timing a crossfade (RENDER_DISSOLVE): a snapshot the size of the
+// screen, blended half over the frame, as a dissolve from the scene before
+// would be. Made the first time it's wanted.
+static surface_t dissolve_snapshot;
 
 // What moves (scene.h): each mover's meshes, in its own frame, and its
 // matrix for each frame in flight.
@@ -223,8 +237,13 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
             rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
 
             // The room's light is in its colours: nothing is lit here.
+            if (texture != NULL && building_lerp) {
+                rdpq_mode_combiner(RDPQ_COMBINER_LERP);
+                rdpq_set_env_color(RGBA32(0xF0, 0xE0, 0xC8, 0xFF));
+            }
             if (texture != NULL) {
-                rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
+                if (!building_lerp)
+                    rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
                 set_palette_mode(&tlut, texture->palette != NULL);
                 set_texture(texture, &texture_surfaces[mesh->texture]);
                 (*loads)++;
@@ -448,6 +467,9 @@ void render_open(const scene_t *s)
     room = build_room(scene->meshes, scene->mesh_count, true, false, &loads, 0);
     room_plain = build_room(scene->meshes, scene->mesh_count, false, false, &unused, 0);
     room_reload = build_room(scene->meshes, scene->mesh_count, true, true, &reloads, 0);
+    building_lerp = true;
+    room_lerp = build_room(scene->meshes, scene->mesh_count, true, false, &unused, 0);
+    building_lerp = false;
     scene_mesh_t *split = split_meshes();
     room_split = build_room(split, scene->mesh_count, true, false, &unused, 0);
     assertf(scene->mover_count <= MAX_MOVERS, "%d movers, more than %d", scene->mover_count, MAX_MOVERS);
@@ -505,6 +527,7 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
     if (parts & RENDER_ROOM) {
         const room_t *drawn = (parts & RENDER_SPLIT) ? &room_split
                             : (parts & RENDER_RELOAD) ? &room_reload
+                            : (parts & RENDER_LERP) ? &room_lerp
                             : (parts & RENDER_PLAIN) ? &room_plain
                             : &room;
         rspq_block_run(drawn->block);
@@ -571,6 +594,22 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
     if (!tiny)
         rdpq_set_scissor(0, 0, 320, 240);
     rdpq_set_mode_standard();
+
+    if (parts & RENDER_DISSOLVE) {
+        if (dissolve_snapshot.buffer == NULL) {
+            dissolve_snapshot = surface_alloc(FMT_RGBA16, 320, 240);
+            uint16_t *texels = dissolve_snapshot.buffer;
+            for (int y = 0; y < 240; y++)
+                for (int x = 0; x < 320; x++)
+                    texels[y * (dissolve_snapshot.stride / 2) + x] = (uint16_t)(((x >> 3) << 11) | ((y >> 3) << 6) | 1);
+            data_cache_hit_writeback(dissolve_snapshot.buffer, dissolve_snapshot.stride * 240);
+        }
+        rdpq_mode_combiner(RDPQ_COMBINER_TEX);
+        rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY_CONST);
+        rdpq_set_fog_color(RGBA32(0, 0, 0, 128));
+        rdpq_tex_blit(&dissolve_snapshot, 0, 0, NULL);
+        rdpq_set_mode_standard();
+    }
 }
 
 void render_close(void)
@@ -580,6 +619,11 @@ void render_close(void)
     free_room(&room_plain);
     free_room(&room_split);
     free_room(&room_reload);
+    free_room(&room_lerp);
+    if (dissolve_snapshot.buffer != NULL) {
+        surface_free(&dissolve_snapshot);
+        dissolve_snapshot = (surface_t){ 0 };
+    }
     for (int m = 0; m < scene->mover_count; m++)
         free_room(&movers[m]);
     free_uncached(mover_matrices);
