@@ -16,7 +16,28 @@ under 1 is glass: drawn last, blended with what's behind it, that alpha
 times each vertex colour's own. The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
 
-Python's standard library only, so it runs wherever the title builds."""
+It also shows a scene as the cart will draw it, for whoever is making one:
+
+    glb2c.py --preview SCENE.glb [OUT.png]
+
+reads the scene as the cart's build does (what the cart can't take is
+refused, with why), then draws it and writes OUT.png (by default beside the
+.glb, SCENE-preview.png). At the top, the scene as the title first shows
+it, at 320 by 240 with each pixel doubled so it can be seen; under it, four
+moments of the camera's slow drift (as the file has it, swung right,
+dipped, swung left), at the cart's own size, with what moves moved. Drawn
+as the cart draws: no mipmaps and no smoothed edges, so a line finer than
+a pixel or two breaks up and a fine pattern turns to moire, here as on the
+TV; the shading only what's in the file; 16 bits of colour, dithered. The
+grey box is where the logo will go, and PRESS START is at the bottom. A
+gallery's umbrella, drawn by the title, is a flat disc of coloured slices
+here. It prints what the scene spends (triangles, texture loads, pixels),
+beside scenes measured on the cart.
+
+Near enough, not exact: the cart's own filtering and dither differ a
+little, and how fast a scene runs is known only on the cart. Converting
+needs only Python's standard library, so it runs wherever the title
+builds; the preview needs numpy and Pillow (pip install numpy pillow)."""
 
 import json
 import math
@@ -755,6 +776,351 @@ def t_junctions(meshes):
     return found
 
 
+# ---------------------------------------------------------------------------
+# The preview: the scene as the cart draws it, near enough (--preview)
+#
+# The same drawing the cart does, in numpy: the scene as converted (its
+# colours in sRGB, its texels in the cart's 16 bits or palettes), every
+# triangle both sides, Gouraud shading (the vertex colours blended across
+# each triangle in screen space), textures in perspective with no mipmaps,
+# a 16-bit depth buffer, cut-outs, glass drawn last, fog, and the frame in
+# 16 bits of colour, dithered. The camera drifts as the title's does
+# (title.c), and the things that move move (scene.h, scene_mover_pose).
+
+PREVIEW_W, PREVIEW_H = 320, 240
+LOGO_BOX = (40, 16, 280, 60)        # title.c: where the logo goes, a grey box for now
+PRESS_START_Y = 210                 # title.c: PRESS START, rows 210 to 224
+TITLE_BACKGROUND = (219, 219, 217)  # render.h: behind a scene that names no background
+SWAY_DEGREES, SWAY_MS = 2.5, 14000  # title.c: the camera's drift
+BOB_DEGREES, BOB_MS = 0.8, 9000
+SPIN_MS = 2000                      # the umbrella's turn
+MAX_TRIANGLES = 2000                # REQUIREMENTS.md (reported, not refused: stage/001 has 2,067)
+# The moments drawn: the camera as the file has it, then three along the drift
+# (swung right, dipped, swung left).
+PREVIEW_MOMENTS_MS = (0, 3500, 7000, 10500)
+# The cart's dither, a 4 by 4 Bayer square, over the 5 bits a channel.
+BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+
+# Measured on the cart, RDP busy at 30 frames a second, beside what this
+# preview counts for the same scenes (triangles, texture loads a frame,
+# pixels drawn a frame, of them glass).
+MEASURED = (
+    # name, triangles, loads, pixels, glass pixels, RDP busy %
+    ("type/001", 870, 4, 101134, 0, 41),
+    ("stage/001", 2067, 3, 141656, 0, 51),
+    ("jacket/002", 1619, 12, 75341, 0, 64),
+    ("mask/001", 2200, 0, 77304, 15637, 77),
+    ("escalator/002", 756, 3, 243997, 67682, 100),   # and only 23 frames a second
+)
+
+np = None   # numpy, imported only for the preview: the build doesn't need it
+
+
+def rotation_x(degrees):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return np.array([[1, 0, 0, 0], [0, c, -s, 0], [0, s, c, 0], [0, 0, 0, 1]], float)
+
+
+def rotation_y(degrees):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return np.array([[c, 0, s, 0], [0, 1, 0, 0], [-s, 0, c, 0], [0, 0, 0, 1]], float)
+
+
+def rotation_z(degrees):
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return np.array([[c, -s, 0, 0], [s, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], float)
+
+
+def translation_matrix(x, y, z):
+    m = np.eye(4)
+    m[:3, 3] = (x, y, z)
+    return m
+
+
+def perspective(camera):
+    f = 1 / math.tan(camera["yfov"] / 2)
+    n, z = camera["znear"], camera["zfar"]
+    return np.array([[f / camera["aspect"], 0, 0, 0], [0, f, 0, 0],
+                     [0, 0, (z + n) / (n - z), 2 * z * n / (n - z)], [0, 0, -1, 0]], float)
+
+
+def texture_rgba(texture):
+    """A converted texture's texels, as the cart reads them: height x width x RGBA."""
+    def from_rgba16(values):
+        v = np.asarray(values, np.uint32)
+        five = lambda x: ((x << 3) | (x >> 2)).astype(np.uint8)
+        return np.stack([five((v >> 11) & 31), five((v >> 6) & 31), five((v >> 1) & 31),
+                         ((v & 1) * 255).astype(np.uint8)], -1)
+    w, h = texture["width"], texture["height"]
+    texels = np.asarray(texture["texels"], np.uint8)
+    if texture["palette"] is not None:
+        if texture["index_bits"] == 4:
+            indices = np.stack([texels >> 4, texels & 15], -1).reshape(-1)
+        else:
+            indices = texels
+        rgba = from_rgba16(texture["palette"])[indices]
+    elif texture["colour"]:
+        rgba = from_rgba16((texels[0::2].astype(np.uint32) << 8) | texels[1::2])
+    else:
+        rgba = np.stack([texels, texels, texels, np.full_like(texels, 255)], -1)
+    return rgba.reshape(h, w, 4).astype(np.float32)
+
+
+def wrap_index(i, size, repeat, mirror):
+    if mirror:
+        i = np.mod(i, 2 * size)
+        return np.where(i < size, i, 2 * size - 1 - i)
+    return np.mod(i, size) if repeat else np.clip(i, 0, size - 1)
+
+
+def sample(texture, rgba, u, v):
+    """Texels at (u, v), glTF's texture coordinates: no mipmaps, so each pixel
+    reads the full-size texture, filtered or nearest as its sampler says."""
+    h, w = rgba.shape[:2]
+    wrap_s = texture["wrap_s"] != WRAP_CLAMP, texture["wrap_s"] == WRAP_MIRROR
+    wrap_t = texture["wrap_t"] != WRAP_CLAMP, texture["wrap_t"] == WRAP_MIRROR
+    if texture["nearest"]:
+        x = wrap_index(np.floor(u * w).astype(np.int64), w, *wrap_s)
+        y = wrap_index(np.floor(v * h).astype(np.int64), h, *wrap_t)
+        return rgba[y, x]
+    fu, fv = u * w - 0.5, v * h - 0.5
+    x0, y0 = np.floor(fu).astype(np.int64), np.floor(fv).astype(np.int64)
+    ax, ay = (fu - x0)[:, None], (fv - y0)[:, None]
+    xa, xb = wrap_index(x0, w, *wrap_s), wrap_index(x0 + 1, w, *wrap_s)
+    ya, yb = wrap_index(y0, h, *wrap_t), wrap_index(y0 + 1, h, *wrap_t)
+    top = rgba[ya, xa] * (1 - ax) + rgba[ya, xb] * ax
+    bottom = rgba[yb, xa] * (1 - ax) + rgba[yb, xb] * ax
+    return top * (1 - ay) + bottom * ay
+
+
+class Frame:
+    """One frame being drawn: colour, depth (16 bits), and what it cost."""
+
+    def __init__(self, background):
+        self.colour = np.empty((PREVIEW_H, PREVIEW_W, 3), np.float32)
+        self.colour[:] = background
+        self.depth = np.full((PREVIEW_H, PREVIEW_W), 65536, np.int32)
+        self.pixels = 0
+        self.glass_pixels = 0
+
+    def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
+        """One triangle, in clip space, cut at the near plane first. `carried`
+        is what's blended across it, a row for each corner: colour, then
+        texture coordinates, glass's alpha and fog, where there are any."""
+        if (clip[:, 2] + clip[:, 3] >= 0).all():
+            self.raster(clip, carried, texture, rgba, glass, fog_colour)
+            return
+        # Sutherland-Hodgman against the near plane, z >= -w: everything
+        # carried is linear in clip space, so it's cut there.
+        kept = []
+        for k in range(3):
+            j = (k + 1) % 3
+            dp, dq = clip[k, 2] + clip[k, 3], clip[j, 2] + clip[j, 3]
+            if dp >= 0:
+                kept.append((clip[k], carried[k]))
+            if (dp >= 0) != (dq >= 0):
+                t = dp / (dp - dq)
+                kept.append((clip[k] + t * (clip[j] - clip[k]), carried[k] + t * (carried[j] - carried[k])))
+        for k in range(1, len(kept) - 1):
+            fan = (kept[0], kept[k], kept[k + 1])
+            self.raster(np.array([f[0] for f in fan]), np.array([f[1] for f in fan]),
+                        texture, rgba, glass, fog_colour)
+
+    def raster(self, clip, carried, texture, rgba, glass, fog_colour):
+        colours = carried[:, 0:3]
+        column = 3
+        uvs = alphas = fogs = None
+        if texture is not None:
+            uvs, column = carried[:, column:column + 2], column + 2
+        if glass:
+            alphas, column = carried[:, column], column + 1
+        if fog_colour is not None:
+            fogs = carried[:, column]
+        w = clip[:, 3]
+        if (w <= 1e-9).any():
+            return
+        x = (clip[:, 0] / w + 1) * 0.5 * PREVIEW_W
+        y = (1 - clip[:, 1] / w) * 0.5 * PREVIEW_H
+        z = (clip[:, 2] / w + 1) * 0.5
+        x0, x1 = max(0, int(math.floor(x.min()))), min(PREVIEW_W - 1, int(math.ceil(x.max())))
+        y0, y1 = max(0, int(math.floor(y.min()))), min(PREVIEW_H - 1, int(math.ceil(y.max())))
+        if x0 > x1 or y0 > y1:
+            return
+        det = (y[1] - y[2]) * (x[0] - x[2]) + (x[2] - x[1]) * (y[0] - y[2])
+        if abs(det) < 1e-12:
+            return
+        px, py = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        l0 = ((y[1] - y[2]) * (px - x[2]) + (x[2] - x[1]) * (py - y[2])) / det
+        l1 = ((y[2] - y[0]) * (px - x[2]) + (x[0] - x[2]) * (py - y[2])) / det
+        l2 = 1 - l0 - l1
+        inside = (l0 >= 0) & (l1 >= 0) & (l2 >= 0)
+        if not inside.any():
+            return
+        rows, cols = np.nonzero(inside)
+        rows, cols = rows + y0, cols + x0
+        l = np.stack([l0[inside], l1[inside], l2[inside]], -1)
+        depth = np.floor(np.clip(l @ z, 0, 1) * 65535).astype(np.int32)
+        if glass:
+            self.glass_pixels += len(depth)
+        else:
+            self.pixels += len(depth)
+        nearer = depth < self.depth[rows, cols]
+        if not nearer.any():
+            return
+        rows, cols, l, depth = rows[nearer], cols[nearer], l[nearer], depth[nearer]
+        shade = l @ colours                                     # in screen space, as the RDP does
+        if texture is not None:
+            # In perspective: u/w and 1/w are what's linear on the screen.
+            inverse = 1 / w
+            uw = l @ (uvs * inverse[:, None])
+            texel = sample(texture, rgba, uw[:, 0] / (l @ inverse), uw[:, 1] / (l @ inverse))
+            if texture["cutout"]:
+                there = texel[:, 3] >= 128
+                rows, cols, l, depth, shade, texel = (a[there] for a in (rows, cols, l, depth, shade, texel))
+            rgb = texel[:, :3] * shade / 255
+        else:
+            rgb = shade
+        if fogs is not None:
+            f = np.clip(l @ fogs, 0, 1)[:, None]
+            rgb = rgb * (1 - f) + np.asarray(fog_colour, np.float32) * f
+        if glass:
+            a = (l @ alphas / 255)[:, None]
+            self.colour[rows, cols] = rgb * a + self.colour[rows, cols] * (1 - a)
+        else:
+            self.colour[rows, cols] = rgb
+            self.depth[rows, cols] = depth
+
+
+def umbrella_stand_in():
+    """The title draws the umbrella itself; here, a flat disc of 12 coloured
+    slices, 1 m across, facing the node's +Z, like the umbrella at scale 1."""
+    positions, colours, indices = [(0.0, 0.0, 0.0)], [(255, 255, 255)], []
+    for k in range(12):
+        hue = k / 12
+        rgb = tuple(int(255 * max(0.0, min(1.0, abs((hue * 6 + o) % 6 - 3) - 1))) for o in (0, 4, 2))
+        for a in (k, k + 1):
+            angle = 2 * math.pi * a / 12
+            positions.append((0.5 * math.cos(angle), 0.5 * math.sin(angle), 0.0))
+            colours.append(rgb)
+        indices += [0, len(positions) - 2, len(positions) - 1]
+    colours[0] = colours[1]
+    return {"drawn_positions": positions, "colours": colours, "indices": indices,
+            "texcoords": None, "texture": -1, "glass_alpha": None, "alphas": None, "mover": 0}
+
+
+def draw_frame(scene, rgbas, now_ms):
+    """The scene at a moment: the camera drifted, the movers moved."""
+    camera = scene["camera"]
+    sway = SWAY_DEGREES * math.sin(2 * math.pi * (now_ms % SWAY_MS) / SWAY_MS)
+    bob = BOB_DEGREES * math.sin(2 * math.pi * (now_ms % BOB_MS) / BOB_MS)
+    anchor = np.array(scene["umbrella"], float)
+    centre = anchor[:3, 3]
+    drift = (translation_matrix(*centre) @ rotation_y(sway) @ rotation_x(bob)
+             @ translation_matrix(*(-centre)))
+    view = np.array(camera["view"], float) @ drift
+    projection = perspective(camera)
+
+    models = [np.eye(4)]
+    for mover in scene["movers"]:
+        period = int(mover["swing_seconds"] * 1000)
+        degrees = mover["swing_degrees"] * math.sin(2 * math.pi * (now_ms % period) / period) if period else 0.0
+        roll = mover["roll_radius"] * math.radians(degrees)
+        slide_period = int(mover["slide_seconds"] * 1000)
+        slide = mover["slide_metres"] * ((now_ms % slide_period) / slide_period if slide_period else 0.0)
+        models.append(np.array(mover["matrix"], float) @ translation_matrix(slide, 0, roll) @ rotation_x(degrees))
+
+    frame = Frame(scene["background"] or TITLE_BACKGROUND)
+    fog = scene["fog"]
+
+    def draw(mesh, model):
+        world_to_eye = view @ model
+        local = np.array(mesh["drawn_positions"], float)
+        eye = (world_to_eye @ np.c_[local, np.ones(len(local))].T).T
+        clip = (projection @ eye.T).T
+        colours = np.array(mesh["colours"], np.float32)
+        texture = scene["textures"][mesh["texture"]] if mesh["texture"] >= 0 else None
+        uvs = np.array(mesh["texcoords"], np.float32) if texture is not None else None
+        alphas = np.array(mesh["alphas"], np.float32) if mesh["glass_alpha"] is not None else None
+        fogs = None
+        if fog is not None:
+            fogs = np.clip((-eye[:, 2] - fog[0]) / max(1e-6, fog[1] - fog[0]), 0, 1).astype(np.float32)
+        rgba = rgbas[mesh["texture"]] if texture is not None else None
+        carried = np.column_stack([a for a in (colours, uvs, alphas, fogs) if a is not None])
+        indices = mesh["indices"]
+        for t in range(0, len(indices), 3):
+            k = indices[t:t + 3]
+            frame.triangle(clip[k], carried[k], texture, rgba, mesh["glass_alpha"] is not None,
+                           fog[2] if fog else None)
+
+    # As render_t3d.c: the room, then what moves, then the umbrella, then
+    # the glass, the room's and the movers', over all of it.
+    for glass in (False, True):
+        for mover in range(len(models)):
+            for mesh in scene["meshes"]:
+                if mesh["mover"] == mover and (mesh["glass_alpha"] is not None) == glass:
+                    draw(mesh, models[mover])
+        if not glass and scene["has_umbrella"]:
+            spin = 360 * (now_ms % SPIN_MS) / SPIN_MS
+            draw(umbrella_stand_in(), anchor @ rotation_z(spin))
+    return frame
+
+
+def to_screen(frame):
+    """The frame in the cart's 16 bits a pixel, dithered, with the title's
+    marks over it: the logo's box, and PRESS START."""
+    from PIL import Image, ImageDraw
+    bayer = (np.array(BAYER, np.float32) + 0.5) / 16
+    dither = np.tile(bayer, (PREVIEW_H // 4, PREVIEW_W // 4))[:, :, None]
+    five = np.clip(np.floor(frame.colour * 31 / 255 + dither), 0, 31).astype(np.uint8)
+    image = Image.fromarray(((five << 3) | (five >> 2)).astype(np.uint8), "RGB")
+    pen = ImageDraw.Draw(image)
+    pen.rectangle(LOGO_BOX[:2] + (LOGO_BOX[2] - 1, LOGO_BOX[3] - 1), outline=(0x90, 0x90, 0x90))
+    pen.text((PREVIEW_W // 2, PRESS_START_Y + 7), "PRESS START", fill=(0x90, 0x90, 0x90), anchor="mm")
+    return image
+
+
+def preview(scene, out):
+    """Draws the scene at the moments of PREVIEW_MOMENTS_MS into one picture,
+    and says what it counted."""
+    global np
+    try:
+        import numpy
+        from PIL import Image
+    except ImportError:
+        sys.exit("glb2c: the preview needs numpy and Pillow: pip install numpy pillow")
+    np = numpy
+    rgbas = [texture_rgba(t) for t in scene["textures"]]
+    frames = [draw_frame(scene, rgbas, ms) for ms in PREVIEW_MOMENTS_MS]
+    screens = [to_screen(f) for f in frames]
+    # One picture: the first moment doubled (each of the cart's pixels a
+    # 2 by 2 block, so they can be seen), then all four at the cart's size.
+    gap = 8
+    sheet = Image.new("RGB", (2 * PREVIEW_W, 4 * PREVIEW_H + gap), (40, 40, 40))
+    sheet.paste(screens[0].resize((2 * PREVIEW_W, 2 * PREVIEW_H), Image.NEAREST), (0, 0))
+    for k, screen in enumerate(screens):
+        sheet.paste(screen, ((k % 2) * PREVIEW_W, 2 * PREVIEW_H + gap + (k // 2) * PREVIEW_H))
+    sheet.save(out)
+    return frames[0]
+
+
+def preview_report(scene, first):
+    triangles = sum(len(m["indices"]) // 3 for m in scene["meshes"])
+    loads = sum(1 for m in scene["meshes"] if m["texture"] >= 0)
+    screen = PREVIEW_W * PREVIEW_H
+    lines = [
+        f"  triangles: {triangles} (at most {MAX_TRIANGLES})",
+        f"  textures: {len(scene['textures'])} (at most {MAX_TEXTURES}); loaded {loads} times a frame, "
+        f"once for each surface with one",
+        f"  pixels drawn, the first moment: {first.pixels:,} ({first.pixels / screen:.1f} screens), "
+        f"of glass {first.glass_pixels:,} ({first.glass_pixels / screen:.1f} screens)",
+        "  for comparison, scenes measured on the cart (RDP busy: under 100% keeps 30 frames a second):",
+    ]
+    for name, t, l, p, g, busy in MEASURED:
+        lines.append(f"    {name:14} {t:5} triangles, {l:3} loads, {p / screen:4.1f} screens, "
+                     f"{g / screen:4.1f} of glass: {busy}%")
+    return "\n".join(lines)
+
+
 def summary(scene):
     triangles = sum(len(m["indices"]) // 3 for m in scene["meshes"])
     vertices = sum(len(m["positions"]) for m in scene["meshes"])
@@ -763,16 +1129,24 @@ def summary(scene):
 
 
 def main():
-    if len(sys.argv) != 4:
-        sys.exit(__doc__.split("\n\n")[1])
-    source, name, out = sys.argv[1:]
+    previewing = len(sys.argv) in (3, 4) and sys.argv[1] == "--preview"
+    if len(sys.argv) != 4 and not previewing:
+        sys.exit(__doc__.split("\n\n")[1] + "\n" + __doc__.split("\n\n")[4])
+    source = sys.argv[2] if previewing else sys.argv[1]
     try:
         scene = read_scene(source)
     except SceneError as e:
         sys.exit(f"glb2c: {e}")
-    write_c(scene, name, source.rsplit("/", 1)[-1], out)
     camera = scene["camera"]
-    print(f"glb2c: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
+    if previewing:
+        out = sys.argv[3] if len(sys.argv) == 4 else source.rsplit(".", 1)[0] + "-preview.png"
+        first = preview(scene, out)
+        print(f"glb2c: {source}: wrote {out}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
+        print(preview_report(scene, first))
+    else:
+        name, out = sys.argv[2:]
+        write_c(scene, name, source.rsplit("/", 1)[-1], out)
+        print(f"glb2c: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
     junctions = t_junctions(scene["meshes"])
     if junctions:
         where = ", ".join(f"({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f})" for p in junctions[:4])

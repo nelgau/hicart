@@ -15,6 +15,9 @@ triangle's edge lands on the screen as it is.
 
 You make the room as one `.glb` file. A converter turns it into the
 cartridge's code exactly as it is: what's in the file is what the N64 draws.
+The converter is `glb2c.py`, and it shows you your scene as the cart will
+draw it: `python3 glb2c.py --preview scene.glb` (its first lines say more).
+Look often: what reads in a renderer of your own may not, here.
 Nothing is lit when it runs. All the light and shade you want must already
 be in the file.
 
@@ -133,7 +136,7 @@ What we've learned so far; ways of working, not rules.
 
 1. The `.glb`.
 2. The script that wrote it, so the scene can be changed later.
-3. If you can make one, a 320×240 preview from the camera.
+3. The preview: what `glb2c.py --preview` wrote.
 4. A short note: the triangle count, the textures and their sizes, how you
    baked the shading, and anything you decided that the brief didn't say.
    And if one limit held your work back more than any other, name it, say
