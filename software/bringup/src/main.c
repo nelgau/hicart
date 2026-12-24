@@ -181,7 +181,7 @@ void hi_video_play(const char *video_fn)
             }
         }
 
-        // The next frame, in display order (libdragon's hi-player branch:
+        // The next frame, in display order (libdragon's hicart branch:
         // video_take_frame replaced video_next_frame and video_get_frame).
         // The clip is MPEG-1, whose frame stays valid until the next take, so
         // it's drawn below, before that.
