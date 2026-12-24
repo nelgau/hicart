@@ -1,0 +1,19 @@
+heap before the title: used 587 KB, fragmented 0 KB, top 936 KB
+the room loads 4 textures a frame; loaded for every batch, 4
+drawn with Tiny3D
+heap with the title open: used 612 KB, fragmented 2 KB, top 956 KB
+30.2 frames a second; RDP busy 57% (57% of its clock); CPU 0.5 ms a frame, waiting 32.6 (of 33.1) (capped)
+experiments: up to 6, each for 3 seconds, twice
+clear only: 59.8 frames a second; drawn in 1.94 ms; RDP pipe 1.01 ms, texture memory 0.01, commands waiting 0.88
+room: 50.1 frames a second; drawn in 19.92 ms; RDP pipe 18.98 ms, texture memory 0.12, commands waiting 18.80
+both: 50.3 frames a second; drawn in 19.84 ms; RDP pipe 18.91 ms, texture memory 0.11, commands waiting 18.73
+room without depth: 59.8 frames a second; drawn in 8.87 ms; RDP pipe 7.98 ms, texture memory 0.12, commands waiting 7.81
+room in two colours: 50.3 frames a second; drawn in 19.80 ms; RDP pipe 18.87 ms, texture memory 0.11, commands waiting 18.68
+both dissolving: 40.4 frames a second; drawn in 24.69 ms; RDP pipe 23.57 ms, texture memory 1.28, commands waiting 23.31
+clear only: 59.8 frames a second; drawn in 2.00 ms; RDP pipe 1.05 ms, texture memory 0.01, commands waiting 0.91
+room: 50.3 frames a second; drawn in 19.81 ms; RDP pipe 18.87 ms, texture memory 0.12, commands waiting 18.69
+both: 50.4 frames a second; drawn in 19.80 ms; RDP pipe 18.87 ms, texture memory 0.11, commands waiting 18.69
+room without depth: 59.8 frames a second; drawn in 8.82 ms; RDP pipe 7.91 ms, texture memory 0.12, commands waiting 7.73
+room in two colours: 50.1 frames a second; drawn in 19.92 ms; RDP pipe 18.98 ms, texture memory 0.11, commands waiting 18.79
+both dissolving: 40.5 frames a second; drawn in 24.62 ms; RDP pipe 23.50 ms, texture memory 1.28, commands waiting 23.24
+experiments: done

@@ -3,6 +3,26 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, afternoon: the depth buffer is most of a scene's time
+
+The cost bench's second run (cost/runs/2026-12-24-b): every scene measured
+again, now also without the depth buffer, with its textures blending two
+colours, and with a crossfade's snapshot over it.
+
+- Without depth, a triangle's row costs 0.17 µs, not 1.09, and a pixel
+  drawn 20 ns, not 51. The rows that are most of every scene's time are
+  the depth buffer's: the gallery's room goes from 18.2 ms to 7.9 without
+  it, the stage's from 16.5 to 9.5. (Things overlap wrongly without it,
+  so the room can't simply go without: but a scene's background, behind
+  everything else, needs no depth test, and nothing in front needs its
+  depth. Drawing it first, without depth, is the next thing to build.)
+- Two-colour lightmaps (a texture blending shade to light, the combiner
+  (SHADE - ENV) x TEX0 + ENV): the same time as multiplying, to the
+  hundredth of a millisecond, in every scene. Free.
+- A crossfade's snapshot, 320 by 240, blended half over the frame: 4.6 ms
+  more (4.2 to 4.9 over 33 scenes). With the clear's 1 ms, a scene's 22 ms
+  leaves room for it and a logo.
+
 ## 2026-12-24, afternoon: phases, 8 movers, 64 textures
 
 From the first round's notes: the chair's three swinging pieces were out

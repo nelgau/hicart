@@ -1,0 +1,167 @@
+
+Without the depth buffer (RDP pipe): what each thing costs, beside with it
+  a triangle                      3584.7 ns   (with depth    1166.1)
+  a row of a triangle              170.2 ns   (with depth    1092.2)
+  an opaque pixel, drawn            20.5 ns   (with depth      50.6)
+  an opaque pixel, hidden           20.6 ns   (with depth      18.9)
+  a textured pixel, more             0.0 ns   (with depth       0.0)
+  a fogged pixel, more               0.0 ns   (with depth       0.0)
+  a glass pixel                     59.9 ns   (with depth      54.6)
+  a texture load                 65104.6 ns   (with depth   41994.9)
+  a byte loaded, more                2.7 ns   (with depth       7.5)
+
+Two-colour textures against one, RDP pipe ms (the room's, each way):
+    tex_grey_4                17.89 ->  17.88
+    tex_grey_nearest_4        17.89 ->  17.88
+    tex_colour_4              17.83 ->  17.83
+    tex_palette16_4           17.88 ->  17.88
+    tex_palette256_4          17.89 ->  17.89
+    tex_cutout_4              17.73 ->  17.73
+    loads_32_grey_8            2.91 ->   2.90
+    loads_32_grey_64           3.90 ->   3.90
+    loads_32_palette16_64      3.49 ->   3.47
+    real_type_001             12.73 ->  12.73
+    real_stage_001            16.29 ->  16.27
+    real_jacket_002           20.00 ->  20.02
+    real_escalator_002        40.64 ->  40.64
+    real_gallery_001          18.23 ->  18.22
+
+A crossfade's snapshot over the scene: 4.62 ms more (from 4.15 to 4.88, over 33 scenes)
+
+RDP busy, ms a frame: what each thing costs
+  a triangle                       649.7 ns
+  a row of a triangle             1129.2 ns
+  an opaque pixel, drawn            50.2 ns
+  an opaque pixel, hidden           18.8 ns
+  a textured pixel, more             0.0 ns
+  a fogged pixel, more               0.0 ns
+  a glass pixel                     53.9 ns
+  a texture load                 39075.0 ns
+  a byte loaded, more                7.7 ns
+  the test scenes: measured, fitted
+    tris_520_side_2            0.58   1.27   (rounds 0.01 apart)
+    tris_520_side_4            2.72   2.60   (rounds 0.02 apart)
+    tris_520_side_8            5.29   5.58   (rounds 0.03 apart)
+    tris_520_side_12           8.46   8.98   (rounds 0.11 apart)
+    tris_260_side_6            2.00   2.02   (rounds 0.01 apart)
+    tris_1040_side_6           8.23   8.08   (rounds 0.15 apart)
+    tris_2080_side_6          16.39  16.17   (rounds 0.30 apart)
+    tris_shape_flat            2.47   2.36   (rounds 0.24 apart)
+    tris_shape_tall           15.34  15.27   (rounds 0.08 apart)
+    fill_1                     4.45   4.40   (rounds 0.00 apart)
+    fill_2                     8.91   8.79   (rounds 0.01 apart)
+    fill_4                    17.66  17.58   (rounds 0.04 apart)
+    fill_8                    35.23  35.17   (rounds 0.12 apart)
+    fill_8_near_first         18.29  18.29   (rounds 0.27 apart)
+    tex_grey_4                17.81  17.87   (rounds 0.04 apart)
+    tex_grey_nearest_4        17.81  17.87   (rounds 0.04 apart)
+    tex_colour_4              17.75  17.80   (rounds 0.04 apart)
+    tex_palette16_4           17.79  17.80   (rounds 0.04 apart)
+    tex_palette256_4          17.82  17.82   (rounds 0.04 apart)
+    tex_cutout_4              17.65  17.80   (rounds 0.02 apart)
+    loads_32_grey_8            2.81   2.84   (rounds 0.02 apart)
+    loads_32_grey_64           3.82   3.83   (rounds 0.02 apart)
+    loads_32_palette16_64      3.42   3.34   (rounds 0.02 apart)
+    glass_1                    9.18   9.08   (rounds 0.04 apart)
+    glass_3                   18.41  18.44   (rounds 0.07 apart)
+    fog_4                     17.65  17.58   (rounds 0.04 apart)
+    empty                      0.01   0.00   (rounds 0.01 apart)
+  the cart's own scenes, not fitted: measured, predicted
+    real_type_001             12.31  12.23
+    real_stage_001            15.52  16.84
+    real_jacket_002           19.87  21.25
+    real_mask_001             24.14  22.92
+    real_escalator_002        41.49  39.40
+    real_gallery_001          20.29  20.52
+
+RDP pipe, ms a frame: what each thing costs
+  a triangle                      1120.2 ns
+  a row of a triangle             1091.3 ns
+  an opaque pixel, drawn            50.6 ns
+  an opaque pixel, hidden           19.1 ns
+  a textured pixel, more             0.0 ns
+  a fogged pixel, more               0.0 ns
+  a glass pixel                     54.4 ns
+  a texture load                 41129.1 ns
+  a byte loaded, more                7.5 ns
+  the test scenes: measured, fitted
+    tris_520_side_2            2.59   1.48   (rounds 0.01 apart)
+    tris_520_side_4            2.83   2.77   (rounds 0.02 apart)
+    tris_520_side_8            5.38   5.68   (rounds 0.03 apart)
+    tris_520_side_12           8.57   9.01   (rounds 0.11 apart)
+    tris_260_side_6            2.11   2.09   (rounds 0.01 apart)
+    tris_1040_side_6           8.33   8.36   (rounds 0.15 apart)
+    tris_2080_side_6          16.50  16.72   (rounds 0.30 apart)
+    tris_shape_flat            2.66   2.57   (rounds 0.24 apart)
+    tris_shape_tall           15.46  15.04   (rounds 0.08 apart)
+    fill_1                     4.51   4.41   (rounds 0.00 apart)
+    fill_2                     8.98   8.82   (rounds 0.01 apart)
+    fill_4                    17.73  17.63   (rounds 0.04 apart)
+    fill_8                    35.30  35.26   (rounds 0.12 apart)
+    fill_8_near_first         18.36  18.36   (rounds 0.27 apart)
+    tex_grey_4                17.86  17.92   (rounds 0.04 apart)
+    tex_grey_nearest_4        17.86  17.92   (rounds 0.04 apart)
+    tex_colour_4              17.80  17.86   (rounds 0.04 apart)
+    tex_palette16_4           17.85  17.86   (rounds 0.04 apart)
+    tex_palette256_4          17.86  17.87   (rounds 0.04 apart)
+    tex_cutout_4              17.70  17.86   (rounds 0.02 apart)
+    loads_32_grey_8            2.88   2.90   (rounds 0.02 apart)
+    loads_32_grey_64           3.85   3.86   (rounds 0.02 apart)
+    loads_32_palette16_64      3.46   3.38   (rounds 0.02 apart)
+    glass_1                    9.24   9.12   (rounds 0.04 apart)
+    glass_3                   18.48  18.53   (rounds 0.07 apart)
+    fog_4                     17.74  17.63   (rounds 0.04 apart)
+    empty                      0.12   0.00   (rounds 0.01 apart)
+  the cart's own scenes, not fitted: measured, predicted
+    real_type_001             12.80  12.18
+    real_stage_001            15.96  16.95
+    real_jacket_002           20.02  21.47
+    real_mask_001             24.46  23.18
+    real_escalator_002        41.56  38.86
+    real_gallery_001          20.47  20.49
+
+whole frame, ms a frame: what each thing costs
+  a triangle                      1094.3 ns
+  a row of a triangle             1092.8 ns
+  an opaque pixel, drawn            50.5 ns
+  an opaque pixel, hidden           19.1 ns
+  a textured pixel, more             0.0 ns
+  a fogged pixel, more               0.0 ns
+  a glass pixel                     54.4 ns
+  a texture load                 39862.5 ns
+  a byte loaded, more                7.5 ns
+  the test scenes: measured, fitted
+    tris_520_side_2            2.55   1.47   (rounds 0.01 apart)
+    tris_520_side_4            2.79   2.76   (rounds 0.02 apart)
+    tris_520_side_8            5.34   5.67   (rounds 0.03 apart)
+    tris_520_side_12           8.53   9.01   (rounds 0.11 apart)
+    tris_260_side_6            2.07   2.08   (rounds 0.01 apart)
+    tris_1040_side_6           8.30   8.34   (rounds 0.15 apart)
+    tris_2080_side_6          16.51  16.69   (rounds 0.30 apart)
+    tris_shape_flat            2.61   2.56   (rounds 0.24 apart)
+    tris_shape_tall           15.47  15.05   (rounds 0.08 apart)
+    fill_1                     4.47   4.41   (rounds 0.00 apart)
+    fill_2                     8.94   8.81   (rounds 0.01 apart)
+    fill_4                    17.73  17.62   (rounds 0.04 apart)
+    fill_8                    35.30  35.24   (rounds 0.12 apart)
+    fill_8_near_first         18.35  18.35   (rounds 0.27 apart)
+    tex_grey_4                17.84  17.90   (rounds 0.04 apart)
+    tex_grey_nearest_4        17.84  17.90   (rounds 0.04 apart)
+    tex_colour_4              17.79  17.84   (rounds 0.04 apart)
+    tex_palette16_4           17.83  17.84   (rounds 0.04 apart)
+    tex_palette256_4          17.85  17.86   (rounds 0.04 apart)
+    tex_cutout_4              17.70  17.84   (rounds 0.02 apart)
+    loads_32_grey_8            2.83   2.86   (rounds 0.02 apart)
+    loads_32_grey_64           3.81   3.82   (rounds 0.02 apart)
+    loads_32_palette16_64      3.42   3.34   (rounds 0.02 apart)
+    glass_1                    9.21   9.11   (rounds 0.04 apart)
+    glass_3                   18.50  18.53   (rounds 0.07 apart)
+    fog_4                     17.73  17.62   (rounds 0.04 apart)
+    empty                      0.08   0.00   (rounds 0.01 apart)
+  the cart's own scenes, not fitted: measured, predicted
+    real_type_001             12.77  12.17
+    real_stage_001            15.97  16.94
+    real_jacket_002           20.02  21.43
+    real_mask_001             24.51  23.16
+    real_escalator_002        41.60  38.87
+    real_gallery_001          20.50  20.48
