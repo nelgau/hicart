@@ -38,18 +38,29 @@ np.random.seed(1984)
 # ---------------------------------------------------------------------------
 # Where things are, in metres
 
-CAMERA = (-0.010, -0.044, 0.068)
-LOOK_AT = (0.006, 0.006, 0.013)
+CAMERA = (-0.008, -0.036, 0.075)
+LOOK_AT = (0.010, 0.008, 0.010)
 FOCUS = (0.003, 0.0, 0.014)
-FOV_DEGREES = 44
+FOV_DEGREES = 48
 
-SORT = (0.013, 0.011, 0.0232)       # across, back, up to its shoulder
-RELIEF = 0.0008                     # the letter above the shoulder
-SORTS = [
-    # letter, centre (x, y), turn
-    ("A", (-0.003, 0.005), math.radians(22)),
-    ("F", (0.009, -0.003), math.radians(22)),
-]
+SORT = (0.0122, 0.0122, 0.0233)     # across, back, up to its shoulder (type-high)
+RELIEF = 0.0009                     # the letter above the shoulder
+TURN = math.radians(-14)            # both sorts, the same way
+# As in the photo: side by side, touching, the F a little toward the
+# letters' feet. In the sorts' own frame: across, toward the letters' tops.
+F_FROM_A = (SORT[0] + 0.0002, -0.55 * SORT[1])
+
+
+def sort_centres():
+    c, s = math.cos(TURN), math.sin(TURN)
+    fx, fy = F_FROM_A
+    a = (-fx / 2, -fy / 2)
+    f = (fx / 2, fy / 2)
+    turned = [(x * c - y * s, x * s + y * c) for x, y in (a, f)]
+    return [("A", turned[0], TURN), ("F", turned[1], TURN)]
+
+
+SORTS = sort_centres()
 
 DISH_CENTRE = (0.105, 0.095)
 DISH_RADIUS = 0.115
@@ -57,7 +68,7 @@ DISH_HEIGHT = 0.014
 DISH_LIP = 0.004
 DISH_SIDES = 40
 
-BOOK_CENTRE = (-0.100, 0.064)
+BOOK_CENTRE = (-0.095, 0.045)
 BOOK_SIZE = (0.10, 0.16, 0.022)
 BOOK_TURN = math.radians(-28)
 
@@ -229,20 +240,69 @@ class Points:
 
 # ---------------------------------------------------------------------------
 # The letters, on the face's own square (0 to 1 across, 0 to 1 up the
-# face, toward its back): serif capitals, strokes 0.12 wide (1.6 mm, about
-# six pixels where the camera sees them).
+# face, toward its back): serif capitals with thick and thin strokes, as
+# Alex's are, drawn upright and then slanted into his italic. The thinnest
+# strokes are 0.07 of the face (0.85 mm), about four pixels where the
+# camera sees them.
 
-LETTERS = {
-    "A": ([(0.12, 0.10), (0.34, 0.10), (0.34, 0.16), (0.30, 0.16), (0.36, 0.32), (0.64, 0.32), (0.70, 0.16),
-           (0.66, 0.16), (0.66, 0.10), (0.88, 0.10), (0.88, 0.16), (0.82, 0.16), (0.56, 0.90), (0.44, 0.90),
-           (0.18, 0.16), (0.12, 0.16)],
-          [[(0.40, 0.43), (0.60, 0.43), (0.50, 0.70)]]),
-    "F": ([(0.22, 0.10), (0.52, 0.10), (0.52, 0.16), (0.43, 0.16), (0.43, 0.46), (0.62, 0.46), (0.64, 0.40),
-           (0.69, 0.40), (0.69, 0.60), (0.64, 0.60), (0.62, 0.55), (0.43, 0.55), (0.43, 0.81), (0.73, 0.81),
-           (0.77, 0.70), (0.82, 0.70), (0.82, 0.90), (0.22, 0.90), (0.22, 0.84), (0.31, 0.84), (0.31, 0.16),
-           (0.22, 0.16)],
-          []),
-}
+SLANT = 0.22        # across, for each unit up (about 12 degrees)
+SQUEEZE = 0.84      # across, so the slanted letter stays on its face
+
+
+def _A():
+    # Legs as lines across the face: the left thin, the right thick, both
+    # from the feet (v 0.15) to the apex (v 0.90).
+    def left_out(v): return 0.20 + 0.36 * (v - 0.15)
+    def left_in(v): return left_out(v) + 0.075
+    def right_out(v): return 0.83 - 0.3733 * (v - 0.15)
+    def right_in(v): return right_out(v) - 0.15
+    bar_low, bar_high = 0.33, 0.40
+    meet = 0.15 + (0.68 - 0.275) / (0.36 + 0.3733)    # where the inner edges meet
+    outline = [(0.12, 0.10), (0.35, 0.10), (0.35, 0.15), (left_in(0.15), 0.15),
+               (left_in(bar_low), bar_low), (right_in(bar_low), bar_low), (right_in(0.15), 0.15),
+               (0.62, 0.15), (0.62, 0.10), (0.90, 0.10), (0.90, 0.15), (right_out(0.15), 0.15),
+               (right_out(0.90), 0.90), (left_out(0.90), 0.90), (left_out(0.15), 0.15), (0.12, 0.15)]
+    counter = [(left_in(bar_high), bar_high), (right_in(bar_high), bar_high), (left_in(meet), meet)]
+    return outline, [counter]
+
+
+def _F():
+    # A thick stem, thin arms, the top arm's end serif dropping down.
+    outline = [(0.20, 0.10), (0.54, 0.10), (0.54, 0.15), (0.44, 0.15), (0.44, 0.48), (0.64, 0.48),
+               (0.64, 0.42), (0.70, 0.42), (0.70, 0.62), (0.64, 0.62), (0.64, 0.55), (0.44, 0.55),
+               (0.44, 0.83), (0.74, 0.83), (0.74, 0.70), (0.81, 0.70), (0.81, 0.90), (0.20, 0.90),
+               (0.20, 0.85), (0.30, 0.85), (0.30, 0.15), (0.20, 0.15)]
+    return outline, []
+
+
+def _italic(points):
+    return [(0.5 + SQUEEZE * (u - 0.5) + SLANT * (v - 0.5), v) for u, v in points]
+
+
+def _area(points):
+    return sum(u0 * v1 - u1 * v0 for (u0, v0), (u1, v1) in zip(points, points[1:] + points[:1])) / 2
+
+
+def _letter(shape):
+    """Slanted; the outline counterclockwise and the holes clockwise, so
+    each wall's normal (along the edge, crossed with up) faces out of the
+    metal."""
+    outline, holes = shape
+    outline = _italic(outline)
+    holes = [_italic(hole) for hole in holes]
+    across = [u for u, v in outline]
+    shift = 0.5 - (min(across) + max(across)) / 2      # centred on its face
+    outline = [(u + shift, v) for u, v in outline]
+    holes = [[(u + shift, v) for u, v in hole] for hole in holes]
+    if _area(outline) < 0:
+        outline.reverse()
+    for hole in holes:
+        if _area(hole) > 0:
+            hole.reverse()
+    return outline, holes
+
+
+LETTERS = {"A": _letter(_A()), "F": _letter(_F())}
 
 
 def build_sorts(face, sides):
@@ -282,8 +342,11 @@ def build_sorts(face, sides):
         for loop in [outline] + holes:
             for i in range(len(loop)):
                 (u0, v0), (u1, v1) = loop[i], loop[(i + 1) % len(loop)]
+                out = np.array([v1 - v0, -(u1 - u0)])     # out of the metal, on the face
+                facing = np.array(place(*(np.array([(u0 + u1) / 2, (v0 + v1) / 2]) + 0.01 * out), 0)) - \
+                    np.array(place((u0 + u1) / 2, (v0 + v1) / 2, 0))
                 face.quad(place(u0, v0, h), place(u1, v1, h), place(u1, v1, h + RELIEF), place(u0, v0, h + RELIEF),
-                          ((u0, v0), (u1, v1), (u1, v1), (u0, v0)), colour=COLOURS["metal"])
+                          ((u0, v0), (u1, v1), (u1, v1), (u0, v0)), facing=facing, colour=COLOURS["metal"])
     return feet
 
 
