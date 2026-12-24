@@ -1,0 +1,11 @@
+heap before the title: used 587 KB, fragmented 0 KB, top 984 KB
+the room loads 4 textures a frame; loaded for every batch, 28
+drawn with Tiny3D
+heap with the title open: used 1108 KB, fragmented 128 KB, top 1632 KB
+30.4 frames a second; RDP busy 41% (41% of its clock); CPU 0.5 ms a frame, waiting 32.4 (of 32.9) (capped)
+experiments: up to 2, each for 3 seconds, twice
+clear only: 59.8 frames a second; drawn in 1.95 ms; RDP pipe 1.02 ms, texture memory 0.01, commands waiting 0.89
+room: 59.8 frames a second; drawn in 14.58 ms; RDP pipe 13.69 ms, texture memory 0.06, commands waiting 13.07
+clear only: 59.8 frames a second; drawn in 1.95 ms; RDP pipe 1.02 ms, texture memory 0.01, commands waiting 0.89
+room: 59.8 frames a second; drawn in 14.72 ms; RDP pipe 13.83 ms, texture memory 0.08, commands waiting 13.22
+experiments: done

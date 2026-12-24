@@ -26,10 +26,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import glb2c                                     # noqa: E402
 
-FEATURES = ("triangles", "rows", "pixels", "textured_pixels", "fog_pixels", "glass_pixels", "loads")
-UNITS = {"triangles": "a triangle", "rows": "a row of a triangle", "pixels": "an opaque pixel",
-         "textured_pixels": "a textured pixel, more", "fog_pixels": "a fogged pixel, more",
-         "glass_pixels": "a glass pixel", "loads": "a texture load"}
+FEATURES = ("triangles", "rows", "drawn_pixels", "hidden_pixels", "textured_pixels", "fog_pixels",
+            "glass_pixels", "loads", "load_bytes")
+UNITS = {"triangles": "a triangle", "rows": "a row of a triangle", "drawn_pixels": "an opaque pixel, drawn",
+         "hidden_pixels": "an opaque pixel, hidden", "textured_pixels": "a textured pixel, more",
+         "fog_pixels": "a fogged pixel, more", "glass_pixels": "a glass pixel", "loads": "a texture load",
+         "load_bytes": "a byte loaded, more"}
 # The moments counted, over one swing of the drift (title.c: 14 s).
 MOMENTS_MS = range(0, 14000, 2000)
 
@@ -60,10 +62,16 @@ def counted(path):
     totals = dict.fromkeys(FEATURES, 0.0)
     for ms in MOMENTS_MS:
         frame = glb2c.draw_frame(scene, rgbas, ms)
-        for name in FEATURES[:-1]:
-            totals[name] += getattr(frame, name)
+        for name in FEATURES[:-2]:
+            if name == "drawn_pixels":
+                totals[name] += frame.pixels - frame.hidden_pixels
+            else:
+                totals[name] += getattr(frame, name)
     counts = {k: v / len(MOMENTS_MS) for k, v in totals.items()}
-    counts["loads"] = sum(1 for m in scene["meshes"] if m["texture"] >= 0)
+    # Every textured surface loads its texture (and palette) each frame.
+    textured = [scene["textures"][m["texture"]] for m in scene["meshes"] if m["texture"] >= 0]
+    counts["loads"] = len(textured)
+    counts["load_bytes"] = sum(len(t["texels"]) + 2 * len(t["palette"] or ()) for t in textured)
     return counts
 
 
@@ -108,7 +116,7 @@ def main():
         x = nonnegative_fit(np, a, b)
         print(f"\n{label}, ms a frame: what each thing costs")
         for f, v in zip(FEATURES, x):
-            print(f"  {UNITS[f]:28} {v * 1000:8.3f} µs")
+            print(f"  {UNITS[f]:28} {v * 1e6:9.1f} ns")
         print(f"  the test scenes: measured, fitted")
         for r, fitted in zip(tests, a @ x):
             print(f"    {r[0]:24} {r[column]:6.2f} {fitted:6.2f}   (rounds {r[5]:.2f} apart)")

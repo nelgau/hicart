@@ -907,6 +907,7 @@ class Frame:
         self.rows = 0               # their rows of pixels, summed
         self.textured_pixels = 0
         self.fog_pixels = 0
+        self.hidden_pixels = 0      # opaque pixels behind what's drawn (cheaper: not written)
 
     def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
         """One triangle, in clip space, cut at the near plane first. `carried`
@@ -976,6 +977,8 @@ class Frame:
         if fogs is not None:
             self.fog_pixels += len(depth)
         nearer = depth < self.depth[rows, cols]
+        if not glass:
+            self.hidden_pixels += int((~nearer).sum())
         if not nearer.any():
             return
         rows, cols, l, depth = rows[nearer], cols[nearer], l[nearer], depth[nearer]
