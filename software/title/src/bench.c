@@ -14,6 +14,14 @@ typedef struct {
     bool tiny;
 } experiment_t;
 
+#ifdef BENCH_COST
+// For the cost bench (scripts/cost-bench.sh): only what a scene costs, a
+// frame cleared and a frame with the room, so each test scene takes seconds.
+static const experiment_t EXPERIMENTS[] = {
+    { "clear only", 0, false },
+    { "room", RENDER_ROOM | RENDER_DEPTH, false },
+};
+#else
 static const experiment_t EXPERIMENTS[] = {
     { "clear only", 0, false },
     { "room", RENDER_ROOM | RENDER_DEPTH, false },
@@ -31,6 +39,7 @@ static const experiment_t EXPERIMENTS[] = {
     { "both, tiny", RENDER_ALL, true },
     { "clear only, tiny", 0, true },
 };
+#endif
 #define EXPERIMENT_COUNT (sizeof(EXPERIMENTS) / sizeof(EXPERIMENTS[0]))
 
 // All of them, twice, to see that the numbers hold.

@@ -902,6 +902,11 @@ class Frame:
         self.depth = np.full((PREVIEW_H, PREVIEW_W), 65536, np.int32)
         self.pixels = 0
         self.glass_pixels = 0
+        # For the cost bench (cost/fit.py): what the rasterizer is handed.
+        self.triangles = 0          # triangles with a pixel on the screen
+        self.rows = 0               # their rows of pixels, summed
+        self.textured_pixels = 0
+        self.fog_pixels = 0
 
     def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
         """One triangle, in clip space, cut at the near plane first. `carried`
@@ -957,6 +962,8 @@ class Frame:
         if not inside.any():
             return
         rows, cols = np.nonzero(inside)
+        self.triangles += 1
+        self.rows += len(np.unique(rows))
         rows, cols = rows + y0, cols + x0
         l = np.stack([l0[inside], l1[inside], l2[inside]], -1)
         depth = np.floor(np.clip(l @ z, 0, 1) * 65535).astype(np.int32)
@@ -964,6 +971,10 @@ class Frame:
             self.glass_pixels += len(depth)
         else:
             self.pixels += len(depth)
+        if texture is not None:
+            self.textured_pixels += len(depth)
+        if fogs is not None:
+            self.fog_pixels += len(depth)
         nearer = depth < self.depth[rows, cols]
         if not nearer.any():
             return

@@ -120,7 +120,7 @@ void perf_report_now(const char *label)
     }
     float seconds = (float)(get_ticks() - window_start) / TICKS_PER_SECOND;
     float draw_ms = 1000.0f * drawing_ticks / TICKS_PER_SECOND / frames;
-    debugf("%s: %.1f frames a second; drawn in %.1f ms; RDP pipe %.1f ms, texture memory %.1f, commands waiting %.1f\n",
+    debugf("%s: %.1f frames a second; drawn in %.2f ms; RDP pipe %.2f ms, texture memory %.2f, commands waiting %.2f\n",
            label, frames / seconds, draw_ms, rcp_ms(rdp_pipe), rcp_ms(rdp_tmem), rcp_ms(rdp_busy));
     perf_restart();
 }
