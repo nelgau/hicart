@@ -3,6 +3,30 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, late morning: what the RDP spends, measured
+
+Five measured scenes didn't fit a simple model (the jacket drew fewer
+pixels than the stage and cost more), so the cost bench measured one
+thing at a time: 27 test scenes and the six real ones, each flashed, run
+and logged by scripts/cost-bench.sh, twice over, the rounds within a few
+hundredths of a millisecond. cost/fit.py fits a cost to each thing on the
+tests alone; it predicts the real scenes within 8%
+(software/title/cost/runs/2026-12-24/, the logs and the fit).
+
+- Each row of pixels a triangle covers: 1.1 µs, most of every scene's
+  time (the jacket's 16.5 of 21.6 ms). A triangle costs by its height:
+  520 tall slivers took 15.5 ms, 520 flat ones with the same pixels 2.7.
+- A triangle on the screen: 1.2 µs; off it, nothing to the RDP.
+- A pixel drawn: 51 ns (a full screen, 3.9 ms); hidden behind what's
+  drawn, 19 ns. Texturing (every format, either filter) and fog: nothing
+  more. Glass: 55 ns a pixel.
+- A texture load: 42 µs, and 7.5 ns a byte.
+
+So time is the measure, not triangles: the scene requirements now give
+the room 20 ms, as glb2c.py --preview estimates it (with where the time
+goes), in place of 2,000 triangles. Worth trying: drawing near surfaces
+first, so more pixels are hidden (19 ns, not 51).
+
 ## 2026-12-24, morning: every scene's ROM named after it
 
 gallery/001 built as title.z64, a leftover from when it was the only

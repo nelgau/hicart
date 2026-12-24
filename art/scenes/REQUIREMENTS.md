@@ -38,8 +38,11 @@ say so (see "What to send back").
 **The screen's bands.** The logo covers rows 16 to 60 of 240, and PRESS START
 covers rows 210 to 224. Keep them calm, so the words read.
 
-**Size.** No more than 2,000 triangles in all. (Ours, from what scenes
-have cost so far.)
+**Time.** The room draws in 20 ms or less, as `glb2c.py --preview`
+estimates it, at the worst moment of the camera's drift. (Ours: a frame
+has 33 ms, and the rest is for the umbrella, the logo, what's still to
+come, and a margin. The estimate comes from costs measured on the cart,
+and is good to about 8%.)
 
 **Geometry.** Indexed `TRIANGLES`. No skins, morph targets or animation
 (for what can move, see below).
@@ -89,24 +92,34 @@ as the camera moves. The converter warns of them.
 
 ## What things cost
 
-Measured on the cart. A frame has 33 ms of the RDP's time (the part that
-draws); a scene should leave some of it free.
+Measured on the cart, in the RDP's time (the part that draws). The preview
+adds these up for your scene and says where its time goes.
 
-- **A triangle:** about 7 µs, beyond filling its pixels.
-- **A texture load:** about 50 µs, as much as 7 triangles, every frame,
-  for each surface that has a texture. 32 of them are about 5% of the
-  frame.
-- **A pixel:** each one drawn costs, and one drawn twice costs twice.
-  Glass costs more than solid surfaces, since it reads what's behind it.
-- **Whole scenes:** the fishing stage, 2,067 triangles filling the screen
-  with fog, uses about 51%. A character of 1,619 triangles on black, 64%.
-  A clear mask, swinging, 77%. An escalator close up, glass over most of
-  the screen, 100%, and it couldn't keep 30 frames a second.
+- **Each row of pixels a triangle covers: 1.1 µs.** The most of any
+  scene's time: a triangle costs most by its height on the screen. 520
+  tall thin triangles took 15.5 ms; 520 flat ones, the same pixels, 2.7.
+- **A triangle on the screen: 1.2 µs**, as much as one of its rows. Off
+  the screen, nothing.
+- **A pixel drawn: 51 ns**, so a full screen of them is 3.9 ms. One hidden
+  behind what's already drawn, 19 ns.
+- **Texturing and fog:** nothing more per pixel, whatever the format or
+  filter.
+- **Glass:** 55 ns a pixel, over what's behind it.
+- **A texture load:** 42 µs, and 7.5 ns a byte (a full 4 KB, 73 µs), every
+  frame, for each surface that has a texture.
+- **Whole scenes, measured:** a character of 1,619 triangles, 20 ms, most
+  of it the rows of its many small triangles; the fishing stage, 2,067
+  triangles in the file and 930 on the screen, 16 ms; an escalator close
+  up, glass over most of the screen and big triangles averaging 64 rows,
+  41 ms, too much for 30 frames a second.
 
 ## Principles
 
 What we've learned so far; ways of working, not rules.
 
+- **A triangle costs its height.** Its rows are its price: what's tall on
+  the screen costs, what's wide doesn't. Long horizontal strips are cheap;
+  tall slivers and many small triangles stacked up the screen are not.
 - **Put vertices where the light changes.** Shading lives at the vertices
   and is blended across each triangle. Place vertices in corners, at the
   feet of walls, and along folds, and use few where the light is even.
@@ -118,8 +131,9 @@ What we've learned so far; ways of working, not rules.
   camera drifts. A pattern reads when its marks are a few pixels across;
   grooves a pixel apart turned to moire.
 - **Soft light on a big surface can be a texture.** A grid of vertices for
-  a soft shadow spends triangles fast (one backdrop's took 966); a grey
-  texture over a few big triangles costs one load. A surface's pattern and
+  a soft shadow spends rows fast (one backdrop's took 966 triangles); a
+  grey texture over a few big triangles costs one load, and texturing a
+  pixel costs nothing more. A surface's pattern and
   its light then share its one texture.
 - **Few colours, a palette.** A texture saved as a PNG with a palette goes
   onto the cart as one: up to 16 colours take a quarter of the memory of

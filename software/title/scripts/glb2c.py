@@ -31,11 +31,12 @@ a pixel or two breaks up and a fine pattern turns to moire, here as on the
 TV; the shading only what's in the file; 16 bits of colour, dithered. The
 grey box is where the logo will go, and PRESS START is at the bottom. A
 gallery's umbrella, drawn and lit by the title, is a plain stand-in here,
-in its colours. It prints what the scene spends (triangles, texture loads, pixels),
-beside scenes measured on the cart.
+in its colours. It estimates the room's time on the cart, from what each
+thing costs there (measured), against the room's share of a frame, and
+says where the time goes.
 
 Near enough, not exact: the cart's own filtering and dither differ a
-little, and how fast a scene runs is known only on the cart. Converting
+little, and the time is an estimate, good to about 8%. Converting
 needs only Python's standard library, so it runs wherever the title
 builds; the preview needs numpy and Pillow (pip install numpy pillow)."""
 
@@ -794,24 +795,28 @@ TITLE_BACKGROUND = (219, 219, 217)  # render.h: behind a scene that names no bac
 SWAY_DEGREES, SWAY_MS = 2.5, 14000  # title.c: the camera's drift
 BOB_DEGREES, BOB_MS = 0.8, 9000
 SPIN_MS = 2000                      # the umbrella's turn
-MAX_TRIANGLES = 2000                # REQUIREMENTS.md (reported, not refused: stage/001 has 2,067)
 # The moments drawn: the camera as the file has it, then three along the drift
 # (swung right, dipped, swung left).
 PREVIEW_MOMENTS_MS = (0, 3500, 7000, 10500)
 # The cart's dither, a 4 by 4 Bayer square, over the 5 bits a channel.
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
-# Measured on the cart, RDP busy at 30 frames a second, beside what this
-# preview counts for the same scenes (triangles, texture loads a frame,
-# pixels drawn a frame, of them glass).
-MEASURED = (
-    # name, triangles, loads, pixels, glass pixels, RDP busy %
-    ("type/001", 870, 4, 101134, 0, 41),
-    ("stage/001", 2067, 3, 141656, 0, 51),
-    ("jacket/002", 1619, 12, 75341, 0, 64),
-    ("mask/001", 2200, 0, 77304, 15637, 77),
-    ("escalator/002", 756, 3, 243997, 67682, 100),   # and only 23 frames a second
-)
+# What the RDP spends, measured on the cart by the cost bench (cost/fit.py,
+# fitted on its test scenes; cost/runs/2026-12-24: it predicts the cart's
+# own scenes within 8%). In nanoseconds. Texturing and fog add nothing a
+# pixel; a triangle off the screen costs the RDP nothing.
+COST_NS = {
+    "triangles": 1212.5,        # a triangle on the screen
+    "rows": 1090.4,             # each row of pixels it covers: most of a scene's time
+    "drawn_pixels": 50.6,       # an opaque pixel drawn
+    "hidden_pixels": 19.1,      # one behind what's already there (read, not written)
+    "glass_pixels": 54.6,       # a glass pixel, over what's behind it
+    "loads": 42073.9,           # a texture loaded (every frame, for each surface with one)
+    "load_bytes": 7.5,          # and each byte of it, palette included
+}
+# The room's share of a frame (ours): 33 ms at 30 frames a second, less the
+# clear, the umbrella, the logo, what's still to come, and a margin.
+ROOM_BUDGET_MS = 20.0
 
 np = None   # numpy, imported only for the preview: the build doesn't need it
 
@@ -908,6 +913,17 @@ class Frame:
         self.textured_pixels = 0
         self.fog_pixels = 0
         self.hidden_pixels = 0      # opaque pixels behind what's drawn (cheaper: not written)
+
+    COUNTS = ("pixels", "glass_pixels", "triangles", "rows", "textured_pixels", "fog_pixels", "hidden_pixels")
+
+    def counts(self):
+        return {name: getattr(self, name) for name in self.COUNTS}
+
+    def take_out(self, before, after):
+        """Forgets what was counted between two counts (the umbrella's: the
+        title draws it, and it isn't the room's to pay for)."""
+        for name in self.COUNTS:
+            setattr(self, name, getattr(self, name) - (after[name] - before[name]))
 
     def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
         """One triangle, in clip space, cut at the near plane first. `carried`
@@ -1084,8 +1100,30 @@ def draw_frame(scene, rgbas, now_ms):
                     draw(mesh, models[mover])
         if not glass and scene["has_umbrella"]:
             spin = 360 * (now_ms % SPIN_MS) / SPIN_MS
+            before = frame.counts()
             draw(umbrella_stand_in(), anchor @ rotation_z(spin))
+            frame.take_out(before, frame.counts())
     return frame
+
+
+def spend(scene, frame):
+    """What the room hands the RDP in a frame, as COST_NS counts it."""
+    textured = [scene["textures"][m["texture"]] for m in scene["meshes"] if m["texture"] >= 0]
+    return {
+        "triangles": frame.triangles,
+        "rows": frame.rows,
+        "drawn_pixels": frame.pixels - frame.hidden_pixels,
+        "hidden_pixels": frame.hidden_pixels,
+        "glass_pixels": frame.glass_pixels,
+        "loads": len(textured),
+        "load_bytes": sum(len(t["texels"]) + 2 * len(t["palette"] or ()) for t in textured),
+    }
+
+
+def room_ms(scene, frame):
+    """The room's time on the cart, estimated, in milliseconds."""
+    counts = spend(scene, frame)
+    return sum(COST_NS[k] * v for k, v in counts.items()) / 1e6
 
 
 def to_screen(frame):
@@ -1123,25 +1161,31 @@ def preview(scene, out):
     for k, screen in enumerate(screens):
         sheet.paste(screen, ((k % 2) * PREVIEW_W, 2 * PREVIEW_H + gap + (k // 2) * PREVIEW_H))
     sheet.save(out)
-    return frames[0]
+    return frames
 
 
-def preview_report(scene, first):
-    triangles = sum(len(m["indices"]) // 3 for m in scene["meshes"])
-    loads = sum(1 for m in scene["meshes"] if m["texture"] >= 0)
+def preview_report(scene, frames):
+    """The room's time on the cart, estimated, at the worst of the moments
+    drawn, and where it goes."""
+    worst = max(frames, key=lambda f: room_ms(scene, f))
+    counts = spend(scene, worst)
+    ms = {k: COST_NS[k] * v / 1e6 for k, v in counts.items()}
+    total = sum(ms.values())
     screen = PREVIEW_W * PREVIEW_H
-    lines = [
-        f"  triangles: {triangles} (at most {MAX_TRIANGLES})",
-        f"  textures: {len(scene['textures'])} (at most {MAX_TEXTURES}); loaded {loads} times a frame, "
-        f"once for each surface with one",
-        f"  pixels drawn, the first moment: {first.pixels:,} ({first.pixels / screen:.1f} screens), "
-        f"of glass {first.glass_pixels:,} ({first.glass_pixels / screen:.1f} screens)",
-        "  for comparison, scenes measured on the cart (RDP busy: under 100% keeps 30 frames a second):",
-    ]
-    for name, t, l, p, g, busy in MEASURED:
-        lines.append(f"    {name:14} {t:5} triangles, {l:3} loads, {p / screen:4.1f} screens, "
-                     f"{g / screen:4.1f} of glass: {busy}%")
-    return "\n".join(lines)
+    in_file = sum(len(m["indices"]) // 3 for m in scene["meshes"])
+    verdict = "within" if total <= ROOM_BUDGET_MS else "OVER"
+    return "\n".join([
+        f"  the room's time on the cart, estimated: {total:.1f} ms, {verdict} its {ROOM_BUDGET_MS:.0f} ms "
+        f"(at the worst of the four moments; the estimate is good to about 8%)",
+        f"    triangles   {ms['triangles']:5.1f} ms   {counts['triangles']:,} on the screen, of {in_file:,} in the file",
+        f"    their rows  {ms['rows']:5.1f} ms   {counts['rows']:,} rows of pixels: a triangle costs most by its height",
+        f"    pixels      {ms['drawn_pixels'] + ms['hidden_pixels']:5.1f} ms   "
+        f"{counts['drawn_pixels'] / screen:.1f} screens drawn, {counts['hidden_pixels'] / screen:.1f} hidden behind "
+        f"what's already there",
+        f"    glass       {ms['glass_pixels']:5.1f} ms   {counts['glass_pixels'] / screen:.1f} screens",
+        f"    textures    {ms['loads'] + ms['load_bytes']:5.1f} ms   {counts['loads']} loads a frame, "
+        f"{counts['load_bytes'] / 1024:.0f} KB ({len(scene['textures'])} textures, at most {MAX_TEXTURES})",
+    ])
 
 
 def summary(scene):
@@ -1163,9 +1207,9 @@ def main():
     camera = scene["camera"]
     if previewing:
         out = sys.argv[3] if len(sys.argv) == 4 else source.rsplit(".", 1)[0] + "-preview.png"
-        first = preview(scene, out)
+        frames = preview(scene, out)
         print(f"glb2c: {source}: wrote {out}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
-        print(preview_report(scene, first))
+        print(preview_report(scene, frames))
     else:
         name, out = sys.argv[2:]
         write_c(scene, name, source.rsplit("/", 1)[-1], out)

@@ -61,18 +61,9 @@ def counted(path):
     rgbas = [glb2c.texture_rgba(t) for t in scene["textures"]]
     totals = dict.fromkeys(FEATURES, 0.0)
     for ms in MOMENTS_MS:
-        frame = glb2c.draw_frame(scene, rgbas, ms)
-        for name in FEATURES[:-2]:
-            if name == "drawn_pixels":
-                totals[name] += frame.pixels - frame.hidden_pixels
-            else:
-                totals[name] += getattr(frame, name)
-    counts = {k: v / len(MOMENTS_MS) for k, v in totals.items()}
-    # Every textured surface loads its texture (and palette) each frame.
-    textured = [scene["textures"][m["texture"]] for m in scene["meshes"] if m["texture"] >= 0]
-    counts["loads"] = len(textured)
-    counts["load_bytes"] = sum(len(t["texels"]) + 2 * len(t["palette"] or ()) for t in textured)
-    return counts
+        for name, value in glb2c.spend(scene, glb2c.draw_frame(scene, rgbas, ms)).items():
+            totals[name] += value
+    return {k: v / len(MOMENTS_MS) for k, v in totals.items()}
 
 
 def nonnegative_fit(np, a, b):
