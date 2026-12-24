@@ -20,6 +20,9 @@ typedef struct {
     bool colour;                // texels in colour, 16 bits each (RGBA16), not grey
     bool cutout;                // in colour, some texels not there (alpha 0): drawn
                                 // with the alpha compared, so they show what's behind
+    const uint16_t *palette;    // or, texels as indices into these colours (RGBA16),
+    int palette_colours;        // this many (16 for 4-bit indices, up to 256 for 8),
+    int index_bits;             // 4 bits each (two to a byte, the first high) or 8
 } scene_texture_t;
 
 typedef struct {

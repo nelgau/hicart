@@ -154,8 +154,21 @@ static void pack(T3DVertPacked *pair, int half, const scene_mesh_t *mesh, int i,
 
 static surface_t texture_surfaces[MAX_TEXTURES];
 
+// Palettes are on (the RDP's TLUT mode) only around textures with one, so
+// a scene without any sends what it always did. The blocks track it while
+// they're built, and turn it off again at their end.
+static void set_palette_mode(bool *tlut, bool wanted)
+{
+    if (*tlut != wanted) {
+        rdpq_mode_tlut(wanted ? TLUT_RGBA16 : TLUT_NONE);
+        *tlut = wanted;
+    }
+}
+
 static void set_texture(const scene_texture_t *texture, surface_t *surface)
 {
+    if (texture->palette != NULL)
+        rdpq_tex_upload_tlut((uint16_t *)texture->palette, 0, texture->palette_colours);
     rdpq_texparms_t parms = { 0 };
     parms.s.repeats = texture->repeat_s ? REPEAT_INFINITE : 1;
     parms.t.repeats = texture->repeat_t ? REPEAT_INFINITE : 1;
@@ -192,10 +205,12 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
     for (int pass = 0; pass < (any_glass ? 2 : 1); pass++) {
         rspq_block_begin();
         t3d_matrix_push(identity);
+        bool tlut = false;
         for (int m = 0; m < mesh_count; m++) {
             const scene_mesh_t *mesh = &meshes[m];
             if (mesh->mover != mover || mesh->glass != (pass == 1))
                 continue;
+            bool tlut_outside = tlut;   // a glass mesh's modes are popped at its end
             if (mesh->glass) {
                 rdpq_mode_push();
                 rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
@@ -210,6 +225,7 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
             // The room's light is in its colours: nothing is lit here.
             if (texture != NULL) {
                 rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
+                set_palette_mode(&tlut, texture->palette != NULL);
                 set_texture(texture, &texture_surfaces[mesh->texture]);
                 (*loads)++;
                 t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
@@ -282,7 +298,10 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
 #endif
             if (mesh->glass)
                 rdpq_mode_pop();
+            if (mesh->glass)
+                tlut = tlut_outside;
         }
+        set_palette_mode(&tlut, false);
         t3d_matrix_pop(1);
         blocks[pass] = rspq_block_end();
     }
@@ -413,7 +432,8 @@ void render_open(const scene_t *s)
     assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d", scene->texture_count, MAX_TEXTURES);
     for (int t = 0; t < scene->texture_count; t++) {
         const scene_texture_t *texture = &scene->textures[t];
-        tex_format_t format = texture->colour ? FMT_RGBA16 : FMT_I8;
+        tex_format_t format = texture->palette != NULL ? (texture->index_bits == 4 ? FMT_CI4 : FMT_CI8)
+                            : texture->colour ? FMT_RGBA16 : FMT_I8;
         texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
                                            TEX_FORMAT_PIX2BYTES(format, texture->width));
     }

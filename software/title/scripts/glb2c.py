@@ -227,11 +227,14 @@ def to_byte(v):
 
 
 def decode_png(data):
-    """A PNG's size and its pixels, row by row, as (r, g, b, a)."""
+    """A PNG's size, its pixels row by row as (r, g, b, a), and for a PNG
+    with a palette, the palette as (r, g, b, a) and each pixel's index into
+    it (otherwise None, None)."""
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise SceneError("textures must be PNG")
     offset = 8
     idat = b""
+    plte = trns = b""
     while offset < len(data):
         length, kind = struct.unpack_from(">I4s", data, offset)
         body = data[offset + 8:offset + 8 + length]
@@ -239,14 +242,27 @@ def decode_png(data):
             width, height, depth, colour_type, _, _, interlace = struct.unpack(">IIBBBBB", body)
         elif kind == b"IDAT":
             idat += body
+        elif kind == b"PLTE":
+            plte = body
+        elif kind == b"tRNS":
+            trns = body
         offset += 12 + length
-    if depth != 8 or interlace != 0:
-        raise SceneError("textures must be 8-bit PNG, not interlaced")
-    channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(colour_type)
-    if channels is None:
-        raise SceneError("textures must be grey or RGB PNG, without a palette")
+    if interlace != 0:
+        raise SceneError("textures must be PNG, not interlaced")
+    if colour_type == 3:
+        # A palette: 1, 2, 4 or 8 bits an index, packed, high bits first.
+        if depth not in (1, 2, 4, 8):
+            raise SceneError(f"a palette PNG of {depth} bits a pixel")
+        channels = 1
+        row_bytes = (width * depth + 7) // 8
+    else:
+        if depth != 8:
+            raise SceneError("textures must be 8-bit PNG (or with a palette)")
+        channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(colour_type)
+        if channels is None:
+            raise SceneError("textures must be grey, RGB or palette PNG")
+        row_bytes = width * channels
     raw = zlib.decompress(idat)
-    row_bytes = width * channels
     rows = []
     previous = bytearray(row_bytes)
     offset = 0
@@ -271,6 +287,17 @@ def decode_png(data):
                 row[i] = (row[i] + predictor) & 0xFF
         rows.append(row)
         previous = row
+    if colour_type == 3:
+        palette = [(plte[3 * k], plte[3 * k + 1], plte[3 * k + 2], trns[k] if k < len(trns) else 255)
+                   for k in range(len(plte) // 3)]
+        indices = []
+        for row in rows:
+            for x in range(width):
+                bit = x * depth
+                indices.append((row[bit // 8] >> (8 - depth - bit % 8)) & ((1 << depth) - 1))
+        if max(indices) >= len(palette):
+            raise SceneError("a palette PNG with pixels past the end of its palette")
+        return width, height, [palette[i] for i in indices], palette, indices
     pixels = []
     for row in rows:
         for x in range(width):
@@ -281,7 +308,7 @@ def decode_png(data):
             else:
                 alpha = pixel[1] if channels == 2 else 255
                 pixels.append((pixel[0], pixel[0], pixel[0], alpha))
-    return width, height, pixels
+    return width, height, pixels, None, None
 
 
 def rgba16(r, g, b, a=255):
@@ -297,10 +324,36 @@ def read_texture(gltf, binary, index):
     if "bufferView" not in image:
         raise SceneError(f"texture {index}: images must be embedded in the .glb")
     data, _ = buffer_view_bytes(gltf, binary, image["bufferView"])
-    width, height, pixels = decode_png(data)
+    width, height, pixels, palette, indices = decode_png(data)
     for size in (width, height):
         if size & (size - 1) or size > 64:
             raise SceneError(f"texture {index}: {width}x{height}, but sizes must be powers of two, at most 64")
+    sampler = gltf.get("samplers", [{}])[texture["sampler"]] if "sampler" in texture else {}
+    wrap = {
+        "wrap_s": sampler.get("wrapS", WRAP_REPEAT),
+        "wrap_t": sampler.get("wrapT", WRAP_REPEAT),
+        "nearest": sampler.get("magFilter") == FILTER_NEAREST,
+    }
+    if palette is not None:
+        # A palette, kept as it is: each texel an index (4 bits for up to 16
+        # colours, 8 for up to 256), the colours in 16 bits each, as the
+        # N64's palettes are. With a palette in use, the indices get half of
+        # the texture memory; the palette has the other half.
+        bits = 4 if len(palette) <= 16 else 8
+        if len(palette) > 256:
+            raise SceneError(f"texture {index}: a palette of {len(palette)} colours, more than 256")
+        if width * height * bits // 8 > TMEM_BYTES // 2:
+            raise SceneError(f"texture {index}: {width}x{height} at {bits} bits a texel doesn't fit the half "
+                             f"of the texture memory a palette leaves ({TMEM_BYTES // 2} bytes)")
+        if bits == 4:
+            texels = [(indices[i] << 4) | indices[i + 1] for i in range(0, len(indices), 2)]
+        else:
+            texels = list(indices)
+        colours = [rgba16(*palette[k]) if k < len(palette) else [0, 0] for k in range(16 if bits == 4 else len(palette))]
+        used = set(indices)
+        return dict(wrap, width=width, height=height, texels=texels, colour=True,
+                    cutout=any(palette[k][3] < 128 for k in used),
+                    palette=[(hi << 8) | lo for hi, lo in colours], index_bits=bits)
     # Cut out: some texels not there (alpha under a half). Those are drawn
     # in 16 bits, with one bit of alpha, grey or not, and the mesh with
     # them is drawn with the alpha compared, so the gaps show what's behind.
@@ -313,17 +366,8 @@ def read_texture(gltf, binary, index):
     if len(texels) > TMEM_BYTES:
         raise SceneError(f"texture {index}: {width}x{height}{' in colour' if colour else ''} "
                          "doesn't fit the N64's 4 KB of texture memory")
-    sampler = gltf.get("samplers", [{}])[texture["sampler"]] if "sampler" in texture else {}
-    return {
-        "width": width,
-        "height": height,
-        "texels": texels,
-        "colour": colour,
-        "cutout": cutout,
-        "wrap_s": sampler.get("wrapS", WRAP_REPEAT),
-        "wrap_t": sampler.get("wrapT", WRAP_REPEAT),
-        "nearest": sampler.get("magFilter") == FILTER_NEAREST,
-    }
+    return dict(wrap, width=width, height=height, texels=texels, colour=colour, cutout=cutout,
+                palette=None, index_bits=0)
 
 
 # ---------------------------------------------------------------------------
@@ -549,6 +593,12 @@ def write_c(scene, name, source, out):
         lines.append(c_rows(texels, 16))
         lines.append("};")
         lines.append("")
+        if texture["palette"] is not None:
+            colours = [f"0x{v:04x}" for v in texture["palette"]]
+            lines.append(f"static const uint16_t palette_{t}[] __attribute__((aligned(8))) = {{")
+            lines.append(c_rows(colours, 8))
+            lines.append("};")
+            lines.append("")
     if scene["textures"]:
         lines.append(f"static const scene_texture_t textures[] = {{")
         for t, texture in enumerate(scene["textures"]):
@@ -560,7 +610,10 @@ def write_c(scene, name, source, out):
                 f" .mirror_t = {str(texture['wrap_t'] == WRAP_MIRROR).lower()},"
                 f" .nearest = {str(texture['nearest']).lower()}"
                 f"{', .colour = true' if texture['colour'] else ''}"
-                f"{', .cutout = true' if texture['cutout'] else ''} }},"
+                f"{', .cutout = true' if texture['cutout'] else ''}"
+                + (f", .palette = palette_{t}, .palette_colours = {len(texture['palette'])},"
+                   f" .index_bits = {texture['index_bits']}" if texture["palette"] is not None else "")
+                + " },"
             )
         lines.append("};")
         lines.append("")
