@@ -117,6 +117,10 @@ adds these up for your scene and says where its time goes.
 
 What we've learned so far; ways of working, not rules.
 
+- **True to the screen, not the photo.** Where something faithful to the
+  reference reads as a glitch at 320 by 240 (a crinkled edge, a fine
+  seam), the screen wins: it's an N64 game's version of the place, not a
+  copy of the picture.
 - **A triangle costs its height.** Its rows are its price: what's tall on
   the screen costs, what's wide doesn't. Long horizontal strips are cheap;
   tall slivers and many small triangles stacked up the screen are not.
