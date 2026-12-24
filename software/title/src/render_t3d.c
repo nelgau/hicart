@@ -21,8 +21,9 @@ static float units = MM;        // units in a metre
 // The RSP holds this many vertices at once (T3D_VERTEX_CACHE_SIZE).
 #define CACHE_VERTICES 70
 
-// Enough for any scene the brief allows (at most 4).
-#define MAX_TEXTURES 8
+// As many as the requirements allow (art/scenes/REQUIREMENTS.md), which
+// glb2c checks too. Each costs a load a frame (about 50 µs), not memory.
+#define MAX_TEXTURES 32
 
 // The RSP reads a matrix when it reaches it, so each frame in flight gets
 // its own (the display has three framebuffers).
@@ -409,6 +410,7 @@ void render_open(const scene_t *s)
     t3d_viewport_set_area(&tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
     t3d_viewport_set_projection(&tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
 
+    assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d", scene->texture_count, MAX_TEXTURES);
     for (int t = 0; t < scene->texture_count; t++) {
         const scene_texture_t *texture = &scene->textures[t];
         tex_format_t format = texture->colour ? FMT_RGBA16 : FMT_I8;

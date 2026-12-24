@@ -57,6 +57,11 @@ class SceneError(Exception):
     pass
 
 
+# The most textures a scene can have (REQUIREMENTS.md; render_t3d.c's
+# MAX_TEXTURES): each costs a load a frame, about 50 µs.
+MAX_TEXTURES = 32
+
+
 # ---------------------------------------------------------------------------
 # Reading the file
 
@@ -458,6 +463,8 @@ def read_scene(path):
         if any(m["glass_alpha"] is not None for m in meshes):
             raise SceneError("fog and glass together: both are the vertices' alpha, so a scene has one or the other")
     background = hex_colour(extras["background"]) if "background" in extras else None
+    if len(textures) > MAX_TEXTURES:
+        raise SceneError(f"{len(textures)} textures, more than {MAX_TEXTURES} (REQUIREMENTS.md)")
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
             "has_umbrella": umbrella is not None, "movers": mover_list, "fog": fog, "background": background}
 
