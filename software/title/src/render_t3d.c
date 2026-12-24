@@ -4,6 +4,7 @@
 #include <t3d/t3d.h>
 #include <t3d/t3dmath.h>
 
+#include "perf.h"
 #include "render.h"
 #include "umbrella.h"
 
@@ -70,31 +71,30 @@ static surface_t dissolve_snapshot;
 #define MAX_MOVERS 8
 static room_t movers[MAX_MOVERS];
 
-// A mover with a wave (scene.h, scene_wave): its cloth's vertices move, not
+// A mover with a wave (scene.h, scene_mover_t): its cloth's vertices move, not
 // just its frame. Its draw list is built once for each frame in flight, each
-// with its own vertices, and where they rest kept aside; before one is
-// drawn, the CPU moves its vertices to where the wave has them now. The RSP
-// reads a copy only a few frames after it was written, as with the movers'
-// matrices.
+// with its own vertices; before one is drawn, the CPU moves its vertices to
+// where the wave has them now. The RSP reads a copy only a few frames after
+// it was written, as with the movers' matrices.
+//
+// The wave at a vertex is its height h times sin(kx - phase), which is
+// h sin(kx) cos(phase) - h cos(kx) sin(phase): so each vertex keeps its two
+// h sin(kx) and h cos(kx), worked out once, and a frame costs two sines in
+// all and two multiplies a vertex.
 typedef struct {
-    room_t room;
-    int16_t *rest;              // x, y, z of each vertex, as packed
-} wave_copy_t;
-static wave_copy_t waves[MAX_MOVERS][FRAMES_IN_FLIGHT];
+    room_t rooms[FRAMES_IN_FLIGHT];
+    int count;                  // vertices, the same in each copy
+    int16_t *rest_z;            // where each rests, along Z
+    float *along_sin;           // its h sin(kx)
+    float *along_cos;           // its h cos(kx)
+    // When its folds catch the light (wave_shade): each vertex's colour at
+    // rest, and what turns h cos(kx - phase) into how much brighter it is,
+    // in 256ths.
+    uint32_t *rest_rgba;
+    float shade;
+} wave_t;
+static wave_t waves[MAX_MOVERS];
 
-static int16_t *position_of(T3DVertPacked *vertices, int i)
-{
-    return (i & 1) ? vertices[i >> 1].posB : vertices[i >> 1].posA;
-}
-
-static void wave_move(const scene_mover_t *mover, wave_copy_t *copy, uint32_t now_ms)
-{
-    for (int i = 0; i < copy->room.vertex_count; i++) {
-        const int16_t *rest = &copy->rest[i * 3];
-        float push = scene_wave(mover, now_ms, rest[0], rest[1], units);
-        position_of(copy->room.vertices, i)[2] = (int16_t)(rest[2] + push);
-    }
-}
 static T3DMat4FP *mover_matrices;
 static T3DMat4FP *identity;
 static T3DMat4FP *umbrella_matrices;
@@ -387,6 +387,84 @@ static void free_room(room_t *r)
     free_uncached(r->vertices);
 }
 
+static int16_t *position_of(T3DVertPacked *vertices, int i)
+{
+    return (i & 1) ? vertices[i >> 1].posB : vertices[i >> 1].posA;
+}
+
+static uint32_t *colour_of(T3DVertPacked *vertices, int i)
+{
+    return (i & 1) ? &vertices[i >> 1].rgbaB : &vertices[i >> 1].rgbaA;
+}
+
+// rgba's red, green and blue times `times`, in 256ths (256 leaves it as it is).
+static uint32_t brighter(uint32_t rgba, int32_t times)
+{
+    uint32_t out = rgba & 0xFF;     // alpha
+    for (int shift = 8; shift < 32; shift += 8) {
+        int32_t channel = (int32_t)((rgba >> shift) & 0xFF) * times >> 8;
+        out |= (uint32_t)(channel > 255 ? 255 : channel) << shift;
+    }
+    return out;
+}
+
+static void wave_open(const scene_t *scene, int m, int *unused)
+{
+    const scene_mover_t *mover = &scene->movers[m];
+    wave_t *wave = &waves[m];
+    for (int s = 0; s < FRAMES_IN_FLIGHT; s++)
+        wave->rooms[s] = build_room(scene->meshes, scene->mesh_count, true, false, unused, m + 1);
+    wave->count = wave->rooms[0].vertex_count;
+    wave->rest_z = malloc(sizeof(int16_t) * wave->count);
+    wave->along_sin = malloc(sizeof(float) * wave->count);
+    wave->along_cos = malloc(sizeof(float) * wave->count);
+    for (int i = 0; i < wave->count; i++) {
+        const int16_t *rest = position_of(wave->rooms[0].vertices, i);
+        float hang = -rest[1] / (mover->wave_depth * units);
+        hang = hang < 0.0f ? 0.0f : (hang > 1.0f ? 1.0f : hang);
+        float height = mover->wave_metres * units * hang;
+        float kx = 2.0f * (float)M_PI * rest[0] / (mover->wave_length * units);
+        wave->rest_z[i] = rest[2];
+        wave->along_sin[i] = height * sinf(kx);
+        wave->along_cos[i] = height * cosf(kx);
+    }
+    wave->rest_rgba = NULL;
+    if (mover->wave_shade > 0.0f) {
+        wave->rest_rgba = malloc(sizeof(uint32_t) * wave->count);
+        for (int i = 0; i < wave->count; i++)
+            wave->rest_rgba[i] = *colour_of(wave->rooms[0].vertices, i);
+        wave->shade = 256.0f * mover->wave_shade / (mover->wave_metres * units);
+    }
+}
+
+static void wave_close(wave_t *wave)
+{
+    for (int s = 0; s < FRAMES_IN_FLIGHT; s++)
+        free_room(&wave->rooms[s]);
+    free(wave->rest_z);
+    free(wave->along_sin);
+    free(wave->along_cos);
+    free(wave->rest_rgba);
+}
+
+static void wave_move(const scene_mover_t *mover, wave_t *wave, T3DVertPacked *vertices, uint32_t now_ms)
+{
+    uint64_t start = get_ticks();
+    uint32_t period = (uint32_t)(mover->wave_seconds * 1000.0f);
+    float phase = period ? 2.0f * (float)M_PI * (float)(now_ms % period) / (float)period : 0.0f;
+    float c = cosf(phase), s = sinf(phase);
+    for (int i = 0; i < wave->count; i++) {
+        float push = wave->along_sin[i] * c - wave->along_cos[i] * s;
+        position_of(vertices, i)[2] = (int16_t)(wave->rest_z[i] + push);
+        if (wave->rest_rgba) {
+            // The slope: h cos(kx - phase) = h cos(kx) cos(phase) + h sin(kx) sin(phase).
+            float slope = wave->along_cos[i] * c + wave->along_sin[i] * s;
+            *colour_of(vertices, i) = brighter(wave->rest_rgba[i], (int32_t)(256.0f + wave->shade * slope));
+        }
+    }
+    perf_wave(get_ticks() - start, wave->count);
+}
+
 // The scene's meshes with each triangle cut into four, at the middles of
 // its edges: the same surfaces, the same pixels, four times the triangles.
 // An edge two triangles share is cut at the same point from both sides, so
@@ -524,15 +602,8 @@ void render_open(const scene_t *s)
     assertf(scene->mover_count <= MAX_MOVERS, "%d movers, more than %d", scene->mover_count, MAX_MOVERS);
     for (int m = 0; m < scene->mover_count; m++) {
         movers[m] = build_room(scene->meshes, scene->mesh_count, true, false, &unused, m + 1);
-        if (scene->movers[m].wave_metres > 0.0f) {
-            for (int s = 0; s < FRAMES_IN_FLIGHT; s++) {
-                wave_copy_t *copy = &waves[m][s];
-                copy->room = build_room(scene->meshes, scene->mesh_count, true, false, &unused, m + 1);
-                copy->rest = malloc(sizeof(int16_t) * 3 * copy->room.vertex_count);
-                for (int i = 0; i < copy->room.vertex_count; i++)
-                    memcpy(&copy->rest[i * 3], position_of(copy->room.vertices, i), sizeof(int16_t) * 3);
-            }
-        }
+        if (scene->movers[m].wave_metres > 0.0f)
+            wave_open(scene, m, &unused);
     }
     mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
     free_split_meshes(split);
@@ -606,8 +677,8 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
             t3d_mat4_to_fixed(matrix, &model);
             t3d_matrix_push(matrix);
             if (mover->wave_metres > 0.0f) {
-                wave_move(mover, &waves[m][frame_slot], now_ms);
-                rspq_block_run(waves[m][frame_slot].room.block);
+                wave_move(mover, &waves[m], waves[m].rooms[frame_slot].vertices, now_ms);
+                rspq_block_run(waves[m].rooms[frame_slot].block);
             } else {
                 rspq_block_run(movers[m].block);
             }
@@ -692,12 +763,8 @@ void render_close(void)
     }
     for (int m = 0; m < scene->mover_count; m++) {
         free_room(&movers[m]);
-        if (scene->movers[m].wave_metres > 0.0f) {
-            for (int s = 0; s < FRAMES_IN_FLIGHT; s++) {
-                free_room(&waves[m][s].room);
-                free(waves[m][s].rest);
-            }
-        }
+        if (scene->movers[m].wave_metres > 0.0f)
+            wave_close(&waves[m]);
     }
     free_uncached(mover_matrices);
     free_uncached(umbrella_matrices);

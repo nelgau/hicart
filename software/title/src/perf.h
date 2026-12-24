@@ -36,5 +36,7 @@ void perf_restart(void);
 // start: frames a second, the time to draw a frame, and the RDP's three
 // counters, in milliseconds a frame.
 void perf_report_now(const char *label);
+// The CPU's time moving a wave's vertices (render_t3d.c, wave_move).
+void perf_wave(uint64_t ticks, int vertices);
 
 #endif

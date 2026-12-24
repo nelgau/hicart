@@ -37,6 +37,14 @@ static uint64_t rdp_clock;
 static uint64_t rdp_pipe;
 static uint64_t rdp_tmem;
 static uint64_t drawing_ticks;  // CPU ticks, perf_draw_begin to _end
+static uint64_t wave_ticks;     // CPU ticks moving waves' vertices
+static uint64_t wave_vertices;
+
+void perf_wave(uint64_t ticks, int vertices)
+{
+    wave_ticks += ticks;
+    wave_vertices += vertices;
+}
 
 void perf_frame_begin(void)
 {
@@ -105,6 +113,8 @@ void perf_restart(void)
     rdp_clock = 0;
     rdp_pipe = 0;
     rdp_tmem = 0;
+    wave_ticks = 0;
+    wave_vertices = 0;
 }
 
 // RCP clocks over the frames, in milliseconds a frame.
@@ -143,6 +153,11 @@ void perf_report_every(uint32_t ms, const char *note)
     debugf("%.1f frames a second; RDP busy %d%% (%d%% of its clock); CPU %.1f ms a frame, waiting %.1f (of %.1f)%s\n",
            frames / seconds, (int)(100.0f * rdp_share + 0.5f), (int)(100.0f * rdp_share_of_clock + 0.5f),
            work_ms, wait_ms, frame_ms, note);
+    if (wave_vertices) {
+        float wave_ms = 1000.0f * wave_ticks / TICKS_PER_SECOND / frames;
+        debugf("  waves: %.2f ms a frame, for %d vertices (%.2f us each)\n", wave_ms,
+               (int)(wave_vertices / frames), 1e6f * wave_ticks / TICKS_PER_SECOND / wave_vertices);
+    }
 
     perf_restart();
 }

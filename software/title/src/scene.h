@@ -66,6 +66,9 @@ typedef struct {
     float wave_seconds;
     float wave_length;
     float wave_depth;           // metres: the cloth's lowest point below its X axis
+    float wave_shade;           // its folds catch the light: each vertex's colour
+                                // times 1 + wave_shade x how far it hangs (0 to 1)
+                                // x the wave's slope (the sine's cosine)
 } scene_mover_t;
 
 typedef struct {
@@ -116,18 +119,6 @@ static inline void scene_mover_pose(const scene_mover_t *mover, uint32_t now_ms,
     uint32_t slide_ahead = (uint32_t)(mover->slide_phase * (float)slide_period);
     float slide_phase = slide_period ? (float)((now_ms + slide_ahead) % slide_period) / (float)slide_period : 0.0f;
     *slide = mover->slide_metres * slide_phase;
-}
-
-// How far a wave pushes a point of its cloth along Z, at (x, y) in the
-// mover's frame, in the same units as x and y (metres times `units`).
-static inline float scene_wave(const scene_mover_t *mover, uint32_t now_ms, float x, float y, float units)
-{
-    uint32_t period = (uint32_t)(mover->wave_seconds * 1000.0f);
-    float phase = period ? (float)(now_ms % period) / (float)period : 0.0f;
-    float hang = -y / (mover->wave_depth * units);
-    hang = hang < 0.0f ? 0.0f : (hang > 1.0f ? 1.0f : hang);
-    return mover->wave_metres * units * hang
-         * sinf(2.0f * (float)M_PI * (x / (mover->wave_length * units) - phase));
 }
 
 #endif

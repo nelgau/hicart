@@ -578,6 +578,7 @@ def read_scene(path):
             "wave_metres": float(extras.get("wave_metres", 0.0)),
             "wave_seconds": float(extras.get("wave_seconds", 2.0)),
             "wave_length": float(extras.get("wave_length", 1.0)),
+            "wave_shade": float(extras.get("wave_shade", 0.0)),
             "wave_depth": 0.0,
         })
     # The scene's own settings, from its extras (Blender's scene properties):
@@ -759,6 +760,7 @@ def write_c(scene, name, source, out):
                 + "".join(f", .{k} = {c_float(mover[k])}" for k in ("swing_phase", "slide_phase") if mover[k])
                 + ("".join(f", .{k} = {c_float(mover[k])}" for k in ("wave_metres", "wave_seconds", "wave_length", "wave_depth"))
                    if mover["wave_metres"] else "")
+                + (f", .wave_shade = {c_float(mover['wave_shade'])}" if mover["wave_metres"] and mover["wave_shade"] else "")
                 + " },"
             )
         lines.append("};")
@@ -1244,10 +1246,17 @@ def draw_frame(scene, rgbas, now_ms):
             period = int(mover["wave_seconds"] * 1000)
             phase = (now_ms % period) / period if period else 0.0
             hang = np.clip(-local[:, 1] / mover["wave_depth"], 0, 1)
-            local[:, 2] += mover["wave_metres"] * hang * np.sin(2 * np.pi * (local[:, 0] / mover["wave_length"] - phase))
+            along = 2 * np.pi * (local[:, 0] / mover["wave_length"] - phase)
+            local[:, 2] += mover["wave_metres"] * hang * np.sin(along)
         eye = (world_to_eye @ np.c_[local, np.ones(len(local))].T).T
         clip = (projection @ eye.T).T
         colours = np.array(mesh["colours"], np.float32)
+        if mover and mover["wave_metres"] and mover["wave_shade"]:
+            # The folds catch the light: brighter on one side of each
+            # ripple, darker on the other, as the cloth's slope (the sine's
+            # cosine), up to wave_shade either way.
+            colours = colours * (1 + mover["wave_shade"] * hang * np.cos(along))[:, None]
+            colours = np.minimum(colours, 255.0)
         texture = scene["textures"][mesh["texture"]] if mesh["texture"] >= 0 else None
         uvs = np.array(mesh["texcoords"], np.float32) if texture is not None else None
         alphas = np.array(mesh["alphas"], np.float32) if mesh["glass_alpha"] is not None else None
