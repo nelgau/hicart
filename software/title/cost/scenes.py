@@ -249,7 +249,7 @@ def tests():
         g.mesh([(x0, y0 + 78, x1, y1 + 78) for x0, y0, x1, y1 in grid(20, 13, 12, 12)], g.material())
         node = g.gltf["nodes"][-1]
         node["translation"] = [0, 78 * PIXEL, 0]
-        if wave:
+        if wave is not None:
             node["extras"] = dict({"wave_metres": 0.05, "wave_seconds": 2.0, "wave_length": 0.4}, **wave)
     t["wave_still"] = lambda g: cloth(g)
     t["wave_plain"] = lambda g: cloth(g, {})
