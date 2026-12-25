@@ -574,6 +574,14 @@ void render_open(const scene_t *s)
     float depth_term = 2.0f * scene->zfar * scene->znear / (scene->zfar - scene->znear);
     if (depth_term * units > REACH)
         units = REACH / depth_term;
+    // And what the camera sees, as deep as the far plane: in front of the
+    // camera, depth (w, and z, both up to the far plane's distance) is in
+    // units in fixed point too, and past 32767 it overflows, and triangles
+    // vanish, more or fewer as the camera drifts. House 003b's sky, 131 m
+    // out at 291 units a metre, flickered away triangle by triangle on the
+    // cart; drawn at 200 or so, it holds.
+    if (scene->zfar * units > REACH)
+        units = REACH / scene->zfar;
     t3d_init((T3DInitParams){});
 
     identity = malloc_uncached(sizeof(T3DMat4FP));
