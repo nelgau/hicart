@@ -1,0 +1,5 @@
+Glass with its alpha in its texture: a full screen of it, against glass_1 untextured
+  glass_1_ia16     RDP pipe   9.26 ms (+0.02), busy   9.20 (+0.02)
+  glass_1_ia8      RDP pipe   9.29 ms (+0.04), busy   9.21 (+0.03)
+  glass_1_rgba32   RDP pipe   9.29 ms (+0.04), busy   9.21 (+0.03)
+

@@ -3,6 +3,41 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, afternoon: the latch-up, again
+
+Starting the glass runs, the cart didn't come back from a power-up:
+glass_1's log was empty (a test that ran fine that morning, no new code
+in its path). A cold boot (console and board both off) brought it back,
+and the same runs then went through. Nelson: the second time in about
+three months; it has always come after reprogramming the flash often.
+The board stays powered over USB, through the power mux, while the
+console is off, so whatever state it's in survives the console's power
+cycle. The cause isn't known. One guess (Claude's, untested): with the
+board on and the console off, the FPGA's pins back-power the console
+through its chips' protection diodes, so it never quite turns off; the
+console's 3.3 V rail, measured while it's off, would say.
+
+## 2026-12-24, afternoon: glass with its alpha in its texture
+
+Mask 002-A's Claude named it the limit that held it back most: its
+glass took its alpha only from its vertices, so every soft edge on the
+plastic cost triangles (6.3 ms of them). The cart's glass already
+multiplied the texture's alpha by the vertices' (TEX0 x SHADE, for
+alpha as for colour); missing was a texture keeping smooth alpha. A
+texture glass uses, with any alpha under 255, is kept that way: grey in
+IA16 (8 bits of brightness, 8 of alpha; 64x32 at most), or IA8 (4 and 4)
+if too big for that; in colour, RGBA32, 32x32 at most. Grey suits glass
+tinted by its vertex colours, the texture painting where it shows. Only
+glass's: a cut-out's soft antialiased edges stay a cut-out, and a
+texture can't be both. The preview multiplies glass's alpha by the
+texel's, as the cart does; a panel in each format draws in ares as the
+preview shows it.
+
+Measured on the cart (cost/runs/2026-12-24-e), a full screen of glass:
+9.24 ms of the RDP's pipe plain, 9.26 in IA16, 9.29 in IA8 and RGBA32:
+the bigger texture's load, nothing a pixel. Scenes without it convert to
+the same C, and mask 002a (textured glass, opaque texels) draws the same.
+
 ## 2026-12-24, afternoon: waves through cloth
 
 Nelson wanted cloth that ripples. A mover can carry a wave (wave_metres,
