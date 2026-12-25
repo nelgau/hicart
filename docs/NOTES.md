@@ -3,6 +3,55 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, night: the round under Crown, and three fixes on the cart
+
+All seven scenes went round once under Crown, each to the Claude that
+made it, with a package: the new glb2c (the title drawn, the TV's crop
+dashed), REQUIREMENTS for the round, our framing.json, and pictures of
+where its set fell short. All came back passing every check, and all
+cheaper (most drew their walls and floors as background): jacket 002c
+13.3 ms, mask 002b 15.1, chair 002b 12.9, gallery 006b 12.8, horse 002b
+15.8, house 003b 16.4, type 002b 11.6. The jacket's maker, which had made
+it with no requirements, was onboarded with a map of its nodes
+(jacket/002/nodes.png) and rewrote it as its own script; it gave him a
+wall. The mask painted its rouge and reflections in glass with its
+texture's alpha. The house's washing waves. The type got dark table
+behind the title and a leaning F (Nelson: "the type looks so good now").
+The horse took its own Claude's framing (8 down, 20% further back).
+
+Three things found on the cart (ares, and Nelson's cart):
+
+- **Triangles past the guard band slide.** Tiny3D clips triangles where
+  they reach a screen's width past the edge, and a clipped triangle's
+  texture and shading slide: jacket 002b's big wall showed a flat stretch
+  and a seam. The preview draws them true, so now it warns. Not every one
+  shows (a busy texture hides it); a big smooth gradient does.
+- **Each mover's vertex buffer was sized for the whole scene**, and each
+  wave keeps three: house 003b, with six waves, ran the cart out of
+  memory at start. Now sized for the mover's own meshes, with an assert.
+- **Depth past 32767 units overflows.** Tiny3D keeps depth in front of
+  the camera in fixed point in our units; the house's sky, 131 m out, was
+  about 38,000 deep at 291 units a metre, and flickered away triangle by
+  triangle on the cart (Nelson's capture), more or less as the near plane
+  moved. The units now hold the far plane too; scenes past it (the houses,
+  the new jackets, the stage, the type scenes) draw at a little coarser
+  units, and as their previews show; the rest are unchanged. Seen right on
+  Nelson's cart.
+
+Open, for later:
+- Nelson's choices: the gallery's cooler two-colour cloth (in its zip,
+  gallery-5.zip, on his Mac); the jacket's shadow (maybe a touch
+  cartoony: to judge on the cart beside the others).
+- One movement can't ride on another (a node gets only its innermost
+  mover): the jacket's eyes don't follow his head, the mask's gleam its
+  turn, the chair's laces its boot. Four Claudes named it their limit.
+  Wanted before the stick.
+- The house's Claude: 12 of its 49 texture loads a frame are for things
+  off the screen (0.7 ms); skipping those would make the room to reframe
+  almost free.
+- The horse's Claude offers rounder petals and a looser mane (5 ms
+  spare).
+
 ## 2026-12-24, evening: an idea for later: the stick moves the scenes
 
 Nelson's: the controller's stick could influence what already moves in
