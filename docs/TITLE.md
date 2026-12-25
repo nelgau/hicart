@@ -1,0 +1,149 @@
+# The title: its scenes, and what draws them
+
+The title screen's 3D: the scenes in `art/scenes/`, how they become what
+the cart draws (`software/title/scripts/glb2c.py`), and what draws them
+(`software/title/`). The screen around it (the fades, START, the way into
+the Vines) is the player's, in VINES.md ("The front door").
+
+Begun 2026-12-25, as the scenes were finished and the work turned back to
+code: making it one experience, clear enough to read, and ready to go into
+the player.
+
+## Rules the design must hold to
+
+1. **No scene names in the code** (Nelson, 2026-12-25). Nothing in the
+   converter or the renderer asks which scene it is. When a scene needs
+   something special, it becomes a behaviour (below): named, described
+   here, asked for by the scene in its own data, and usable by any scene.
+   We have only so much room for mess; a behaviour gives each piece of it
+   a name and a place, so it can be counted.
+2. **A scene is complete in itself** (Nelson, 2026-12-25). Everything it
+   draws is in its own `.glb`: no built-in objects, and no parts brought
+   in from elsewhere when it's built. What a scene needs that it doesn't
+   have, we ask its maker for.
+3. **Each behaviour stands alone.** Its own few numbers, and its own small
+   piece of code; adding one doesn't change the others. (Today's mover is
+   one struct with every motion's fields, most of them 0: "What's there
+   today".)
+4. **A scene frees everything it took** (VINES, rule 5). Opening a scene
+   allocates; closing it gives all of it back, so the title can open and
+   close scenes forever, and the player can have the memory after.
+5. **Scenes are read the way the player reads** (Nelson, 2026-12-25). The
+   loader takes the shape of the player's card reads (VINES, "Async
+   opens"): a read of a file, at an offset, into memory, told once when
+   it's done, cancellable. From ROM first; the SD card can take its place
+   behind the same door, with nothing above it changing.
+6. **Measuring stays outside drawing.** The cost experiments and their
+   switches have their own program; what draws the title only draws it.
+7. **Changes are proven** (CLAUDE.md): the same frames before and after,
+   by the frame comparison (`FREEZE_MS`), unless the change is meant to
+   be seen.
+
+## The behaviours
+
+The list of everything that moves, and so the measure of the mess (rule
+1). Each is asked for by a node of the scene, in its own frame.
+
+| Behaviour | What it does | Used by (2026-12-25) |
+|---|---|---|
+| rocks | turns back and forth about its X axis | jacket, mask, chair, horse, house, type |
+| rolls | while rocking, rolls along its Z axis, as a curve on the floor | horse |
+| slides | moves along its X axis and starts again (steps) | house |
+| waves | a wave through its cloth, along X, growing downward | house |
+| lit folds | the wave's folds catch the light | house |
+| spins | turns round its Z axis (planned: the umbrella) | gallery |
+
+Planned, not built: the stick's pull on things that hang (NOTES, "the
+stick idea"), and movers carried by movers, which it needs.
+
+## The plan
+
+In order. Each step is talked through here first, then built, proven, and
+merged on Nelson's word.
+
+1. **The umbrella becomes part of its scene** (below).
+2. **A scene is a file** in the ROM's filesystem, loaded when it's shown
+   and freed after: offsets in the file, made pointers once it's loaded.
+   Proven by a scene loaded from its file drawing the same frame as the
+   same scene compiled in. Measured 2026-12-25: the seven scenes are 40 to
+   186 KB each, 830 KB together; loaded one at a time, the title holds at
+   most one.
+3. **Choosing which scenes a build carries:** one or two while working on
+   something, so the cart flashes quickly (about 45 s a megabyte to
+   write); all of them for Alex.
+4. **The dissolve between scenes,** inside the title. Into and out of the
+   Vines stays a fade through black (VINES, "Step 2: the fades"), so each
+   side unloads before the other loads. One way, to try: the last frame
+   of the old scene kept as a still, the new scene loaded while it shows,
+   then the still blended away over the new one. One frame's memory
+   (about 150 KB), not two scenes'.
+5. **Cleaning up,** step by step, each proven: the behaviours split apart
+   (rule 3), measuring moved out (rule 6).
+6. **Into the player,** through a small door: open a scene, draw a frame,
+   close it.
+
+## Step 1: the umbrella (2026-12-25, for review)
+
+**Why.** It's the one thing the title draws that no scene contains. Its
+shape is made in code (`umbrella.c`), the scene only marks where it goes
+(a node named `umbrella`, or `no_umbrella` when there's none), and the
+renderer has its own code for it. It's also the drift's centre in the
+gallery. After this step, nothing is built in (rule 2).
+
+**What it has that a scene's objects don't:**
+
+- *It's lit live.* The rest of a scene has its light baked into its
+  colours. The umbrella carries normals, and the RSP lights it each frame
+  from a light fixed in the world (above, in front, to the right), so as
+  it spins each panel brightens towards the light and darkens away from
+  it. Only the dark lines at its ribs are baked.
+- *It spins,* once every 2 seconds, about its own axis.
+- *The camera drifts round it,* in the gallery. Every other scene has a
+  `focus` for that already.
+
+**What changes.**
+
+- *Lit meshes,* for any scene: a mesh can carry normals and be lit by the
+  scene's light. The light is the scene's (rule 2), not `render.h`'s: how
+  a scene says what its light is gets written into REQUIREMENTS.md first.
+- *Spins,* a behaviour (above).
+- *The drift's centre* is the scene's `focus` (or the world's origin);
+  the umbrella's node stops meaning anything.
+
+**Proving it.** A test, not a scene: gallery 006b with today's umbrella
+added to it as an ordinary object, lit and spinning, written out by us
+from `umbrella.c`'s own shape, colours and normals. It must draw the same
+frame as gallery 006b with the built-in umbrella (or differ only where we
+can say why: the built-in one is in millimetres, scaled).
+
+**Then the gallery's Claude.** A package: the umbrella as a `.glb`
+(exactly the shape the cart draws), REQUIREMENTS' new lines (lit, spins,
+the light), and the ask: put it at your umbrella's place, and add a
+`focus` at its centre. Its scene comes back as gallery 006c.
+
+**Then deleting.** `umbrella.c`, `umbrella_t3d.c`, the scene's `umbrella`
+and `no_umbrella`, the renderer's umbrella code, and the converter's copy
+of the umbrella for its preview (the preview draws lit meshes instead).
+
+## What's there today (2026-12-25)
+
+- `scene.h`: a scene is C, compiled in; one per build (`make title
+  SCENE=...`). Its movers are one struct, `scene_mover_t`: swing, roll,
+  slide and wave fields in each.
+- `render.h`: `render_frame` takes the drift, the spin, and the
+  experiments' switches (`tiny`, `RENDER_SPLIT`, `RENDER_RELOAD`, ...).
+- `title.c`: the overlay (the lettering, PRESS START), the clock, and
+  the crack hunt and the RDP log, for debugging.
+- `bench.c`, `perf.c`: the measuring.
+
+## Later
+
+- **A seed for the title** (Nelson, 2026-12-25): which scene comes first
+  can't wait for START, the Vines' entropy. The EEPROM, read and
+  incremented once at power-on: one MCU command doing both, so nothing
+  can come between them.
+- **A tissue-paper scene** (Nelson, 2026-12-25): Alex's figure of
+  crumpled tissue with glasses, lit from the side. Its glow is the glass
+  alpha's. A package when he wants it, beside the code.
+- **Skipping textures that are off screen** (house 003b's Claude): about
+  0.7 ms.
