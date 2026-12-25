@@ -16,4 +16,5 @@ The package, composition-1, put together beside these: glb2c.py
 each named by its subject alone: chair (chair/002a), gallery
 (gallery/006a), horse (horse/002a), house (house/003a), jacket
 (jacket/002), mask (mask/002a), type (type/002a). Our own mockups were
-left out, so as not to steer them.
+left out, so as not to steer them. What comes back goes in 001a, 001b
+(Opus 5.6 and Fable, started 2026-12-24).
