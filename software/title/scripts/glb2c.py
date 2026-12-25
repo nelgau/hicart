@@ -950,6 +950,10 @@ BACKGROUND_SLIVER = 256
 # margin.
 SCENE_BUDGET_MS = 22.0
 
+# A wave's cost is the CPU's, not the RDP's: moving each vertex, every
+# frame, plain or with its folds lit (cost/runs/2026-12-24-d).
+WAVE_US = {"plain": 0.75, "lit": 1.97}
+
 np = None   # numpy, imported only for the preview: the build doesn't need it
 
 
@@ -1493,7 +1497,22 @@ def preview_report(scene, frames):
         f"  WARNING: the background is in front of what's drawn after it, at {max(f.in_front for f in frames):,} "
         f"pixels at worst: on the cart those things show through it. Only what's behind everything can be "
         f"background.",
-    ] if any(f.in_front for f in frames) else []))
+    ] if any(f.in_front for f in frames) else []) + wave_report(scene))
+
+
+def wave_report(scene):
+    """What the waves cost the CPU (not the RDP, so not in the time above)."""
+    vertices = {"plain": 0, "lit": 0}
+    for slot, mover in enumerate(scene["movers"], 1):
+        if mover["wave_metres"]:
+            count = sum(len(m["drawn_positions"]) for m in scene["meshes"] if m["mover"] == slot)
+            vertices["lit" if mover["wave_shade"] else "plain"] += count
+    if not any(vertices.values()):
+        return []
+    cpu_ms = sum(WAVE_US[k] * v for k, v in vertices.items()) / 1000
+    return [f"  waves: the CPU's time, not the RDP's: about {cpu_ms:.1f} ms a frame, moving "
+            f"{sum(vertices.values()):,} vertices ({WAVE_US['plain']} us each, {WAVE_US['lit']} lit); "
+            f"the CPU waits most of each frame"]
 
 
 def summary(scene):

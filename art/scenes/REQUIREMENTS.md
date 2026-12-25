@@ -144,7 +144,8 @@ adds these up for your scene and says where its time goes.
 - **A wave:** the CPU's time, not the RDP's, every frame: 0.75 µs a
   vertex, 2 µs with its folds lit. The CPU waits most of each frame, so a
   few thousand vertices are fine (a cloth of 1,040, lit, 2 ms). The RDP
-  draws the cloth waving at about what it costs still.
+  draws the cloth waving at about what it costs still. The preview says
+  what a scene's waves cost the CPU, apart from its time above.
 - **A texture load:** 42 µs, and 7.5 ns a byte (a full 4 KB, 73 µs), every
   frame, for each surface that has a texture.
 - **Whole scenes, measured:** a character of 1,619 triangles, 20 ms, most
