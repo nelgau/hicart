@@ -1529,6 +1529,64 @@ def edges_report(scene, frames):
     return lines
 
 
+# Room to reframe: how much more set a scene needs than its framing shows,
+# so we can still move it a little later without asking its maker again.
+# Its set must still fill the frame with the framing moved this many
+# pixels each way, and the camera this many times as far back.
+ROOM_PX = 24
+ROOM_DOLLY = 1.1
+ROOM_MOVES = (("left", {"pan": -ROOM_PX}), ("right", {"pan": ROOM_PX}), ("up", {"tilt": -ROOM_PX}),
+              ("down", {"tilt": ROOM_PX}), ("further", {"dolly": ROOM_DOLLY}))
+
+
+def moved(scene, move):
+    """The scene with its framing moved a little more (pan, tilt, dolly)."""
+    import copy
+    camera = copy.deepcopy(scene["camera"])
+    reframe(camera, scene["umbrella"], dict(FRAMING_KEYS, **move))
+    return dict(scene, camera=camera)
+
+
+def room_check(scene, rgbas, out=None):
+    """For each way of moving the framing (ROOM_MOVES): the most pixels of
+    bare set at any of the preview's moments. With out, the moves that ran
+    out drawn there, the bare set in magenta."""
+    if scene["framing"]["backdrop"]:
+        return None
+    short, pictures = {}, []
+    for name, move in ROOM_MOVES:
+        test = moved(scene, move)
+        worst, worst_frame = 0, None
+        for ms in PREVIEW_MOMENTS_MS:
+            frame = draw_frame(test, rgbas, ms)
+            count = int(bare_edge(test, frame).sum())
+            if count > worst:
+                worst, worst_frame = count, frame
+        short[name] = worst
+        if worst and out is not None:
+            pictures.append((name, marked_bare(test, worst_frame, to_screen(worst_frame))))
+    if pictures and out is not None:
+        from PIL import Image, ImageDraw
+        sheet = Image.new("RGB", (len(pictures) * (PREVIEW_W + 4), PREVIEW_H + 14), (40, 40, 40))
+        pen = ImageDraw.Draw(sheet)
+        for k, (name, image) in enumerate(pictures):
+            pen.text((k * (PREVIEW_W + 4) + 3, 1), f"moved {name}", fill=(230, 230, 230))
+            sheet.paste(image, (k * (PREVIEW_W + 4), 14))
+        sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(out)
+    return short
+
+
+def room_report(short, out=None):
+    target = f"{ROOM_PX} px each way, {ROOM_DOLLY - 1:.0%} further back"
+    if short is None:
+        return f"  room to reframe ({target}): not checked (framing.json: the background is the backdrop)"
+    if not any(short.values()):
+        return f"  room to reframe ({target}): enough, every way"
+    each = ", ".join(f"{name} {'ok' if n == 0 else f'{n:,} pixels short'}" for name, n in short.items())
+    return (f"  WARNING: room to reframe ({target}): {each}. Build the set further that way"
+            + (f" (in magenta in {out})" if out else ""))
+
+
 def holes_report(found):
     """found: (moment in ms, number of hole pixels) for each moment with any."""
     if not found:
@@ -1561,6 +1619,8 @@ def preview(scene, out):
         sheet.paste(screen, ((k % 2) * PREVIEW_W, 2 * PREVIEW_H + gap + (k // 2) * PREVIEW_H))
     sheet.save(out)
     found = [(ms, int(holes(f).sum())) for ms, f in zip(PREVIEW_MOMENTS_MS, frames)]
+    room_out = out.rsplit(".", 1)[0] + "-room.png"
+    scene["room"] = (room_check(scene, rgbas, room_out), room_out)
     return frames, [f for f in found if f[1]]
 
 
@@ -1678,6 +1738,9 @@ def main():
             what = "four moments"
         print(f"glb2c: {source}: wrote {out} ({what}); depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
         print(preview_report(scene, frames))
+        if "room" in scene:
+            short, room_out = scene["room"]
+            print(room_report(short, room_out if short and any(short.values()) else None))
         print(holes_report(found) + (f"; marked in {out.rsplit('.', 1)[0]}-holes.png"
                                      if found and mode == "--film" else ""))
     else:
