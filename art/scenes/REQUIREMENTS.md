@@ -81,15 +81,30 @@ as the camera moves. The converter warns of them.
 
 - **Glass.** A material whose `baseColorFactor` alpha is under 1 is drawn
   last, blended with what's behind it, that alpha times each vertex's own
-  (so it can be clearer in places). It writes no depth.
+  (so it can be clearer in places), and times its texture's, if it has
+  one. It writes no depth. Glass's texture keeps its alpha smooth: saved
+  as grey with alpha, it goes onto the cart at 16 bits a texel (64×32 at
+  most), or, bigger, at 8 (64×64, its alpha in 16 steps); in colour with
+  alpha, at 32 bits, 32×32 at most. A grey one, tinted by the vertex
+  colours, paints where the glass shows (a reflection, a blush, a smudge)
+  at the texture's detail, on a few triangles.
 - **Things that move**, up to 8: a node with extras `swing_degrees` and
   `swing_seconds` rocks about its own X axis (`roll_radius` too, for a
   rocker); one with `slide_metres` and `slide_seconds` slides along its
   own X axis that far, then starts over (steps, waves). Everything under
   the node moves with it. `swing_phase` and `slide_phase` (0 to 1) start
   its cycle that far through, so two alike can move out of step, or a row
-  of them can make a wave travel along it. They move rigidly: nothing
-  bends.
+  of them can make a wave travel along it. They move rigidly; only a
+  wave (below) bends.
+- **Cloth that waves.** A thing that moves can carry a wave too:
+  `wave_metres`, `wave_seconds` and `wave_length` in its node's extras push
+  each vertex under it along the node's Z, by a ripple travelling along
+  its X, `wave_length` long, once every `wave_seconds`. At the node's X
+  axis, where the cloth hangs, it doesn't move; it grows to `wave_metres`
+  at the cloth's lowest point. `wave_shade` (0 to 1; 0.4 is a start) lights
+  its folds: brighter on one side of each ripple, darker on the other. It
+  bends only at vertices, so give the cloth several across each
+  wavelength. It can swing as well; it can't be glass.
 - **Two colours in a texture.** A textured material with `shade_colour`
   (hex, sRGB) in its extras blends from that colour where its texels are
   dark to the vertex colours where they're light, instead of from black.
@@ -124,7 +139,12 @@ adds these up for your scene and says where its time goes.
   behind what's already drawn, 19 ns.
 - **Texturing and fog:** nothing more per pixel, whatever the format or
   filter.
-- **Glass:** 55 ns a pixel, over what's behind it.
+- **Glass:** 55 ns a pixel, over what's behind it. With its alpha in a
+  texture, nothing more.
+- **A wave:** the CPU's time, not the RDP's, every frame: 0.75 µs a
+  vertex, 2 µs with its folds lit. The CPU waits most of each frame, so a
+  few thousand vertices are fine (a cloth of 1,040, lit, 2 ms). The RDP
+  draws the cloth waving at about what it costs still.
 - **A texture load:** 42 µs, and 7.5 ns a byte (a full 4 KB, 73 µs), every
   frame, for each surface that has a texture.
 - **Whole scenes, measured:** a character of 1,619 triangles, 20 ms, most
