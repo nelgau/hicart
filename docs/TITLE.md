@@ -47,6 +47,11 @@ with it, in its own frame; never by which scene it's in (Nelson,
 2026-12-25). A behaviour made for one scene's need is still a behaviour
 any node could be marked with.
 
+The pattern: a node names its behaviour and gives its numbers, in its
+data; the code keeps one table of behaviours, each a name, the numbers it
+reads, and how it poses a node at a moment. Adding a behaviour is adding
+an entry; the renderer only asks each marked node for its pose.
+
 | Behaviour | What it does | Used by (2026-12-25) |
 |---|---|---|
 | rocks | turns back and forth about its X axis | jacket, mask, chair, horse, house, type |
@@ -68,6 +73,10 @@ pushed keeps swinging, its pose from its last pose and the push. That's
 state kept from frame to frame, and tested by a recorded stick rather
 than a time. Clocks and these side by side is the one decision waiting;
 what swings, and how hard, is detail for then.
+
+**Open: trying a behaviour** (Nelson, 2026-12-25). How we try one on a
+node before its maker has marked it is for the first time we want to.
+What we keep, the scene's maker applies for good.
 
 ## The plan
 
