@@ -227,16 +227,22 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
 static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textured, bool reload, int *loads, int mover)
 {
     *loads = 0;
-    // At most three vertices a triangle, plus one to pad each batch.
+    // At most three vertices a triangle, plus one to pad each batch: for the
+    // meshes on this mover only (sized for the whole scene, each mover's,
+    // and each wave's three copies, ran a scene with four waves out of
+    // memory: house 003b).
     int room_capacity = 0;
     int largest_mesh = 0;
     for (int m = 0; m < mesh_count; m++) {
+        if (meshes[m].mover != mover)
+            continue;
         room_capacity += meshes[m].index_count + meshes[m].index_count / 3 + 2;
         if (meshes[m].vertex_count > largest_mesh)
             largest_mesh = meshes[m].vertex_count;
     }
     T3DVertPacked *room_vertices = malloc_uncached(sizeof(T3DVertPacked) * (room_capacity / 2 + 1));
-    int16_t *slot_of = malloc(sizeof(int16_t) * largest_mesh);
+    int16_t *slot_of = malloc(sizeof(int16_t) * (largest_mesh + 1));
+    assertf(room_vertices != NULL && slot_of != NULL, "out of memory for %d vertices (mover %d)", room_capacity, mover);
     int used = 0;       // vertices packed so far (always even between batches)
 
     // Glass in its own block, drawn last: blended with what's already drawn
