@@ -85,7 +85,8 @@ merged on Nelson's word.
 
 1. **The umbrella becomes part of its scene** (below). Done 2026-12-25.
 2. **A scene is a file** in the ROM's filesystem, loaded when it's shown
-   and freed after: offsets in the file, made pointers once it's loaded.
+   and freed after: offsets in the file, made pointers once it's loaded
+   (below).
    Proven by a scene loaded from its file drawing the same frame as the
    same scene compiled in. Measured 2026-12-25: the seven scenes are 40 to
    186 KB each, 830 KB together; loaded one at a time, the title holds at
@@ -168,6 +169,68 @@ without their umbrella, silently. They're history, and stay as they
 were. The title's default scene is gallery 006c. The cost bench, which
 measures gallery 001 among its real scenes, renames that node to focus
 when it copies the scene in, so it's measured without the umbrella.
+
+## Step 2: a scene is a file (2026-12-25, for review)
+
+**Why.** A scene is C today, compiled in: one per build, and all of it in
+RAM for as long as the program runs (libdragon loads the whole program).
+Seven scenes compiled in would be 830 KB of RAM held forever, beside the
+player's memory (VINES, "Memory budget"). As files, the title holds one at
+a time (186 KB at most today), and gives it back when it's done (rule 4).
+
+**The file.** `glb2c.py` writes the scene as a file as well as C, from the
+same reading of the `.glb`: a small header, then the scene's arrays
+(positions, colours, indices, normals, texels, palettes), each aligned for
+the RDP, in the cart's byte order. Where the C has pointers, the file has
+offsets from its start. Loaded, the arrays are used where they lie: one
+block of memory for the whole scene, nothing copied, and turning offsets
+into pointers is one pass over the scene's few structs.
+
+The header is read field by field, into the same `scene_t` the C fills,
+not laid over it: the file doesn't depend on how the compiler lays out a
+struct, so changing `scene.h` can't silently misread a file. The file
+starts with a magic word and a version, checked on loading.
+
+**Reading it: the player's door.** A read is the player's shape (rule 5;
+VINES, "Async opens"): find a file by its name, then read part of it into
+memory; each submitted with a key, cancellable, and told once, when it's
+done, inside a poll. The title asks only through that door. Behind it,
+first, the ROM: the filesystem gives a file's place (`dfs_rom_addr`), and
+the PI copies it in the background (`dma_read_async`). Later, if a scene
+moves to the card, the player's `card_file` stands behind the same door,
+and nothing above it changes. The card's reads have rules the ROM's don't
+(a sector's start, one piece of the file at a time), so the door's reads
+follow the card's rules from the start, and the ROM just meets them.
+
+**Open and close.** `scene_open(name)` finds and reads the file, makes its
+offsets pointers, and hands back the `scene_t`; `scene_close` frees all of
+it. The renderer's `render_open` and `render_close` stay as they are,
+taking a `scene_t` wherever it came from. To begin with, the title waits
+for the read (submits it, and polls until it's done): a scene loads while
+nothing moves, before the first frame. Loading while the old scene still
+shows is the dissolve's step (4).
+
+**Proving it.** One scene, built both ways in one ROM, compiled in and from
+its file:
+
+- the two `scene_t`s are the same, field by field, and every array byte for
+  byte (a test that compares them, on the console);
+- the title draws the same frames from either, frozen, in ares;
+- open, close and open again leave the heap as it was: the same free
+  memory, and the same largest free block (VINES, rule 5's check).
+
+**Open questions.**
+
+- *Where the door lives until the merge.* A small piece in `software/title`,
+  shaped like `card_file` (its operations, keys and states), backed by the
+  ROM. At the merge, the player's I/O takes its place, or it moves into the
+  player beside `card_file`. Its name and home can wait until then; its
+  shape is what has to match now.
+- *Who polls.* The player has `io_poll` in its loop. The title, alone,
+  polls in its own loop. At the merge, one poll for both.
+- *Compiled-in scenes after this.* Kept for the converter's tests and the
+  cost bench, or every build from files. Simpler if every build reads
+  files, once they're proven the same.
 
 ## What's there today (2026-12-25)
 
