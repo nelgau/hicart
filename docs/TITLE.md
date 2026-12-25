@@ -170,7 +170,7 @@ were. The title's default scene is gallery 006c. The cost bench, which
 measures gallery 001 among its real scenes, renames that node to focus
 when it copies the scene in, so it's measured without the umbrella.
 
-## Step 2: a scene is a file (2026-12-25, for review)
+## Step 2: a scene is a file (2026-12-25, talked through)
 
 **Why.** A scene is C today, compiled in: one per build, and all of it in
 RAM for as long as the program runs (libdragon loads the whole program).
@@ -219,18 +219,17 @@ its file:
 - open, close and open again leave the heap as it was: the same free
   memory, and the same largest free block (VINES, rule 5's check).
 
-**Open questions.**
+**Decided** (Nelson, 2026-12-25, on reading it):
 
-- *Where the door lives until the merge.* A small piece in `software/title`,
-  shaped like `card_file` (its operations, keys and states), backed by the
-  ROM. At the merge, the player's I/O takes its place, or it moves into the
-  player beside `card_file`. Its name and home can wait until then; its
-  shape is what has to match now.
-- *Who polls.* The player has `io_poll` in its loop. The title, alone,
-  polls in its own loop. At the merge, one poll for both.
-- *Compiled-in scenes after this.* Kept for the converter's tests and the
-  cost bench, or every build from files. Simpler if every build reads
-  files, once they're proven the same.
+- *The door lives in `software/title` until the merge,* shaped like
+  `card_file` (its operations, keys and states), backed by the ROM. At
+  the merge, it and the player's I/O come together; that they can is why
+  its shape matches now.
+- *The title polls alone, in its own loop,* for now. At the merge, one
+  poll for both, in the player's loop.
+- *Compiled-in scenes go,* once a scene from its file is proven the same:
+  one way in, the way the cart will use. The cost bench moves its test
+  scenes into the filesystem too.
 
 ## What's there today (2026-12-25)
 
