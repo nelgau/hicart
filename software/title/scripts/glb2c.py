@@ -953,6 +953,11 @@ def t_junctions(meshes):
 # (title.c), and the things that move move (scene.h, scene_mover_pose).
 
 PREVIEW_W, PREVIEW_H = 320, 240
+# Tiny3D's guard band (its viewport's guardBandScale, 2 by default):
+# triangles are clipped where they reach this many half-screens from the
+# middle, a screen's width past each edge.
+GUARD_BAND = 2.0
+
 # The title screen's lettering, as the cart draws it over the scene: two
 # pictures the screen's size (scripts/lettering.py), beside this file or in
 # the title's assets/. Without them, the title's box, outlined.
@@ -1107,6 +1112,7 @@ class Frame:
         self.depth = np.full((PREVIEW_H, PREVIEW_W), 65536, np.int32)
         self.pixels = 0
         self.glass_pixels = 0
+        self.beyond_guard = 0
         # For the cost bench (cost/fit.py): what the rasterizer is handed.
         self.triangles = 0          # triangles with a pixel on the screen
         self.rows = 0               # their rows of pixels, summed
@@ -1128,6 +1134,14 @@ class Frame:
         """One triangle, in clip space, cut at the near plane first. `carried`
         is what's blended across it, a row for each corner: colour, then
         texture coordinates, glass's alpha and fog, where there are any."""
+        # Past the cart's guard band (Tiny3D clips there, a screen's width
+        # past each edge, and a triangle it clips has its texture and
+        # shading slide: a flat stretch, a seam), on the screen at all.
+        w = np.maximum(clip[:, 3], 1e-9)
+        x, y = clip[:, 0] / w, clip[:, 1] / w
+        if ((np.abs(x) > GUARD_BAND) | (np.abs(y) > GUARD_BAND)).any() and (clip[:, 3] > 0).all() \
+                and not ((x > 1).all() or (x < -1).all() or (y > 1).all() or (y < -1).all()):
+            self.beyond_guard += 1
         if (clip[:, 2] + clip[:, 3] >= 0).all():
             self.raster(clip, carried, texture, rgba, glass, fog_colour)
             return
@@ -1689,7 +1703,11 @@ def preview_report(scene, frames):
         f"  WARNING: the background is in front of what's drawn after it, at {max(f.in_front for f in frames):,} "
         f"pixels at worst: on the cart those things show through it. Only what's behind everything can be "
         f"background.",
-    ] if any(f.in_front for f in frames) else []) + wave_report(scene) + edges_report(scene, frames))
+    ] if any(f.in_front for f in frames) else []) + ([
+        f"  WARNING: {max(f.beyond_guard for f in frames)} triangles on the screen reach past the cart's guard band "
+        f"(a screen's width past its edge), at worst. The cart clips them, and their texture and shading slide "
+        f"(a flat stretch, a seam) where the preview draws them true: cut them smaller",
+    ] if any(f.beyond_guard for f in frames) else []) + wave_report(scene) + edges_report(scene, frames))
 
 
 def wave_report(scene):
