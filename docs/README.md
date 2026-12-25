@@ -12,6 +12,9 @@ here, then read the top of NOTES.md.
   cards and the player; their rules, and the story of each part (the
   file was DESIGN.md until 2026-12-25). Code comments cite it by name and section
   ("VINES.md, 'The crash cut'").
+- **TITLE.md**: the title screen's scenes and what draws them: their
+  rules, the behaviours (everything that moves), and the plan for making
+  it one experience. The screen around it (fades, START) is VINES'.
 - **GIFT-BOARD.md**: the board Alex gets: what's kept, removed and added
   from v1, and why.
 - **The reflow oven** has its own repo now:

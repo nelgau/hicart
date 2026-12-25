@@ -53,8 +53,9 @@ The list of everything that moves, and so the measure of the mess (rule
 | lit folds | the wave's folds catch the light | house |
 | spins | turns round its Z axis (planned: the umbrella) | gallery |
 
-Planned, not built: the stick's pull on things that hang (NOTES, "the
-stick idea"), and movers carried by movers, which it needs.
+Planned, not built: the stick's pull on things that hang (NOTES, "an
+idea for later: the stick moves the scenes"), and movers carried by
+movers, which it needs.
 
 ## The plan
 

@@ -2466,6 +2466,8 @@ settled in step 3.
 
 ## The front door: the story (2026-10-21 evening, for review)
 
+(The 3D scenes behind the title, and what draws them, are TITLE.md's.)
+
 Talked through with Nelson; nothing built yet. What Alex sees before the
 Vines, and how he gets to them.
 

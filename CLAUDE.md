@@ -46,9 +46,11 @@ map):
 - `docs/VINES.md`: the Vines, from Alex to the screen: mastering, the
   cards and the player. Code comments cite it by name and
   section ("VINES.md, 'The crash cut'"): look there.
+- `docs/TITLE.md`: the title screen's scenes and what draws them, cited
+  the same way ("TITLE.md, 'The behaviours'").
 - `docs/GIFT-BOARD.md`: the board Alex gets.
 
-When this file, NOTES or a comment says "NOTES" or "VINES", it means
+When this file, NOTES or a comment says "NOTES", "VINES" or "TITLE", it means
 those files in `docs/` (VINES.md was DESIGN.md until 2026-12-25: older
 NOTES entries call it that). The player came from its own repo, hi-player, with
 its whole history (NOTES, "The move into hicart, planned").
