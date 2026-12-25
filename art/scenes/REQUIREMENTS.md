@@ -38,6 +38,11 @@ one of those held your work back, say so (see "What to send back").
 **The camera.** One perspective camera, on a node named `camera`, with an
 `aspectRatio` of 1.3333 (the screen is 320×240).
 
+**Where the camera drifts round.** An empty node named `focus`, at the
+heart of what the scene shows: the camera sways slowly round it, a few
+degrees side to side and up and down, so the scene is never still.
+Without one, it drifts round the world's origin.
+
 **The title.** It sits centred at the top, on two lines, in the box from
 (63, 27) to (261, 77) of the 320×240 screen; PRESS START is centred
 below, rows 202 to 212. The preview draws both, as the cart does. What's
@@ -74,7 +79,7 @@ showing an edge: an eye a whole ball behind its lids, not a cap.
 
 **Time.** The scene draws in 22 ms or less, as `glb2c.py --preview`
 estimates it, at the worst moment of the camera's drift: everything in
-it, and the umbrella too if it has one. (Ours: a frame has 33 ms, and the
+it. (Ours: a frame has 33 ms, and the
 rest is for the title, a crossfade between scenes, and a margin. The
 estimate comes from costs measured on the cart, and is good to about 8%.)
 
@@ -155,6 +160,19 @@ as the camera moves. The converter warns of them.
   inside, never overlaps itself; outdoors, sky first). It can't move or
   be glass. The preview warns if any of it lands in front of what's drawn
   after it.
+- **Spinning.** A node with `spin_seconds` in its extras turns once round
+  its own Z axis in that many seconds, without stopping, everything under
+  it with it (the umbrella turns once in 2). It counts as one of the 8
+  things that move.
+- **Lit, for the umbrella only (ours, for now).** Everything else keeps
+  its light in its colours; only what we ask for is lit as it's drawn.
+  A node with `lit: true` in its extras has its mesh lit by the scene's
+  light, from the mesh's normals (which it must have), as it turns: its
+  vertex colours times `ambient`, plus `light_colour` as much as it faces
+  `light_direction`. Vertex colours only: not textured, glass or
+  background. The light is in the scene's extras: `light_direction`
+  (three numbers, towards the light, in the world, +Y up), and
+  `light_colour` and `ambient` as hex.
 - **Fog**, in the scene's extras: `fog_near` and `fog_far` in metres,
   `fog_colour` as hex. Fog and glass can't share a scene.
 - **A background colour**, in the scene's extras: `background` as hex.
