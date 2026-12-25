@@ -42,7 +42,10 @@ the player.
 ## The behaviours
 
 The list of everything that moves, and so the measure of the mess (rule
-1). Each is asked for by a node of the scene, in its own frame.
+1). A behaviour is turned on node by node, by the node itself being marked
+with it, in its own frame; never by which scene it's in (Nelson,
+2026-12-25). A behaviour made for one scene's need is still a behaviour
+any node could be marked with.
 
 | Behaviour | What it does | Used by (2026-12-25) |
 |---|---|---|
@@ -56,6 +59,15 @@ The list of everything that moves, and so the measure of the mess (rule
 Planned, not built: the stick's pull on things that hang (NOTES, "an
 idea for later: the stick moves the scenes"), and movers carried by
 movers, which it needs.
+
+**Open: what the stick needs** (2026-12-25). Every behaviour today is a
+clock: its pose is worked out from the time alone, so it's exact, the
+same every time, and `FREEZE_MS` can stop it for the frame comparison. A
+behaviour the stick pushes would be the first with a memory: a pendulum
+pushed keeps swinging, its pose from its last pose and the push. That's
+state kept from frame to frame, and tested by a recorded stick rather
+than a time. Clocks and these side by side is the one decision waiting;
+what swings, and how hard, is detail for then.
 
 ## The plan
 
