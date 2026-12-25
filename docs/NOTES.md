@@ -3,6 +3,46 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, evening: the title's layout: Crown
+
+How the title sits over the scenes, asked of two Claudes with the same
+package (art/composition: compose.py draws the scenes as the cart does,
+and the title in fixed lettering, so every mockup differs only in where
+things are; our own mockups left out). Opus 5.6 (001a) picked a low-left
+block, Fable (001b) top-left on two lines; both also drew centred at the
+top. Nelson chose that one, Fable's Crown: the title centred, two lines,
+size 26, PRESS START centred below.
+
+Why: it fits the scenes as built. Both Claudes found, separately, that
+the sets end just past what each camera sees: a pan or a pull-back of
+more than a few pixels shows the scene's bare edge, so a layout can't
+count on moving the subject out of its way. Crown is what the scenes were
+framed for, it holds on all seven, and its overlap comes naturally (the
+hood, the mask's brow, the umbrella's rim reaching up into BRAINWORMS:
+Nelson, "a slight overlap... makes it look intentional, very composed").
+
+The numbers: the title's box (63, 27) to (261, 77); PRESS START at row
+203. Fable had them at 24 and 206, flush with the title-safe area, (32,
+24) to (287, 215); each moved 3 pixels in, for a TV that crops more than
+most. Drawn cropped as a TV would crop, 5% at each edge (typical) and 8%,
+the title stays clear. (The cart's PRESS START, at row 216, was below the
+safe area.)
+
+Learned, for what comes next:
+- Build the set past the frame, so a scene can be reframed: the sets end
+  at the cameras' edges now. Fable's edges.py finds where.
+- PRESS START needs a dark outline: on the pale floors (horse, gallery)
+  its white letters vanish. Bottom centre is the darkest place in most
+  scenes.
+- The type scene is weakest under Crown: the title's gold lies on its
+  brass, over the sorts, one cluster of lettering. It needs something
+  dark under the title and a table that runs further.
+- The jacket and the horse are near the 22 ms (21.8, 21.7 estimated):
+  they can't come closer.
+- Nelson's notes on framing so far: less of the jacket's forehead; the
+  mask a little higher; the horse's windows just cross the top at a 5%
+  crop.
+
 ## 2026-12-24, afternoon: the latch-up, again
 
 Starting the glass runs, the cart didn't come back from a power-up:

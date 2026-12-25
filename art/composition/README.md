@@ -16,5 +16,11 @@ The package, composition-1, put together beside these: glb2c.py
 each named by its subject alone: chair (chair/002a), gallery
 (gallery/006a), horse (horse/002a), house (house/003a), jacket
 (jacket/002), mask (mask/002a), type (type/002a). Our own mockups were
-left out, so as not to steer them. What comes back goes in 001a, 001b
-(Opus 5.6 and Fable, started 2026-12-24).
+left out, so as not to steer them. What came back is in 001a (Opus 5.6)
+and 001b (Fable).
+
+**Decided (Nelson, 2026-12-24): Crown**, from 001b: the title centred at
+the top, on two lines, size 26, its box (63, 27) to (261, 77); PRESS START
+centred, at row 203. Fable's had them at rows 24 and 206, flush with the
+title-safe area; each moved 3 pixels in, for a TV that crops more than
+most. NOTES, "the title's layout: Crown", has why.
