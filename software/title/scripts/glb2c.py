@@ -60,6 +60,7 @@ builds; the preview needs numpy and Pillow (pip install numpy pillow)."""
 
 import json
 import math
+import os
 import struct
 import sys
 import zlib
@@ -904,8 +905,14 @@ def t_junctions(meshes):
 # (title.c), and the things that move move (scene.h, scene_mover_pose).
 
 PREVIEW_W, PREVIEW_H = 320, 240
-LOGO_BOX = (40, 16, 280, 60)        # title.c: where the logo goes, a grey box for now
-PRESS_START_Y = 210                 # title.c: PRESS START, rows 210 to 224
+# The title screen's lettering, as the cart draws it over the scene: two
+# pictures the screen's size (scripts/lettering.py), beside this file or in
+# the title's assets/. Without them, the title's box, outlined.
+LETTERING = ("title.png", "press-start.png")
+TITLE_BOX = (63, 27, 261, 77)       # Crown (NOTES, "the title's layout: Crown")
+# What a TV shows of the picture, cropping this much at each edge: 5% is
+# typical. Outlined, dashed, on the preview.
+TV_CROP = 0.05
 TITLE_BACKGROUND = (219, 219, 217)  # render.h: behind a scene that names no background
 SWAY_DEGREES, SWAY_MS = 2.5, 14000  # title.c: the camera's drift
 BOB_DEGREES, BOB_MS = 0.8, 9000
@@ -1371,17 +1378,55 @@ def scene_ms(scene, frame):
     return sum(COST_NS[k] * v for k, v in counts.items()) / 1e6
 
 
-def to_screen(frame):
-    """The frame in the cart's 16 bits a pixel, dithered, with the title's
-    marks over it: the logo's box, and PRESS START."""
+def lettering():
+    """The lettering's pictures, as the cart has them (16 bits a pixel), or
+    None where they can't be found."""
+    from PIL import Image
+    here = os.path.dirname(os.path.abspath(__file__))
+    pictures = []
+    for name in LETTERING:
+        for folder in (here, os.path.join(here, "..", "assets")):
+            path = os.path.join(folder, name)
+            if os.path.exists(path):
+                rgba = np.asarray(Image.open(path).convert("RGBA")).copy()
+                five = np.round(rgba[:, :, :3].astype(np.float32) * 31 / 255).astype(np.uint8)
+                rgba[:, :, :3] = (five << 3) | (five >> 2)
+                pictures.append(rgba)
+                break
+        else:
+            return None
+    return pictures
+
+
+def to_screen(frame, marks=True):
+    """The frame in the cart's 16 bits a pixel, dithered; with marks, the
+    title's lettering over it as the cart draws it, and, dashed, the edge of
+    what a TV shows (TV_CROP)."""
     from PIL import Image, ImageDraw
     bayer = (np.array(BAYER, np.float32) + 0.5) / 16
     dither = np.tile(bayer, (PREVIEW_H // 4, PREVIEW_W // 4))[:, :, None]
     five = np.clip(np.floor(frame.colour * 31 / 255 + dither), 0, 31).astype(np.uint8)
-    image = Image.fromarray(((five << 3) | (five >> 2)).astype(np.uint8), "RGB")
-    pen = ImageDraw.Draw(image)
-    pen.rectangle(LOGO_BOX[:2] + (LOGO_BOX[2] - 1, LOGO_BOX[3] - 1), outline=(0x90, 0x90, 0x90))
-    pen.text((PREVIEW_W // 2, PRESS_START_Y + 7), "PRESS START", fill=(0x90, 0x90, 0x90), anchor="mm")
+    pixels = ((five << 3) | (five >> 2)).astype(np.uint8)
+    if not marks:
+        return Image.fromarray(pixels, "RGB")
+    pictures = lettering()
+    if pictures is not None:
+        for rgba in pictures:
+            there = rgba[:, :, 3] >= 128
+            pixels[there] = rgba[:, :, :3][there]
+    x0, y0 = round(PREVIEW_W * TV_CROP), round(PREVIEW_H * TV_CROP)
+    x1, y1 = PREVIEW_W - 1 - x0, PREVIEW_H - 1 - y0
+    dash = (np.arange(max(PREVIEW_W, PREVIEW_H)) // 3) % 2 == 0
+    grey = np.array((0x90, 0x90, 0x90), np.uint8)
+    for x in range(x0, x1 + 1):
+        if dash[x]:
+            pixels[y0, x] = pixels[y1, x] = grey
+    for y in range(y0, y1 + 1):
+        if dash[y]:
+            pixels[y, x0] = pixels[y, x1] = grey
+    image = Image.fromarray(pixels, "RGB")
+    if pictures is None:
+        ImageDraw.Draw(image).rectangle(TITLE_BOX[:2] + (TITLE_BOX[2] - 1, TITLE_BOX[3] - 1), outline=(0x90, 0x90, 0x90))
     return image
 
 

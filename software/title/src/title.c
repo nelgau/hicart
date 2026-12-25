@@ -2,14 +2,16 @@
 
 #include <libdragon.h>
 
+#include "lettering.h"
 #include "perf.h"
 #include "render.h"
 #include "scene.h"
 #include "title.h"
 
-// A first sketch: the umbrella spinning in the gallery, a box where the
-// logo will go, and PRESS START blinking. The logo keeps its place whatever
-// the scene, so scenes are composed around it.
+// The title screen: a scene, and over it the title and PRESS START,
+// blinking. The title keeps its place whatever the scene, so scenes are
+// composed around it: Crown, centred at the top (NOTES, "the title's
+// layout: Crown"; the lettering, scripts/lettering.py).
 
 // The scene, from art/scenes/ (the build turns its .glb into C, and names
 // it: make title SCENE=gallery/004 draws scene_gallery_004).
@@ -19,14 +21,6 @@
 extern const scene_t TITLE_SCENE;
 static const scene_t *const SCENE = &TITLE_SCENE;
 
-#define FONT_TEXT 1
-
-// Where the logo goes, and PRESS START.
-#define LOGO_X0 40
-#define LOGO_Y0 16
-#define LOGO_X1 280
-#define LOGO_Y1 60
-#define PRESS_START_Y 216
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
 // to side round the umbrella, and a little up and down, at different
@@ -69,14 +63,19 @@ static bool tiny;
 static int parts = TITLE_PARTS;
 static bool finish;
 
-static rdpq_font_t *font;
+static surface_t title_surface, press_start_surface;
 static int frame;
+
+static surface_t lettering_surface(const lettering_t *lettering)
+{
+    return surface_make((void *)lettering->texels, FMT_RGBA16, lettering->width, lettering->height,
+                        lettering->width * 2);
+}
 
 void title_open(void)
 {
-    font = rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_MONO);
-    rdpq_font_style(font, 0, &(rdpq_fontstyle_t){ .color = RGBA32(0x30, 0x30, 0x30, 0xff) });
-    rdpq_text_register_font(FONT_TEXT, font);
+    title_surface = lettering_surface(&lettering_title);
+    press_start_surface = lettering_surface(&lettering_press_start);
 
     render_open(SCENE);
     debugf("drawn with %s\n", RENDER_NAME);
@@ -86,12 +85,9 @@ void title_open(void)
 
 static void draw_overlay(void)
 {
-    // The logo's place, outlined until there's a logo.
-    rdpq_set_mode_fill(RGBA32(0x90, 0x90, 0x90, 0xff));
-    rdpq_fill_rectangle(LOGO_X0, LOGO_Y0, LOGO_X1, LOGO_Y0 + 1);
-    rdpq_fill_rectangle(LOGO_X0, LOGO_Y1 - 1, LOGO_X1, LOGO_Y1);
-    rdpq_fill_rectangle(LOGO_X0, LOGO_Y0, LOGO_X0 + 1, LOGO_Y1);
-    rdpq_fill_rectangle(LOGO_X1 - 1, LOGO_Y0, LOGO_X1, LOGO_Y1);
+    // Copied onto the frame as they are, their transparent texels left out.
+    rdpq_set_mode_copy(true);
+    rdpq_tex_blit(&title_surface, lettering_title.x, lettering_title.y, NULL);
 
 #ifdef FREEZE_MS
     bool shown = true;
@@ -99,8 +95,7 @@ static void draw_overlay(void)
     bool shown = (frame / BLINK_FRAMES) % 2 == 0;
 #endif
     if (shown) {
-        rdpq_text_print(&(rdpq_textparms_t){ .width = 320, .align = ALIGN_CENTER },
-                        FONT_TEXT, 0, PRESS_START_Y, "PRESS START");
+        rdpq_tex_blit(&press_start_surface, lettering_press_start.x, lettering_press_start.y, NULL);
     }
 }
 
@@ -211,7 +206,4 @@ void title_test(int test_parts, bool test_tiny, bool test_finish)
 void title_close(void)
 {
     render_close();
-    rdpq_text_unregister_font(FONT_TEXT);
-    rdpq_font_free(font);
-    font = NULL;
 }

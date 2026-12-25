@@ -31,8 +31,14 @@ OUT_Z64 = title-$(subst /,-,$(SCENE)).z64
 
 .DEFAULT_GOAL := build
 
+# The title's lettering, drawn once (scripts/lettering.py, with Pillow) into
+# assets/, which is committed; here only turned into C, needing no Pillow.
+LETTERING_SRC = build/lettering.c
+$(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scripts/glb2c.py
+	$(PYTHON) scripts/png2c.py $@ lettering_title=assets/title.png lettering_press_start=assets/press-start.png
+
 .PHONY: build
-build: $(SCENE_SRC)
+build: $(SCENE_SRC) $(LETTERING_SRC)
 	$(LIBDRAGON_MAKE) all SCENE=$(SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py
