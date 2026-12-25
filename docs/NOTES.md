@@ -3,6 +3,30 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-25, afternoon: the umbrella is the gallery's own
+
+The first step of TITLE.md's plan, done: nothing the title draws is built
+in any more. The umbrella was made in code (`umbrella.c`) and drawn by the
+renderer wherever a scene put a node named `umbrella`; now it's an object
+in gallery 006c, lit by the scene's light and spinning, like anything a
+scene contains (TITLE.md, "Step 1: the umbrella", how it went).
+
+- New, for any scene: lit meshes (offered in REQUIREMENTS for the
+  umbrella only, for now: Nelson), the scene's light, and the spins
+  behaviour. `focus` is now the drift's centre in every scene; six had
+  one already.
+- Gallery 006c (the chat "gallery 006-A", its third pass) also took the
+  cool cloth Nelson chose: cool in the shade, warm in the sun, "the way
+  sunlight and skylight look together".
+- Checked on the cart by Nelson: 006b on the new renderer (30 frames a
+  second, RDP busy unchanged), then 006c.
+- Deleted: `umbrella.c`, `umbrella.h`, `umbrella_t3d.c`, the scene's
+  `umbrella` and `no_umbrella`, the bench's umbrella experiments, the
+  converter's copy of the umbrella. The test that proved it went with
+  them (`software/title/tests/umbrella`, in the history).
+- A node named `umbrella` is refused now, so the older gallery attempts
+  don't build: history, kept as they were. The default scene is 006c.
+
 ## 2026-12-25: DESIGN.md is now VINES.md
 
 It was named for the whole design, but it holds the Vines' path only:

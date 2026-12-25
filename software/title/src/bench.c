@@ -16,8 +16,9 @@ typedef struct {
 
 #ifdef BENCH_COST
 // For the cost bench (scripts/cost-bench.sh): only what a scene costs, a
-// frame cleared, one with the room, and one with the room and the umbrella
-// (the same, in a scene without one), so each test scene takes seconds.
+// frame cleared, one with the room, and one with all of it ("both", the
+// name cost/fit.py reads: once the room and the built-in umbrella, which
+// is gone), so each test scene takes seconds.
 static const experiment_t EXPERIMENTS[] = {
     { "clear only", 0, false },
     { "room", RENDER_ROOM | RENDER_DEPTH, false },
@@ -41,9 +42,7 @@ static const experiment_t EXPERIMENTS[] = {
     { "room in quarters", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, false },
     { "room in quarters, no depth buffer", RENDER_ROOM | RENDER_SPLIT, false },
     { "room in quarters, tiny", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, true },
-    { "umbrella", RENDER_UMBRELLA | RENDER_DEPTH, false },
     { "both", RENDER_ALL, false },
-    { "both, no depth buffer", RENDER_ROOM | RENDER_UMBRELLA, false },
     { "both, tiny", RENDER_ALL, true },
     { "clear only, tiny", 0, true },
 };

@@ -59,7 +59,7 @@ an entry; the renderer only asks each marked node for its pose.
 | slides | moves along its X axis and starts again (steps) | house |
 | waves | a wave through its cloth, along X, growing downward | house |
 | lit folds | the wave's folds catch the light | house |
-| spins | turns round its Z axis (planned: the umbrella) | gallery |
+| spins | turns round its Z axis, without stopping | gallery (its umbrella) |
 
 Planned, not built: the stick's pull on things that hang (NOTES, "an
 idea for later: the stick moves the scenes"), and movers carried by
@@ -83,7 +83,7 @@ What we keep, the scene's maker applies for good.
 In order. Each step is talked through here first, then built, proven, and
 merged on Nelson's word.
 
-1. **The umbrella becomes part of its scene** (below).
+1. **The umbrella becomes part of its scene** (below). Done 2026-12-25.
 2. **A scene is a file** in the ROM's filesystem, loaded when it's shown
    and freed after: offsets in the file, made pointers once it's loaded.
    Proven by a scene loaded from its file drawing the same frame as the
@@ -104,7 +104,7 @@ merged on Nelson's word.
 6. **Into the player,** through a small door: open a scene, draw a frame,
    close it.
 
-## Step 1: the umbrella (2026-12-25, for review)
+## Step 1: the umbrella (2026-12-25; built)
 
 **Why.** It's the one thing the title draws that no scene contains. Its
 shape is made in code (`umbrella.c`), the scene only marks where it goes
@@ -150,13 +150,33 @@ the light), and the ask: put it at your umbrella's place, and add a
 and `no_umbrella`, the renderer's umbrella code, and the converter's copy
 of the umbrella for its preview (the preview draws lit meshes instead).
 
+**How it went.** Built in a day, each step its own commit, each proven:
+the umbrella written out of `umbrella.c` (every vertex checked); the
+converter and the renderer taught lit meshes, the scene's light and
+spins (every scene converting to the same C, four drawing the same
+pictures); the test, whose umbrella matched the built-in one but for
+rounding at the ribs (the built-in packed its corners before its 1.1
+scale, the object after), and the same light, to 0.06 of a level. The
+gallery's Claude made it 006c's own, with the cool cloth Nelson chose;
+its umbrella matched our test's pixel for pixel, and Nelson saw it right
+on the cart. Then the built-in was deleted, the four scenes drawing the
+same pictures before and after.
+
+A node named `umbrella` is refused now, with a message saying why: the
+older gallery attempts (001 to 006b) have one, and would otherwise draw
+without their umbrella, silently. They're history, and stay as they
+were. The title's default scene is gallery 006c. The cost bench, which
+measures gallery 001 among its real scenes, renames that node to focus
+when it copies the scene in, so it's measured without the umbrella.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is C, compiled in; one per build (`make title
   SCENE=...`). Its movers are one struct, `scene_mover_t`: swing, roll,
-  slide and wave fields in each.
-- `render.h`: `render_frame` takes the drift, the spin, and the
-  experiments' switches (`tiny`, `RENDER_SPLIT`, `RENDER_RELOAD`, ...).
+  slide, wave and spin fields in each. Its focus is a point.
+- `render.h`: `render_frame` takes the drift and the experiments'
+  switches (`tiny`, `RENDER_SPLIT`, `RENDER_RELOAD`, ...). Nothing in it
+  is built in: meshes, movers, and a light if the scene has one.
 - `title.c`: the overlay (the lettering, PRESS START), the clock, and
   the crack hunt and the RDP log, for debugging.
 - `bench.c`, `perf.c`: the measuring.

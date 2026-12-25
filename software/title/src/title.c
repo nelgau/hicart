@@ -16,24 +16,19 @@
 // The scene, from art/scenes/ (the build turns its .glb into C, and names
 // it: make title SCENE=gallery/004 draws scene_gallery_004).
 #ifndef TITLE_SCENE
-#define TITLE_SCENE scene_gallery_001
+#define TITLE_SCENE scene_gallery_006c
 #endif
 extern const scene_t TITLE_SCENE;
 static const scene_t *const SCENE = &TITLE_SCENE;
 
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
-// to side round the umbrella, and a little up and down, at different
+// to side round the scene's focus, and a little up and down, at different
 // rates. Degrees, and seconds for a whole swing.
 #define SWAY_DEGREES 2.5f
 #define SWAY_MS 14000
 #define BOB_DEGREES 0.8f
 #define BOB_MS 9000
-
-// The umbrella's turn, once in this many milliseconds: by the clock, not
-// the frame, so it turns at the same speed however fast the frames come.
-// (It was 3 degrees a frame; at 60 frames a second, the speed first seen.)
-#define SPIN_MS 2000
 
 // For comparing two builds picture by picture: the build can stop the
 // clock (make CFLAGS_EXTRA=-DFREEZE_MS=1234), so every frame is the same.
@@ -56,7 +51,7 @@ static bool tiny;
 // What's drawn, and whether each frame is finished before the next
 // (title_test).
 // A build can start with part of it, to look at in an emulator
-// (make CFLAGS_EXTRA="-DTITLE_PARTS=19": RENDER_ROOM | _UMBRELLA | _SPLIT).
+// (make CFLAGS_EXTRA="-DTITLE_PARTS=17": RENDER_ROOM | RENDER_SPLIT).
 #ifndef TITLE_PARTS
 #define TITLE_PARTS RENDER_ALL
 #endif
@@ -164,7 +159,7 @@ void title_frame(void)
 #endif
     rdpq_attach(disp, display_get_zbuf());
 
-    // The drift, and the umbrella's turn.
+    // The drift, and where everything that moves is, by the clock.
 #ifdef FREEZE_MS
     uint32_t now_ms = FREEZE_MS;
 #elif defined(CRACK_HUNT)
@@ -174,8 +169,7 @@ void title_frame(void)
 #endif
     float sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS));
     float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
-    float spin = 360.0f * phase(now_ms, SPIN_MS);
-    render_frame(sway, bob, spin, tiny, parts, now_ms);
+    render_frame(sway, bob, tiny, parts, now_ms);
 #ifdef CRACK_HUNT
     hunt_cracks(disp, now_ms);
 #endif

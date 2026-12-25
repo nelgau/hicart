@@ -5,8 +5,8 @@
 
 writes OUT.c, defining `const scene_t scene_NAME` (src/scene.h): the scene's
 triangles in world space, with their colours and texture coordinates, its
-textures (grey, or in colour, or cut out), the camera, where the umbrella
-goes (or, without one, the point the camera drifts round), and the objects
+textures (grey, or in colour, or cut out), the camera, the point it
+drifts round (the scene's focus, or the world's origin), and the objects
 that move: a node with a swing in its extras (swing_degrees,
 swing_seconds, and roll_radius for a rocker) rocks about its own X axis,
 with everything under it; one with a slide (slide_metres, slide_seconds)
@@ -36,9 +36,9 @@ dipped, swung left), at the cart's own size, with what moves moved. Drawn
 as the cart draws: no mipmaps and no smoothed edges, so a line finer than
 a pixel or two breaks up and a fine pattern turns to moire, here as on the
 TV; the shading only what's in the file; 16 bits of colour, dithered. The
-grey box is where the logo will go, and PRESS START is at the bottom. A
-gallery's umbrella is drawn as the title draws and lights it. It
-estimates the scene's time on the cart (the umbrella's included), from
+grey box is where the logo will go, and PRESS START is at the bottom.
+What's lit is lit as the cart lights it. It
+estimates the scene's time on the cart, from
 what each thing costs there (measured), against a scene's share of a
 frame, and says where the time goes. And it looks for holes: the
 background showing through a gap, where most of a pixel's neighbours are
@@ -599,7 +599,6 @@ def read_scene(path):
                 raise SceneError(f"{name}: background can't be glass")
 
     camera = None
-    umbrella = None
     focus = None
     for node_index, world, _ in nodes:
         node = gltf["nodes"][node_index]
@@ -618,15 +617,18 @@ def read_scene(path):
                 "view": rigid_inverse(world),
             }
         if node.get("name") == "umbrella":
-            umbrella = world
+            # Once, a place for the title's own umbrella; now a scene draws
+            # everything it shows (TITLE.md, "Step 1: the umbrella").
+            raise SceneError("a node named umbrella: the title no longer draws one; the umbrella is "
+                             "a scene's own (gallery 006c), and the drift goes round focus")
         if node.get("name") == "focus":
             focus = world
     if camera is None:
         raise SceneError("no camera: the brief asks for one, on a node named camera")
 
-    # Where the camera drifts round: the umbrella, if there is one; if not,
-    # the empty named focus (or the world's origin).
-    anchor = umbrella or focus or identity()
+    # Where the camera drifts round: the empty named focus (or the world's
+    # origin).
+    anchor = focus or identity()
     framing = read_framing(path)
     reframe(camera, anchor, framing)
     fit_depth_range(meshes, camera)
@@ -685,8 +687,8 @@ def read_scene(path):
         raise SceneError(f"{len(mover_list)} things that move, more than {MAX_MOVERS} (REQUIREMENTS.md)")
     if len(textures) > MAX_TEXTURES:
         raise SceneError(f"{len(textures)} textures, more than {MAX_TEXTURES} (REQUIREMENTS.md)")
-    return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
-            "has_umbrella": umbrella is not None, "movers": mover_list, "fog": fog, "background": background,
+    return {"meshes": meshes, "textures": textures, "camera": camera, "focus": anchor,
+            "movers": mover_list, "fog": fog, "background": background,
             "framing": framing, "light": light}
 
 
@@ -911,9 +913,7 @@ def write_c(scene, name, source, out):
     lines.append(f"    .aspect = {c_float(camera['aspect'])},")
     lines.append(f"    .znear = {c_float(camera['znear'])}, .zfar = {c_float(camera['zfar'])},")
     lines.append(f"    .view = {{ {c_floats(column_major(camera['view']))} }},")
-    lines.append(f"    .umbrella = {{ {c_floats(column_major(scene['umbrella']))} }},")
-    if not scene["has_umbrella"]:
-        lines.append("    .no_umbrella = true,")
+    lines.append(f"    .focus = {{ {c_floats([scene['focus'][r][3] for r in range(3)])} }},")
     if scene["movers"]:
         lines.append(f"    .movers = movers, .mover_count = {len(scene['movers'])},")
     if scene["fog"]:
@@ -1026,7 +1026,6 @@ TV_CROP = 0.05
 TITLE_BACKGROUND = (219, 219, 217)  # render.h: behind a scene that names no background
 SWAY_DEGREES, SWAY_MS = 2.5, 14000  # title.c: the camera's drift
 BOB_DEGREES, BOB_MS = 0.8, 9000
-SPIN_MS = 2000                      # the umbrella's turn
 # The moments drawn: the camera as the file has it, then three along the drift
 # (swung right, dipped, swung left).
 PREVIEW_MOMENTS_MS = (0, 3500, 7000, 10500)
@@ -1062,7 +1061,7 @@ COST_NS = {
 # the floor touch it).
 BACKGROUND_SLIVER = 256
 
-# A scene's share of a frame (ours), the umbrella included if it has one:
+# A scene's share of a frame (ours):
 # 33 ms at 30 frames a second, less the clear, the logo, a crossfade, and a
 # margin.
 SCENE_BUDGET_MS = 22.0
@@ -1309,86 +1308,12 @@ class Frame:
             self.depth[rows, cols] = depth
 
 
-# The umbrella, as umbrella.c builds it and render_t3d.c lights it: 14
-# panels, each from the tip to the rim in three bands (shaded at the ribs,
-# bright between), on a shallow dome; lit by a light from above, fixed in
-# the world, and a strong ambient.
-UMBRELLA_PANELS = ((0x17, 0x1b, 0x23), (0xaa, 0x45, 0x75), (0x3f, 0x0b, 0x18), (0x49, 0x09, 0x14),
-                   (0xa1, 0x16, 0x18), (0xbf, 0x6a, 0x10), (0xb7, 0xaf, 0x39), (0xc5, 0xd1, 0x56),
-                   (0xcd, 0xdb, 0x32), (0x85, 0xd7, 0x7c), (0x2d, 0x7b, 0x82), (0x8f, 0xc4, 0xe3),
-                   (0x1d, 0x63, 0xbd), (0x0b, 0x42, 0x9f))
-UMBRELLA_RING_RADIUS = (0.0, 0.30, 0.50)
-UMBRELLA_RING_HEIGHT = (0.12, 0.08, 0.0)
-UMBRELLA_RIB_BAND, UMBRELLA_RIB_SHADE = 0.12, 0.8
-UMBRELLA_SPHERE, UMBRELLA_SAG = 1.6, 0.35
-UMBRELLA_AMBIENT = 204 / 255                    # render_t3d.c
-UMBRELLA_DIFFUSE = 0.37                         # render.h, LIGHT_DIFFUSE
-UMBRELLA_LIGHT = (0.4, 1.0, 0.7)                # render.h, LIGHT_DIRECTION, in the world
-
-
-def umbrella_mesh():
-    """umbrella.c's mesh: positions, colours (each panel's, darker at the
-    ribs) and normals, three corners a triangle."""
-    positions, colours, normals = [], [], []
-    panels = len(UMBRELLA_PANELS)
-
-    def corner(rgb, r, a0, a1, t, tip=False):
-        if tip:
-            x = y = sag = 0.0
-            shade = 1.0
-        else:
-            x = UMBRELLA_RING_RADIUS[r] * ((1 - t) * math.cos(a0) + t * math.cos(a1))
-            y = UMBRELLA_RING_RADIUS[r] * ((1 - t) * math.sin(a0) + t * math.sin(a1))
-            on_rib = t in (0.0, 1.0)
-            shade = UMBRELLA_RIB_SHADE if on_rib else 1.0
-            sag = ((-UMBRELLA_SAG if t == 0.0 else UMBRELLA_SAG) * UMBRELLA_RING_RADIUS[r]) if on_rib else 0.0
-        rr = math.hypot(x, y)
-        up = math.sqrt(UMBRELLA_SPHERE ** 2 - rr * rr)
-        lean = sag / UMBRELLA_RING_RADIUS[-1]
-        n = (x - lean * y, y + lean * x, up)
-        length = math.sqrt(sum(c * c for c in n))
-        positions.append((x, y, UMBRELLA_RING_HEIGHT[0 if tip else r]))
-        colours.append(tuple(min(255, int(c * shade + 0.5)) for c in rgb))
-        normals.append(tuple(c / length for c in n))
-
-    across = (0.0, UMBRELLA_RIB_BAND, 1 - UMBRELLA_RIB_BAND, 1.0)
-    for i, rgb in enumerate(UMBRELLA_PANELS):
-        a0, a1 = -2 * math.pi * i / panels, -2 * math.pi * (i + 1) / panels
-        for k in range(3):
-            corner(rgb, 0, a0, a1, 0, tip=True)
-            corner(rgb, 1, a0, a1, across[k])
-            corner(rgb, 1, a0, a1, across[k + 1])
-        for r in range(1, len(UMBRELLA_RING_RADIUS) - 1):
-            for k in range(3):
-                t0, t1 = across[k], across[k + 1]
-                for rr, t in ((r, t0), (r + 1, t0), (r + 1, t1), (r, t0), (r + 1, t1), (r, t1)):
-                    corner(rgb, rr, a0, a1, t)
-    return positions, colours, normals
-
-
-def umbrella_lit(model):
-    """The umbrella as the title draws it, at `model` (its node, turned):
-    each corner's colour times the light, as Tiny3D lights it."""
-    positions, colours, normals = umbrella_mesh()
-    light = np.array(UMBRELLA_LIGHT, float)
-    light /= np.linalg.norm(light)
-    turn = np.asarray(model, float)[:3, :3]
-    lit = []
-    for rgb, n in zip(colours, normals):
-        world = turn @ np.array(n)
-        world /= np.linalg.norm(world)
-        amount = min(1.0, UMBRELLA_AMBIENT + UMBRELLA_DIFFUSE * max(0.0, float(world @ light)))
-        lit.append(tuple(c * amount for c in rgb))
-    return {"drawn_positions": positions, "colours": lit, "indices": list(range(len(positions))),
-            "texcoords": None, "texture": -1, "glass_alpha": None, "alphas": None, "mover": 0}
-
-
 def draw_frame(scene, rgbas, now_ms):
     """The scene at a moment: the camera drifted, the movers moved."""
     camera = scene["camera"]
     sway = SWAY_DEGREES * math.sin(2 * math.pi * (now_ms % SWAY_MS) / SWAY_MS)
     bob = BOB_DEGREES * math.sin(2 * math.pi * (now_ms % BOB_MS) / BOB_MS)
-    anchor = np.array(scene["umbrella"], float)
+    anchor = np.array(scene["focus"], float)
     centre = anchor[:3, 3]
     drift = (translation_matrix(*centre) @ rotation_y(sway) @ rotation_x(bob)
              @ translation_matrix(*(-centre)))
@@ -1460,7 +1385,7 @@ def draw_frame(scene, rgbas, now_ms):
                            fog[2] if fog else None)
 
     # As render_t3d.c: the background first, without depth; then the room,
-    # what moves, the umbrella, and the glass, the room's and the movers',
+    # what moves, and the glass, the room's and the movers',
     # over all of it.
     frame.background = True
     for mesh in scene["meshes"]:
@@ -1474,10 +1399,6 @@ def draw_frame(scene, rgbas, now_ms):
                     continue
                 if mesh["mover"] == mover and (mesh["glass_alpha"] is not None) == glass:
                     draw(mesh, models[mover])
-        if not glass and scene["has_umbrella"]:
-            spin = 360 * (now_ms % SPIN_MS) / SPIN_MS
-            model = anchor @ rotation_z(spin)
-            draw(umbrella_lit(model), model)
     # The background must be behind everything drawn after it: where it's
     # nearer (by more than a sliver, for things standing on it), what's
     # drawn after covers it on the cart, though it should be hidden.
@@ -1504,8 +1425,7 @@ def spend(scene, frame):
 
 
 def scene_ms(scene, frame):
-    """The scene's time on the cart (the room, and the umbrella if it has
-    one), estimated, in milliseconds."""
+    """The scene's time on the cart, estimated, in milliseconds."""
     counts = spend(scene, frame)
     return sum(COST_NS[k] * v for k, v in counts.items()) / 1e6
 
@@ -1627,7 +1547,7 @@ def moved(scene, move):
     """The scene with its framing moved a little more (pan, tilt, dolly)."""
     import copy
     camera = copy.deepcopy(scene["camera"])
-    reframe(camera, scene["umbrella"], dict(FRAMING_KEYS, **move))
+    reframe(camera, scene["focus"], dict(FRAMING_KEYS, **move))
     return dict(scene, camera=camera)
 
 
@@ -1756,8 +1676,7 @@ def preview_report(scene, frames):
     return "\n".join([
         f"  the scene's time on the cart, estimated: {total:.1f} ms, {verdict} its {SCENE_BUDGET_MS:.0f} ms "
         f"(at the worst of the {count} moments drawn; the estimate is good to about 8%)",
-        f"    triangles   {ms['triangles']:5.1f} ms   {counts['triangles']:,} on the screen, of {in_file:,} in the file"
-        f"{' and the umbrella' if scene['has_umbrella'] else ''}",
+        f"    triangles   {ms['triangles']:5.1f} ms   {counts['triangles']:,} on the screen, of {in_file:,} in the file",
         f"    their rows  {ms['rows']:5.1f} ms   {counts['rows']:,} rows of pixels: a triangle costs most by its height",
         f"    pixels      {ms['drawn_pixels'] + ms['hidden_pixels']:5.1f} ms   "
         f"{counts['drawn_pixels'] / screen:.1f} screens drawn, {counts['hidden_pixels'] / screen:.1f} hidden behind "

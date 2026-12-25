@@ -4,7 +4,7 @@ SOURCE_DIR = src
 # The scene (the outer Makefile). Each has its own build folder and its own
 # ROM, so switching never mixes them: build/stage-001 makes
 # title-stage-001.z64.
-SCENE ?= gallery/001
+SCENE ?= gallery/006c
 BUILD_DIR = build/$(subst /,-,$(SCENE))
 ROM_NAME = title-$(subst /,-,$(SCENE))
 

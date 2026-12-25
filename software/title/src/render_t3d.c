@@ -6,7 +6,6 @@
 
 #include "perf.h"
 #include "render.h"
-#include "umbrella.h"
 
 const char *const RENDER_NAME = "Tiny3D";
 const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD | RENDER_LERP | RENDER_DISSOLVE;
@@ -97,7 +96,6 @@ static wave_t waves[MAX_MOVERS];
 
 static T3DMat4FP *mover_matrices;
 static T3DMat4FP *identity;
-static T3DMat4FP *umbrella_matrices;
 static int frame_slot;
 
 // ---------------------------------------------------------------------------
@@ -596,7 +594,6 @@ void render_open(const scene_t *s)
     T3DMat4 one;
     t3d_mat4_identity(&one);
     t3d_mat4_to_fixed(identity, &one);
-    umbrella_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT);
 
     viewport = t3d_viewport_create();
     t3d_viewport_set_projection(&viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
@@ -632,18 +629,16 @@ void render_open(const scene_t *s)
     mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
     free_split_meshes(split);
     debugf("the room loads %d textures a frame; loaded for every batch, %d\n", loads, reloads);
-    umbrella_open();
 }
 
-void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint32_t now_ms)
+void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
 {
     T3DViewport *vp = tiny ? &tiny_viewport : &viewport;
 
     // The camera, and its drift: the world turned a little about the
-    // umbrella's centre, as in GL.
+    // scene's focus.
     T3DMat4 view = from_gl(scene->view);
-    T3DMat4 umbrella = from_gl(scene->umbrella);
-    float cx = umbrella.m[3][0], cy = umbrella.m[3][1], cz = umbrella.m[3][2];
+    float cx = scene->focus[0] * units, cy = scene->focus[1] * units, cz = scene->focus[2] * units;
     T3DMat4 to_centre = translation(cx, cy, cz);
     T3DMat4 from_centre = translation(-cx, -cy, -cz);
     T3DMat4 turn_y = rotation(sway, 1);
@@ -735,35 +730,9 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
         }
     }
 
-    // The umbrella, lit: GL's ambient (its own 0.2, and the light's 0.6),
-    // and the light from above, fixed in the world.
-    uint8_t ambient[4] = { 204, 204, 204, 0xFF };
-    uint8_t diffuse[4] = { (uint8_t)(LIGHT_DIFFUSE[0] * 255), (uint8_t)(LIGHT_DIFFUSE[1] * 255),
-                           (uint8_t)(LIGHT_DIFFUSE[2] * 255), 0xFF };
-    T3DVec3 direction = {{ LIGHT_DIRECTION[0], LIGHT_DIRECTION[1], LIGHT_DIRECTION[2] }};
-    t3d_vec3_norm(&direction);
-    t3d_light_set_ambient(ambient);
-    t3d_light_set_directional(0, diffuse, &direction);
-    t3d_light_set_count(1);
-
-    T3DMat4 spin_z = rotation(spin, 2);
-    T3DMat4 model = times(&umbrella, &spin_z);
-    // The umbrella's vertices are in millimetres (umbrella_t3d.c).
-    T3DMat4 to_units;
-    t3d_mat4_identity(&to_units);
-    to_units.m[0][0] = to_units.m[1][1] = to_units.m[2][2] = units / MM;
-    model = times(&model, &to_units);
-    T3DMat4FP *matrix = &umbrella_matrices[frame_slot];
+    // The next frame's matrices go in the next slot: the RSP may still be
+    // reading this one's.
     frame_slot = (frame_slot + 1) % FRAMES_IN_FLIGHT;
-    t3d_mat4_to_fixed(matrix, &model);
-
-    if ((parts & RENDER_UMBRELLA) && !scene->no_umbrella) {
-        rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
-        t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH);
-        t3d_matrix_push(matrix);
-        umbrella_draw();
-        t3d_matrix_pop(1);
-    }
 
     // Back to the whole screen, for the overlay (in the tiny test, GL leaves
     // its scissor too, so the overlay is cut there as well).
@@ -790,7 +759,6 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
 
 void render_close(void)
 {
-    umbrella_close();
     free_room(&room);
     free_room(&room_plain);
     free_room(&room_split);
@@ -806,7 +774,6 @@ void render_close(void)
             wave_close(&waves[m]);
     }
     free_uncached(mover_matrices);
-    free_uncached(umbrella_matrices);
     free_uncached(identity);
     t3d_destroy();
 }

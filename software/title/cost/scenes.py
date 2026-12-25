@@ -18,7 +18,6 @@ Python's standard library only."""
 import json
 import math
 import os
-import shutil
 import struct
 import sys
 import zlib
@@ -277,6 +276,28 @@ def tests():
     return t
 
 
+def copy_real(real, out_dir, tagged):
+    """A real scene, copied in: the nodes named in `tagged` marked
+    background. A node named umbrella (in older gallery scenes: where the
+    title once drew its own umbrella, now gone) becomes the drift's focus,
+    as the converter asks: those scenes are measured without it."""
+    with open(os.path.join(ART_SCENES, real, "scene.glb"), "rb") as f:
+        data = f.read()
+    length = struct.unpack_from("<I", data, 12)[0]
+    gltf = json.loads(data[20:20 + length])
+    for node in gltf["nodes"]:
+        if node.get("name") in tagged:
+            node.setdefault("extras", {})["background"] = True
+        if node.get("name") == "umbrella":
+            node["name"] = "focus"
+    text = json.dumps(gltf).encode()
+    text += b" " * (-len(text) % 4)
+    body = struct.pack("<I4s", len(text), b"JSON") + text + data[20 + length:]
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "scene.glb"), "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__.split("\n\n")[1])
@@ -289,23 +310,10 @@ def main():
         names.append(name)
     for real in REAL:
         name = "real_" + real.replace("/", "_")
-        os.makedirs(os.path.join(out, name), exist_ok=True)
-        shutil.copy(os.path.join(ART_SCENES, real, "scene.glb"), os.path.join(out, name, "scene.glb"))
+        copy_real(real, os.path.join(out, name), ())
         names.append(name)
     for real, name, tagged in TAGGED:
-        with open(os.path.join(ART_SCENES, real, "scene.glb"), "rb") as f:
-            data = f.read()
-        length = struct.unpack_from("<I", data, 12)[0]
-        gltf = json.loads(data[20:20 + length])
-        for node in gltf["nodes"]:
-            if node.get("name") in tagged:
-                node.setdefault("extras", {})["background"] = True
-        text = json.dumps(gltf).encode()
-        text += b" " * (-len(text) % 4)
-        body = struct.pack("<I4s", len(text), b"JSON") + text + data[20 + length:]
-        os.makedirs(os.path.join(out, name), exist_ok=True)
-        with open(os.path.join(out, name, "scene.glb"), "wb") as f:
-            f.write(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+        copy_real(real, os.path.join(out, name), tagged)
         names.append(name)
     with open(os.path.join(out, "names.txt"), "w") as f:
         f.write("\n".join(names) + "\n")

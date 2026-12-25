@@ -20,10 +20,10 @@ PYTHON ?= python3
 
 # The scene, from art/scenes/ (REQUIREMENTS.md there has the rules): an
 # attempt at a subject, as subject/number, its file scene.glb. It's turned
-# into C before the toolchain runs, named after its folder (gallery/001
-# becomes scene_gallery_001).
+# into C before the toolchain runs, named after its folder (gallery/006c
+# becomes scene_gallery_006c).
 SCENES_DIR = ../../art/scenes
-SCENE ?= gallery/001
+SCENE ?= gallery/006c
 SCENE_SRC = build/scenes/$(SCENE)/scene.c
 
 # Each scene makes its own ROM, named after it: title-stage-001.z64.

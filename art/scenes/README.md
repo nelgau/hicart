@@ -17,7 +17,7 @@
   Beside them, its own words: `MESSAGE.md` (its reply) and any note.
 
 A new attempt is a new number; the title draws one at a time
-(`make title SCENE=gallery/004`; gallery/001 if none is named).
+(`make title SCENE=gallery/004`; gallery/006c if none is named).
 
 **Framing is ours, kept apart.** An attempt's `scene.glb` stays as its
 maker sent it. How we frame it under the title goes in a `framing.json`

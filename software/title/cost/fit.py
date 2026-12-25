@@ -4,8 +4,9 @@
     cost/fit.py DIR
 
 reads DIR/names.txt and DIR/logs/<name>.log: for each scene, the bench's
-"clear only" and "both" lines (the room and the umbrella; "room" in runs
-from before "both"), twice each. A scene's cost is its time less the
+"clear only" and "both" lines (the whole scene; once, the room and the
+title's own umbrella, now gone; "room" in runs from before "both"), twice
+each. A scene's cost is its time less the
 clear frame's, in milliseconds a frame: the RDP's busy time
 (the same counter as the title's "RDP busy"), its pipe's, and the whole
 frame's (CPU, RSP and RDP). What each scene hands the RDP is counted by

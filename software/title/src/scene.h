@@ -2,7 +2,7 @@
 // into C by scripts/glb2c.py (the rules are art/scenes/REQUIREMENTS.md). Its
 // triangles are already in world space, coloured with their shading baked
 // in; a few carry a grey texture, multiplied by those colours. The scene
-// brings its camera, and the place where the umbrella goes.
+// brings its camera, and the point the camera drifts round.
 #ifndef SCENE_H
 #define SCENE_H
 
@@ -91,11 +91,9 @@ typedef struct {
     float znear, zfar;
     float view[16];
 
-    // Where the umbrella goes: the canopy's centre, facing its local +Z
-    // (column-major, for glMultMatrixf). In a scene without it, the point
-    // the camera drifts round.
-    float umbrella[16];
-    bool no_umbrella;
+    // The point the camera drifts round, in metres: the scene's focus
+    // (art/scenes/REQUIREMENTS.md), or the world's origin.
+    float focus[3];
 
     const scene_mover_t *movers;
     int mover_count;
