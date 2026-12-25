@@ -43,6 +43,9 @@ typedef struct {
                                 // the depth buffer (most of a pixel's and a row's cost)
     bool two_colour;            // its texture blends from shade_colour (dark texels) to
     uint8_t shade_colour[3];    // the vertex colours (light), not from black (sRGB)
+    const float *normals;       // lit (TITLE.md, "Step 1: the umbrella"): x, y, z for each
+                                // vertex, in its frame, and lit by the scene's light as
+                                // it's drawn, not baked; or NULL
 } scene_mesh_t;
 
 // Something that moves: it rocks about its own X axis, a swing of so many
@@ -71,6 +74,8 @@ typedef struct {
     float wave_shade;           // its folds catch the light: each vertex's colour
                                 // times 1 + wave_shade x how far it hangs (0 to 1)
                                 // x the wave's slope (the sine's cosine)
+    // It spins (or 0): once round its own Z axis in this many seconds.
+    float spin_seconds;
 } scene_mover_t;
 
 typedef struct {
@@ -102,14 +107,22 @@ typedef struct {
     // Behind everything (sRGB), when the scene says; otherwise render.h's.
     bool has_background;
     uint8_t background[3];
+    // The light on its lit meshes (TITLE.md, "Step 1: the umbrella"): towards
+    // it, in its world (+Y up); a lit colour is its own times light_ambient,
+    // plus light_colour as much as it faces the light (sRGB).
+    bool has_light;
+    float light_direction[3];
+    uint8_t light_colour[3];
+    uint8_t light_ambient[3];
 } scene_t;
 
 // Where a mover is at a moment (milliseconds, whole, so it stays exact
 // however long the title runs): turned by `degrees` about its X axis,
 // rolled `roll` metres along its Z axis, so a rocker's curve rolls on the
-// floor without slipping, and slid `slide` metres along its X axis.
+// floor without slipping, slid `slide` metres along its X axis, and spun
+// `spin` degrees round its Z axis.
 static inline void scene_mover_pose(const scene_mover_t *mover, uint32_t now_ms, float *degrees, float *roll,
-                                    float *slide)
+                                    float *slide, float *spin)
 {
     // A phase starts the cycle that far through: in whole milliseconds too.
     uint32_t period = (uint32_t)(mover->swing_seconds * 1000.0f);
@@ -121,6 +134,8 @@ static inline void scene_mover_pose(const scene_mover_t *mover, uint32_t now_ms,
     uint32_t slide_ahead = (uint32_t)(mover->slide_phase * (float)slide_period);
     float slide_phase = slide_period ? (float)((now_ms + slide_ahead) % slide_period) / (float)slide_period : 0.0f;
     *slide = mover->slide_metres * slide_phase;
+    uint32_t spin_period = (uint32_t)(mover->spin_seconds * 1000.0f);
+    *spin = spin_period ? 360.0f * (float)(now_ms % spin_period) / (float)spin_period : 0.0f;
 }
 
 #endif

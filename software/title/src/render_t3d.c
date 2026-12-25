@@ -186,12 +186,16 @@ static void pack(T3DVertPacked *pair, int half, const scene_mesh_t *mesh, int i,
         pair->posA[0] = pos[0]; pair->posA[1] = pos[1]; pair->posA[2] = pos[2];
         pair->rgbaA = mesh_rgba(mesh, i);
         pair->stA[0] = st[0]; pair->stA[1] = st[1];
-        pair->normA = 0;
+        pair->normA = mesh->normals ? t3d_vert_pack_normal(&(T3DVec3){{ mesh->normals[i * 3], mesh->normals[i * 3 + 1],
+                                                                        mesh->normals[i * 3 + 2] }})
+                                    : 0;
     } else {
         pair->posB[0] = pos[0]; pair->posB[1] = pos[1]; pair->posB[2] = pos[2];
         pair->rgbaB = mesh_rgba(mesh, i);
         pair->stB[0] = st[0]; pair->stB[1] = st[1];
-        pair->normB = 0;
+        pair->normB = mesh->normals ? t3d_vert_pack_normal(&(T3DVec3){{ mesh->normals[i * 3], mesh->normals[i * 3 + 1],
+                                                                        mesh->normals[i * 3 + 2] }})
+                                    : 0;
     }
 }
 
@@ -299,6 +303,10 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
                 set_texture(texture, &texture_surfaces[mesh->texture]);
                 (*loads)++;
                 t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
+            } else if (mesh->normals) {
+                // Lit, by the scene's light (render_frame sets it).
+                rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
+                t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH);
             } else {
                 rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
                 t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
@@ -653,6 +661,17 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
     }
     t3d_viewport_attach(vp);
 
+    // The light on the scene's lit meshes, if it has any (scene.h).
+    if (scene->has_light) {
+        uint8_t ambient[4] = { scene->light_ambient[0], scene->light_ambient[1], scene->light_ambient[2], 0xFF };
+        uint8_t colour[4] = { scene->light_colour[0], scene->light_colour[1], scene->light_colour[2], 0xFF };
+        T3DVec3 direction = {{ scene->light_direction[0], scene->light_direction[1], scene->light_direction[2] }};
+        t3d_vec3_norm(&direction);
+        t3d_light_set_ambient(ambient);
+        t3d_light_set_directional(0, colour, &direction);
+        t3d_light_set_count(1);
+    }
+
     // Fog: Tiny3D puts each vertex's distance into its alpha, between the
     // scene's near and far, and the RDP's blender fades the pixel to the
     // fog's colour by it (one pass, so still one cycle a pixel).
@@ -682,13 +701,17 @@ void render_frame(float sway, float bob, float spin, bool tiny, int parts, uint3
         // What moves: each in its frame, turned and rolled to where it is.
         for (int m = 0; m < scene->mover_count; m++) {
             const scene_mover_t *mover = &scene->movers[m];
-            float degrees, roll, slide;
-            scene_mover_pose(mover, now_ms, &degrees, &roll, &slide);
+            float degrees, roll, slide, spun;
+            scene_mover_pose(mover, now_ms, &degrees, &roll, &slide, &spun);
             T3DMat4 frame = from_gl(mover->matrix);
             T3DMat4 rolled = translation(slide * units, 0.0f, roll * units);
             T3DMat4 turned = rotation(degrees, 0);
             T3DMat4 model = times(&frame, &rolled);
             model = times(&model, &turned);
+            if (mover->spin_seconds > 0.0f) {
+                T3DMat4 spinning = rotation(spun, 2);
+                model = times(&model, &spinning);
+            }
             T3DMat4FP *matrix = &mover_matrices[frame_slot * MAX_MOVERS + m];
             t3d_mat4_to_fixed(matrix, &model);
             t3d_matrix_push(matrix);
