@@ -104,9 +104,12 @@ gallery. After this step, nothing is built in (rule 2).
 
 **What changes.**
 
-- *Lit meshes,* for any scene: a mesh can carry normals and be lit by the
-  scene's light. The light is the scene's (rule 2), not `render.h`'s: how
-  a scene says what its light is gets written into REQUIREMENTS.md first.
+- *Lit meshes:* a mesh can carry normals and be lit by the scene's light.
+  The light is the scene's (rule 2), not `render.h`'s. The code doesn't
+  care which mesh it is (rule 1), but REQUIREMENTS.md offers it only for
+  the umbrella, for now (Nelson, 2026-12-25): everything else keeps its
+  light baked, so a maker reaches for it only when we ask. How a scene
+  marks its lit mesh and says what its light is gets written there first.
 - *Spins,* a behaviour (above).
 - *The drift's centre* is the scene's `focus` (or the world's origin);
   the umbrella's node stops meaning anything.
