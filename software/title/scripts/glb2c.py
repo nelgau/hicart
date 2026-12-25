@@ -1491,16 +1491,14 @@ def holes(frame):
 
 
 def bare_edge(scene, frame):
-    """Where the set runs out, inside what a TV shows: pixels with nothing
-    drawn, only the background colour (Fable's edges.py, composition 001b).
-    None where the background is the scene's backdrop on purpose."""
+    """Where the set runs out: pixels with nothing drawn, only the
+    background colour (Fable's edges.py, composition 001b), anywhere in the
+    frame. Not only inside what a TV shows: an emulator, a capture, a TV
+    that crops less, all show the whole of it (Nelson). None where the
+    background is the scene's backdrop on purpose."""
     if scene["framing"]["backdrop"]:
         return None
-    empty = (frame.depth == 65536) & (frame.bg_depth == 65536)
-    x0, y0 = round(PREVIEW_W * TV_CROP), round(PREVIEW_H * TV_CROP)
-    inside = np.zeros_like(empty)
-    inside[y0:PREVIEW_H - y0, x0:PREVIEW_W - x0] = True
-    return empty & inside
+    return (frame.depth == 65536) & (frame.bg_depth == 65536)
 
 
 def marked_bare(scene, frame, image):
@@ -1522,12 +1520,12 @@ def edges_report(scene, frames):
         return lines + ["  the set's edge: not checked (framing.json: the background is the backdrop)"]
     worst = max(int(bare_edge(scene, f).sum()) for f in frames)
     if worst:
-        lines.append(f"  WARNING: the set runs out inside what a TV shows ({TV_CROP:.0%} in from each edge): "
+        lines.append(f"  WARNING: the set runs out in the frame: "
                      f"{worst:,} pixels of nothing but the background colour, at worst, in magenta on the "
                      f"pictures. Build the set further, or frame it closer (or, if the background is meant to "
                      f"show, framing.json: \"backdrop\": true)")
     else:
-        lines.append(f"  the set's edge: none showing in what a TV shows ({TV_CROP:.0%} in from each edge)")
+        lines.append("  the set's edge: none showing, anywhere in the frame")
     return lines
 
 
