@@ -1,4 +1,6 @@
 {
+  "dolly": 1.28,
+  "tilt": 17,
   "backdrop": true,
-  "why": "Its black background is the scene's backdrop by design, not the set run out."
+  "why": "Fable's framing for Crown (composition 001b, layout_crown.py), our starting point. Its black background is the scene's backdrop by design, not the set run out."
 }
