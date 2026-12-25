@@ -225,8 +225,11 @@ its file:
   `card_file` (its operations, keys and states), backed by the ROM. At
   the merge, it and the player's I/O come together; that they can is why
   its shape matches now.
-- *The title polls alone, in its own loop,* for now. At the merge, one
-  poll for both, in the player's loop.
+- *The title polls in its own loop,* for now: once a frame, its loop
+  calls the door's poll, which moves reads along and tells whoever's
+  waiting. At the merge, the loops stay apart, as the player's screens
+  are (each its own loop, one at a time); what's shared is the I/O: the
+  title's loop calls the same `io_poll()` the Vines' loop does.
 - *Compiled-in scenes go,* once a scene from its file is proven the same:
   one way in, the way the cart will use. The cost bench moves its test
   scenes into the filesystem too.
