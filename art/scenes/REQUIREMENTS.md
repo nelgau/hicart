@@ -7,7 +7,8 @@ firm; past them, what things cost is here so you can spend as you choose.
 ## Where your scene goes
 
 The title screen runs on a real Nintendo 64, from a cartridge. It draws a
-small 3D room behind the game's logo and the words PRESS START, at 320×240,
+small 3D room behind the title, FERKOVIAN BRAINWORMS, and the words PRESS
+START, at 320×240,
 with 16 bits of colour a pixel, at 30 frames a second. The camera drifts
 slowly, so the room is seen from slightly different places from moment to
 moment. There are no mipmaps and no smoothed edges: each texel and each
@@ -16,17 +17,19 @@ triangle's edge lands on the screen as it is.
 You make the room as one `.glb` file. A converter turns it into the
 cartridge's code exactly as it is: what's in the file is what the N64 draws.
 The converter is `glb2c.py`, and it shows you your scene as the cart will
-draw it: `python3 glb2c.py --preview scene.glb` (its first lines say more).
-Look often: what reads in a renderer of your own may not, here.
+draw it: `python3 glb2c.py --preview scene.glb` (its first lines say more),
+with the title over it as the cart draws it, and, dashed, the edge of what
+a typical TV shows (it crops about 5% at each edge). Look often: what
+reads in a renderer of your own may not, here.
 Nothing is lit when it runs. All the light and shade you want must already
 be in the file.
 
 ## Requirements
 
 The converter or the cart needs these, so they're firm. Most are the
-cart's own; two are choices of ours, made so a scene stays inside the
-frame's time, and they're marked. If one of those held your work back,
-say so (see "What to send back").
+cart's own; some are choices of ours, made so a scene stays inside the
+frame's time, or can be framed and moved later, and they're marked. If
+one of those held your work back, say so (see "What to send back").
 
 **The file.** glTF 2.0, binary (`.glb`), everything embedded in it.
 
@@ -35,13 +38,44 @@ say so (see "What to send back").
 **The camera.** One perspective camera, on a node named `camera`, with an
 `aspectRatio` of 1.3333 (the screen is 320×240).
 
-**The screen's bands.** The logo covers rows 16 to 60 of 240, and PRESS START
-covers rows 210 to 224. Keep them calm, so the words read.
+**The title.** It sits centred at the top, on two lines, in the box from
+(63, 27) to (261, 77) of the 320×240 screen; PRESS START is centred
+below, rows 202 to 212. The preview draws both, as the cart does. What's
+behind them stays calm enough that the words read; a subject reaching
+up a little into the title is welcome (a slight overlap reads as
+composed), but not lettering of the scene's own, which turns into one
+cluster with the title's.
+
+**Your camera, and our framing.** The camera in your file is yours. How
+your scene sits under the title is ours: a `framing.json` beside your
+`scene.glb` (if there is one) turns or pulls back the camera a little
+(pan and tilt in screen pixels, dolly as a ratio: 1.1 is 10% further
+away), and the preview applies it when it's there. Leave your camera
+where it is; if you think it should move, say so, and we'll fold it into
+the framing.
+
+**The set reaches past the frame (ours).** Nowhere in the frame, at any
+moment of the drift, does the background colour show where the set has
+run out: the preview marks any in magenta, and warns. And there's room
+to reframe it: the set still fills the frame with the framing moved 24
+screen pixels each way, and the camera 10% further back, so it can be
+framed again later without being remade. The preview checks this too
+("room to reframe"), and draws any move that runs out, the bare set in
+magenta, beside its pictures (`NAME-room.png`). If the background colour
+is meant to show (a figure on plain black), say so: it goes in the
+framing (`"backdrop": true`).
+
+**What moves, or could (ours).** Anything that moves, or that could
+(later, the controller's stick may push what swings, turn eyes or a
+head), is its own node, named for what it is, with its origin where it
+turns: an eye at its centre, a head at its neck, a rocker on the floor
+where it rocks. Built so it can turn a little (15 degrees or so) without
+showing an edge: an eye a whole ball behind its lids, not a cap.
 
 **Time.** The scene draws in 22 ms or less, as `glb2c.py --preview`
 estimates it, at the worst moment of the camera's drift: everything in
 it, and the umbrella too if it has one. (Ours: a frame has 33 ms, and the
-rest is for the logo, a crossfade between scenes, and a margin. The
+rest is for the title, a crossfade between scenes, and a margin. The
 estimate comes from costs measured on the cart, and is good to about 8%.)
 
 **Geometry.** Indexed `TRIANGLES`. No skins, morph targets or animation
@@ -195,9 +229,10 @@ What we've learned so far; ways of working, not rules.
 
 1. The `.glb`.
 2. The script that wrote it, so the scene can be changed later.
-3. The preview: what `glb2c.py --preview` wrote, and the film from
-   `glb2c.py --film` (one swing of the drift, with what moves moving, and
-   its check for holes over every frame).
+3. The preview: what `glb2c.py --preview` wrote (and its `-room.png`, if
+   there's room short anywhere), and the film from `glb2c.py --film` (one
+   swing of the drift, with what moves moving, and its check for holes
+   over every frame).
 4. A short note: the triangle count, the textures and their sizes, how you
    baked the shading, and anything you decided that the brief didn't say.
    And if one limit held your work back more than any other, name it, say
