@@ -210,6 +210,17 @@ def rigid_inverse(m):
     return out
 
 
+def normal_matrix(m):
+    """What turns a normal as m turns its surface: the inverse of m's 3x3,
+    transposed (only its rotation, when it's rigid; a scale changes how
+    long a normal is, put right after by making it one long again)."""
+    a = [[m[r][c] for c in range(3)] for r in range(3)]
+    cofactor = [[a[(r + 1) % 3][(c + 1) % 3] * a[(r + 2) % 3][(c + 2) % 3]
+                 - a[(r + 1) % 3][(c + 2) % 3] * a[(r + 2) % 3][(c + 1) % 3] for c in range(3)] for r in range(3)]
+    determinant = sum(a[0][c] * cofactor[0][c] for c in range(3))
+    return [[cofactor[r][c] / determinant for c in range(3)] for r in range(3)]
+
+
 def transform_point(m, p):
     x, y, z = p
     return tuple(m[r][0] * x + m[r][1] * y + m[r][2] * z + m[r][3] for r in range(3))
@@ -222,7 +233,8 @@ def column_major(m):
 
 def is_mover(node):
     extras = node.get("extras", {})
-    return "swing_degrees" in extras or "slide_metres" in extras or "wave_metres" in extras
+    return ("swing_degrees" in extras or "slide_metres" in extras or "wave_metres" in extras
+            or "spin_seconds" in extras)
 
 
 def background_nodes(gltf):
@@ -539,6 +551,25 @@ def read_scene(path):
                 coord_set = pbr["baseColorTexture"].get("texCoord", 0)
                 texcoords = read_accessor(gltf, binary, attributes[f"TEXCOORD_{coord_set}"])
 
+            # Lit (TITLE.md, "Step 1: the umbrella"): lit by the scene's
+            # light as it's drawn, from its normals, not baked. Its normals
+            # are turned into the frame it's drawn in, as its positions are.
+            normals = None
+            if node.get("extras", {}).get("lit"):
+                name = node.get("name", node_index)
+                if "NORMAL" not in attributes:
+                    raise SceneError(f"{name}: lit, but its mesh has no normals")
+                if texture >= 0 or glass_alpha is not None or node_index in backgrounds:
+                    raise SceneError(f"{name}: lit is for a mesh in vertex colours only "
+                                     "(not textured, glass or background)")
+                into_drawn = world if mover is None else multiply(rigid_inverse(mover_world[mover]), world)
+                turn = normal_matrix(into_drawn)
+                normals = []
+                for n in read_accessor(gltf, binary, attributes["NORMAL"]):
+                    v = [sum(turn[r][k] * n[k] for k in range(3)) for r in range(3)]
+                    length = math.sqrt(sum(c * c for c in v))
+                    normals.append(tuple(c / length for c in v))
+
             if "indices" in primitive:
                 indices = [i[0] for i in read_accessor(gltf, binary, primitive["indices"])]
             else:
@@ -559,6 +590,7 @@ def read_scene(path):
                 "texture": texture,
                 "background": node_index in backgrounds,
                 "shade_colour": shade_colour,
+                "normals": normals,
             })
             name = node.get("name", node_index)
             if node_index in backgrounds and mover is not None:
@@ -615,6 +647,7 @@ def read_scene(path):
             "wave_length": float(extras.get("wave_length", 1.0)),
             "wave_shade": float(extras.get("wave_shade", 0.0)),
             "wave_depth": 0.0,
+            "spin_seconds": float(extras.get("spin_seconds", 0.0)),
         })
     # The scene's own settings, from its extras (Blender's scene properties):
     # fog_near and fog_far in metres, fog_colour and background as sRGB hex.
@@ -625,6 +658,19 @@ def read_scene(path):
         if any(m["glass_alpha"] is not None for m in meshes):
             raise SceneError("fog and glass together: both are the vertices' alpha, so a scene has one or the other")
     background = hex_colour(extras["background"]) if "background" in extras else None
+    # The light on what's lit (TITLE.md, "Step 1: the umbrella"):
+    # light_direction towards it, in the world (+Y up); light_colour and
+    # ambient as sRGB hex. A lit colour is its own times ambient, plus
+    # light_colour as much as it faces the light.
+    light = None
+    if "light_direction" in extras:
+        direction = [float(v) for v in extras["light_direction"]]
+        if len(direction) != 3 or not any(direction):
+            raise SceneError("light_direction: three numbers, not all 0")
+        light = (direction, hex_colour(extras.get("light_colour", "ffffff")),
+                 hex_colour(extras.get("ambient", "000000")))
+    if any(m["normals"] is not None for m in meshes) and light is None:
+        raise SceneError("something is lit, but the scene gives no light_direction")
     # A wave grows to its full height at its cloth's lowest point.
     for slot, mover in enumerate(mover_list, 1):
         if mover["wave_metres"]:
@@ -641,7 +687,7 @@ def read_scene(path):
         raise SceneError(f"{len(textures)} textures, more than {MAX_TEXTURES} (REQUIREMENTS.md)")
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
             "has_umbrella": umbrella is not None, "movers": mover_list, "fog": fog, "background": background,
-            "framing": framing}
+            "framing": framing, "light": light}
 
 
 # A scene's framing, ours, kept apart from the scene its Claude made: in
@@ -808,6 +854,10 @@ def write_c(scene, name, source, out):
         alphas = mesh["alphas"] or [255] * len(mesh["colours"])
         lines.append(c_rows([", ".join(str(v) for v in c) + f", {a}" for c, a in zip(mesh["colours"], alphas)], 4))
         lines.append("};")
+        if mesh["normals"] is not None:
+            lines.append(f"static const float normals_{m}[] = {{")
+            lines.append(c_rows([c_floats(n) for n in mesh["normals"]], 2))
+            lines.append("};")
         if mesh["texcoords"] is not None:
             lines.append(f"static const float texcoords_{m}[] = {{")
             lines.append(c_rows([c_floats(t) for t in mesh["texcoords"]], 4))
@@ -824,7 +874,8 @@ def write_c(scene, name, source, out):
             f"    {{ .positions = positions_{m}, .colours = colours_{m}, .texcoords = {texcoords},"
             f" .indices = indices_{m}, .vertex_count = {len(mesh['positions'])},"
             f" .index_count = {len(mesh['indices'])}, .texture = {mesh['texture']}"
-            f"{mover_field(mesh)} }},"
+            f"{mover_field(mesh)}"
+            f"{f', .normals = normals_{m}' if mesh['normals'] is not None else ''} }},"
         )
     lines.append("};")
     lines.append("")
@@ -843,6 +894,7 @@ def write_c(scene, name, source, out):
                 + ("".join(f", .{k} = {c_float(mover[k])}" for k in ("wave_metres", "wave_seconds", "wave_length", "wave_depth"))
                    if mover["wave_metres"] else "")
                 + (f", .wave_shade = {c_float(mover['wave_shade'])}" if mover["wave_metres"] and mover["wave_shade"] else "")
+                + (f", .spin_seconds = {c_float(mover['spin_seconds'])}" if mover["spin_seconds"] else "")
                 + " },"
             )
         lines.append("};")
@@ -870,6 +922,11 @@ def write_c(scene, name, source, out):
                      f".fog_colour = {{ {', '.join(str(v) for v in colour)} }},")
     if scene["background"]:
         lines.append(f"    .has_background = true, .background = {{ {', '.join(str(v) for v in scene['background'])} }},")
+    if scene["light"]:
+        direction, colour, ambient = scene["light"]
+        lines.append(f"    .has_light = true, .light_direction = {{ {c_floats(direction)} }},")
+        lines.append(f"    .light_colour = {{ {', '.join(str(v) for v in colour)} }},"
+                     f" .light_ambient = {{ {', '.join(str(v) for v in ambient)} }},")
     lines.append("};")
     lines.append("")
 
@@ -1348,7 +1405,10 @@ def draw_frame(scene, rgbas, now_ms):
         slide_period = int(mover["slide_seconds"] * 1000)
         slide_ahead = int(mover["slide_phase"] * slide_period)
         slide = mover["slide_metres"] * (((now_ms + slide_ahead) % slide_period) / slide_period if slide_period else 0.0)
-        models.append(np.array(mover["matrix"], float) @ translation_matrix(slide, 0, roll) @ rotation_x(degrees))
+        spin_period = int(mover["spin_seconds"] * 1000)
+        spin = 360 * (now_ms % spin_period) / spin_period if spin_period else 0.0
+        models.append(np.array(mover["matrix"], float) @ translation_matrix(slide, 0, roll) @ rotation_x(degrees)
+                      @ rotation_z(spin))
 
     frame = Frame(scene["background"] or TITLE_BACKGROUND)
     fog = scene["fog"]
@@ -1368,6 +1428,16 @@ def draw_frame(scene, rgbas, now_ms):
         eye = (world_to_eye @ np.c_[local, np.ones(len(local))].T).T
         clip = (projection @ eye.T).T
         colours = np.array(mesh["colours"], np.float32)
+        if mesh.get("normals") is not None:
+            # Lit, as Tiny3D lights it: each colour times the ambient, plus
+            # the light's colour as much as it faces it, turned as it's drawn.
+            direction, light_colour, ambient = scene["light"]
+            towards = np.array(direction, float) / np.linalg.norm(direction)
+            facing = (np.array(mesh["normals"], float) @ model[:3, :3].T)
+            facing /= np.linalg.norm(facing, axis=1)[:, None]
+            amount = (np.array(ambient, float) / 255
+                      + np.outer(np.maximum(0.0, facing @ towards), np.array(light_colour, float) / 255))
+            colours = (colours * np.minimum(amount, 1.0)).astype(np.float32)
         if mover and mover["wave_metres"] and mover["wave_shade"]:
             # The folds catch the light: brighter on one side of each
             # ripple, darker on the other, as the cloth's slope (the sine's
