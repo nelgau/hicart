@@ -592,10 +592,12 @@ def read_scene(path):
     if camera is None:
         raise SceneError("no camera: the brief asks for one, on a node named camera")
 
-    fit_depth_range(meshes, camera)
     # Where the camera drifts round: the umbrella, if there is one; if not,
     # the empty named focus (or the world's origin).
     anchor = umbrella or focus or identity()
+    framing = read_framing(path)
+    reframe(camera, anchor, framing)
+    fit_depth_range(meshes, camera)
     mover_list = []
     for index in movers:
         extras = gltf["nodes"][index]["extras"]
@@ -638,7 +640,53 @@ def read_scene(path):
     if len(textures) > MAX_TEXTURES:
         raise SceneError(f"{len(textures)} textures, more than {MAX_TEXTURES} (REQUIREMENTS.md)")
     return {"meshes": meshes, "textures": textures, "camera": camera, "umbrella": anchor,
-            "has_umbrella": umbrella is not None, "movers": mover_list, "fog": fog, "background": background}
+            "has_umbrella": umbrella is not None, "movers": mover_list, "fog": fog, "background": background,
+            "framing": framing}
+
+
+# A scene's framing, ours, kept apart from the scene its Claude made: in
+# framing.json beside its scene.glb (art/scenes/README.md), applied to its
+# camera here, so the cart gets it with the rest. pan moves the whole scene
+# that many pixels right (negative, left), tilt that many down (negative,
+# up), by turning the camera; dolly moves the camera that many times as far
+# from the point it drifts round (1.2, further away: smaller). backdrop:
+# true says the background colour is the scene's backdrop on purpose (the
+# jacket's black), so the preview doesn't count it as the set run out.
+FRAMING_KEYS = {"pan": 0.0, "tilt": 0.0, "dolly": 1.0, "backdrop": False}
+
+
+def read_framing(path):
+    framing = dict(FRAMING_KEYS)
+    where = os.path.join(os.path.dirname(os.path.abspath(path)), "framing.json")
+    if os.path.exists(where):
+        with open(where) as f:
+            given = json.load(f)
+        unknown = set(given) - set(FRAMING_KEYS) - {"why"}
+        if unknown:
+            raise SceneError(f"framing.json: {', '.join(sorted(unknown))}: not known (only {', '.join(FRAMING_KEYS)})")
+        framing.update({k: v for k, v in given.items() if k in FRAMING_KEYS})
+    return framing
+
+
+def reframe(camera, anchor, framing):
+    view = camera["view"]
+    focal = (PREVIEW_H / 2) / math.tan(camera["yfov"] / 2)     # pixels, at the screen's distance
+    if framing["dolly"] != 1.0:
+        middle = [anchor[i][3] for i in range(3)]
+        ahead = -transform_point(view, middle)[2]
+        back = identity()
+        back[2][3] = -ahead * (framing["dolly"] - 1)
+        view = multiply(back, view)
+        camera["zfar"] = camera["zfar"] + max(0.0, ahead * (framing["dolly"] - 1))
+    if framing["pan"]:
+        a = math.atan(framing["pan"] / focal)
+        c, s = math.cos(a), math.sin(a)
+        view = multiply([[c, 0, -s, 0], [0, 1, 0, 0], [s, 0, c, 0], [0, 0, 0, 1]], view)
+    if framing["tilt"]:
+        a = math.atan(framing["tilt"] / focal)
+        c, s = math.cos(a), math.sin(a)
+        view = multiply([[1, 0, 0, 0], [0, c, s, 0], [0, -s, c, 0], [0, 0, 0, 1]], view)
+    camera["view"] = view
 
 
 def hex_colour(text):
@@ -1442,6 +1490,47 @@ def holes(frame):
     return empty & (drawn >= 6)
 
 
+def bare_edge(scene, frame):
+    """Where the set runs out, inside what a TV shows: pixels with nothing
+    drawn, only the background colour (Fable's edges.py, composition 001b).
+    None where the background is the scene's backdrop on purpose."""
+    if scene["framing"]["backdrop"]:
+        return None
+    empty = (frame.depth == 65536) & (frame.bg_depth == 65536)
+    x0, y0 = round(PREVIEW_W * TV_CROP), round(PREVIEW_H * TV_CROP)
+    inside = np.zeros_like(empty)
+    inside[y0:PREVIEW_H - y0, x0:PREVIEW_W - x0] = True
+    return empty & inside
+
+
+def marked_bare(scene, frame, image):
+    """The image with where the set runs out in magenta."""
+    bare = bare_edge(scene, frame)
+    if bare is None or not bare.any():
+        return image
+    from PIL import Image
+    pixels = np.array(image)
+    pixels[bare] = (255, 0, 255)
+    return Image.fromarray(pixels)
+
+
+def edges_report(scene, frames):
+    framing = scene["framing"]
+    moved = ", ".join(f"{k} {framing[k]:g}" for k in ("pan", "tilt", "dolly") if framing[k] != FRAMING_KEYS[k])
+    lines = [f"  framing (framing.json): {moved}"] if moved else []
+    if framing["backdrop"]:
+        return lines + ["  the set's edge: not checked (framing.json: the background is the backdrop)"]
+    worst = max(int(bare_edge(scene, f).sum()) for f in frames)
+    if worst:
+        lines.append(f"  WARNING: the set runs out inside what a TV shows ({TV_CROP:.0%} in from each edge): "
+                     f"{worst:,} pixels of nothing but the background colour, at worst, in magenta on the "
+                     f"pictures. Build the set further, or frame it closer (or, if the background is meant to "
+                     f"show, framing.json: \"backdrop\": true)")
+    else:
+        lines.append(f"  the set's edge: none showing in what a TV shows ({TV_CROP:.0%} in from each edge)")
+    return lines
+
+
 def holes_report(found):
     """found: (moment in ms, number of hole pixels) for each moment with any."""
     if not found:
@@ -1464,7 +1553,7 @@ def preview(scene, out):
     np = numpy
     rgbas = [texture_rgba(t) for t in scene["textures"]]
     frames = [draw_frame(scene, rgbas, ms) for ms in PREVIEW_MOMENTS_MS]
-    screens = [to_screen(f) for f in frames]
+    screens = [marked_bare(scene, f, to_screen(f)) for f in frames]
     # One picture: the first moment doubled (each of the cart's pixels a
     # 2 by 2 block, so they can be seen), then all four at the cart's size.
     gap = 8
@@ -1494,7 +1583,7 @@ def film(scene, out):
     for k in range(count):
         ms = int(k * 1000 / FILM_FPS)
         frame = draw_frame(scene, rgbas, ms)
-        image = to_screen(frame)
+        image = marked_bare(scene, frame, to_screen(frame))
         gaps = holes(frame)
         if gaps.any():
             found.append((ms, int(gaps.sum())))
@@ -1542,7 +1631,7 @@ def preview_report(scene, frames):
         f"  WARNING: the background is in front of what's drawn after it, at {max(f.in_front for f in frames):,} "
         f"pixels at worst: on the cart those things show through it. Only what's behind everything can be "
         f"background.",
-    ] if any(f.in_front for f in frames) else []) + wave_report(scene))
+    ] if any(f.in_front for f in frames) else []) + wave_report(scene) + edges_report(scene, frames))
 
 
 def wave_report(scene):

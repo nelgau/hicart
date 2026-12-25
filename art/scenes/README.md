@@ -18,3 +18,19 @@
 
 A new attempt is a new number; the title draws one at a time
 (`make title SCENE=gallery/004`; gallery/001 if none is named).
+
+**Framing is ours, kept apart.** An attempt's `scene.glb` stays as its
+maker sent it. How we frame it under the title goes in a `framing.json`
+beside it, applied to its camera when it's turned into C (so the cart
+gets it too), each change its own commit saying what moved and why:
+
+    { "tilt": 6, "dolly": 1.1, "why": "less of the forehead (Nelson)" }
+
+`pan` moves the whole scene that many pixels right (negative, left),
+`tilt` that many down (negative, up), by turning the camera; `dolly` moves
+the camera that many times as far from the point it drifts round (1.1,
+further away: smaller). `"backdrop": true` says the background colour is
+the scene's backdrop by design (the jacket's black), so the preview
+doesn't warn that the set runs out. `glb2c.py --preview` draws the scene
+framed, under the title, with what a TV cropping 5% would show outlined,
+and marks in magenta where the set runs out inside it.

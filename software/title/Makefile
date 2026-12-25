@@ -41,7 +41,10 @@ $(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scrip
 build: $(SCENE_SRC) $(LETTERING_SRC)
 	$(LIBDRAGON_MAKE) all SCENE=$(SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
-build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py
+# A scene's framing, ours, beside it (framing.json, if it has one), is part
+# of its C: a change to it builds the scene again.
+.SECONDEXPANSION:
+build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py $$(wildcard $(SCENES_DIR)/$$*/framing.json)
 	@mkdir -p $(dir $@)
 	$(PYTHON) scripts/glb2c.py $< $(subst /,_,$*) $@
 
