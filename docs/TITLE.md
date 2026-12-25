@@ -229,7 +229,9 @@ its file:
   calls the door's poll, which moves reads along and tells whoever's
   waiting. At the merge, the loops stay apart, as the player's screens
   are (each its own loop, one at a time); what's shared is the I/O: the
-  title's loop calls the same `io_poll()` the Vines' loop does.
+  title's loop calls the same `io_poll()` the Vines' loop does. The rule,
+  for any screen: whatever loop is running calls the poll each time
+  round, so reads in flight keep moving.
 - *Compiled-in scenes go,* once a scene from its file is proven the same:
   one way in, the way the cart will use. The cost bench moves its test
   scenes into the filesystem too.
