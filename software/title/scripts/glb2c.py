@@ -934,6 +934,150 @@ def write_c(scene, name, source, out):
         f.write("\n".join(lines))
 
 
+# The scene as a file (TITLE.md, "Step 2: a scene is a file"), for the cart
+# to load while it runs, instead of compiling it in: the same scene as
+# write_c's C, value for value. Every number in it is the one the C's text
+# makes (c_float's six digits, then a 32-bit float), so a scene loaded from
+# its file is the same, bit for bit, as the same scene compiled in.
+#
+# In the cart's byte order (big-endian). A header, then a record for the
+# scene, one for each texture, mesh and mover, then the arrays, each
+# aligned to 8 bytes for the RDP; where the C has a pointer, the file has
+# the array's offset from the file's start (0: none). The loader reads the
+# records field by field (src/scene_file.c), and uses the arrays where they
+# lie. A change to any record's shape is a new SCENE_FILE_VERSION.
+SCENE_FILE_MAGIC = b"HISC"
+SCENE_FILE_VERSION = 1
+SCENE_FILE_ALIGN = 8
+# The records, as struct packs them (big-endian, no padding of its own):
+SCENE_FILE_HEADER = ">4sII"               # magic, version, the file's size
+SCENE_FILE_SCENE = (">4f16f3f2f3sB3sB3f3s3s2x"  # yfov_degrees, aspect, znear, zfar; view; focus;
+                                                 # fog_near, fog_far; fog_colour; has_background;
+                                                 # background; has_light; light_direction;
+                                                 # light_colour; light_ambient
+                    "6I")                        # texture, mesh and mover counts, each with its
+                                                 # records' offset
+SCENE_FILE_TEXTURE = ">HHHBBH2xIII"      # width, height, flags, soft_alpha, index_bits,
+                                         # palette_colours; texels and their bytes, palette
+SCENE_FILE_MESH = ">IIiiB3s5I"           # vertex_count, index_count, texture, mover, flags,
+                                         # shade_colour; positions, colours, texcoords,
+                                         # indices, normals
+SCENE_FILE_MOVER = ">16f13f"             # matrix; swing_degrees, swing_seconds, roll_radius,
+                                         # slide_metres, slide_seconds, swing_phase,
+                                         # slide_phase, wave_metres, wave_seconds,
+                                         # wave_length, wave_depth, wave_shade, spin_seconds
+# A texture's flags, and a mesh's, one bit each:
+TEXTURE_FLAGS = ("repeat_s", "repeat_t", "mirror_s", "mirror_t", "nearest", "colour", "cutout")
+MESH_FLAGS = ("glass", "background", "two_colour")
+
+
+def as_c(v):
+    """A float as the C has it: c_float's text, as the compiler reads it."""
+    return float(c_float(v)[:-1])
+
+
+def write_scene_file(scene, out):
+    arrays = []                 # (bytes): laid out after the records, in order
+
+    def array(data):
+        arrays.append(data)
+        return len(arrays)      # a placeholder, made an offset below
+
+    def floats(values):
+        return array(struct.pack(f">{len(values)}f", *(as_c(v) for v in values)))
+
+    textures = []
+    for texture in scene["textures"]:
+        flags = {
+            "repeat_s": texture["wrap_s"] != WRAP_CLAMP, "repeat_t": texture["wrap_t"] != WRAP_CLAMP,
+            "mirror_s": texture["wrap_s"] == WRAP_MIRROR, "mirror_t": texture["wrap_t"] == WRAP_MIRROR,
+            "nearest": texture["nearest"], "colour": texture["colour"], "cutout": texture["cutout"],
+        }
+        texels = bytes(texture["texels"])
+        palette = texture["palette"]
+        textures.append((texture["width"], texture["height"],
+                         sum(1 << i for i, k in enumerate(TEXTURE_FLAGS) if flags[k]),
+                         texture.get("soft_alpha") or 0,
+                         texture["index_bits"] if palette is not None else 0,
+                         len(palette) if palette is not None else 0,
+                         array(texels), len(texels),
+                         array(struct.pack(f">{len(palette)}H", *palette)) if palette is not None else 0))
+
+    meshes = []
+    for mesh in scene["meshes"]:
+        alphas = mesh["alphas"] or [255] * len(mesh["colours"])
+        colours = bytes(v for c, a in zip(mesh["colours"], alphas) for v in (*c, a))
+        flags = {"glass": mesh["glass_alpha"] is not None, "background": mesh["background"],
+                 "two_colour": mesh.get("shade_colour") is not None}
+        meshes.append((len(mesh["positions"]), len(mesh["indices"]), mesh["texture"], mesh["mover"],
+                       sum(1 << i for i, k in enumerate(MESH_FLAGS) if flags[k]),
+                       bytes(mesh["shade_colour"]) if flags["two_colour"] else bytes(3),
+                       floats([c for p in mesh["drawn_positions"] for c in p]),
+                       array(colours),
+                       floats([c for t in mesh["texcoords"] for c in t]) if mesh["texcoords"] is not None else 0,
+                       array(struct.pack(f">{len(mesh['indices'])}H", *mesh["indices"])),
+                       floats([c for n in mesh["normals"] for c in n]) if mesh["normals"] is not None else 0))
+
+    movers = []
+    for mover in scene["movers"]:
+        # As write_c: a wave's fields only with a wave (0 without), and so on.
+        wave = mover["wave_metres"] != 0
+        movers.append([*column_major(mover["matrix"]),
+                       mover["swing_degrees"], mover["swing_seconds"], mover["roll_radius"],
+                       mover["slide_metres"], mover["slide_seconds"], mover["swing_phase"], mover["slide_phase"],
+                       *((mover[k] for k in ("wave_metres", "wave_seconds", "wave_length", "wave_depth"))
+                         if wave else (0.0,) * 4),
+                       mover["wave_shade"] if wave else 0.0,
+                       mover["spin_seconds"]])
+
+    camera = scene["camera"]
+    fog = scene["fog"]
+    light = scene["light"]
+    head = struct.calcsize(SCENE_FILE_HEADER) + struct.calcsize(SCENE_FILE_SCENE)
+    texture_at = head
+    mesh_at = texture_at + len(textures) * struct.calcsize(SCENE_FILE_TEXTURE)
+    mover_at = mesh_at + len(meshes) * struct.calcsize(SCENE_FILE_MESH)
+    records_end = mover_at + len(movers) * struct.calcsize(SCENE_FILE_MOVER)
+
+    # Where each array goes: after the records, each aligned.
+    at = []
+    end = records_end
+    for data in arrays:
+        end += -end % SCENE_FILE_ALIGN
+        at.append(end)
+        end += len(data)
+    size = end
+
+    def where(placeholder):
+        return at[placeholder - 1] if placeholder else 0
+
+    out_bytes = bytearray(struct.pack(SCENE_FILE_HEADER, SCENE_FILE_MAGIC, SCENE_FILE_VERSION, size))
+    out_bytes += struct.pack(
+        SCENE_FILE_SCENE,
+        *(as_c(v) for v in (math.degrees(camera["yfov"]), camera["aspect"], camera["znear"], camera["zfar"])),
+        *(as_c(v) for v in column_major(camera["view"])),
+        *(as_c(scene["focus"][r][3]) for r in range(3)),
+        *((as_c(fog[0]), as_c(fog[1])) if fog else (0.0, 0.0)),
+        bytes(fog[2]) if fog else bytes(3),
+        1 if scene["background"] else 0, bytes(scene["background"]) if scene["background"] else bytes(3),
+        1 if light else 0,
+        *((as_c(v) for v in light[0]) if light else (0.0,) * 3),
+        bytes(light[1]) if light else bytes(3), bytes(light[2]) if light else bytes(3),
+        len(textures), texture_at if textures else 0, len(meshes), mesh_at, len(movers), mover_at if movers else 0)
+    for t in textures:
+        out_bytes += struct.pack(SCENE_FILE_TEXTURE, *t[:6], where(t[6]), t[7], where(t[8]))
+    for m in meshes:
+        out_bytes += struct.pack(SCENE_FILE_MESH, *m[:6], *(where(o) for o in m[6:]))
+    for values in movers:
+        out_bytes += struct.pack(SCENE_FILE_MOVER, *(as_c(v) for v in values))
+    assert len(out_bytes) == records_end
+    for offset, data in zip(at, arrays):
+        out_bytes += bytes(offset - len(out_bytes)) + data
+    assert len(out_bytes) == size
+    with open(out, "wb") as f:
+        f.write(out_bytes)
+
+
 # A T-junction: a vertex partway along another triangle's edge, which that
 # triangle doesn't have. The two sides of the edge are drawn from
 # different vertices, so pixels can fall between them: a crack.
@@ -1752,7 +1896,10 @@ def main():
                                      if found and mode == "--film" else ""))
     else:
         name, out = sys.argv[2:]
-        write_c(scene, name, source.rsplit("/", 1)[-1], out)
+        if out.endswith(".scene"):
+            write_scene_file(scene, out)
+        else:
+            write_c(scene, name, source.rsplit("/", 1)[-1], out)
         print(f"glb2c: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
     junctions = t_junctions(scene["meshes"])
     if junctions:
