@@ -12,7 +12,7 @@ its timing, the clip's rule for the region, the methods' versions, the
 settings. A
 master whose fingerprint matches is left alone. Where it was made (the
 machine, the tools' versions) is written down beside it, not hashed: the
-same decisions elsewhere aren't new decisions (DESIGN, "A fingerprint per
+same decisions elsewhere aren't new decisions (VINES, "A fingerprint per
 master").
 """
 

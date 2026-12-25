@@ -8,9 +8,10 @@ here, then read the top of NOTES.md.
 - **NOTES.md**: the lab notebook. What we tried, what we measured, what
   we decided, newest at the top. The top entries say where things stand;
   read them before changing anything.
-- **DESIGN.md**: the player's design: its rules, how it plays the Vines,
-  and the story of each part. Code comments cite it by name and section
-  ("DESIGN.md, 'The crash cut'").
+- **VINES.md**: the Vines, from Alex to the screen: mastering, the
+  cards and the player; their rules, and the story of each part (the
+  file was DESIGN.md until 2026-12-25). Code comments cite it by name and section
+  ("VINES.md, 'The crash cut'").
 - **GIFT-BOARD.md**: the board Alex gets: what's kept, removed and added
   from v1, and why.
 - **The reflow oven** has its own repo now:

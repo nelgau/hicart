@@ -4,10 +4,10 @@
 
 // See vine_sync.h.
 
-// The offset dial (DESIGN, the clock): added to the audio's time when
+// The offset dial (VINES, the clock): added to the audio's time when
 // judging frames, in seconds. Positive shows frames earlier (for a display
 // that delays them: a TV), negative later. 0 until the clapperboard clip,
-// end to end on the console, says otherwise (DESIGN item 6).
+// end to end on the console, says otherwise (VINES item 6).
 #define VINE_SYNC_DIAL_S        0.0
 
 void vine_sync_init(vine_sync_t *s, double fps, double loop) {

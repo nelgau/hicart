@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The front door's placeholder sounds (DESIGN, "The front door", step 3).
+"""The front door's placeholder sounds (VINES, "The front door", step 3).
 
     scripts/placeholder-sounds.py         writes assets/sounds/*.wav
 

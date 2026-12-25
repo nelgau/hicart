@@ -1,5 +1,5 @@
 """Mastering: each of Alex's Vines conformed to the cart's formats, a master
-per region, picture and sound, by the decisions in treatments.yaml (DESIGN,
+per region, picture and sound, by the decisions in treatments.yaml (VINES,
 "Mastering: the story").
 
     cli          the command: `master build`, `seed`, `timing`, `cuts`, `review`

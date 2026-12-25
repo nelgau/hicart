@@ -22,7 +22,7 @@ static void draw_logo(float alpha) {
 }
 
 // A beat of black; the blip, as it starts fading in; then in, held, out,
-// and one last frame of black: a screen returns on black (DESIGN, "The
+// and one last frame of black: a screen returns on black (VINES, "The
 // front door: the shape"). The beat because the blip played at the very
 // first moment after power on crackles in ares, at every reset, and a
 // tenth of a second later doesn't (Nelson). Why isn't known: the console

@@ -1,5 +1,5 @@
 """
-EMA-VFI's network, for the `ema-vfi-small` method (DESIGN,
+EMA-VFI's network, for the `ema-vfi-small` method (VINES,
 "Mastering: the story", the methods).
 
 EMA-VFI is Zhang, Zhu, Wang, Chen, Wu and Wang's "Extracting Motion and
@@ -789,7 +789,7 @@ def arch(F, depth, W=7):
 # The small model only. The large one (ours_t.pkl, F=32, depth [2, 2, 2, 4, 4],
 # run both ways round and averaged) was here from 10-29 and taken out 11-01,
 # with an experiment running it one way: over twelve test clips it never
-# beat the small one, at about five times the time (DESIGN, "EMA-VFI: the
+# beat the small one, at about five times the time (VINES, "EMA-VFI: the
 # test"). The test-time augmentation stays in the code, unused.
 MODELS = {      # name: (its shape, test-time augmentation as demo_Nx.py runs it)
     "ema-vfi-small": (dict(F=16, depth=[2, 2, 2, 2, 2]), False),

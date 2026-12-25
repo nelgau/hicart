@@ -1,5 +1,5 @@
 """The timing file, timing.yaml: our account of when each frame of a source
-was captured (DESIGN, "The grid"). Not a decision about the clip, which is
+was captured (VINES, "The grid"). Not a decision about the clip, which is
 the treatment file's, but a claim about it, checked against its own
 timestamps.
 
@@ -28,7 +28,7 @@ from fractions import Fraction
 import yaml
 
 TOLERANCE = Fraction(2, 1000)       # just over one 1/600 s unit, the sources' time base
-HOLE = 3        # frames missing from which a hole is a break: no frame is made across it (DESIGN, "breaks")
+HOLE = 3        # frames missing from which a hole is a break: no frame is made across it (VINES, "breaks")
 GRIDS = (30, 24, 20, 15)            # the rates `measure` tries
 
 

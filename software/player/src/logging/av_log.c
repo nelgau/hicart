@@ -44,7 +44,7 @@ static volatile bool mixing;
 static volatile int32_t mixed_snapshot = INT32_MIN;
 static bool restart_pending;    // the Vine started over; no frame has been drawn since
 
-// The audio queue (DESIGN, "The audio queue"): the fewest buffers still
+// The audio queue (VINES, "The audio queue"): the fewest buffers still
 // queued when a mix began, and the longest between two mixes. Counted from
 // the first mix that leaves the queue full: at boot it starts empty.
 static bool queue_filled;

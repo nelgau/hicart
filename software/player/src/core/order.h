@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-// The order the cart shows the Vines in (DESIGN, "Ratings, and the order"):
+// The order the cart shows the Vines in (VINES, "Ratings, and the order"):
 // a lap, from each Vine's rating, the weights, and a seed. A Vine rated r
 // comes up weights[r - 1] times a lap, its showings spread round it; the lap
 // is a circle (after its last flip, its first), and starts on a Vine of the

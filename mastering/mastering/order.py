@@ -1,4 +1,4 @@
-"""The order the cart shows the clips in (NOTES, "ratings"; DESIGN, "The
+"""The order the cart shows the clips in (NOTES, "ratings"; VINES, "The
 order"): from each clip's rating, the weights, and a seed.
 
 Picture a clock with a tick for each flip. A clip rated r comes up

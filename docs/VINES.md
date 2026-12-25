@@ -1,4 +1,7 @@
-# Streaming design
+# The Vines: from Alex to the screen
+
+Mastering, the cards and the player. Until 2026-12-25 this file was
+DESIGN.md, "Streaming design" (NOTES, 2026-12-25).
 
 Draft 2, 2026-10-15, after Nelson's first review. Decisions from that review
 are folded in; the remaining open items are at the end.
@@ -2533,7 +2536,7 @@ And: "that kind of simple experience that's common to a lot of games."
    it.
 3. *START*: a sound; the music and the picture fade out together, about
    a second.
-4. *The Vines*: the feed, as now (DESIGN, "The crash cut"). B leaves
+4. *The Vines*: the feed, as now (VINES, "The crash cut"). B leaves
    them (Nelson, after trying the skeleton: some button other than START;
    B is the N64's usual back): the Vine's sound and picture fade out, and
    the title fades back in with its music.
@@ -2913,7 +2916,7 @@ list is kept current: a step that isn't on it doesn't happen.
 |---|---|---|
 | picture | scaled to 224 wide, MPEG-1 (quality 70, quick), a seek point every 5 s, a slice per macroblock row | `videoconv64 --no-audio`, settings in `scripts/encode-media.sh` |
 | sound | decoded, resampled to 48 kHz, stereo (the sources: AAC, 44.1 kHz stereo) | ffmpeg, in `scripts/vine-sound.py` |
-| | the seam: cut or padded with silence to the picture's exact length (DESIGN, "The seam") | `scripts/vine-sound.py` |
+| | the seam: cut or padded with silence to the picture's exact length (VINES, "The seam") | `scripts/vine-sound.py` |
 | | the level: one gain per clip toward −21 LUFS, at most +12 dB, peaks under −1 dBFS (below, "The level") | `scripts/vine-sound.py` |
 | | the fades: 5 ms in where the sound begins, 5 ms out where it ends | `scripts/vine-sound.py` |
 | | converted to `.wav64`: resampled to 32 kHz, mixed to mono, VADPCM, a seek point at each of the picture's I-frames | `audioconv64`, called by `scripts/vine-sound.py` |
@@ -3728,7 +3731,7 @@ the file read whole, its names kept in memory set aside once (266 names
 of about 30 bytes: under 10 KB) for as long as the cart runs, each
 already a path (`card:/<name>.m1v`), as the player takes them now. The
 feed asserts at boot if the list is missing, or names fewer than three
-(the conveyor needs three: DESIGN, "The crash cut"). The cart doesn't
+(the conveyor needs three: VINES, "The crash cut"). The cart doesn't
 check each name's files at boot: a find each, 266 of them, is seconds
 on the real card; the pipeline checked them, and a Vine that can't open
 its clip asserts as it does now.
@@ -3739,7 +3742,7 @@ Vines screen and the tests don't change but for calling the load (the
 tests boot the same way). The playback tests' `HI_CLIP` stays: a name
 the feed must hold.
 
-**A folder per region,** with the encodes per region (DESIGN, "The frame
+**A folder per region,** with the encodes per region (VINES, "The frame
 budget, per region"), not before: `card:/ntsc/` and `card:/pal/`, the
 same names in each, the folder chosen at boot by `get_tv_type()`. One
 list at the root serves both. Until there are two encodes there's
@@ -4101,6 +4104,10 @@ software (Nelson: each thing lives with what it has the most affinity for).
 
 ## Parked ideas
 
+- **Mastering in its own document** (Nelson, 2026-12-25): mastering runs
+  on the Mac, in Python, with decisions of its own; nothing of it runs on
+  the N64. Its stories could move to a MASTERING.md, with one more pass
+  over mastering's citations. Not now.
 - **Fill the pillarbox** (Nelson, 2026-10-17): the black either side of the
   224×224 picture filled with a heavily blurred, scaled-up copy of it, as
   video apps do. A cheap way, for later: the RDP draws the picture into a

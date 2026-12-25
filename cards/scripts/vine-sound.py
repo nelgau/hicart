@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-A Vine's sound, made from Alex's .mp4 for the card (DESIGN, "What we do to
+A Vine's sound, made from Alex's .mp4 for the card (VINES, "What we do to
 Alex's Vines"). Every change to his sound happens here, one named stage at
 a time; libdragon's audioconv64 only converts the result to the console's
 format.
@@ -18,10 +18,10 @@ The stages, in order:
 
   decode     the source's sound, resampled to 48 kHz, stereo (ffmpeg)
   the seam   cut, or padded with silence, to the picture's exact length
-             (DESIGN, "The seam")
+             (VINES, "The seam")
   the level  one gain for the whole clip, toward TARGET_LUFS: at most
              MAX_BOOST_DB up, and its peaks no higher than PEAK_CEILING_DBFS
-             (DESIGN, "The level")
+             (VINES, "The level")
   the fades  FADE_MS in where the sound begins, and out where it ends, so a
              loop doesn't click (NOTES, 2026-10-23, "The loop's click").
              Every clip: none of Alex's was made to loop (NOTES,

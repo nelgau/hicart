@@ -61,7 +61,7 @@ CFLAGS += -MP
 # fixture, cards/fixtures/test/, see cards/scripts/encode-media.sh), and every build reads them
 # from card:/.
 #
-# The screens' sounds (DESIGN, "The front door", step 3): assets/sounds/*.wav,
+# The screens' sounds (VINES, "The front door", step 3): assets/sounds/*.wav,
 # made by scripts/placeholder-sounds.py, converted to .wav64 (VADPCM). The
 # title's music loops by itself; the effects play once.
 SOUNDS = $(patsubst assets/sounds/%.wav,$(FILESYSTEM_DIR)/%.wav64,$(wildcard assets/sounds/*.wav))
@@ -71,7 +71,7 @@ $(FILESYSTEM_DIR)/%.wav64: assets/sounds/%.wav
 	@echo "    [AUDIO] $@"
 	$(N64_AUDIOCONV) $(AUDIOCONV_FLAGS) -o $(FILESYSTEM_DIR) $< >/dev/null
 
-# The title screen (DESIGN, "The front door"; 11-03: Home Invaders): drawn
+# The title screen (VINES, "The front door"; 11-03: Home Invaders): drawn
 # by the art step (art/title/title.py), put in build/art/ by the Makefile.
 # The room and logo as CI8 (8 bits a pixel, its palette RGBA16: 77 KB),
 # PRESS START, which blinks, apart, RGBA16 with its see-through.
@@ -139,7 +139,7 @@ $(ROM_DIR)/hicart-fake.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-fake.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
 $(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
 
-# The product on the dev card (DESIGN, "The feed: a list on the card"): the
+# The product on the dev card (VINES, "The feed: a list on the card"): the
 # test card's Vines and the egg. Built only by `make emulate-dev`, from
 # build/dev.img (the cards step's, put here), which `make card-dev` makes; never by `roms`.
 DEV_IMAGE = $(BUILD_DIR)/dev.img

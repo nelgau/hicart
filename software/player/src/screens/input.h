@@ -3,7 +3,7 @@
 
 #include <libdragon.h>
 
-// What the player of the cartridge presses (DESIGN, "The front door", step
+// What the player of the cartridge presses (VINES, "The front door", step
 // 4): the buttons pressed since the screens last asked, each press reported
 // once. The screens ask here, never the joypad directly, so a test ROM can
 // press for them: the product links screens/input.c (the controller in

@@ -20,7 +20,7 @@
 #define AUDIO_HZ 32000.0f
 
 // The audio queue: how far ahead of what's heard the mixer writes, and so
-// the wait for a Vine's first sound, and its first frame with it (DESIGN,
+// the wait for a Vine's first sound, and its first frame with it (VINES,
 // "The audio queue"). libdragon gives whole buffers of 512 samples, 16 ms
 // each: 80 ms is 5 of them.
 #define AUDIO_QUEUE_MS 80
@@ -37,7 +37,7 @@ void boot(void) {
     // The card is sealed in the cart: without it there's nothing to play.
     bool card_up = card_disk_mount();
     assertf(card_up, "boot: the SD card didn't come up");
-    // The feed, from the card's list (DESIGN, "The feed: a list on the card").
+    // The feed, from the card's list (VINES, "The feed: a list on the card").
     media_feed_load();
 
     rdpq_init();
@@ -47,7 +47,7 @@ void boot(void) {
     audio_init(AUDIO_HZ, AUDIO_INIT_LATENCY_MS(AUDIO_QUEUE_MS));
     mixer_init(MIXER_CHANNELS);
     // libdragon rounds the queue it's asked for to whole buffers, and the
-    // mixer reslices them (DESIGN, "The audio queue": asking for 64 ms gets
+    // mixer reslices them (VINES, "The audio queue": asking for 64 ms gets
     // 80). Checked here, so a rounding can't change it unseen.
     int queue_samples = audio_get_num_buffers() * audio_get_buffer_length();
     int queue_ms = (queue_samples * 1000 + audio_get_frequency() / 2) / audio_get_frequency();
@@ -55,7 +55,7 @@ void boot(void) {
         queue_ms, audio_get_num_buffers(), audio_get_buffer_length(), AUDIO_QUEUE_MS);
 
     // The Vines' mixer channel: its buffers made now and kept, not the first
-    // time a Vine plays, wherever the heap has room then (DESIGN, rule 5;
+    // time a Vine plays, wherever the heap has room then (VINES, rule 5;
     // NOTES, "the heap across the egg"). The Vines' sound is mono VADPCM
     // (cards/scripts/vine-sound.py), at up to the output's 32 kHz. The
     // screens' channels are reserved in sound_init.

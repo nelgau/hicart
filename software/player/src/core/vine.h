@@ -8,7 +8,7 @@
 #include "stream/hi_stream.h"
 #include "core/vine_sync.h"
 
-// A Vine produces video and audio, and consumes time (DESIGN, "The Vine:
+// A Vine produces video and audio, and consumes time (VINES, "The Vine:
 // the story"). It's one clip: its video decoder, its audio, the two streams
 // they read from the card, and the frames it holds. It never draws, never
 // touches the mixer and never reads the card itself: the renderer, the
@@ -30,7 +30,7 @@
 // streams' caches (hi_stream.h), and the pictures its video decodes into
 // (video.h's picture pool), so a frame the RDP is still drawing stays the
 // deck's after its Vine closes, and the next clip decodes into the others
-// (DESIGN, "Decks own the memory"). ("Deck", not "slot": a stream's cache is
+// (VINES, "Decks own the memory"). ("Deck", not "slot": a stream's cache is
 // already made of slots.)
 typedef struct {
     uint8_t *video_cache;
@@ -41,7 +41,7 @@ typedef struct {
 void vine_deck_alloc(vine_deck_t *deck);
 void vine_deck_free(vine_deck_t *deck);
 
-// Where a Vine is in its life (DESIGN, "A Vine's life").
+// Where a Vine is in its life (VINES, "A Vine's life").
 typedef enum {
     VINE_WARMING,           // its streams bring the start of each file; no codecs yet
     VINE_OPEN,              // its codecs are open: it decodes, and waits to be started
@@ -82,12 +82,12 @@ video_info_t vine_info(vine_t *v);
 // Where it is in its life: warming, open or playing.
 vine_state_t vine_state(vine_t *v);
 
-// Whether it's wanted playing (DESIGN, "A Vine's life": whoever decides says
+// Whether it's wanted playing (VINES, "A Vine's life": whoever decides says
 // only which Vine is active). It moves toward that by itself, in vine_work.
 void vine_set_active(vine_t *v, bool active);
 
 // One step of what the Vine needs, for the loop's spare time; it manages
-// itself here (DESIGN, "A Vine's life"):
+// itself here (VINES, "A Vine's life"):
 //   warming   if both streams are warm, its codecs open (their header reads
 //             find the bytes cached, so they don't wait): open
 //   open      if it's active and ready (enough frames decoded and waiting,

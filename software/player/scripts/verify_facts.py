@@ -12,7 +12,7 @@ a baseline can be read as a list of what a run promises.
 compare exits 1 when a rule fails. Its verdict is TIMING when every broken
 rule is a timing fact's (TIMING_FACTS: holds, frames shown late, skips, A/V,
 decode time), which layout alone can move: scripts/verify.sh then runs the
-same test at other layouts before calling it a failure (DESIGN, "A failure
+same test at other layouts before calling it a failure (VINES, "A failure
 that moves with layout"). The rules (scripts/verify.sh prints them):
 
   - Exact, unless listed below: whether the run finished, the passes played,

@@ -10,7 +10,7 @@
 #include "alloc_count.h"
 
 // The flip test (build/hicart-flip.z64, make ares-test-flip): the crash cut
-// (DESIGN, "The crash cut"), played by a script instead of a thumb. The feed
+// (VINES, "The crash cut"), played by a script instead of a thumb. The feed
 // is every Vine on the card, from the first; each Vine plays FLIP_AT frames,
 // then the script presses: back once, round the feed's start to its last
 // Vine, and next again, round its end to the first; next twice more, back

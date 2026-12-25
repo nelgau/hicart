@@ -185,7 +185,7 @@ static bool move_admitted(void) {
     return false;
 }
 
-// One call does everything that's ready (DESIGN.md, "Step 1, and what
+// One call does everything that's ready (VINES.md, "Step 1, and what
 // follows", item 5): it goes round, moving the admitted transfer along as far
 // as it goes without waiting and admitting the lowest waiting whenever the
 // card is free, until nothing changes. So a copy done, its callback, and the

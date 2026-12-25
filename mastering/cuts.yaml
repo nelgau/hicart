@@ -1,5 +1,5 @@
 # Where each Vine's shots change: like timing.yaml, a claim about the source,
-# not a decision about it (DESIGN, "Mastering", the cuts; mastering/cuts.py).
+# not a decision about it (VINES, "Mastering", the cuts; mastering/cuts.py).
 #
 # For each clip, the frames a cut comes after: "- 74" is a cut between frames
 # 74 and 75. An empty list: measured, no cuts. Beside each, the detector's

@@ -76,7 +76,7 @@ static size_t read_vine(const char *line, int n, uint8_t *rating) {
     return space - line;
 }
 
-// The list (cards/scripts/card-feed.py writes it; DESIGN, "Ratings, and the
+// The list (cards/scripts/card-feed.py writes it; VINES, "Ratings, and the
 // order"): the weights, then a Vine's name and rating a line, each line
 // ending in '\n'. Strict, as card-feed.py is (Nelson, 11-03: one program
 // writes it, one reads it; a list that's wrong is a bug, and says so): no

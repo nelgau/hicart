@@ -1,7 +1,7 @@
 #ifndef __SOUND_H
 #define __SOUND_H
 
-// The screens' sounds (DESIGN, "The front door", step 3): two effects on
+// The screens' sounds (VINES, "The front door", step 3): two effects on
 // one mixer channel, the title's music on another, the egg's song on a pair
 // of its own. The Vines keep channel 0 (core/speaker.h). A sound keeps
 // playing after the screen that played it returns: every screen's loop
@@ -19,7 +19,7 @@
 // Load the effects, once (screens_init): whole and decoded in memory, so
 // nothing reads the ROM while they play on into the Vines (the card's
 // reads are the PI's). And reserve the music's and the egg's mixer
-// channels: their buffers made now, for good (DESIGN, rule 5), not the
+// channels: their buffers made now, for good (VINES, rule 5), not the
 // first time each plays. The effects, whole in memory, need none.
 void sound_init(void);
 

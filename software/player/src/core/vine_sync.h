@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 // The Vine's sync: which frame should be on screen, by the audio's clock
-// (DESIGN, "The Vine: the story"). Its one rule: at each moment a new frame
+// (VINES, "The Vine: the story"). Its one rule: at each moment a new frame
 // could go on screen, show the newest frame whose time has come, its time
 // measured at the moment it will appear.
 //
@@ -65,7 +65,7 @@ bool vine_sync_frame_due(const vine_sync_t *s, int index, bool begins_pass,
 
 // The start's lead: the audio's first sample is heard this long before the
 // vblank frame 0 appears at, so rounding never puts frame 0 a vblank later
-// (DESIGN, "Choosing the start"; Nelson: whatever's most natural).
+// (VINES, "Choosing the start"; Nelson: whatever's most natural).
 #define VINE_SYNC_START_LEAD_S  0.001
 
 // When a Vine starts: how long the mixer should wait, from where it writes

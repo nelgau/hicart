@@ -1,4 +1,4 @@
-"""The cuts file, cuts.yaml: where each source's shots change (DESIGN,
+"""The cuts file, cuts.yaml: where each source's shots change (VINES,
 "Mastering", the cuts). Like timing.yaml, a claim about the source, not a
 decision about it: for each clip, the frames a cut comes after.
 

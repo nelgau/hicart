@@ -4,7 +4,7 @@
 #include <libdragon.h>
 #include <video.h>
 
-// The renderer: the framebuffers, the blit, and showing (DESIGN, "The Vine:
+// The renderer: the framebuffers, the blit, and showing (VINES, "The Vine:
 // the story"). It draws the frames it's given; it never decides which (the
 // Vine's clock does). A frame it draws is lent to the RDP, which reads it
 // after the CPU has moved on: the renderer holds a reference to it until the
@@ -23,7 +23,7 @@ void renderer_close(void);
 
 // What's drawn over a frame, once it's blitted and before it's shown: in
 // the framebuffer the renderer has attached (rdpq), anything the caller
-// likes (DESIGN, "The screen directs, the player plays": the picture's
+// likes (VINES, "The screen directs, the player plays": the picture's
 // dial). NULL: nothing.
 typedef void (*renderer_overlay_t)(void *ctx);
 

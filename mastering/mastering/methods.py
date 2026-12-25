@@ -6,7 +6,7 @@ past the last) and how far between them the tick falls (f). It returns
 frame shown as it is.
 
 A method's name is its version: a change to what one does is a new name,
-so a decision keeps meaning what it meant (DESIGN, "Methods are named with
+so a decision keeps meaning what it meant (VINES, "Methods are named with
 their version"). The number beside it goes into the fingerprint, bumped
 only to fix a mistake.
 """
@@ -54,5 +54,5 @@ METHODS = {
     "blend": Method(1, between, "mix"),
     "rife-4.25": Method(1, between, "rife-4.25"),
     "ema-vfi-small": Method(1, between, "ema-vfi-small"),   # EMA-VFI's small model (10-29): not compared,
-                                                            # for a clip where RIFE tears (DESIGN, "EMA-VFI: the test")
+                                                            # for a clip where RIFE tears (VINES, "EMA-VFI: the test")
 }

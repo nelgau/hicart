@@ -1,5 +1,5 @@
 """The master's sound: the source's, made exactly as long as the master's
-picture, levelled and faded (DESIGN, "What we do to Alex's Vines": the
+picture, levelled and faded (VINES, "What we do to Alex's Vines": the
 seam, the level, the fades). The stages are cards/scripts/vine-sound.py's,
 moved here unchanged; the card's conversion to .wav64 stays with the card.
 

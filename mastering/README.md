@@ -3,7 +3,7 @@
 Alex's Vines conformed to the cart's formats: for each clip, a master per
 region (PAL 25 fps, NTSC 30), picture and sound, by the decisions in
 `treatments.yaml`, here, and when each source's frames were captured,
-`timing.yaml`, here too. The story, and the reasons, are in DESIGN.md,
+`timing.yaml`, here too. The story, and the reasons, are in VINES.md,
 "Mastering: the story".
 
     cd mastering

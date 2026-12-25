@@ -39,7 +39,7 @@ BUILD = PROJECT / "build"       # derived, never committed, safe to delete (NOTE
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="master", description="Alex's Vines, mastered (DESIGN, \"Mastering\").")
+    parser = argparse.ArgumentParser(prog="master", description="Alex's Vines, mastered (VINES, \"Mastering\").")
     commands = parser.add_subparsers(dest="command", required=True)
     b = commands.add_parser("build", help="make the masters that are missing or out of date")
     b.add_argument("clips", nargs="*", help="only these (default: every clip in the treatment file)")

@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 // Streams: a file on the SD card seen through a small cache, filled by the
-// stream's read through the I/O layer (DESIGN.md, "Stream", and "I/O: the
+// stream's read through the I/O layer (VINES.md, "Stream", and "I/O: the
 // story").
 //
 // A stream's cache is one run of 4 KB units of the file, going round it, from
@@ -81,7 +81,7 @@ const char *hi_stream_name(hi_stream_t *s);
 // isn't, when the stream opens). An active stream's reads go first, the one
 // that runs out first first, whether its Vine plays yet or is still getting
 // ready; a stream whose Vine isn't active (a neighbor keeping its beginning
-// ready) has its reads after every active stream's (DESIGN.md, "The crash
+// ready) has its reads after every active stream's (VINES.md, "The crash
 // cut"). Its waiting read's key follows at once.
 void hi_stream_set_active(hi_stream_t *s, bool active);
 

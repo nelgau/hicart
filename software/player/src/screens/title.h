@@ -1,7 +1,7 @@
 #ifndef __TITLE_H
 #define __TITLE_H
 
-// The title: a still image, PRESS START blinking, music under it (DESIGN,
+// The title: a still image, PRESS START blinking, music under it (VINES,
 // "The front door: the shape"). The image is Home Invaders (art/title/:
 // the living room, invaded, 11-03); the music a placeholder loop still. It runs until a choice is made, and returns
 // it; main decides what follows.

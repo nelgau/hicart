@@ -7,7 +7,7 @@
 #include "core/order.h"
 #include "core/player.h"
 
-// See vines.h. The screen directs, the player plays (DESIGN, "The screen
+// See vines.h. The screen directs, the player plays (VINES, "The screen
 // directs, the player plays"): the fades and the leaving are the screen's,
 // done with the player's two dials, the overlay it draws over each frame
 // and the fade of its sound.
@@ -15,11 +15,11 @@
 #define VINES_FADE_IN_MS    200     // the first Vine's picture, from its frame 0 (its sound starts at full)
 #define VINES_LEAVE_MS      300     // B: the picture and the sound fade out together
 
-// Held up or down, the flips repeat, gently (DESIGN, "Input and the feed":
+// Held up or down, the flips repeat, gently (VINES, "Input and the feed":
 // "holding repeats at a capped rate"): the first at the push, the next after
 // the first wait, then one each interval. Slower than pre-roll on the cart
 // (100-480 ms, NOTES), so each Vine is seen going by; hammering can't hurt
-// the player (DESIGN, "Hammering stops being a special case"), so these are
+// the player (VINES, "Hammering stops being a special case"), so these are
 // about feel only.
 #define VINES_REPEAT_FIRST_MS   700
 #define VINES_REPEAT_EVERY_MS   1000
@@ -115,7 +115,7 @@ static void draw_fades(void *ctx)
     fade_cover(fade_alpha(&vines->fading_in) * fade_alpha(&vines->fading_out));
 }
 
-// A new lap each time (DESIGN, "Ratings, and the order"): the order made
+// A new lap each time (VINES, "Ratings, and the order"): the order made
 // from the feed's ratings and weights, seeded from the moment Alex pressed
 // Start (near enough: the title has just faded out; it's the console's
 // count since boot, so a human hand's timing), starting on a Vine of the

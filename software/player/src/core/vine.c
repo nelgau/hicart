@@ -15,7 +15,7 @@
 // Vine has taken: the current and the next).
 #define VINE_BUFFERED_FRAMES    4
 
-// Ready to start (pre-roll, DESIGN item 4; NOTES, 2026-10-17 evening, "step
+// Ready to start (pre-roll, VINES item 4; NOTES, 2026-10-17 evening, "step
 // 3: pre-roll"):
 //
 // - Frames: 2 waiting, the smallest number with frame 0 on screen for
@@ -47,7 +47,7 @@
 #define VINE_VIDEO_BYTE_RATE    (96 * 1024)
 
 // Warm: how much of each file is cached, from its start, before its codec
-// opens (DESIGN, "A Vine's life"). Tuned, not derived from the formats
+// opens (VINES, "A Vine's life"). Tuned, not derived from the formats
 // (Nelson): enough that the codecs' header reads find everything there and
 // don't wait. The gauge is each stream's blocking= count in the log (its
 // reader's close prints it): the header read was its one blocking read; 0
@@ -201,7 +201,7 @@ static bool ready(vine_t *v) {
 }
 
 // Its clock starts, from its audio's first sample: the loop puts that audio
-// on the speaker in the same turn (DESIGN, "A Vine's life": the loop
+// on the speaker in the same turn (VINES, "A Vine's life": the loop
 // connects).
 static void start(vine_t *v) {
     double fps = video_get_info(v->video).framerate;

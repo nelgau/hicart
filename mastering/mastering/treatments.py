@@ -1,4 +1,4 @@
-"""The treatment file (DESIGN, "The treatment file"): an entry per clip; for
+"""The treatment file (VINES, "The treatment file"): an entry per clip; for
 each region a rule: a method's name, or segments, each the source frames
 it covers and its method.
 
@@ -17,7 +17,7 @@ from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 from .methods import METHODS
 
 ENTRY_KEYS = ("pal", "ntsc", "trim", "cuts", "by", "note")     # in the order an entry has them
-CROSSINGS = ("nearest", "blend")    # how a cut is crossed (DESIGN, "the cuts"); nearest unless said
+CROSSINGS = ("nearest", "blend")    # how a cut is crossed (VINES, "the cuts"); nearest unless said
 REGIONS = ("pal", "ntsc")
 BY = ("guess", "nelson")            # who decided: a guess (`seed`), or Nelson, having looked
 

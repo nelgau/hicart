@@ -5,7 +5,7 @@
 #include <wav64.h>
 
 // The speaker: the one mixer channel the playing Vine's audio goes out on,
-// and how far the mixer has written that audio (DESIGN, "The Vine: the
+// and how far the mixer has written that audio (VINES, "The Vine: the
 // story" and "the clock"). The loop owns it; a Vine never knows a channel
 // number.
 //
@@ -30,7 +30,7 @@ bool speaker_mix(void);
 void speaker_play(wav64_t *audio, double wait);
 
 // Fade the audio out to silence over duration_ms, smoothly: the mixer's own
-// ramp, sample by sample (DESIGN, "The screen directs, the player plays":
+// ramp, sample by sample (VINES, "The screen directs, the player plays":
 // the sound's dial). It keeps playing, silent, until speaker_stop. The fade
 // is remembered: audio played afterwards (even audio asked for before the
 // fade, whose first sample hadn't come yet) starts silent, until

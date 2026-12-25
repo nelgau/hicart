@@ -127,7 +127,7 @@ static void draw(surface_t *fb, const video_frame_t *frame, renderer_overlay_t o
     // framebuffers (renderer_open asserts it): the next draw can't start
     // until this one has been shown, and with rdpq_detach_cb that's after
     // the RDP finished drawing it. Two frames in one draw (a flip) would
-    // need a U/V buffer each (DESIGN, the Vine story, open question 4).
+    // need a U/V buffer each (VINES, the Vine story, open question 4).
     yuv_frame_t yuv = frame->yuv;
     yuv_blitter_run(&blitter, &yuv);
     // The overlay once the frame is blitted (renderer.h): the caller's.

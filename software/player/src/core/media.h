@@ -22,7 +22,7 @@
 #define HI_MEDIA_HEIGHT         224
 #define HI_MEDIA_COLORSPACE     YUV_BT601_TV
 
-// Where the Vines are on the card (DESIGN, "The feed: a list on the card";
+// Where the Vines are on the card (VINES, "The feed: a list on the card";
 // 11-02, NOTES, "The cards from the masters"): the list, card:/vines/feed.txt,
 // and each Vine's files (.m1v, .wav64, .seek) in the folder of the console's
 // region, card:/vines/pal/ (25 fps) or card:/vines/ntsc/ (30 fps), the same
@@ -45,9 +45,9 @@ const char *media_region_dir(void);
 
 
 // The feed: the Vines the card's list names, in its order, each its .m1v's
-// path (DESIGN, "The feed: a list on the card"), and its rating, 1 to 5;
+// path (VINES, "The feed: a list on the card"), and its rating, 1 to 5;
 // and the weights, how many times a lap a Vine of each rating comes up
-// (DESIGN, "Ratings, and the order"; core/order.h). Filled once, at boot,
+// (VINES, "Ratings, and the order"; core/order.h). Filled once, at boot,
 // by media_feed_load, and kept as long as the cart runs.
 extern const char *const *hi_media_feed;
 extern const uint8_t *hi_media_feed_ratings;

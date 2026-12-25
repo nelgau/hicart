@@ -16,14 +16,14 @@
 
 // The player plays one Vine of a feed at a time: its frames through the
 // renderer, its audio through the speaker, with the audio as the clock
-// (DESIGN, "The Vine: the story"). Its neighbors in the feed, the Vine
+// (VINES, "The Vine: the story"). Its neighbors in the feed, the Vine
 // before it and the Vine after it, are in decks of their own, getting ready
-// (DESIGN, "The crash cut").
+// (VINES, "The crash cut").
 //
 // It opens the Vines and makes the current one active; each does the rest by
-// itself (DESIGN, "A Vine's life"): it warms its streams, opens its codecs,
+// itself (VINES, "A Vine's life"): it warms its streams, opens its codecs,
 // pre-rolls, and the active one starts. The loop only connects. Each turn has four parts
-// (DESIGN, "Choosing the start, then the loop's shape"; Nelson):
+// (VINES, "Choosing the start, then the loop's shape"; Nelson):
 //
 //   the world      is a newer frame due, by the time a frame drawn now would
 //                  appear?
@@ -58,7 +58,7 @@ static void log_audio_starting(vine_t *v)
 // --------------------------------------------------------------------------
 // The decks
 //
-// A conveyor of three tapes (DESIGN, "The crash cut"): behind, current and
+// A conveyor of three tapes (VINES, "The crash cut"): behind, current and
 // ahead hold the feed's Vines at current_position - 1, current_position and
 // current_position + 1, round the feed (it wraps: after its last Vine comes
 // its first). Made once when the player starts. A flip turns the conveyor
@@ -105,7 +105,7 @@ static void load(deck_t *d, int p) {
 // current starts playing once it's ready, usually at once (it got ready
 // meanwhile).
 // The deck that came round to the far side closes its clip and opens the
-// Vine now one beyond, at once (DESIGN, "Decks own the memory").
+// Vine now one beyond, at once (VINES, "Decks own the memory").
 
 // To the next Vine: behind <- current <- ahead <- behind.
 static void flip_next(void) {
@@ -137,7 +137,7 @@ static void flip_previous(void) {
 // whatever its state needs: vine_work): the current one's, and only if it
 // had nothing to do, the one ahead's, and only if that had nothing to do,
 // the one behind's. The current Vine comes first until it's as far ahead as
-// it goes (DESIGN, "The crash cut"): a neighbor's step (opening its codecs,
+// it goes (VINES, "The crash cut"): a neighbor's step (opening its codecs,
 // the first picture of its clip) taken while the current Vine is still
 // decoding its first frames made one of them late (NOTES, "the first Vine's
 // start"). The I/O first: a read that lands is in its stream for its Vine's
@@ -176,7 +176,7 @@ void player_fade_sound_out(int duration_ms) {
 
 void player_play(const player_parms_t *parms)
 {
-    assertf(parms->count >= 3, "player: a feed of %d; it takes three Vines or more (DESIGN, \"The crash cut\")",
+    assertf(parms->count >= 3, "player: a feed of %d; it takes three Vines or more (VINES, \"The crash cut\")",
         parms->count);
     assertf(parms->start >= 0 && parms->start < parms->count, "player: start %d in a feed of %d",
         parms->start, parms->count);
@@ -245,12 +245,12 @@ void player_play(const player_parms_t *parms)
         }
 
         // Then the sound: the speaker plays the Vine's audio while the Vine
-        // plays, and stops when it doesn't (DESIGN, "A Vine's life": the loop
+        // plays, and stops when it doesn't (VINES, "A Vine's life": the loop
         // connects; it doesn't decide). Checked every turn, after whatever
         // could change it: the Vine's own step, in spare time, starts it; a
         // flip or a restart, the last turn's answer, stops its audio. The
         // audio starts from its first sample, on the sample the Vine's sync
-        // chose: heard just before the vblank frame 0 appears at (DESIGN,
+        // chose: heard just before the vblank frame 0 appears at (VINES,
         // "Choosing the start"), from latencies read here, together, so where
         // in the turn this runs doesn't move the start.
         bool vine_playing = vine_state(&current->vine) == VINE_PLAYING;
@@ -316,7 +316,7 @@ void player_play(const player_parms_t *parms)
     }
 
     // Close everything opened above, so the player can be entered again
-    // (DESIGN, "The front door: the shape": B leaves the Vines, and
+    // (VINES, "The front door: the shape": B leaves the Vines, and
     // comes back to them). The renderer goes first: it waits for the RDP
     // and releases every frame lent to it. The frame hash hashes its last
     // frames while their decoder is still open.

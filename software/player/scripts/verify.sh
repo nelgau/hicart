@@ -33,7 +33,7 @@
 # which says what must match exactly and what may move, and by how much. A
 # run that fails only on timing facts, in a test that takes a layout padding,
 # runs again at two other layouts; if it passes at either, it's LAYOUT:
-# printed, not counted as a failure (DESIGN, "A failure that moves with
+# printed, not counted as a failure (VINES, "A failure that moves with
 # layout"). Everything a tier made (ROMs, logs, facts) is in
 # build/verify/<tier>/.
 #
@@ -364,7 +364,7 @@ compare_one() {     # name kind baseline-name
     $FACTS compare "tests/baselines/$3.txt" "$OUT/$1.facts" > "$OUT/$1.result"
 }
 
-# The layouts a timing failure is tried at (DESIGN, "A failure that moves
+# The layouts a timing failure is tried at (VINES, "A failure that moves
 # with layout"): a name, then the padding. Each is half the data cache's
 # 8 KB period away from the plain build, once in the code (the code, the
 # decoder's tables and the data move) and once in bss (bss and the heap).

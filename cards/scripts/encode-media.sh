@@ -81,7 +81,7 @@ python3 -I "$ROOT/cards/scripts/card-feed.py" --check "$CARD"
 #
 # --no-audio: videoconv64 makes the picture only. Each clip's sound is made
 # by our own step, scripts/vine-sound.py, where every change to Alex's sound
-# is written down (DESIGN, "What we do to Alex's Vines").
+# is written down (VINES, "What we do to Alex's Vines").
 VIDEOCONV_FLAGS=(--codec mpeg1 -w 224 --quality 70 --quick --seek 5 --ffmpeg-opts "-threads 16"
                  --no-audio)
 

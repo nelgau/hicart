@@ -1,5 +1,5 @@
 """
-RIFE 4.25's network, for the `rife-4.25` method (DESIGN, "Mastering: the
+RIFE 4.25's network, for the `rife-4.25` method (VINES, "Mastering: the
 story", the methods).
 
 RIFE is Huang, Zhang, Heng, Shi and Zhou's real-time intermediate flow

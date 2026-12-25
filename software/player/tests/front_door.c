@@ -11,7 +11,7 @@
 #include "tests/front_door_input.h"
 
 // The front door test (build/hicart-front-door.z64, make
-// ares-test-front-door): the cartridge's screens in main's order (DESIGN,
+// ares-test-front-door): the cartridge's screens in main's order (VINES,
 // "The front door: the shape"), pressed through by a script instead of a
 // thumb (tests/front_door_input.c): the logo, then five trips, each the
 // title until START and the Vines until B, and the title once more.
@@ -20,7 +20,7 @@
 // press it should (the title at START, the Vines at B: each returns having
 // taken exactly its press, so none was lost or taken twice); every press of
 // the script is made; and the heap is settled every time the title comes
-// up from the third time on (DESIGN, rule 5: enter, leave, enter). Settled:
+// up from the third time on (VINES, rule 5: enter, leave, enter). Settled:
 // across those three trips it moves at most once, by at most a block's
 // slack (HEAP_SLACK_MAX). The allocator now and then hands a block a free
 // chunk a little bigger than asked for, whole, and the slack counts as

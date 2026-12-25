@@ -6,7 +6,7 @@
 
 // The walker: FAT32, read-only. It finds a file on the card by its path and
 // says where it is: its size, and its pieces as extents, runs of contiguous
-// sectors (DESIGN.md, "The walker: the story"). Nothing else: no file
+// sectors (VINES.md, "The walker: the story"). Nothing else: no file
 // data, no writing.
 //
 // It never reads; it asks. A find is a walk over sectors: started with a

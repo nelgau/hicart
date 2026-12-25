@@ -1,5 +1,5 @@
 """The schedule: for each tick of a region's clock, which source frames make
-the master's frame, and how (DESIGN, "The schedule")."""
+the master's frame, and how (VINES, "The schedule")."""
 
 import bisect
 import math
@@ -29,7 +29,7 @@ def length(times):
 
 def ticks(times, rate):
     """How many frames the master has: the clip's length at the region's
-    rate, to the nearest frame (DESIGN, "A clip's length")."""
+    rate, to the nearest frame (VINES, "A clip's length")."""
     return math.floor(length(times) * rate + Fraction(1, 2))
 
 

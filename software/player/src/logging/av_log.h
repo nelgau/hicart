@@ -4,7 +4,7 @@
 #include <libdragon.h>
 
 // A/V offset log: how far each frame is from the audio actually coming
-// out when the frame appears (DESIGN item 6, "in the player").
+// out when the frame appears (VINES item 6, "in the player").
 //
 // At every vblank, a handler checks which framebuffer the VI will scan out
 // next (the one display.c just picked, vi_read(VI_ORIGIN)); when it holds a
@@ -31,7 +31,7 @@
 void av_log_init(int ch);
 
 // Stop watching: the vblank handler av_log_init installed is removed (the
-// VI takes only four; DESIGN, "The front door: the shape": the player is
+// VI takes only four; VINES, "The front door: the shape": the player is
 // entered again and again). What was recorded stays, for the summary.
 void av_log_close(void);
 

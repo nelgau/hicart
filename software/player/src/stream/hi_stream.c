@@ -8,7 +8,7 @@
 #include "io/card_file.h"
 #include "sd/sd_card.h"
 
-// See hi_stream.h for the model. Sizes (DESIGN.md "Stream"):
+// See hi_stream.h for the model. Sizes (VINES.md "Stream"):
 #define UNIT_SECTORS            (HI_STREAM_UNIT / 512)
 #define PREFETCH_UNITS          1       // units per prefetch read (8 sectors)
 #define BLOCKING_MIN_UNITS      1       // units per blocking read, at least
@@ -233,7 +233,7 @@ static uint32_t min_u32(uint32_t a, uint32_t b) {
 // --------------------------------------------------------------------------
 // Keys
 //
-// The order the I/O layer serves reads in (DESIGN.md, "A transfer and the
+// The order the I/O layer serves reads in (VINES.md, "A transfer and the
 // order"): one 64-bit key, lowest first, the class in the top bit, must (0)
 // before should (1). A read is a should, ranked by when its stream runs out
 // (runs_out_at): the one that runs out first goes first, today's loader's
@@ -243,8 +243,8 @@ static uint32_t min_u32(uint32_t a, uint32_t b) {
 // it. A stream whose Vine isn't the active one (a neighbor keeping its
 // beginning ready) ranks after every one whose Vine is, by the bit under
 // the class bit: just opened, it has the least cached, and would otherwise
-// go first (DESIGN.md, "The crash cut"). The only must is a blocker's, key
-// 0. (Musts for playing streams below a low-water mark: DESIGN.md.)
+// go first (VINES.md, "The crash cut"). The only must is a blocker's, key
+// 0. (Musts for playing streams below a low-water mark: VINES.md.)
 
 #define KEY_SHOULD              (1ull << 63)            // the class bit
 #define KEY_NOT_ACTIVE          (1ull << 62)            // a should whose Vine isn't active
@@ -404,7 +404,7 @@ static bool file_found(hi_stream_t *s) {
 }
 
 // What only the find knows (the file's size, where it is) waits for it, the
-// way a read waits for its bytes (DESIGN.md, "Async opens"): the find goes
+// way a read waits for its bytes (VINES.md, "Async opens"): the find goes
 // next (key 0), and the I/O layer runs until it's done. Counted as blocking.
 static void wait_for_find(hi_stream_t *s) {
     if (file_found(s)) {
@@ -575,7 +575,7 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
         len = s->size - offset;
     }
     move_reader(s, offset);
-    // Blocking, built here (DESIGN.md, "Blocking: whoever needs it builds
+    // Blocking, built here (VINES.md, "Blocking: whoever needs it builds
     // it"): until the bytes are in the run, the stream's read is a blocker's,
     // and the I/O layer goes on.
     while (done < len) {

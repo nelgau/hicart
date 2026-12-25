@@ -3,6 +3,15 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-25: DESIGN.md is now VINES.md
+
+It was named for the whole design, but it holds the Vines' path only:
+mastering, the cards, the player. The title's scenes get their own,
+TITLE.md, so the names say what each is for (Nelson: the name was the
+problem, not the splitting). Every citation now says VINES; the entries
+below, written before, still say DESIGN, and mean this file. Mastering
+may get its own document later (VINES, "Parked ideas").
+
 ## 2026-12-24, night: the round under Crown, and three fixes on the cart
 
 All seven scenes went round once under Crown, each to the Claude that

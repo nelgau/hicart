@@ -10,7 +10,7 @@
 
 // The stream test (build/hicart-stream-test.z64, make ares-test-stream):
 // reads files through streams (hi_stream.h) and compares every byte with the
-// same file read through FatFs (DESIGN.md step 3: prove the cache before
+// same file read through FatFs (VINES.md step 3: prove the cache before
 // anything uses it). Prints a STREAM line per check, then STREAM TEST PASSED
 // or FAILED, what the card saw, and DONE.
 
@@ -158,7 +158,7 @@ static int test_file(const char *name) {
     }
 
     // 4. The reader goes back past what a read's reservation dropped
-    //    (DESIGN.md, "Reserved slots"). Fill the cache from the start; move
+    //    (VINES.md, "Reserved slots"). Fill the cache from the start; move
     //    the reader on a few units, so the stream submits a read for the
     //    run's end, reserving its slot by dropping the first unit; let the
     //    card start reading it; then move the reader back to the start. The

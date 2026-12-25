@@ -4,7 +4,7 @@ Home Invader 64 is Nelson's N64 cartridge: an ECP5 FPGA, its design in
 Amaranth, built with the open-source toolchain. It's a gift for his friend
 Alex: it plays Alex's old Vines from an SD card sealed inside the cart, on
 his PAL console as well as on NTSC ones. The Vines go from the source media
-to the cart in three steps (the top `Makefile`, and docs/DESIGN.md's "The
+to the cart in three steps (the top `Makefile`, and docs/VINES.md's "The
 repo's shape").
 
 ## What's where
@@ -43,12 +43,14 @@ map):
 
 - `docs/NOTES.md`: the working log, newest decisions near the top. Read
   the top of it before changing anything.
-- `docs/DESIGN.md`: the player's design. Code comments cite it by name and
-  section ("DESIGN.md, 'The crash cut'"): look there.
+- `docs/VINES.md`: the Vines, from Alex to the screen: mastering, the
+  cards and the player. Code comments cite it by name and
+  section ("VINES.md, 'The crash cut'"): look there.
 - `docs/GIFT-BOARD.md`: the board Alex gets.
 
-When this file, NOTES or a comment says "NOTES" or "DESIGN", it means
-those files in `docs/`. The player came from its own repo, hi-player, with
+When this file, NOTES or a comment says "NOTES" or "VINES", it means
+those files in `docs/` (VINES.md was DESIGN.md until 2026-12-25: older
+NOTES entries call it that). The player came from its own repo, hi-player, with
 its whole history (NOTES, "The move into hicart, planned").
 
 ## Your workspace

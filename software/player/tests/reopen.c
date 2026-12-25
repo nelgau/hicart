@@ -10,7 +10,7 @@
 
 // The reopen test (build/hicart-reopen.z64, make ares-test-reopen): a deck
 // takes another clip at once while the RDP still holds a frame of the one
-// before (DESIGN, "Decks own the memory", the steps: 3). The pictures are
+// before (VINES, "Decks own the memory", the steps: 3). The pictures are
 // the deck's, so closing the first clip frees nothing: the held picture is
 // busy, the next clip decodes into the others, and the held one is free
 // again once the renderer lets go. Prints REOPEN lines, then REOPEN TEST
@@ -33,7 +33,7 @@
 //   3. The cut again.
 //
 // And the heap (used, free, its top chunk): the same at the hard clip's
-// first frame in runs 2 and 3, and after runs 1, 2 and 3 (DESIGN, rule 5:
+// first frame in runs 2 and 3, and after runs 1, 2 and 3 (VINES, rule 5:
 // enter, leave, enter). What a clip allocates at open (its decoder's and its
 // audio's small allocations, its bitstream buffer) leaves no holes. Not
 // against the heap before run 1: the mixer makes the speaker's channel

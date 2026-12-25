@@ -72,7 +72,7 @@ static void draw_title(const title_art_t *art, float alpha, bool lit) {
 // on a card with the egg; then, for START, the chime; and the picture
 // (PRESS START lit, no longer blinking) and the music fade out together,
 // one last frame of black, and the music closed: a screen returns on
-// black, and only the chime's tail carries over (DESIGN, "The front door:
+// black, and only the chime's tail carries over (VINES, "The front door:
 // the shape").
 title_choice_t title_play(void) {
     uint64_t came_up_at = get_ticks_ms();

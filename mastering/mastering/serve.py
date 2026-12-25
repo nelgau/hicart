@@ -1,4 +1,4 @@
-"""The review page (DESIGN, "Reviewing"): a small server on the Mac, the
+"""The review page (VINES, "Reviewing"): a small server on the Mac, the
 page in Safari, which plays ProRes.
 
     master review [--card full|test] [--port 8064] [--lan]
@@ -358,7 +358,7 @@ def reviewed(entry):
 
 
 def triage(entry, flags, n_cuts, borderline, region):
-    """The unsure first (DESIGN, "The workflow", 3): a cut that may not be one,
+    """The unsure first (VINES, "The workflow", 3): a cut that may not be one,
     then what the measures flag, then the clips with cuts; the steady and
     smooth last, and what Nelson has accepted (in this region) after
     everything."""

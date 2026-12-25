@@ -15,10 +15,10 @@
 // Vine went up in it (drawn, the overlay over it). The caller answers
 // (callback); the answer takes effect from the next turn. The answer is all
 // the player takes from the caller; what it tells the caller is
-// player_event_t (DESIGN, "Programs and checks": one callback, one
+// player_event_t (VINES, "Programs and checks": one callback, one
 // question, one answer). A turn is short, so a caller that reads the
 // controller whenever it's asked sees each press once (joypad_poll reports
-// a press at the first poll after it, however often it's called: DESIGN,
+// a press at the first poll after it, however often it's called: VINES,
 // "The crash cut").
 
 // What's happening when the player asks.
@@ -60,7 +60,7 @@ typedef void (*player_overlay_t)(void *ctx);
 // turn's frame is drawn: the frame that went up with the answer stays.
 //
 
-// What the player plays, and who it asks (DESIGN, "The screen directs, the
+// What the player plays, and who it asks (VINES, "The screen directs, the
 // player plays"). Given with designated initializers: what's left out is 0.
 typedef struct {
     const char *const *clips;       // the feed, in order: each an .m1v, its .wav64 beside it
@@ -73,7 +73,7 @@ typedef struct {
 
 void player_play(const player_parms_t *parms);
 
-// The player offers dials, and its caller turns them (DESIGN, "The screen
+// The player offers dials, and its caller turns them (VINES, "The screen
 // directs, the player plays"): what's drawn over the Vines is the overlay;
 // how loud they are, this. Fade the Vines' sound out to silence over
 // duration_ms, smoothly (the mixer's own ramp: the callback is asked once a

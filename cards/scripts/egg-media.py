@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-The easter egg's media (DESIGN, "The easter egg"), from its sources into a
+The easter egg's media (VINES, "The easter egg"), from its sources into a
 card's egg/ folder. Its sources live outside the repo, in media/full/egg/
-(DESIGN, "The feed: a list on the card": the dev and full cards hold the
+(VINES, "The feed: a list on the card": the dev and full cards hold the
 egg; the test card never does).
 
     cards/scripts/egg-media.py <sources: media/full/egg> <out: the card's egg/>

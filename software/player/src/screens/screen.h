@@ -3,7 +3,7 @@
 
 #include <libdragon.h>
 
-// What every screen shares (DESIGN, "The front door: the shape"). The
+// What every screen shares (VINES, "The front door: the shape"). The
 // cartridge is a sequence of screens, each a function that runs until it's
 // done and returns: the logo (screens/logo.h), the title (screens/title.h),
 // the Vines (screens/vines.h), and the egg (screens/egg.h), off the title.

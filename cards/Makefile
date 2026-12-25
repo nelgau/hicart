@@ -1,5 +1,5 @@
 # The cards: step 2 (NOTES, "The restructure"), masters →
-# what goes on the SD card (DESIGN, "The feed: a list on the card"). Each
+# what goes on the SD card (VINES, "The feed: a list on the card"). Each
 # card is made from its named sources, and played by a command with its name
 # in it. Nothing switches on its own; a card whose sources aren't there
 # isn't made.

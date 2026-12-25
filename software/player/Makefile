@@ -144,7 +144,7 @@ ARES_SETTINGS = --setting Nintendo64/ExpansionPak=false --setting Boot/Prefer=$(
 emulate: build-fake
 	$(call ares_open,$(OUT_FAKE_Z64))
 
-# The product on the dev card: the test card's Vines and the egg (DESIGN,
+# The product on the dev card: the test card's Vines and the egg (VINES,
 # "The feed: a list on the card"). Make the card first: `make card-dev`.
 .PHONY: emulate-dev
 emulate-dev: build/dev.img $(ART_INPUTS)

@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 // The I/O layer: transfers of sectors from the card into memory, one at a
-// time, the lowest key first. DESIGN.md, "I/O: the story".
+// time, the lowest key first. VINES.md, "I/O: the story".
 //
 // It knows sectors, memory and keys, and nothing about files, streams or
 // reads. Whoever submits a transfer owns it: the transfer's memory is the
@@ -33,7 +33,7 @@
 // callback (io_poll asserts).
 
 // A key orders transfers: the lowest goes next; on a tie, the one submitted
-// first. What a key means is its maker's convention (DESIGN.md, "A transfer
+// first. What a key means is its maker's convention (VINES.md, "A transfer
 // and the order"); here it's only a number.
 typedef uint64_t io_key_t;
 
@@ -85,7 +85,7 @@ void io_submit(io_transfer_t *t, io_key_t key);
 void io_set_key(io_transfer_t *t, io_key_t key);
 
 // When this returns, your memory is yours, you'll never hear about t again,
-// and t is cancelled (DESIGN.md, "Cancelled means never told"):
+// and t is cancelled (VINES.md, "Cancelled means never told"):
 //   waiting:          it's gone, at once;
 //   on the card:      at once; the card finishes, its data is discarded, and
 //                     no copy is made;

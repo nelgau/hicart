@@ -7,7 +7,7 @@
 // one at a time: a find steps the walker on each sector it asks for; a read
 // is one transfer, its sectors worked out from the file's extents.
 
-#define KEY_MOST_URGENT     ((io_key_t)0)       // must 0 (DESIGN.md, "A transfer and the order")
+#define KEY_MOST_URGENT     ((io_key_t)0)       // must 0 (VINES.md, "A transfer and the order")
 
 // The card's volume, as the walker sees it: mounted at boot.
 static fat32_volume_t card_file_volume;

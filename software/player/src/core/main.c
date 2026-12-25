@@ -9,7 +9,7 @@
 #include "screens/vines.h"
 #include "screens/egg.h"
 
-// Home Invader: bring the console up, then the screens in order (DESIGN,
+// Home Invader: bring the console up, then the screens in order (VINES,
 // "The front door: the shape"): the logo once, then the title, and from it
 // whatever was chosen (START: the Vines, until B leaves them), and the
 // title again. main owns the order; each screen runs until it's done and

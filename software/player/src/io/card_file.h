@@ -7,7 +7,7 @@
 #include "fat/fat32.h"
 #include "io/io.h"
 
-// The card's files, for the streams (DESIGN.md, "Async opens: the story"):
+// The card's files, for the streams (VINES.md, "Async opens: the story"):
 // between a stream, which knows what it needs and how urgently, and the I/O
 // layer, which knows transfers. It knows where files are on the card (the
 // walker, src/fat/), and nothing about streams.
