@@ -22,3 +22,8 @@ scenes/jacket/002/convert.py` writes `scene.glb` from the page).
   is for seeing him on the cart, and measuring him.
 - The crack hunt found none in 900 frames. glb2c warns of one T-junction,
   the zipper's top at the slider.
+
+For its maker, coming back to it under Crown (2026-12-24): `nodes.png`
+is the scene with each node in its own colour and named, from its own
+camera, so the page's parts can be found in `scene.glb`; `preview-crown.png`
+is `glb2c.py --preview` with our framing (`framing.json`) and the title.
