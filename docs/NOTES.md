@@ -3,6 +3,34 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-24, evening: an idea for later: the stick moves the scenes
+
+Nelson's: the controller's stick could influence what already moves in
+the scenes, so the title screen answers whoever holds it. Each swinging
+thing treated as a pendulum with its own rhythm (it has one: its swing
+and period): left alone it sways as now; the stick pushes it, so pushing
+in time with its swing makes it swing higher, and letting go, it settles
+back. Nothing snaps, since it's always the same pendulum, pushed.
+
+- the horse's rocking, the chair's feet, the laundry's swing across the
+  line (and maybe along it, a second axis);
+- the jacket's eyes, a pendulum both ways, pulled toward where the stick
+  points; they need eyeballs that can turn first (now shallow caps, their
+  nodes at the scene's origin);
+- the mask turning a little, as if looking round (its own node, its pivot
+  behind the face);
+- the umbrella's spin: faster one way, slower the other, easing back to
+  its own speed (the cart's own code, nothing from a scene);
+- the type has nothing to move, and may stay the one still scene: that's
+  fine. A small thing that rocks (a sort on its edge), if its Claude
+  wants one; or the stick nudging the camera's drift, which every scene
+  has.
+
+To prepare, in the next round: anything that could move is its own node,
+named for what it is, its origin where it turns. Built after the layout
+tools and the round of scene fixes: a mover gets one more setting, how
+strongly the stick pushes it, ours to set, like a scene's framing.
+
 ## 2026-12-24, evening: the title's layout: Crown
 
 How the title sits over the scenes, asked of two Claudes with the same
