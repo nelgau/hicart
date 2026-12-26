@@ -501,6 +501,15 @@ from 60 to 290). Two scenes at once now fits with room.
 - **A tissue-paper scene** (Nelson, 2026-12-25): Alex's figure of
   crumpled tissue with glasses, lit from the side. Its glow is the glass
   alpha's. A package when he wants it, beside the code.
+- **Ordering the scenes by their ends** (Nelson, 2026-12-26): every
+  dissolve shows one side as a still, so at every change one of the two
+  scenes has to bear standing still. Mark each scene by whether it can
+  be still at its start and at its end (the gallery, its umbrella
+  stopping, can't be still at its end), and let the seed choose only
+  orders in which every change pairs ends that work. Two scenes like the
+  gallery could never come back to back. Step 4b puts the still at every
+  scene's start; if a scene turns out not to bear that, or 4b's cost
+  leaves some change with the old side still, this is the way out.
 - **Skipping textures that are off screen** (house 003b's Claude): about
   0.7 ms.
 - **Clearing out the scenes we don't use** (Nelson, 2026-12-25): once the
