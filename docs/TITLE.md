@@ -601,27 +601,50 @@ about 40 ms of the RDP's time for the busiest pair, in a 33 ms frame. 4b
 made the old scene always the live one and the new one always the still;
 4c lets either side be.
 
-- **Two marks a scene:** how it can start (*live*; *eased in*, from a
-  still; *cut*, from a still at full speed) and how it can end (*live*;
-  *eased out*, to a still; *cut*, stopped dead). Easing out is Nelson's
-  (TITLE.md, "Later": the clock slowing to a stop); it's no fix for the
-  gallery, whose umbrella must never stop.
-- **At each change,** the side that must be live is live, the other is
-  the still. A scene that must end live can never be followed by one that
-  must start live: two scenes like the gallery never come one after the
-  other, and the gallery's neighbours must be scenes that can stop before
-  it and wait as a still after it (Nelson's ordering, "Later").
-- **The seed chooses only orders in which every change works** (the
-  EEPROM seed, "Later").
+- **Two marks a scene,** each a question (Nelson, 2026-12-26; the marks
+  say what a scene can bear, not what it does):
+  - *start:* must it start live? If not, and it has to wait as a still,
+    does it ease in or cut?
+  - *end:* must it end live? If not, and it has to stop as a still, does
+    it ease out or cut?
+
+  So each is *live*, *ease* or *cut*. The gallery: start live, end live.
+  The rest, for now: start ease (the horse perhaps live), end ease; the
+  chair and the type move so little that cut would do too. To tune by
+  eye over time (the jacket's eyes will move).
+- **At each change, the best both allow:**
+  1. the leaving scene must stay live: it does, and the entering one is
+     the still, waking by its start mark;
+  2. the entering scene must start live: it does, and the leaving one is
+     the still, stopping by its end mark;
+  3. neither must: the entering one is live (the effect Nelson liked,
+     the new scene moving from its first frame), the leaving one stops
+     by its end mark; never both still, no stillness that isn't needed;
+  4. both must: never; the order never puts them together.
+
+  So "ease" on the jacket's start means only that if it ever has to wait
+  (after the gallery), it wakes gently; everywhere else it comes in live.
+- **Only *live* constrains the order:** a scene that must end live can't
+  be followed by one that must start live. With the gallery the only one
+  that must end live, the scene after it is one that can wait.
+- **The order, found, not hoped for:** the scenes shuffled from the seed,
+  then the order built one scene at a time, trying them in the shuffled
+  order and backing up from a dead end, so it always finishes and finds
+  an order whenever one exists, the last scene's change back to the first
+  included. The build checks one exists, and says why if not. Until the
+  EEPROM seed, a fixed seed.
 - **Where the marks live:** with our other choices about a scene, in the
   file beside its scene.glb that glb2scene already reads (today
   framing.json, holding its tilt), so the scene itself stays as its
   Claude made it. That file holds more than framing now, so it's renamed
   `shot.json` (Nelson): a scene's framing and how it cuts in and out are
   what you'd decide for a shot.
-- **To work out when we start:** the old scene as the still needs its
-  still drawn while it plays, as the new one's is now, or eased to a stop
-  first; and what each of the seven scenes is marked.
+- **In three parts:** (1) the marks, in shot.json, read by glb2scene into
+  each scene's file, and the build's check that an order exists; (2) the
+  order, found at boot; (3) the change either way round: when the
+  entering scene is live, the leaving one eases (or cuts) to a stop and
+  its still is drawn while it holds, a run of pieces a frame, as the
+  entering one's is now.
 
 ## What's there today (2026-12-25)
 
