@@ -39,8 +39,13 @@ static const float RENDER_BACKGROUND[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
                             // crossfade's snapshot would be (for timing)
 extern const int RENDER_CAN;
 
-// Makes the scene ready, once.
-void render_open(const scene_t *scene);
+// The renderer's two jobs, apart (TITLE.md, "Step 4"). render_open and
+// render_close, once, for the title's whole life: Tiny3D, and what doesn't
+// depend on a scene. render_load and render_unload, for each scene: its
+// draw lists. A scene comes and goes through the renderer; the renderer
+// stays.
+void render_open(void);
+void render_load(const scene_t *scene);
 
 // Draws it into the attached framebuffer, as it is at `now_ms`: the camera
 // turned about the scene's focus by `sway` degrees (side to side) and
@@ -49,6 +54,7 @@ void render_open(const scene_t *scene);
 // (RENDER_ALL, normally).
 void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms);
 
+void render_unload(void);
 void render_close(void);
 
 // The name of the renderer, for the log.

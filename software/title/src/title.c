@@ -54,7 +54,7 @@ static void show(int which)
     uint32_t start = get_ticks_us();
     scene = scene_open(scene_list_path(shown));
     uint32_t read = get_ticks_us();
-    render_open(scene);
+    render_load(scene);
     uint32_t built = get_ticks_us();
     heap_stats_t heap;
     sys_get_heap_stats(&heap);
@@ -66,7 +66,7 @@ static void show(int which)
 
 static void hide(void)
 {
-    render_close();
+    render_unload();
     scene_close(scene);
     scene = NULL;
 }
@@ -154,6 +154,7 @@ void title_open(void)
     press_start_surface = lettering_surface(&lettering_press_start);
 
     sys_get_heap_stats(&heap_before_open);
+    render_open();
     scene_count = scene_list_open();
     show(0);
     rounds = 0;
@@ -296,4 +297,5 @@ void title_close(void)
 {
     hide();
     scene_list_close();
+    render_close();
 }

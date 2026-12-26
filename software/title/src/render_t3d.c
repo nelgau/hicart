@@ -545,7 +545,44 @@ static void free_split_meshes(scene_mesh_t *split)
 
 // ---------------------------------------------------------------------------
 
-void render_open(const scene_t *s)
+// ---------------------------------------------------------------------------
+// The renderer, for the title's whole life (TITLE.md, "Step 4": its two jobs
+// apart): Tiny3D, the matrices that don't depend on a scene, the viewports.
+
+void render_open(void)
+{
+    t3d_init((T3DInitParams){});
+
+    identity = malloc_uncached(sizeof(T3DMat4FP));
+    T3DMat4 one;
+    t3d_mat4_identity(&one);
+    t3d_mat4_to_fixed(identity, &one);
+    mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
+
+    viewport = t3d_viewport_create();
+    tiny_viewport = t3d_viewport_create();
+    t3d_viewport_set_area(&tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
+}
+
+void render_close(void)
+{
+    // The RSP and the RDP may still be drawing the last frames (up to
+    // FRAMES_IN_FLIGHT of them), with Tiny3D about to go: wait for them.
+    rspq_wait();
+    if (dissolve_snapshot.buffer != NULL) {
+        surface_free(&dissolve_snapshot);
+        dissolve_snapshot = (surface_t){ 0 };
+    }
+    free_uncached(mover_matrices);
+    free_uncached(identity);
+    t3d_destroy();
+}
+
+// ---------------------------------------------------------------------------
+// A scene, as it comes and goes: its units and lens, its textures, its draw
+// lists.
+
+void render_load(const scene_t *s)
 {
     scene = s;
     float reach = 0.0f;
@@ -588,17 +625,8 @@ void render_open(const scene_t *s)
     // cart; drawn at 200 or so, it holds.
     if (scene->zfar * units > REACH)
         units = REACH / scene->zfar;
-    t3d_init((T3DInitParams){});
 
-    identity = malloc_uncached(sizeof(T3DMat4FP));
-    T3DMat4 one;
-    t3d_mat4_identity(&one);
-    t3d_mat4_to_fixed(identity, &one);
-
-    viewport = t3d_viewport_create();
     t3d_viewport_set_projection(&viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
-    tiny_viewport = t3d_viewport_create();
-    t3d_viewport_set_area(&tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
     t3d_viewport_set_projection(&tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
 
     assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d", scene->texture_count, MAX_TEXTURES);
@@ -626,7 +654,6 @@ void render_open(const scene_t *s)
         if (scene->movers[m].wave_metres > 0.0f)
             wave_open(scene, m, &unused);
     }
-    mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
     free_split_meshes(split);
     debugf("the room loads %d textures a frame; loaded for every batch, %d\n", loads, reloads);
 }
@@ -757,28 +784,22 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
     }
 }
 
-void render_close(void)
+void render_unload(void)
 {
     // The RSP and the RDP may still be drawing the last frames (up to
-    // FRAMES_IN_FLIGHT of them), from the blocks, vertices and matrices
-    // about to be freed, and with Tiny3D about to go: wait for them first.
-    // (Closing mid-run, to step to the next scene, is TITLE.md's step 3.)
+    // FRAMES_IN_FLIGHT of them) from the blocks and vertices about to be
+    // freed: wait for them first. (Unloading mid-run, to step to the next
+    // scene, is TITLE.md's step 3.)
     rspq_wait();
     free_room(&room);
     free_room(&room_plain);
     free_room(&room_split);
     free_room(&room_reload);
     free_room(&room_lerp);
-    if (dissolve_snapshot.buffer != NULL) {
-        surface_free(&dissolve_snapshot);
-        dissolve_snapshot = (surface_t){ 0 };
-    }
     for (int m = 0; m < scene->mover_count; m++) {
         free_room(&movers[m]);
         if (scene->movers[m].wave_metres > 0.0f)
             wave_close(&waves[m]);
     }
-    free_uncached(mover_matrices);
-    free_uncached(identity);
-    t3d_destroy();
+    scene = NULL;
 }
