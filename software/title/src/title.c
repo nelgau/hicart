@@ -48,12 +48,20 @@ static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
 static void show(int which)
 {
     shown = which;
+    // How long a scene takes to arrive, read and then built, on the cart
+    // (TITLE.md, "Step 4": the dissolve's still covers it, so it decides
+    // whether building ever needs to happen in the background).
+    uint32_t start = get_ticks_us();
     scene = scene_open(scene_list_path(shown));
+    uint32_t read = get_ticks_us();
     render_open(scene);
+    uint32_t built = get_ticks_us();
     heap_stats_t heap;
     sys_get_heap_stats(&heap);
     debugf("scene %d of %d: %s (heap used %d, fragmented %d)\n", shown + 1, scene_count, scene_list_path(shown),
            heap.used, heap.fragmented);
+    debugf("  read in %lu ms, built in %lu ms\n", (unsigned long)(read - start) / 1000,
+           (unsigned long)(built - read) / 1000);
 }
 
 static void hide(void)
