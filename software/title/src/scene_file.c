@@ -6,7 +6,7 @@
 #include "rom_file.h"
 #include "scene_file.h"
 
-// The file's shape (glb2c.py, write_scene_file, where it's written): in
+// The file's shape (glb2scene.py, write_scene_file, where it's written): in
 // the cart's byte order, so its numbers and arrays are read as they are.
 #define MAGIC "HISC"
 #define VERSION 1

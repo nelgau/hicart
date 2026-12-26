@@ -16,8 +16,8 @@ triangle's edge lands on the screen as it is.
 
 You make the room as one `.glb` file. A converter turns it into the
 cartridge's code exactly as it is: what's in the file is what the N64 draws.
-The converter is `glb2c.py`, and it shows you your scene as the cart will
-draw it: `python3 glb2c.py --preview scene.glb` (its first lines say more),
+The converter is `glb2scene.py`, and it shows you your scene as the cart will
+draw it: `python3 glb2scene.py --preview scene.glb` (its first lines say more),
 with the title over it as the cart draws it, and, dashed, the edge of what
 a typical TV shows (it crops about 5% at each edge). Look often: what
 reads in a renderer of your own may not, here.
@@ -77,7 +77,7 @@ turns: an eye at its centre, a head at its neck, a rocker on the floor
 where it rocks. Built so it can turn a little (15 degrees or so) without
 showing an edge: an eye a whole ball behind its lids, not a cap.
 
-**Time.** The scene draws in 22 ms or less, as `glb2c.py --preview`
+**Time.** The scene draws in 22 ms or less, as `glb2scene.py --preview`
 estimates it, at the worst moment of the camera's drift: everything in
 it. (Ours: a frame has 33 ms, and the
 rest is for the title, a crossfade between scenes, and a margin. The
@@ -247,8 +247,8 @@ What we've learned so far; ways of working, not rules.
 
 1. The `.glb`.
 2. The script that wrote it, so the scene can be changed later.
-3. The preview: what `glb2c.py --preview` wrote (and its `-room.png`, if
-   there's room short anywhere), and the film from `glb2c.py --film` (one
+3. The preview: what `glb2scene.py --preview` wrote (and its `-room.png`, if
+   there's room short anywhere), and the film from `glb2scene.py --film` (one
    swing of the drift, with what moves moving, and its check for holes
    over every frame).
 4. A short note: the triangle count, the textures and their sizes, how you

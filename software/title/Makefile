@@ -35,7 +35,7 @@ OUT_Z64 = title-$(subst /,-,$(SCENE)).z64
 # The title's lettering, drawn once (scripts/lettering.py, with Pillow) into
 # assets/, which is committed; here only turned into C, needing no Pillow.
 LETTERING_SRC = build/lettering.c
-$(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scripts/glb2c.py
+$(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scripts/glb2scene.py
 	$(PYTHON) scripts/png2c.py $@ lettering_title=assets/title.png lettering_press_start=assets/press-start.png
 
 .PHONY: build
@@ -45,9 +45,9 @@ build: $(SCENE_FILE) $(LETTERING_SRC)
 # A scene's framing, ours, beside it (framing.json, if it has one), is part
 # of its file: a change to it builds the scene again.
 .SECONDEXPANSION:
-build/scenes/%/scene.scene: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py $$(wildcard $(SCENES_DIR)/$$*/framing.json)
+build/scenes/%/scene.scene: $(SCENES_DIR)/%/scene.glb scripts/glb2scene.py $$(wildcard $(SCENES_DIR)/$$*/framing.json)
 	@mkdir -p $(dir $@)
-	$(PYTHON) scripts/glb2c.py $< $@
+	$(PYTHON) scripts/glb2scene.py $< $@
 
 .PHONY: clean
 clean:

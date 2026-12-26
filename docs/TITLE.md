@@ -1,7 +1,7 @@
 # The title: its scenes, and what draws them
 
 The title screen's 3D: the scenes in `art/scenes/`, how they become what
-the cart draws (`software/title/scripts/glb2c.py`), and what draws them
+the cart draws (`software/title/scripts/glb2scene.py`), and what draws them
 (`software/title/`). The screen around it (the fades, START, the way into
 the Vines) is the player's, in VINES.md ("The front door").
 
@@ -178,7 +178,7 @@ Seven scenes compiled in would be 830 KB of RAM held forever, beside the
 player's memory (VINES, "Memory budget"). As files, the title holds one at
 a time (186 KB at most today), and gives it back when it's done (rule 4).
 
-**The file.** `glb2c.py` writes the scene as a file as well as C, from the
+**The file.** `glb2scene.py` writes the scene as a file as well as C, from the
 same reading of the `.glb`: a small header, then the scene's arrays
 (positions, colours, indices, normals, texels, palettes), each aligned for
 the RDP, in the cart's byte order. Where the C has pointers, the file has
@@ -238,7 +238,7 @@ its file:
 
 **How it went.** Built the same day, in three commits, each proven:
 
-1. `glb2c.py` writes the file (HISC, version 1). A separate reader
+1. `glb2scene.py` writes the file (HISC, version 1). A separate reader
    compared every field and array value of all 24 scenes' files against
    their C, and caught three bytes broken on purpose.
 2. The door (`rom_file`), `scene_open` and `scene_close`, with a check

@@ -1,5 +1,5 @@
 // A scene for the title screen: a room, made elsewhere as a .glb, turned
-// into a file by scripts/glb2c.py and loaded by scene_file.c (the rules are
+// into a file by scripts/glb2scene.py and loaded by scene_file.c (the rules are
 // art/scenes/REQUIREMENTS.md). Its
 // triangles are already in world space, coloured with their shading baked
 // in; a few carry a grey texture, multiplied by those colours. The scene

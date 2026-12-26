@@ -3,6 +3,17 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-25, evening: glb2c.py is now glb2scene.py
+
+It no longer writes C (below): it writes the `.scene` file the title loads,
+and draws the previews and films. Renamed while it's cheap (Nelson: a
+project grows strange names otherwise), in its own commit, every scene's
+file proven the same bytes. What's current says glb2scene: the Makefiles,
+the cost bench, png2c, compose.py, REQUIREMENTS, the scenes' README,
+TITLE.md. What's history keeps glb2c: these notes before today's, and
+what the scenes' and compositions' Claudes wrote, which says what they
+used.
+
 ## 2026-12-25, evening: a scene is a file
 
 Step 2 of TITLE.md's plan, done: the title loads its scene from a file in

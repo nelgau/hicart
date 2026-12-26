@@ -1,7 +1,7 @@
 # The scenes
 
 3D rooms tried for the title screen, each a `.glb` that
-`software/title/scripts/glb2c.py` turns into the file the title loads.
+`software/title/scripts/glb2scene.py` turns into the file the title loads.
 
 - `REQUIREMENTS.md`: what any scene must be. Give it to whoever makes one.
 - One folder per subject (`gallery/`), with its `BRIEF.md`: what was asked,
@@ -31,7 +31,7 @@ gets it too), each change its own commit saying what moved and why:
 the camera that many times as far from the point it drifts round (1.1,
 further away: smaller). `"backdrop": true` says the background colour is
 the scene's backdrop by design (the jacket's black), so the preview
-doesn't warn that the set runs out. `glb2c.py --preview` draws the scene
+doesn't warn that the set runs out. `glb2scene.py --preview` draws the scene
 framed, under the title, with what a TV cropping 5% would show outlined
 (for judging how things sit), and marks in magenta wherever the set runs
 out, anywhere in the frame: some screens show all of it.

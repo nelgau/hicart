@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """A scene for the title screen, from a .glb to the file the cart loads.
-(Its name is from when it wrote C, compiled into the title: TITLE.md,
-"Step 2".)
+(It was glb2c.py while it wrote C, for scenes compiled into the title:
+TITLE.md, "Step 2".)
 
-    glb2c.py SCENE.glb OUT.scene
+    glb2scene.py SCENE.glb OUT.scene
 
 writes OUT.scene, which src/scene_file.c reads into a scene_t (src/scene.h):
 the scene's
@@ -28,7 +28,7 @@ must follow are in art/scenes/REQUIREMENTS.md.
 
 It also shows a scene as the cart will draw it, for whoever is making one:
 
-    glb2c.py --preview SCENE.glb [OUT.png]
+    glb2scene.py --preview SCENE.glb [OUT.png]
 
 reads the scene as the cart's build does (what the cart can't take is
 refused, with why), then draws it and writes OUT.png (by default beside the
@@ -48,7 +48,7 @@ background showing through a gap, where most of a pixel's neighbours are
 drawn (a crack, a missing triangle, or a notch a pixel wide where an
 outline meets the background: the film marks where, to tell which).
 
-    glb2c.py --film SCENE.glb [OUT.gif]
+    glb2scene.py --film SCENE.glb [OUT.gif]
 
 draws one whole swing of the camera's drift (14 s), with everything that
 moves moving, as an animated GIF at the cart's size (15 frames a second,
@@ -1609,7 +1609,7 @@ def preview(scene, out):
         import numpy
         from PIL import Image
     except ImportError:
-        sys.exit("glb2c: the preview needs numpy and Pillow: pip install numpy pillow")
+        sys.exit("glb2scene: the preview needs numpy and Pillow: pip install numpy pillow")
     np = numpy
     rgbas = [texture_rgba(t) for t in scene["textures"]]
     frames = [draw_frame(scene, rgbas, ms) for ms in PREVIEW_MOMENTS_MS]
@@ -1636,7 +1636,7 @@ def film(scene, out):
         import numpy
         from PIL import Image
     except ImportError:
-        sys.exit("glb2c: the film needs numpy and Pillow: pip install numpy pillow")
+        sys.exit("glb2scene: the film needs numpy and Pillow: pip install numpy pillow")
     np = numpy
     rgbas = [texture_rgba(t) for t in scene["textures"]]
     images, frames, found = [], [], []
@@ -1726,12 +1726,12 @@ def main():
     previewing = mode is not None
     if not previewing and (len(sys.argv) != 3 or not sys.argv[2].endswith(".scene")):
         sys.exit(__doc__.split("\n\n")[1] + "\n" + __doc__.split("\n\n")[4]
-                 + "\n    glb2c.py --film SCENE.glb [OUT.gif]")
+                 + "\n    glb2scene.py --film SCENE.glb [OUT.gif]")
     source = sys.argv[2] if previewing else sys.argv[1]
     try:
         scene = read_scene(source)
     except SceneError as e:
-        sys.exit(f"glb2c: {e}")
+        sys.exit(f"glb2scene: {e}")
     camera = scene["camera"]
     if previewing:
         stem = source.rsplit(".", 1)[0]
@@ -1743,7 +1743,7 @@ def main():
             out = sys.argv[3] if len(sys.argv) == 4 else stem + "-preview.png"
             frames, found = preview(scene, out)
             what = "four moments"
-        print(f"glb2c: {source}: wrote {out} ({what}); depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
+        print(f"glb2scene: {source}: wrote {out} ({what}); depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
         print(preview_report(scene, frames))
         if "room" in scene:
             short, room_out = scene["room"]
@@ -1753,11 +1753,11 @@ def main():
     else:
         out = sys.argv[2]
         write_scene_file(scene, out)
-        print(f"glb2c: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
+        print(f"glb2scene: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
     junctions = t_junctions(scene["meshes"])
     if junctions:
         where = ", ".join(f"({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f})" for p in junctions[:4])
-        print(f"glb2c: warning: {len(junctions)} T-junctions, where cracks can show (a vertex partway along "
+        print(f"glb2scene: warning: {len(junctions)} T-junctions, where cracks can show (a vertex partway along "
               f"another triangle's edge), at {where}{' and more' if len(junctions) > 4 else ''}", file=sys.stderr)
 
 

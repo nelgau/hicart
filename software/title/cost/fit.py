@@ -10,7 +10,7 @@ each. A scene's cost is its time less the
 clear frame's, in milliseconds a frame: the RDP's busy time
 (the same counter as the title's "RDP busy"), its pipe's, and the whole
 frame's (CPU, RSP and RDP). What each scene hands the RDP is counted by
-the preview (glb2c.py), over the camera's drift: triangles, their rows of
+the preview (glb2scene.py), over the camera's drift: triangles, their rows of
 pixels, pixels (opaque, textured, fogged, glass) and texture loads.
 
 The fit is made from the test scenes alone, each coefficient at least
@@ -18,7 +18,7 @@ zero; then it predicts the cart's own scenes (real_*), which it hasn't
 seen, beside what they measured. If those predictions hold, the model is
 worth something.
 
-numpy, and glb2c.py's preview (numpy and Pillow)."""
+numpy, and glb2scene.py's preview (numpy and Pillow)."""
 
 import os
 import re
@@ -26,7 +26,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
-import glb2c                                     # noqa: E402
+import glb2scene                                 # noqa: E402
 
 FEATURES = ("triangles", "rows", "drawn_pixels", "hidden_pixels", "textured_pixels", "fog_pixels",
             "glass_pixels", "loads", "load_bytes")
@@ -141,11 +141,11 @@ def soft_glass(rows):
 
 
 def counted(path):
-    scene = glb2c.read_scene(path)
-    rgbas = [glb2c.texture_rgba(t) for t in scene["textures"]]
+    scene = glb2scene.read_scene(path)
+    rgbas = [glb2scene.texture_rgba(t) for t in scene["textures"]]
     totals = dict.fromkeys(FEATURES, 0.0)
     for ms in MOMENTS_MS:
-        for name, value in glb2c.spend(scene, glb2c.draw_frame(scene, rgbas, ms)).items():
+        for name, value in glb2scene.spend(scene, glb2scene.draw_frame(scene, rgbas, ms)).items():
             if name in totals:
                 totals[name] += value
     return {k: v / len(MOMENTS_MS) for k, v in totals.items()}
@@ -166,7 +166,7 @@ def nonnegative_fit(np, a, b):
 
 def main():
     import numpy as np
-    glb2c.np = np
+    glb2scene.np = np
     if len(sys.argv) != 2:
         sys.exit(__doc__.split("\n\n")[1])
     base = sys.argv[1]
@@ -183,10 +183,10 @@ def main():
 
     second_run(np, base, names, {r[0]: r[1] for r in rows})
     for name, _, drawn, pipe, busy, _ in rows:
-        scene = glb2c.read_scene(os.path.join(base, name, "scene.glb"))
+        scene = glb2scene.read_scene(os.path.join(base, name, "scene.glb"))
         if any(m.get("background") for m in scene["meshes"]):
-            rgbas = [glb2c.texture_rgba(t) for t in scene["textures"]]
-            estimate = sum(glb2c.scene_ms(scene, glb2c.draw_frame(scene, rgbas, ms)) for ms in MOMENTS_MS) / len(MOMENTS_MS)
+            rgbas = [glb2scene.texture_rgba(t) for t in scene["textures"]]
+            estimate = sum(glb2scene.scene_ms(scene, glb2scene.draw_frame(scene, rgbas, ms)) for ms in MOMENTS_MS) / len(MOMENTS_MS)
             print(f"\nWith a background drawn first, without depth: {name} measured {pipe:.2f} ms (RDP pipe), "
                   f"the preview estimates {estimate:.2f}")
     waves(base, [r for r in rows if r[0].startswith("wave_")])

@@ -8,18 +8,18 @@ Each picture is the screen's size, transparent where there's nothing; it
 goes onto the cart cut down to what's drawn, in 16 bits a texel (RGBA16,
 one bit of alpha: the lettering's pixels are there or not), with where it
 sits, as a lettering_t named NAME (lettering.h). Python's standard library
-only, with glb2c.py's PNG reading, so building needs no Pillow."""
+only, with glb2scene.py's PNG reading, so building needs no Pillow."""
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import glb2c                                            # noqa: E402
+import glb2scene                                        # noqa: E402
 
 
 def convert(name, path):
     with open(path, "rb") as f:
-        width, height, pixels, _, _ = glb2c.decode_png(f.read())
+        width, height, pixels, _, _ = glb2scene.decode_png(f.read())
     drawn = [(i % width, i // width) for i, p in enumerate(pixels) if p[3] >= 128]
     if not drawn:
         raise SystemExit(f"png2c.py: {path}: nothing drawn")
@@ -32,7 +32,7 @@ def convert(name, path):
     for y in range(y0, y1):
         for x in range(x0, x0 + w):
             if x < width and x < x1:
-                hi, lo = glb2c.rgba16(*pixels[y * width + x])
+                hi, lo = glb2scene.rgba16(*pixels[y * width + x])
                 values.append((hi << 8) | lo)
             else:
                 values.append(0)

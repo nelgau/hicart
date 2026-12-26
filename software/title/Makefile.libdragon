@@ -29,7 +29,7 @@ $(TINY3D_LIB):
 # linked twice).
 $(BUILD_DIR)/$(ROM_NAME).elf: | $(TINY3D_LIB)
 
-# The scene's file: scripts/glb2c.py writes it, from the outer Makefile
+# The scene's file: scripts/glb2scene.py writes it, from the outer Makefile
 # (outside the toolchain's container, which doesn't see art/), into
 # build/scenes/<subject>/<number>/; here it's copied into the filesystem.
 $(BUILD_DIR)/filesystem/$(SCENE_FILE_NAME): build/scenes/$(SCENE)/scene.scene

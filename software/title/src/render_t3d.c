@@ -22,7 +22,7 @@ static float units = MM;        // units in a metre
 #define CACHE_VERTICES 70
 
 // As many as the requirements allow (art/scenes/REQUIREMENTS.md), which
-// glb2c checks too. Each costs a load a frame (about 50 µs), not memory.
+// glb2scene checks too. Each costs a load a frame (about 50 µs), not memory.
 #define MAX_TEXTURES 64
 
 // The RSP reads a matrix when it reaches it, so each frame in flight gets

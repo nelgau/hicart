@@ -11,7 +11,7 @@ lettering, and differs only in where things are.
     python3 compose.py stills OUT_DIR     every scene, at three moments, untitled
     python3 compose.py example OUT.png    a worked example, the functions below
 
-Needs Python 3, numpy and Pillow, and beside this file: glb2c.py (which
+Needs Python 3, numpy and Pillow, and beside this file: glb2scene.py (which
 draws the scenes), scenes/<name>/scene.glb, and Bungee-Regular.ttf.
 
 The functions:
@@ -62,10 +62,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import numpy as np                                      # noqa: E402
-import glb2c                                            # noqa: E402
+import glb2scene                                        # noqa: E402
 from PIL import Image, ImageDraw, ImageFont             # noqa: E402
 
-glb2c.np = np
+glb2scene.np = np
 FONT = os.path.join(HERE, "Bungee-Regular.ttf")
 SCENES_DIR = os.path.join(HERE, "scenes")
 W, H = 320, 240
@@ -87,7 +87,7 @@ def scenes():
 
 
 def scene(name, ms=0, pan=0, tilt=0, dolly=1.0):
-    sc = glb2c.read_scene(os.path.join(SCENES_DIR, name, "scene.glb"))
+    sc = glb2scene.read_scene(os.path.join(SCENES_DIR, name, "scene.glb"))
     cam = dict(sc["camera"])
     view = np.array(cam["view"], float)
     f = (H / 2) / math.tan(cam["yfov"] / 2)            # pixels, at the screen's distance
@@ -108,8 +108,8 @@ def scene(name, ms=0, pan=0, tilt=0, dolly=1.0):
         view = np.array([[1, 0, 0, 0], [0, c, s, 0], [0, -s, c, 0], [0, 0, 0, 1]]) @ view
     cam["view"] = view.tolist()
     sc = dict(sc, camera=cam)
-    frame = glb2c.draw_frame(sc, [glb2c.texture_rgba(t) for t in sc["textures"]], ms)
-    bayer = (np.array(glb2c.BAYER, np.float32) + 0.5) / 16
+    frame = glb2scene.draw_frame(sc, [glb2scene.texture_rgba(t) for t in sc["textures"]], ms)
+    bayer = (np.array(glb2scene.BAYER, np.float32) + 0.5) / 16
     five = np.clip(np.floor(frame.colour * 31 / 255 + np.tile(bayer, (H // 4, W // 4))[:, :, None]), 0, 31)
     five = five.astype(np.uint8)
     return Image.fromarray(((five << 3) | (five >> 2)).astype(np.uint8), "RGB")

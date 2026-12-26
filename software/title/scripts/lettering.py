@@ -14,7 +14,7 @@ reads on a pale floor (both Claudes asked, composition 001a and 001b).
 
 Both pictures are the screen's size so where each thing sits is part of
 the picture: the cart's build (scripts/png2c.py) cuts each down to what's
-drawn and keeps where; the preview (glb2c.py) lays them over its frames
+drawn and keeps where; the preview (glb2scene.py) lays them over its frames
 whole. So the two can't disagree. They're committed, so building needs no
 Pillow; run this again to change them."""
 
