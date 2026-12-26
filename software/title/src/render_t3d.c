@@ -904,10 +904,10 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
             const scene_mover_t *mover = &scene->movers[m];
             const pieces_t *pieces = mover->wave_metres > 0.0f ? &rs->waves[m].rooms[rs->frame_slot].block
                                                                : &rs->movers[m].block;
-            if (!span_touches(span, pieces->count)) {
-                span->at += pieces->count;
-                continue;
-            }
+            // Its matrix, for this frame's slot, whatever's drawn of it: its
+            // glass, below, uses it too, and may be in the span when the
+            // rest isn't (TITLE.md, "Step 4b", part 4: a still part with
+            // only a mover's glass drew it with a matrix never written).
             float degrees, roll, slide, spun;
             scene_mover_pose(mover, now_ms, &degrees, &roll, &slide, &spun);
             T3DMat4 frame = from_gl(mover->matrix, units);
@@ -921,6 +921,10 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
             }
             T3DMat4FP *matrix = &rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m];
             t3d_mat4_to_fixed(matrix, &model);
+            if (!span_touches(span, pieces->count)) {
+                span->at += pieces->count;
+                continue;
+            }
             t3d_matrix_push(matrix);
             if (mover->wave_metres > 0.0f) {
                 wave_t *wave = &rs->waves[m];
