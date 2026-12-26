@@ -48,6 +48,14 @@ typedef struct render_scene render_scene_t;
 void render_open(void);
 render_scene_t *render_load(const scene_t *scene);
 
+// Or loaded over frames, while another scene plays (TITLE.md, "Step 4b"):
+// begun, then moved along a little each frame, by render_load_poll, which
+// spends about `budget_us` of the CPU's time (0: as long as it takes; it
+// stops between meshes, so a mesh can overrun it) and says when the scene
+// is ready to draw.
+render_scene_t *render_load_begin(const scene_t *scene);
+bool render_load_poll(render_scene_t *rs, uint32_t budget_us);
+
 // Draws it into the attached framebuffer, as it is at `now_ms`: the camera
 // turned about the scene's focus by `sway` degrees (side to side) and
 // `bob` (up and down). `tiny` draws into a 32-by-24 corner instead (a
@@ -60,12 +68,10 @@ void render_close(void);
 
 // The dissolve between scenes (TITLE.md, "Step 4"), the renderer's: the
 // still is a loaded scene's frame, drawn once more (as render_frame would
-// draw it, without what the title draws over it); kept while the next
-// scene arrives, shown alone (render_still_only); then blended over the
-// new scene's frames, `amount` of it (1: all still; 0: none), after
-// render_frame. Each into the attached framebuffer.
+// draw it, without what the title draws over it); then blended over the
+// next scene's frames, `amount` of it (1: all still; 0: none), after
+// render_frame, into the attached framebuffer.
 void render_take_still(render_scene_t *rs, float sway, float bob, uint32_t now_ms);
-void render_still_only(void);
 void render_still_over(float amount);
 
 // The name of the renderer, for the log.

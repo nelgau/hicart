@@ -86,6 +86,24 @@ typedef struct {
     float shade;
 } wave_t;
 
+// Building a room's draw lists (only the meshes on `mover`; 0: the room,
+// still), a piece at a time. The passes: the background, drawn first; the
+// rest; and the glass, drawn last: blended with what's already drawn behind
+// it, writing no depth, so it hides nothing.
+enum { PASS_BACKGROUND, PASS_REST, PASS_GLASS, PASSES };
+
+typedef struct {
+    render_scene_t *rs;
+    int mover;
+    room_t room;
+    int capacity;               // vertices the room has room for
+    int16_t *slot_of;           // each vertex's place in the batch being built
+    int used;                   // vertices packed so far (always even between batches)
+    int pass;                   // the pass being built (PASSES: done)
+    int next;                   // the next mesh to look at
+    int loads;                  // texture loads a frame
+} builder_t;
+
 // A scene, as the renderer holds it (render.h): everything that's its own.
 struct render_scene {
     const scene_t *scene;
@@ -104,6 +122,20 @@ struct render_scene {
     // spread over frames depends on it.
     uint32_t slowest_us;
     int slowest_mesh;
+    // Its loading, over frames (render_load_poll): the draw lists it needs,
+    // in order (the room, then each mover's, and each wave's copies), which
+    // is being built, and how.
+    struct {
+        room_t *room;
+        int mover;              // whose meshes (0: the room, still)
+        int wave;               // after it, this mover's wave is finished (-1: none)
+    } lists[1 + MAX_MOVERS * (1 + FRAMES_IN_FLIGHT)];
+    int list_count;
+    int list;                   // the one being built (list_count: all built)
+    bool building;
+    builder_t builder;
+    int loads;                  // the room's texture loads a frame
+    int polls;                  // calls it took, for the log
 };
 
 // The renderer's own, for its whole life (render_open): the still, for the
@@ -244,23 +276,6 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
 #define PIECE_MESHES 0
 #endif
 
-// Building a room's draw lists (only the meshes on `mover`; 0: the room,
-// still), a piece at a time. The passes: the background, drawn first; the
-// rest; and the glass, drawn last: blended with what's already drawn behind
-// it, writing no depth, so it hides nothing.
-enum { PASS_BACKGROUND, PASS_REST, PASS_GLASS, PASSES };
-
-typedef struct {
-    render_scene_t *rs;
-    int mover;
-    room_t room;
-    int capacity;               // vertices the room has room for
-    int16_t *slot_of;           // each vertex's place in the batch being built
-    int used;                   // vertices packed so far (always even between batches)
-    int pass;                   // the pass being built (PASSES: done)
-    int next;                   // the next mesh to look at
-    int loads;                  // texture loads a frame
-} builder_t;
 
 static bool in_pass(const scene_mesh_t *mesh, int mover, int pass)
 {
@@ -475,16 +490,6 @@ static room_t builder_finish(builder_t *b, int *loads)
     return b->room;
 }
 
-// A room's draw lists, all at once.
-static room_t build_room(render_scene_t *rs, int *loads, int mover)
-{
-    builder_t b;
-    builder_begin(&b, rs, mover);
-    while (!builder_step(&b, PIECE_MESHES, 0))
-        ;
-    return builder_finish(&b, loads);
-}
-
 static void free_pieces(pieces_t *pieces)
 {
     for (int i = 0; i < pieces->count; i++)
@@ -521,13 +526,12 @@ static uint32_t brighter(uint32_t rgba, int32_t times)
     return out;
 }
 
-static void wave_open(render_scene_t *rs, int m, int *unused)
+// A wave's rest, once its copies are built (render_load_poll).
+static void wave_finish(render_scene_t *rs, int m)
 {
     const scene_mover_t *mover = &rs->scene->movers[m];
     wave_t *wave = &rs->waves[m];
     float units = rs->units;
-    for (int s = 0; s < FRAMES_IN_FLIGHT; s++)
-        wave->rooms[s] = build_room(rs, unused, m + 1);
     wave->count = wave->rooms[0].vertex_count;
     wave->rest_z = malloc(sizeof(int16_t) * wave->count);
     wave->along_sin = malloc(sizeof(float) * wave->count);
@@ -617,13 +621,6 @@ void render_take_still(render_scene_t *rs, float sway, float bob, uint32_t now_m
     rdpq_detach_wait();
 }
 
-void render_still_only(void)
-{
-    rdpq_set_mode_copy(false);
-    rdpq_tex_blit(&still, 0, 0, NULL);
-    rdpq_set_mode_standard();
-}
-
 void render_still_over(float amount)
 {
     if (amount <= 0.0f)
@@ -643,7 +640,7 @@ void render_still_over(float amount)
 // A scene, as it comes and goes: its units and lens, its textures, its draw
 // lists, all in its handle.
 
-render_scene_t *render_load(const scene_t *scene)
+render_scene_t *render_load_begin(const scene_t *scene)
 {
     render_scene_t *rs = calloc(1, sizeof(render_scene_t));
     assertf(rs != NULL, "render: no memory for a scene");
@@ -710,18 +707,57 @@ render_scene_t *render_load(const scene_t *scene)
         rs->texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
                                                TEX_FORMAT_PIX2BYTES(format, texture->width));
     }
-    int loads, unused;
-    rs->room = build_room(rs, &loads, 0);
     assertf(scene->mover_count <= MAX_MOVERS, "%d movers, more than %d", scene->mover_count, MAX_MOVERS);
     rs->mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
     assertf(rs->mover_matrices != NULL, "render: no memory for the movers' matrices");
+
+    // The draw lists to build, in the order they always were.
+    rs->lists[rs->list_count++] = (typeof(rs->lists[0])){ &rs->room, 0, -1 };
     for (int m = 0; m < scene->mover_count; m++) {
-        rs->movers[m] = build_room(rs, &unused, m + 1);
+        rs->lists[rs->list_count++] = (typeof(rs->lists[0])){ &rs->movers[m], m + 1, -1 };
         if (scene->movers[m].wave_metres > 0.0f)
-            wave_open(rs, m, &unused);
+            for (int c = 0; c < FRAMES_IN_FLIGHT; c++)
+                rs->lists[rs->list_count++] =
+                    (typeof(rs->lists[0])){ &rs->waves[m].rooms[c], m + 1, c == FRAMES_IN_FLIGHT - 1 ? m : -1 };
     }
-    debugf("the room loads %d textures a frame; its slowest mesh built in %lu us (mesh %d)\n", loads,
-           (unsigned long)rs->slowest_us, rs->slowest_mesh);
+    return rs;
+}
+
+bool render_load_poll(render_scene_t *rs, uint32_t budget_us)
+{
+    uint64_t deadline = budget_us ? get_ticks() + TICKS_FROM_US(budget_us) : 0;
+    rs->polls++;
+    bool first = true;
+    while (rs->list < rs->list_count) {
+        if (!first && deadline && get_ticks() >= deadline)
+            return false;
+        first = false;
+        if (!rs->building) {
+            builder_begin(&rs->builder, rs, rs->lists[rs->list].mover);
+            rs->building = true;
+        }
+        if (!builder_step(&rs->builder, PIECE_MESHES, deadline))
+            continue;
+        int loads;
+        *rs->lists[rs->list].room = builder_finish(&rs->builder, &loads);
+        if (rs->lists[rs->list].mover == 0)
+            rs->loads = loads;
+        if (rs->lists[rs->list].wave >= 0)
+            wave_finish(rs, rs->lists[rs->list].wave);
+        rs->building = false;
+        rs->list++;
+        if (rs->list == rs->list_count)
+            debugf("the room loads %d textures a frame; its slowest mesh built in %lu us (mesh %d); built in %d %s\n",
+                   rs->loads, (unsigned long)rs->slowest_us, rs->slowest_mesh, rs->polls,
+                   rs->polls == 1 ? "go" : "goes");
+    }
+    return true;
+}
+
+render_scene_t *render_load(const scene_t *scene)
+{
+    render_scene_t *rs = render_load_begin(scene);
+    render_load_poll(rs, 0);
     return rs;
 }
 
