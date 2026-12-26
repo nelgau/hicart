@@ -13,10 +13,9 @@ const int RENDER_CAN = RENDER_DISSOLVE;
 // Tiny3D's positions are 16-bit whole numbers, so the world here is in
 // millimetres, the scene's metres times 1000, unless the scene reaches
 // further than 32 m, or less than a metre: then in units as large, or as
-// small, as it needs (render_open).
+// small, as it needs (render_load). Each scene has its own.
 #define MM 1000.0f
 #define REACH 32000.0f          // the largest coordinate, in units
-static float units = MM;        // units in a metre
 
 // The RSP holds this many vertices at once (T3D_VERTEX_CACHE_SIZE).
 #define CACHE_VERTICES 70
@@ -29,14 +28,9 @@ static float units = MM;        // units in a metre
 // its own (the display has three framebuffers).
 #define FRAMES_IN_FLIGHT 3
 
-static const scene_t *scene;
-static T3DViewport viewport;
-static T3DViewport tiny_viewport;
-
-// The room, as it's drawn; and for the experiments (render.h), without its
-// textures, and with each triangle cut into four. Its glass is a block of
-// its own (or none), drawn after everything else, the movers too: drawn
-// before them, it would be drawn over by what moves behind it.
+// The room, as it's drawn. Its glass is a block of its own (or none), drawn
+// after everything else, the movers too: drawn before them, it would be
+// drawn over by what moves behind it.
 typedef struct {
     T3DVertPacked *vertices;
     rspq_block_t *block;
@@ -45,8 +39,6 @@ typedef struct {
     int vertex_count;           // in vertices, packed two to a T3DVertPacked
 } room_t;
 
-static room_t room;
-
 // Two colours (a mesh's two_colour): its texture blends from its shade
 // colour, in the environment colour, where texels are dark, to the vertex
 // colour where they're light: (SHADE - ENV) x TEX0 + ENV. One cycle a pixel,
@@ -54,9 +46,8 @@ static room_t room;
 #define RDPQ_COMBINER_LERP RDPQ_COMBINER1((SHADE, ENV, TEX0, ENV), (TEX0, 0, SHADE, 0))
 
 // What moves (scene.h): each mover's meshes, in its own frame, and its
-// matrix for each frame in flight.
+// matrix for each frame in flight (render_scene).
 #define MAX_MOVERS 8
-static room_t movers[MAX_MOVERS];
 
 // A mover with a wave (scene.h, scene_mover_t): its cloth's vertices move, not
 // just its frame. Its draw list is built once for each frame in flight, each
@@ -80,21 +71,34 @@ typedef struct {
     uint32_t *rest_rgba;
     float shade;
 } wave_t;
-static wave_t waves[MAX_MOVERS];
 
-// The still, for the dissolve between scenes (TITLE.md, "Step 4"): the last
-// scene's frame, drawn once more, kept while the next arrives and blended
-// away over it. The size of the screen, for the renderer's whole life.
+// A scene, as the renderer holds it (render.h): everything that's its own.
+struct render_scene {
+    const scene_t *scene;
+    float units;                // in a metre
+    T3DViewport viewport;       // its lens
+    T3DViewport tiny_viewport;
+    surface_t texture_surfaces[MAX_TEXTURES];
+    room_t room;
+    room_t movers[MAX_MOVERS];
+    wave_t waves[MAX_MOVERS];
+    // Its movers' matrices, one set for each frame in flight, and which
+    // set the next frame writes: the RSP may still be reading the last.
+    T3DMat4FP *mover_matrices;
+    int frame_slot;
+};
+
+// The renderer's own, for its whole life (render_open): the still, for the
+// dissolve between scenes (TITLE.md, "Step 4"): a scene's frame, drawn once
+// more, kept while the next arrives and blended away over it, the size of
+// the screen; and the identity, which every draw list starts from.
 static surface_t still;
-
-static T3DMat4FP *mover_matrices;
 static T3DMat4FP *identity;
-static int frame_slot;
 
 // ---------------------------------------------------------------------------
 // Matrices: T3DMat4 is column-major, m[column][row], as GL's are.
 
-static T3DMat4 from_gl(const float m[16])
+static T3DMat4 from_gl(const float m[16], float units)
 {
     T3DMat4 out;
     for (int c = 0; c < 4; c++)
@@ -147,7 +151,7 @@ static T3DMat4 times(const T3DMat4 *a, const T3DMat4 *b)
 // The room, once: its triangles in batches the RSP can hold, each with the
 // vertices it needs, packed; and the loads and draws in a display list.
 
-static int16_t to_mm(float metres)
+static int16_t to_mm(float metres, float units)
 {
     return (int16_t)roundf(metres * units);
 }
@@ -164,10 +168,11 @@ static int16_t to_texels(float coordinate, int size)
     return (int16_t)roundf(coordinate * size * 32.0f);
 }
 
-static void pack(T3DVertPacked *pair, int half, const scene_mesh_t *mesh, int i, const scene_texture_t *texture)
+static void pack(T3DVertPacked *pair, int half, const scene_mesh_t *mesh, int i, const scene_texture_t *texture,
+                 float units)
 {
     const float *p = &mesh->positions[i * 3];
-    int16_t pos[3] = { to_mm(p[0]), to_mm(p[1]), to_mm(p[2]) };
+    int16_t pos[3] = { to_mm(p[0], units), to_mm(p[1], units), to_mm(p[2], units) };
     int16_t st[2] = { 0, 0 };
     if (texture != NULL) {
         st[0] = to_texels(mesh->texcoords[i * 2], texture->width);
@@ -189,8 +194,6 @@ static void pack(T3DVertPacked *pair, int half, const scene_mesh_t *mesh, int i,
                                     : 0;
     }
 }
-
-static surface_t texture_surfaces[MAX_TEXTURES];
 
 // Palettes are on (the RDP's TLUT mode) only around textures with one, so
 // a scene without any sends what it always did. The blocks track it while
@@ -218,8 +221,10 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
 
 // The texture loads are counted in `loads`. Only the meshes on `mover` (0:
 // the room, still).
-static room_t build_room(const scene_mesh_t *meshes, int mesh_count, int *loads, int mover)
+static room_t build_room(render_scene_t *rs, int *loads, int mover)
 {
+    const scene_mesh_t *meshes = rs->scene->meshes;
+    int mesh_count = rs->scene->mesh_count;
     *loads = 0;
     // At most three vertices a triangle, plus one to pad each batch: for the
     // meshes on this mover only (sized for the whole scene, each mover's,
@@ -273,7 +278,7 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, int *loads,
             }
             const scene_texture_t *texture = NULL;
             if (mesh->texture >= 0)
-                texture = &scene->textures[mesh->texture];
+                texture = &rs->scene->textures[mesh->texture];
             // Cut out: where the texture isn't there, nothing is drawn.
             rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
 
@@ -287,7 +292,7 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, int *loads,
                 if (!two_colour)
                     rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
                 set_palette_mode(&tlut, texture->palette != NULL);
-                set_texture(texture, &texture_surfaces[mesh->texture]);
+                set_texture(texture, &rs->texture_surfaces[mesh->texture]);
                 (*loads)++;
                 t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
             } else if (mesh->normals) {
@@ -347,7 +352,7 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, int *loads,
                     if (slot_of[v] < 0) {
                         slot_of[v] = batch_size;
                         int at = batch_first + batch_size;
-                        pack(&room_vertices[at / 2], at % 2, mesh, v, texture);
+                        pack(&room_vertices[at / 2], at % 2, mesh, v, texture, rs->units);
                         batch_size++;
                     }
                 }
@@ -405,12 +410,13 @@ static uint32_t brighter(uint32_t rgba, int32_t times)
     return out;
 }
 
-static void wave_open(const scene_t *scene, int m, int *unused)
+static void wave_open(render_scene_t *rs, int m, int *unused)
 {
-    const scene_mover_t *mover = &scene->movers[m];
-    wave_t *wave = &waves[m];
+    const scene_mover_t *mover = &rs->scene->movers[m];
+    wave_t *wave = &rs->waves[m];
+    float units = rs->units;
     for (int s = 0; s < FRAMES_IN_FLIGHT; s++)
-        wave->rooms[s] = build_room(scene->meshes, scene->mesh_count, unused, m + 1);
+        wave->rooms[s] = build_room(rs, unused, m + 1);
     wave->count = wave->rooms[0].vertex_count;
     wave->rest_z = malloc(sizeof(int16_t) * wave->count);
     wave->along_sin = malloc(sizeof(float) * wave->count);
@@ -463,10 +469,8 @@ static void wave_move(const scene_mover_t *mover, wave_t *wave, T3DVertPacked *v
 }
 
 // ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // The renderer, for the title's whole life (TITLE.md, "Step 4": its two jobs
-// apart): Tiny3D, the matrices that don't depend on a scene, the viewports.
+// apart): Tiny3D, the identity matrix, the still.
 
 void render_open(void)
 {
@@ -476,11 +480,6 @@ void render_open(void)
     T3DMat4 one;
     t3d_mat4_identity(&one);
     t3d_mat4_to_fixed(identity, &one);
-    mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
-
-    viewport = t3d_viewport_create();
-    tiny_viewport = t3d_viewport_create();
-    t3d_viewport_set_area(&tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
 
     still = surface_alloc(FMT_RGBA16, 320, 240);
     assertf(still.buffer != NULL, "render: no memory for the still");
@@ -493,7 +492,6 @@ void render_close(void)
     rspq_wait();
     surface_free(&still);
     still = (surface_t){ 0 };
-    free_uncached(mover_matrices);
     free_uncached(identity);
     t3d_destroy();
 }
@@ -501,10 +499,10 @@ void render_close(void)
 // ---------------------------------------------------------------------------
 // The dissolve's still (TITLE.md, "Step 4").
 
-void render_take_still(float sway, float bob, uint32_t now_ms)
+void render_take_still(render_scene_t *rs, float sway, float bob, uint32_t now_ms)
 {
     rdpq_attach(&still, display_get_zbuf());
-    render_frame(sway, bob, false, RENDER_ALL, now_ms);
+    render_frame(rs, sway, bob, false, RENDER_ALL, now_ms);
     rdpq_detach_wait();
 }
 
@@ -532,11 +530,14 @@ void render_still_over(float amount)
 
 // ---------------------------------------------------------------------------
 // A scene, as it comes and goes: its units and lens, its textures, its draw
-// lists.
+// lists, all in its handle.
 
-void render_load(const scene_t *s)
+render_scene_t *render_load(const scene_t *scene)
 {
-    scene = s;
+    render_scene_t *rs = calloc(1, sizeof(render_scene_t));
+    assertf(rs != NULL, "render: no memory for a scene");
+    rs->scene = scene;
+
     float reach = 0.0f;
     for (int m = 0; m < scene->mesh_count; m++)
         for (int i = 0; i < scene->meshes[m].vertex_count * 3; i++)
@@ -558,6 +559,7 @@ void render_load(const scene_t *s)
         float c = -(v[r * 4 + 0] * v[12] + v[r * 4 + 1] * v[13] + v[r * 4 + 2] * v[14]);
         reach = fmaxf(reach, fabsf(c));
     }
+    float units;
     if (reach * MM > REACH || reach < 1.0f)
         units = REACH / reach;
     else
@@ -577,9 +579,15 @@ void render_load(const scene_t *s)
     // cart; drawn at 200 or so, it holds.
     if (scene->zfar * units > REACH)
         units = REACH / scene->zfar;
+    rs->units = units;
 
-    t3d_viewport_set_projection(&viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
-    t3d_viewport_set_projection(&tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units, scene->zfar * units);
+    rs->viewport = t3d_viewport_create();
+    rs->tiny_viewport = t3d_viewport_create();
+    t3d_viewport_set_area(&rs->tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
+    t3d_viewport_set_projection(&rs->viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units,
+                                scene->zfar * units);
+    t3d_viewport_set_projection(&rs->tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units,
+                                scene->zfar * units);
 
     assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d", scene->texture_count, MAX_TEXTURES);
     for (int t = 0; t < scene->texture_count; t++) {
@@ -588,27 +596,32 @@ void render_load(const scene_t *s)
                                                      : texture->soft_alpha == 8 ? FMT_IA16 : FMT_IA8)
                             : texture->palette != NULL ? (texture->index_bits == 4 ? FMT_CI4 : FMT_CI8)
                             : texture->colour ? FMT_RGBA16 : FMT_I8;
-        texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
-                                           TEX_FORMAT_PIX2BYTES(format, texture->width));
+        rs->texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
+                                               TEX_FORMAT_PIX2BYTES(format, texture->width));
     }
     int loads, unused;
-    room = build_room(scene->meshes, scene->mesh_count, &loads, 0);
+    rs->room = build_room(rs, &loads, 0);
     assertf(scene->mover_count <= MAX_MOVERS, "%d movers, more than %d", scene->mover_count, MAX_MOVERS);
+    rs->mover_matrices = malloc_uncached(sizeof(T3DMat4FP) * FRAMES_IN_FLIGHT * MAX_MOVERS);
+    assertf(rs->mover_matrices != NULL, "render: no memory for the movers' matrices");
     for (int m = 0; m < scene->mover_count; m++) {
-        movers[m] = build_room(scene->meshes, scene->mesh_count, &unused, m + 1);
+        rs->movers[m] = build_room(rs, &unused, m + 1);
         if (scene->movers[m].wave_metres > 0.0f)
-            wave_open(scene, m, &unused);
+            wave_open(rs, m, &unused);
     }
     debugf("the room loads %d textures a frame\n", loads);
+    return rs;
 }
 
-void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
+void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms)
 {
-    T3DViewport *vp = tiny ? &tiny_viewport : &viewport;
+    const scene_t *scene = rs->scene;
+    float units = rs->units;
+    T3DViewport *vp = tiny ? &rs->tiny_viewport : &rs->viewport;
 
     // The camera, and its drift: the world turned a little about the
     // scene's focus.
-    T3DMat4 view = from_gl(scene->view);
+    T3DMat4 view = from_gl(scene->view, units);
     float cx = scene->focus[0] * units, cy = scene->focus[1] * units, cz = scene->focus[2] * units;
     T3DMat4 to_centre = translation(cx, cy, cz);
     T3DMat4 from_centre = translation(-cx, -cy, -cz);
@@ -656,7 +669,7 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
     t3d_screen_clear_depth();
 
     if (parts & RENDER_ROOM) {
-        const room_t *drawn = &room;
+        const room_t *drawn = &rs->room;
         if (drawn->background)
             rspq_block_run(drawn->background);
         rspq_block_run(drawn->block);
@@ -665,7 +678,7 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
             const scene_mover_t *mover = &scene->movers[m];
             float degrees, roll, slide, spun;
             scene_mover_pose(mover, now_ms, &degrees, &roll, &slide, &spun);
-            T3DMat4 frame = from_gl(mover->matrix);
+            T3DMat4 frame = from_gl(mover->matrix, units);
             T3DMat4 rolled = translation(slide * units, 0.0f, roll * units);
             T3DMat4 turned = rotation(degrees, 0);
             T3DMat4 model = times(&frame, &rolled);
@@ -674,14 +687,15 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
                 T3DMat4 spinning = rotation(spun, 2);
                 model = times(&model, &spinning);
             }
-            T3DMat4FP *matrix = &mover_matrices[frame_slot * MAX_MOVERS + m];
+            T3DMat4FP *matrix = &rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m];
             t3d_mat4_to_fixed(matrix, &model);
             t3d_matrix_push(matrix);
             if (mover->wave_metres > 0.0f) {
-                wave_move(mover, &waves[m], waves[m].rooms[frame_slot].vertices, now_ms);
-                rspq_block_run(waves[m].rooms[frame_slot].block);
+                wave_t *wave = &rs->waves[m];
+                wave_move(mover, wave, wave->rooms[rs->frame_slot].vertices, now_ms);
+                rspq_block_run(wave->rooms[rs->frame_slot].block);
             } else {
-                rspq_block_run(movers[m].block);
+                rspq_block_run(rs->movers[m].block);
             }
             t3d_matrix_pop(1);
         }
@@ -689,17 +703,17 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
         if (drawn->glass)
             rspq_block_run(drawn->glass);
         for (int m = 0; m < scene->mover_count; m++) {
-            if (!movers[m].glass)
+            if (!rs->movers[m].glass)
                 continue;
-            t3d_matrix_push(&mover_matrices[frame_slot * MAX_MOVERS + m]);
-            rspq_block_run(movers[m].glass);
+            t3d_matrix_push(&rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m]);
+            rspq_block_run(rs->movers[m].glass);
             t3d_matrix_pop(1);
         }
     }
 
     // The next frame's matrices go in the next slot: the RSP may still be
     // reading this one's.
-    frame_slot = (frame_slot + 1) % FRAMES_IN_FLIGHT;
+    rs->frame_slot = (rs->frame_slot + 1) % FRAMES_IN_FLIGHT;
 
     // Back to the whole screen, for the overlay (in the tiny test, GL leaves
     // its scissor too, so the overlay is cut there as well).
@@ -713,18 +727,20 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
         render_still_over(0.5f);
 }
 
-void render_unload(void)
+void render_unload(render_scene_t *rs)
 {
     // The RSP and the RDP may still be drawing the last frames (up to
     // FRAMES_IN_FLIGHT of them) from the blocks and vertices about to be
     // freed: wait for them first. (Unloading mid-run, to step to the next
     // scene, is TITLE.md's step 3.)
     rspq_wait();
-    free_room(&room);
+    const scene_t *scene = rs->scene;
+    free_room(&rs->room);
     for (int m = 0; m < scene->mover_count; m++) {
-        free_room(&movers[m]);
+        free_room(&rs->movers[m]);
         if (scene->movers[m].wave_metres > 0.0f)
-            wave_close(&waves[m]);
+            wave_close(&rs->waves[m]);
     }
-    scene = NULL;
+    free_uncached(rs->mover_matrices);
+    free(rs);
 }

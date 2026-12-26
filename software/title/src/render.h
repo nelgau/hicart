@@ -39,26 +39,32 @@ extern const int RENDER_CAN;
 // depend on a scene. render_load and render_unload, for each scene: its
 // draw lists. A scene comes and goes through the renderer; the renderer
 // stays.
+//
+// A loaded scene is held by its handle, everything the renderer keeps for
+// it inside, so more than one can be loaded at once (TITLE.md, "Step 4b":
+// the old scene drawn live while the next is made ready).
+typedef struct render_scene render_scene_t;
+
 void render_open(void);
-void render_load(const scene_t *scene);
+render_scene_t *render_load(const scene_t *scene);
 
 // Draws it into the attached framebuffer, as it is at `now_ms`: the camera
 // turned about the scene's focus by `sway` degrees (side to side) and
 // `bob` (up and down). `tiny` draws into a 32-by-24 corner instead (a
 // test: the same vertices, almost no pixels). `parts` says what to draw
 // (RENDER_ALL, normally).
-void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms);
+void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms);
 
-void render_unload(void);
+void render_unload(render_scene_t *rs);
 void render_close(void);
 
 // The dissolve between scenes (TITLE.md, "Step 4"), the renderer's: the
-// still is the loaded scene's frame, drawn once more (as render_frame would
+// still is a loaded scene's frame, drawn once more (as render_frame would
 // draw it, without what the title draws over it); kept while the next
 // scene arrives, shown alone (render_still_only); then blended over the
 // new scene's frames, `amount` of it (1: all still; 0: none), after
 // render_frame. Each into the attached framebuffer.
-void render_take_still(float sway, float bob, uint32_t now_ms);
+void render_take_still(render_scene_t *rs, float sway, float bob, uint32_t now_ms);
 void render_still_only(void);
 void render_still_over(float amount);
 

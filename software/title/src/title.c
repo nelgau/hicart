@@ -23,7 +23,7 @@
 static int scene_count;
 static int shown;                       // which of them
 static const scene_t *scene;            // opened (NULL while the next loads)
-static bool rendered;                   // and loaded into the renderer
+static render_scene_t *rendered;        // and loaded into the renderer (NULL: not)
 
 // The time constants, to be tuned by watching (Nelson: 15 seconds a scene,
 // "20 tops"). A build for an emulator can shorten a scene's time
@@ -86,8 +86,7 @@ static void show(int which)
     uint32_t start = get_ticks_us();
     scene = scene_open(scene_list_path(shown));
     uint32_t read = get_ticks_us();
-    render_load(scene);
-    rendered = true;
+    rendered = render_load(scene);
     arrived(start, read);
 }
 
@@ -99,9 +98,9 @@ static void hide(void)
             ;
         loading = NULL;
     }
-    if (rendered)
-        render_unload();
-    rendered = false;
+    if (rendered != NULL)
+        render_unload(rendered);
+    rendered = NULL;
     if (scene != NULL)
         scene_close(scene);
     scene = NULL;
@@ -140,7 +139,7 @@ static void count_round(void)
 // read begun.
 static void begin_change(float sway, float bob, uint32_t now_ms, uint32_t clock_ms)
 {
-    render_take_still(sway, bob, now_ms);
+    render_take_still(rendered, sway, bob, now_ms);
     hide();
     shown = (shown + 1) % scene_count;
     load_started = get_ticks_us();
@@ -159,8 +158,7 @@ static void keep_loading(uint32_t clock_ms)
     loading = NULL;
     scene = arrived_scene;
     uint32_t read = get_ticks_us();
-    render_load(scene);
-    rendered = true;
+    rendered = render_load(scene);
     arrived(load_started, read);
     change = DISSOLVING;
     change_since = clock_ms;
@@ -348,7 +346,7 @@ void title_frame(void)
     if (change == LOADING) {
         render_still_only();
     } else {
-        render_frame(sway, bob, tiny, parts, now_ms);
+        render_frame(rendered, sway, bob, tiny, parts, now_ms);
         render_still_over(still);
     }
 #ifdef CRACK_HUNT
