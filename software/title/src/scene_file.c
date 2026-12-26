@@ -9,7 +9,7 @@
 // The file's shape (glb2scene.py, write_scene_file, where it's written): in
 // the cart's byte order, so its numbers and arrays are read as they are.
 #define MAGIC "HISC"
-#define VERSION 2       // 2: the scene's start and end (scene.h)
+#define VERSION 3       // 2: the scene's start and end (scene.h); 3: live, either, still
 #define HEADER_BYTES 12
 #define SCENE_BYTES 152
 // Where the scene's start and end lie (its record's last two bytes but the
@@ -172,7 +172,7 @@ void scene_edges(const char *path, scene_edge_t *start, scene_edge_t *end)
     uint32_t version = ((uint32_t)head[4] << 24) | ((uint32_t)head[5] << 16) | ((uint32_t)head[6] << 8) | head[7];
     assertf(version == VERSION, "scene_file: %s is version %lu; this title reads %d", path, (unsigned long)version,
             VERSION);
-    assertf(head[EDGES_AT] <= SCENE_CUT && head[EDGES_AT + 1] <= SCENE_CUT,
+    assertf(head[EDGES_AT] <= SCENE_STILL && head[EDGES_AT + 1] <= SCENE_STILL,
             "scene_file: %s: its start or end isn't one known", path);
     *start = (scene_edge_t)head[EDGES_AT];
     *end = (scene_edge_t)head[EDGES_AT + 1];
@@ -298,7 +298,7 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
     assertf(c.at == EDGES_AT, "scene_file: the start and end aren't where scene_edges reads them");
     s.start = u8(&c);
     s.end = u8(&c);
-    assertf(s.start <= SCENE_CUT && s.end <= SCENE_CUT, "scene_file: %s: its start or end isn't one known", path);
+    assertf(s.start <= SCENE_STILL && s.end <= SCENE_STILL, "scene_file: %s: its start or end isn't one known", path);
     s.texture_count = (int)u32(&c);
     uint32_t texture_at = u32(&c);
     s.mesh_count = (int)u32(&c);

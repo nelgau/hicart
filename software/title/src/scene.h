@@ -79,10 +79,11 @@ typedef struct {
     float spin_seconds;
 } scene_mover_t;
 
-// How a scene can start and end (docs/TITLE.md, "Step 4c"; its shot.json):
-// live, it must be moving as it dissolves in, or out; otherwise, if it has
-// to wait (or stop) as a still, it eases into (or out of) motion, or cuts.
-typedef enum { SCENE_LIVE, SCENE_EASE, SCENE_CUT } scene_edge_t;
+// Whether a scene wants to be live at its start and its end (docs/TITLE.md,
+// "Step 4c"; its shot.json): live, it must be moving as it dissolves in, or
+// out; either, no opinion; still, it would rather be the still. Not live, it
+// eases into, or out of, motion.
+typedef enum { SCENE_LIVE, SCENE_EITHER, SCENE_STILL } scene_edge_t;
 
 typedef struct {
     const scene_mesh_t *meshes;

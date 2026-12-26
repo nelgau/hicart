@@ -705,17 +705,17 @@ def read_scene(path):
 # jacket's black), so the preview doesn't count it as the set run out.
 FRAMING_KEYS = {"pan": 0.0, "tilt": 0.0, "dolly": 1.0, "backdrop": False}
 
-# And how the scene can start and end (docs/TITLE.md, "Step 4c"), each a
-# question: must it start live (moving as it dissolves in)? If not, and it
-# has to wait as a still, does it ease into motion or start at once (cut)?
-# Must it end live? If not, and it has to stop as a still, does it ease to
-# a stop or stop at once? The marks say what a scene needs, not what it
-# does: a change makes the entering scene live whenever the leaving one
-# needn't be, so by default a scene needs neither, starting and ending
-# easing (Nelson); only one that must be live is marked so (the gallery).
+# And whether the scene wants to be live at its start and its end (docs/
+# TITLE.md, "Step 4c"): at every change one side is live and the other the
+# still. "live": it must be (the gallery: its umbrella never stops);
+# "either": no opinion, it'll take the life if it's offered; "still": it
+# would rather be the still (a scene that hardly moves shouldn't take the
+# life from a moving one, Nelson). A change gives the life to the one that
+# must have it, else to one that doesn't mind over one that would rather
+# not, else to the entering one. The still always eases (cut had no use).
 # In the scene's file as numbers, in this order.
-EDGES = ("live", "ease", "cut")
-EDGE_KEYS = {"start": "ease", "end": "ease"}
+EDGES = ("live", "either", "still")
+EDGE_KEYS = {"start": "either", "end": "either"}
 
 
 def read_shot(path):
@@ -824,9 +824,10 @@ def c_float(v):
 # records field by field (src/scene_file.c), and uses the arrays where they
 # lie. A change to any record's shape, or to what its bytes mean, is a new
 # SCENE_FILE_VERSION. 2: the scene's start and end (EDGES), where 1 had
-# two bytes of padding.
+# two bytes of padding. 3: those bytes mean live, either, still (in 2,
+# live, ease, cut).
 SCENE_FILE_MAGIC = b"HISC"
-SCENE_FILE_VERSION = 2
+SCENE_FILE_VERSION = 3
 SCENE_FILE_ALIGN = 8
 # The records, as struct packs them (big-endian, no padding of its own):
 SCENE_FILE_HEADER = ">4sII"               # magic, version, the file's size

@@ -3,10 +3,11 @@
 
     scene_order.py [--seed N] SCENE.scene ...
 
-Each scene's file says how it can start and end (docs/TITLE.md, "Step 4c";
-its shot.json): live, ease or cut. At every change of scene one side is the
-still, so a scene that must end live can't be followed by one that must
-start live. The order is found, not hoped for: the scenes shuffled from the
+Each scene's file says whether it wants to be live at its start and its end
+(docs/TITLE.md, "Step 4c"; its shot.json): live (it must be), either, or
+still. At every change of scene one side is the still, so a scene that must
+end live can't be followed by one that must start live; the rest are only
+preferences, which never stop an order. The order is found, not hoped for: the scenes shuffled from the
 seed, then the order built one scene at a time, trying them in the shuffled
 order and backing up from a dead end, the last scene's change back to the
 first included. So it always finishes, and finds an order whenever one
@@ -24,7 +25,7 @@ import sys
 # header, and the scene's start and end in its record.
 HEADER = ">4sII"
 SCENE_BEFORE_EDGES = ">4f16f3f2f3sB3sB3f3s3s"
-EDGES = ("live", "ease", "cut")
+EDGES = ("live", "either", "still")
 LIVE = 0
 
 # The seed the title uses until the EEPROM gives it one (docs/TITLE.md,
@@ -36,8 +37,8 @@ def edges(path):
     with open(path, "rb") as f:
         data = f.read()
     magic, version, _size = struct.unpack_from(HEADER, data)
-    if magic != b"HISC" or version != 2:
-        sys.exit(f"scene_order: {path}: not a scene file this reads (version {version}, not 2)")
+    if magic != b"HISC" or version != 3:
+        sys.exit(f"scene_order: {path}: not a scene file this reads (version {version}, not 3)")
     at = struct.calcsize(HEADER) + struct.calcsize(SCENE_BEFORE_EDGES)
     return data[at], data[at + 1]
 
@@ -108,7 +109,7 @@ def main():
         must_start = [names[i] for i, m in enumerate(marks) if m[0] == LIVE]
         sys.exit("scene_order: no order works: a scene that must end live can't be followed by one that must "
                  f"start live, and these scenes allow nothing else (must end live: {', '.join(must_end)}; "
-                 f"must start live: {', '.join(must_start)}). Mark one to start or end easing (its shot.json).")
+                 f"must start live: {', '.join(must_start)}). Mark one \"either\" or \"still\" (its shot.json).")
     print(f"scene_order: {' -> '.join(names[i] for i in order)}" + (" -> (again)" if len(order) > 1 else ""))
 
 
