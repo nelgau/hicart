@@ -1,7 +1,7 @@
 {
   "dolly": 1.28,
   "tilt": 17,
-  "start": "ease",
-  "end": "ease",
-  "why": "002b's framing, carried on. It moves little, so it can wait as a still and wake gently (Nelson; the eyes, when they move, may change that)."
+  "start": "still",
+  "end": "still",
+  "why": "002b's framing, carried on. It hardly moves, so it would rather be the still than take the life from a moving scene (Nelson; the eyes, when they move, may change that)."
 }

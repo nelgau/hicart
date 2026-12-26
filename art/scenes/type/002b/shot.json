@@ -1,7 +1,7 @@
 {
   "dolly": 1.1,
   "tilt": 16,
-  "start": "ease",
-  "end": "ease",
-  "why": "type/002a's framing, carried on. So little moves that it can wait as a still and wake gently (Nelson)."
+  "start": "still",
+  "end": "still",
+  "why": "type/002a's framing, carried on. It hardly moves, so it would rather be the still than take the life from a moving scene (Nelson)."
 }
