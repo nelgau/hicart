@@ -98,7 +98,8 @@ static uint32_t load_started;           // in us, for the log
 
 // The title gives back everything it takes (TITLE.md, rule 4). Each time
 // round the list, the heap should hold as much as it did the round before,
-// used and free (nothing creeping); and once the title is closed, be as it
+// used and free, but for a few bytes of wobble (HEAP_WOBBLE; nothing
+// creeping); and once the title is closed, be as it
 // was before it opened, to the byte. Where the free memory lies, in how
 // many pieces, isn't compared round to round: the next scene is built
 // while the old one is still there (TITLE.md, "Step 4b"), so they take
@@ -123,9 +124,18 @@ static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
 }
 #endif
 
+// Round to round, the heap's used memory wobbles by a few bytes: memory
+// handed out aligned keeps a little slack, more or less as where it lands,
+// and where it lands shifts with the gaps each round starts from (in ares,
+// 16 to 24 bytes, up and down, never climbing). A leak would be more, and
+// would grow: a scene's smallest allocation is larger than this (Nelson:
+// 64 bytes).
+#define HEAP_WOBBLE 64
+
 static bool heap_holds_same(const heap_stats_t *a, const heap_stats_t *b)
 {
-    return a->used == b->used && a->free == b->free;
+    int used = a->used - b->used;
+    return used <= HEAP_WOBBLE && used >= -HEAP_WOBBLE && a->used + a->free == b->used + b->free;
 }
 
 // A scene's arrival, logged: its place in the order, how long it took to
@@ -191,9 +201,9 @@ static void count_round(void)
         debugf("round 1 of %d scenes: the heap used %d, free %d, fragmented %d\n", scene_count, now.used,
                now.free, now.fragmented);
     else
-        debugf("round %d of %d scenes: the heap %s the round before (used %d, free %d; fragmented %d)\n",
+        debugf("round %d of %d scenes: the heap %s the round before (used %d, %+d; free %d; fragmented %d)\n",
                rounds, scene_count, heap_holds_same(&now, &heap_last_round) ? "holds as much as" : "DIFFERENT from",
-               now.used, now.free, now.fragmented);
+               now.used, now.used - heap_last_round.used, now.free, now.fragmented);
     heap_last_round = now;
 #ifdef SCENE_STEP_MS
     if (rounds == 2 && !reopened) {
