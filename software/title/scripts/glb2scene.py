@@ -709,11 +709,13 @@ FRAMING_KEYS = {"pan": 0.0, "tilt": 0.0, "dolly": 1.0, "backdrop": False}
 # question: must it start live (moving as it dissolves in)? If not, and it
 # has to wait as a still, does it ease into motion or start at once (cut)?
 # Must it end live? If not, and it has to stop as a still, does it ease to
-# a stop or stop at once? By default a scene starts live and ends easing
-# (Nelson): the scene after it moves from its first frame. In the scene's
-# file as numbers, in this order.
+# a stop or stop at once? The marks say what a scene needs, not what it
+# does: a change makes the entering scene live whenever the leaving one
+# needn't be, so by default a scene needs neither, starting and ending
+# easing (Nelson); only one that must be live is marked so (the gallery).
+# In the scene's file as numbers, in this order.
 EDGES = ("live", "ease", "cut")
-EDGE_KEYS = {"start": "live", "end": "ease"}
+EDGE_KEYS = {"start": "ease", "end": "ease"}
 
 
 def read_shot(path):

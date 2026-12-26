@@ -648,8 +648,9 @@ made the old scene always the live one and the new one always the still;
 
 **Part 1, built** (2026-12-26, afternoon): framing.json is shot.json (the
 same 24 scene files, byte for byte); shot.json can say `"start"` and
-`"end"`, each `"live"`, `"ease"` or `"cut"`, missing meaning start live,
-end ease; glb2scene writes them into the two bytes of padding the scene's
+`"end"`, each `"live"`, `"ease"` or `"cut"`, missing meaning ease (at
+first start live, until Nelson saw that only the gallery must be: a change
+makes the entering scene live whenever it can anyway); glb2scene writes them into the two bytes of padding the scene's
 record had (the file's version is 2) and says them in its summary; the
 title reads them. The cart's marks: the gallery live both ends; the
 jacket, the chair and the type easing both ends; the rest the default.
