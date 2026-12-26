@@ -100,14 +100,14 @@ static bool heap_holds_same(const heap_stats_t *a, const heap_stats_t *b)
     return a->used == b->used && a->free == b->free;
 }
 
-// The scene's arrival, logged: how long it took to read and to build, and
-// the heap.
-static void arrived(uint32_t start, uint32_t read, uint32_t built)
+// A scene's arrival, logged: which, how long it took to read and to build,
+// and the heap (`both`: with the scene before it still there).
+static void arrived(int which, bool both, uint32_t start, uint32_t read, uint32_t built)
 {
     heap_stats_t heap;
     sys_get_heap_stats(&heap);
-    debugf("scene %d of %d: %s (heap used %d, fragmented %d)\n", shown + 1, scene_count, scene_list_path(shown),
-           heap.used, heap.fragmented);
+    debugf("scene %d of %d: %s (heap used %d, fragmented %d%s)\n", which + 1, scene_count, scene_list_path(which),
+           heap.used, heap.fragmented, both ? ", with the scene before it" : "");
     debugf("  read in %lu ms, built in %lu ms\n", (unsigned long)(read - start) / 1000,
            (unsigned long)(built - read) / 1000);
 }
@@ -120,7 +120,7 @@ static void show(int which)
     scene = scene_open(scene_list_path(shown));
     uint32_t read = get_ticks_us();
     rendered = render_load(scene);
-    arrived(start, read, get_ticks_us());
+    arrived(shown, false, start, read, get_ticks_us());
 }
 
 static void hide(void)
@@ -206,7 +206,7 @@ static void keep_loading(uint32_t now_ms)
     }
     if (!next_ready)
         return;
-    arrived(load_started, next_read, next_built);
+    arrived(next_shown, true, load_started, next_read, next_built);
     next_ms = now_ms;
     still_part = 0;
     change = PREPARING;
