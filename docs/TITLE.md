@@ -693,6 +693,20 @@ whole where the old stays live (the gallery then the jacket, the type, the
 horse), to the byte; the frozen title the same as master's; the heap
 holding as much round after round, and closing as it opened.
 
+**The marks, rethought** (2026-12-26, late afternoon, after the cart):
+the jacket, hardly moving, took the life from the moving scene before it,
+which slowed to a stop for it. The marks had mixed two things, whether a
+scene must be live and how it wakes; and cut had no use in several loops
+(Nelson). Now each end of a scene says only whether it wants the life:
+*live* (it must), *either* (no opinion, the default), *still* (it would
+rather be the still). A change gives the life to the one that must have
+it; else to one that doesn't mind over one that would rather not; else,
+a tie, to the entering scene. The still always eases. Only *live*
+constrains the order. The cart's: the gallery live at both ends; the
+jacket, the type and the chair still at both ends; the rest either. (The
+file's version is 3.) Proven with held stills for every branch: horse
+then jacket, chair then type, mask then house, the gallery then the type.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem; a build carries
