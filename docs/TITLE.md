@@ -371,6 +371,66 @@ KB more while open: the still); a dissolve held halfway
 (median; 10 at worst: 16-bit colour's rounding); the frames between
 dissolves the same as before, pixel for pixel. On the cart: still to see.
 
+**On the cart** (Nelson, 2026-12-25 night): it works, and ran a long
+time. One thing jars: the old scene freezes the moment its still is
+taken, and the gallery's umbrella stopping dead mid-spin, its colours
+loud, is very visible. For the others it hardly matters (Nelson: the
+jacket, the mask, the type, the chair, the horse could stop, slow, or
+start late, and no one would know). Slowing the umbrella to a stop would
+look wrong too (Nelson). So, next:
+
+## Step 4b: the old scene stays live; the new one comes to life (planned)
+
+**The idea** (Nelson's, 2026-12-25 night): the side of a dissolve that's
+live never looks wrong; only the frozen side can. His first thought: mark
+the gallery as never the still, so leaving it, it stays live and the next
+scene arrives as a still. Building that, though, needs the next scene
+built and drawn once while the gallery keeps spinning, and once that's
+possible it costs nothing more to do it at every change. So: at every
+change, the old scene stays live until it's gone, and the new one arrives
+as a still and comes to life when the dissolve ends. Nothing ever
+freezes, nothing needs marking, no special case. Every scene starts late,
+which is fine for all of them (Nelson).
+
+**A change of scene would be,** the old scene playing as ever throughout:
+
+1. *The file read,* in the background (as now).
+2. *The draw lists built a few meshes a frame,* so the live scene never
+   stalls (building all at once is 35 to 180 ms on the cart: the umbrella
+   would hitch).
+3. *The new scene's first frame drawn into the still, a little a frame,*
+   inside the frames' spare RDP time: a scene has 22 of the 33 ms; before
+   the dissolve begins, the crossfade's 4.6 ms isn't being spent, so about
+   10 ms a frame is free (about 20 leaving the gallery, at 13 ms). Two
+   ways, to measure:
+   - *A strip a frame:* the whole scene drawn each frame, but scissored to
+     one band of the still. Each band's depth is whole within its frame,
+     so the one depth buffer serves (the live scene clears and fills it
+     every frame). The pixels' cost divides by the strips; the triangles'
+     doesn't (they're set up again for each strip).
+   - *A few meshes a frame:* the meshes' depth has to last from frame to
+     frame, so the still needs its own depth buffer, 150 KB more.
+4. *Then the dissolve, turned round:* the old scene drawn live, and the
+   new scene's still blended in over it, from nothing to covering it all;
+   then the old scene goes, and the new one starts moving from that very
+   frame, so there's no jump.
+
+Perhaps half a second of preparing that no one sees: the old scene goes
+on. The cart's log (frames a second, RDP busy) says whether a frame was
+missed.
+
+**What it needs first:**
+
+1. *The cost experiments' copies out of the renderer* (rule 6, the
+   cleanup): it builds each scene five times (the room, and its copies
+   with no textures, split triangles, textures reloaded, two colours),
+   about half its memory and most of its building time. Two scenes in
+   memory at once needs them gone; then measure the real peak.
+2. *The renderer holding scenes by handle,* so two can be loaded at once
+   for a moment.
+3. *Building in slices,* then the still in slices, then the dissolve
+   turned round.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem, one per build

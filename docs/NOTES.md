@@ -3,6 +3,21 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-25, night: the dissolve, and what's next for it
+
+Step 4 built while Nelson called his dad (TITLE.md, "Step 4"): the
+renderer opens once and scenes load and unload through it; scenes change
+every 15 seconds, or at C-right, through a 1.5-second dissolve from a
+still of the old scene over the new one, live. On the cart (Nelson): it
+works, and ran a long time. But the old scene freezes when its still is
+taken, and the gallery's umbrella stopping dead is jarring.
+
+Decided (Nelson, then together): the old scene stays live, and the new
+one arrives as a still and comes to life (TITLE.md, "Step 4b"). It needs
+the experiment copies out of the renderer first, scenes held by handle,
+and building and the still's drawing done a little a frame. For
+tomorrow.
+
 ## 2026-12-25, evening: a build carries a list of scenes
 
 Step 3 of TITLE.md's plan (TITLE.md, "Step 3"): `SCENES=cart` carries
