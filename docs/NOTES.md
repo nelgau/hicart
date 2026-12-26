@@ -3,6 +3,14 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-25, night: the experiments' copies of each scene, gone
+
+Step 4b's first part (TITLE.md, "Step 4b", part 1): the renderer built
+every scene five times, four only for experiments whose questions were
+answered; now once. Building a scene: 10 to 39 ms, from 35 to 190 (in
+ares). The chair's heap 1.3 MB, from 2.5. The frames the same as
+before; the heap checks pass.
+
 ## 2026-12-25, night: the dissolve, and what's next for it
 
 Step 4 built while Nelson called his dad (TITLE.md, "Step 4"): the

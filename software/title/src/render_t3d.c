@@ -8,7 +8,7 @@
 #include "render.h"
 
 const char *const RENDER_NAME = "Tiny3D";
-const int RENDER_CAN = RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD | RENDER_LERP | RENDER_DISSOLVE;
+const int RENDER_CAN = RENDER_DISSOLVE;
 
 // Tiny3D's positions are 16-bit whole numbers, so the world here is in
 // millimetres, the scene's metres times 1000, unless the scene reaches
@@ -46,24 +46,12 @@ typedef struct {
 } room_t;
 
 static room_t room;
-static room_t room_plain;
-static room_t room_split;
-static room_t room_reload;
-static room_t room_lerp;
 
 // Two colours (a mesh's two_colour): its texture blends from its shade
 // colour, in the environment colour, where texels are dark, to the vertex
 // colour where they're light: (SHADE - ENV) x TEX0 + ENV. One cycle a pixel,
-// like the multiply, and measured as free (NOTES). And for timing it on
-// every textured mesh (RENDER_LERP): while room_lerp is built, all of them
-// blend so, to a stand-in colour.
-static bool building_lerp;
+// like the multiply, and measured as free (NOTES).
 #define RDPQ_COMBINER_LERP RDPQ_COMBINER1((SHADE, ENV, TEX0, ENV), (TEX0, 0, SHADE, 0))
-
-// For timing a crossfade (RENDER_DISSOLVE): a snapshot the size of the
-// screen, blended half over the frame, as a dissolve from the scene before
-// would be. Made the first time it's wanted.
-static surface_t dissolve_snapshot;
 
 // What moves (scene.h): each mover's meshes, in its own frame, and its
 // matrix for each frame in flight.
@@ -228,10 +216,9 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
     rdpq_tex_upload(TILE0, surface, &parms);
 }
 
-// `reload`: load the texture again before every batch after the first,
-// to measure what a texture load costs; the loads are counted in `loads`.
-// Only the meshes on `mover` (0: the room, still).
-static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textured, bool reload, int *loads, int mover)
+// The texture loads are counted in `loads`. Only the meshes on `mover` (0:
+// the room, still).
+static room_t build_room(const scene_mesh_t *meshes, int mesh_count, int *loads, int mover)
 {
     *loads = 0;
     // At most three vertices a triangle, plus one to pad each batch: for the
@@ -285,19 +272,16 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
                 rdpq_mode_zbuf(true, false);
             }
             const scene_texture_t *texture = NULL;
-            if (textured && mesh->texture >= 0)
+            if (mesh->texture >= 0)
                 texture = &scene->textures[mesh->texture];
             // Cut out: where the texture isn't there, nothing is drawn.
             rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
 
             // The room's light is in its colours: nothing is lit here.
-            bool two_colour = texture != NULL && (building_lerp || mesh->two_colour);
+            bool two_colour = texture != NULL && mesh->two_colour;
             if (two_colour) {
                 rdpq_mode_combiner(RDPQ_COMBINER_LERP);
-                if (mesh->two_colour)
-                    rdpq_set_env_color(RGBA32(mesh->shade_colour[0], mesh->shade_colour[1], mesh->shade_colour[2], 0xFF));
-                else
-                    rdpq_set_env_color(RGBA32(0xF0, 0xE0, 0xC8, 0xFF));
+                rdpq_set_env_color(RGBA32(mesh->shade_colour[0], mesh->shade_colour[1], mesh->shade_colour[2], 0xFF));
             }
             if (texture != NULL) {
                 if (!two_colour)
@@ -343,10 +327,6 @@ static room_t build_room(const scene_mesh_t *meshes, int mesh_count, bool textur
                 // The batch is full (or the mesh is done): load it and draw it.
                 if (last || batch_size + needed > CACHE_VERTICES) {
                     if (batch_size > 0) {
-                        if (reload && texture != NULL && batch_start_index > 0) {
-                            set_texture(texture, &texture_surfaces[mesh->texture]);
-                            (*loads)++;
-                        }
                         t3d_vert_load(room_vertices + batch_first / 2, 0, batch_size);
                         for (int j = batch_start_index; j < i; j += 3)
                             t3d_tri_draw(slot_of[mesh->indices[j]], slot_of[mesh->indices[j + 1]], slot_of[mesh->indices[j + 2]]);
@@ -430,7 +410,7 @@ static void wave_open(const scene_t *scene, int m, int *unused)
     const scene_mover_t *mover = &scene->movers[m];
     wave_t *wave = &waves[m];
     for (int s = 0; s < FRAMES_IN_FLIGHT; s++)
-        wave->rooms[s] = build_room(scene->meshes, scene->mesh_count, true, false, unused, m + 1);
+        wave->rooms[s] = build_room(scene->meshes, scene->mesh_count, unused, m + 1);
     wave->count = wave->rooms[0].vertex_count;
     wave->rest_z = malloc(sizeof(int16_t) * wave->count);
     wave->along_sin = malloc(sizeof(float) * wave->count);
@@ -482,72 +462,6 @@ static void wave_move(const scene_mover_t *mover, wave_t *wave, T3DVertPacked *v
     perf_wave(get_ticks() - start, wave->count);
 }
 
-// The scene's meshes with each triangle cut into four, at the middles of
-// its edges: the same surfaces, the same pixels, four times the triangles.
-// An edge two triangles share is cut at the same point from both sides, so
-// no gaps open. Each triangle gets its own three new vertices.
-static scene_mesh_t *split_meshes(void)
-{
-    scene_mesh_t *split = malloc(sizeof(scene_mesh_t) * scene->mesh_count);
-    for (int m = 0; m < scene->mesh_count; m++) {
-        const scene_mesh_t *mesh = &scene->meshes[m];
-        int triangles = mesh->index_count / 3;
-        int vertices = mesh->vertex_count + 3 * triangles;
-        assertf(vertices <= 65535, "too many vertices to split mesh %d", m);
-        float *positions = malloc(sizeof(float) * 3 * vertices);
-        uint8_t *colours = malloc(4 * vertices);
-        float *texcoords = mesh->texcoords ? malloc(sizeof(float) * 2 * vertices) : NULL;
-        uint16_t *indices = malloc(sizeof(uint16_t) * 12 * triangles);
-
-        memcpy(positions, mesh->positions, sizeof(float) * 3 * mesh->vertex_count);
-        memcpy(colours, mesh->colours, 4 * mesh->vertex_count);
-        if (texcoords)
-            memcpy(texcoords, mesh->texcoords, sizeof(float) * 2 * mesh->vertex_count);
-
-        int next = mesh->vertex_count;
-        for (int t = 0; t < triangles; t++) {
-            int corner[3], middle[3];
-            for (int k = 0; k < 3; k++)
-                corner[k] = mesh->indices[t * 3 + k];
-            for (int k = 0; k < 3; k++) {
-                int a = corner[k], b = corner[(k + 1) % 3];
-                int v = next++;
-                for (int j = 0; j < 3; j++)
-                    positions[v * 3 + j] = (positions[a * 3 + j] + positions[b * 3 + j]) * 0.5f;
-                for (int j = 0; j < 4; j++)
-                    colours[v * 4 + j] = (uint8_t)((colours[a * 4 + j] + colours[b * 4 + j] + 1) / 2);
-                if (texcoords)
-                    for (int j = 0; j < 2; j++)
-                        texcoords[v * 2 + j] = (texcoords[a * 2 + j] + texcoords[b * 2 + j]) * 0.5f;
-                middle[k] = v;
-            }
-            // corners 0,1,2; middles 0-1, 1-2, 2-0
-            uint16_t *out = &indices[t * 12];
-            out[0] = corner[0]; out[1] = middle[0]; out[2] = middle[2];
-            out[3] = middle[0]; out[4] = corner[1]; out[5] = middle[1];
-            out[6] = middle[2]; out[7] = middle[1]; out[8] = corner[2];
-            out[9] = middle[0]; out[10] = middle[1]; out[11] = middle[2];
-        }
-        split[m] = (scene_mesh_t){
-            .positions = positions, .colours = colours, .texcoords = texcoords, .indices = indices,
-            .vertex_count = vertices, .index_count = 12 * triangles, .texture = mesh->texture,
-            .mover = mesh->mover, .glass = mesh->glass, .background = mesh->background,
-        };
-    }
-    return split;
-}
-
-static void free_split_meshes(scene_mesh_t *split)
-{
-    for (int m = 0; m < scene->mesh_count; m++) {
-        free((void *)split[m].positions);
-        free((void *)split[m].colours);
-        free((void *)split[m].texcoords);
-        free((void *)split[m].indices);
-    }
-    free(split);
-}
-
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -577,10 +491,6 @@ void render_close(void)
     // The RSP and the RDP may still be drawing the last frames (up to
     // FRAMES_IN_FLIGHT of them), with Tiny3D about to go: wait for them.
     rspq_wait();
-    if (dissolve_snapshot.buffer != NULL) {
-        surface_free(&dissolve_snapshot);
-        dissolve_snapshot = (surface_t){ 0 };
-    }
     surface_free(&still);
     still = (surface_t){ 0 };
     free_uncached(mover_matrices);
@@ -681,23 +591,15 @@ void render_load(const scene_t *s)
         texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
                                            TEX_FORMAT_PIX2BYTES(format, texture->width));
     }
-    int loads, reloads, unused;
-    room = build_room(scene->meshes, scene->mesh_count, true, false, &loads, 0);
-    room_plain = build_room(scene->meshes, scene->mesh_count, false, false, &unused, 0);
-    room_reload = build_room(scene->meshes, scene->mesh_count, true, true, &reloads, 0);
-    building_lerp = true;
-    room_lerp = build_room(scene->meshes, scene->mesh_count, true, false, &unused, 0);
-    building_lerp = false;
-    scene_mesh_t *split = split_meshes();
-    room_split = build_room(split, scene->mesh_count, true, false, &unused, 0);
+    int loads, unused;
+    room = build_room(scene->meshes, scene->mesh_count, &loads, 0);
     assertf(scene->mover_count <= MAX_MOVERS, "%d movers, more than %d", scene->mover_count, MAX_MOVERS);
     for (int m = 0; m < scene->mover_count; m++) {
-        movers[m] = build_room(scene->meshes, scene->mesh_count, true, false, &unused, m + 1);
+        movers[m] = build_room(scene->meshes, scene->mesh_count, &unused, m + 1);
         if (scene->movers[m].wave_metres > 0.0f)
             wave_open(scene, m, &unused);
     }
-    free_split_meshes(split);
-    debugf("the room loads %d textures a frame; loaded for every batch, %d\n", loads, reloads);
+    debugf("the room loads %d textures a frame\n", loads);
 }
 
 void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
@@ -754,11 +656,7 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
     t3d_screen_clear_depth();
 
     if (parts & RENDER_ROOM) {
-        const room_t *drawn = (parts & RENDER_SPLIT) ? &room_split
-                            : (parts & RENDER_RELOAD) ? &room_reload
-                            : (parts & RENDER_LERP) ? &room_lerp
-                            : (parts & RENDER_PLAIN) ? &room_plain
-                            : &room;
+        const room_t *drawn = &room;
         if (drawn->background)
             rspq_block_run(drawn->background);
         rspq_block_run(drawn->block);
@@ -809,21 +707,10 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
         rdpq_set_scissor(0, 0, 320, 240);
     rdpq_set_mode_standard();
 
-    if (parts & RENDER_DISSOLVE) {
-        if (dissolve_snapshot.buffer == NULL) {
-            dissolve_snapshot = surface_alloc(FMT_RGBA16, 320, 240);
-            uint16_t *texels = dissolve_snapshot.buffer;
-            for (int y = 0; y < 240; y++)
-                for (int x = 0; x < 320; x++)
-                    texels[y * (dissolve_snapshot.stride / 2) + x] = (uint16_t)(((x >> 3) << 11) | ((y >> 3) << 6) | 1);
-            data_cache_hit_writeback(dissolve_snapshot.buffer, dissolve_snapshot.stride * 240);
-        }
-        rdpq_mode_combiner(RDPQ_COMBINER_TEX);
-        rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY_CONST);
-        rdpq_set_fog_color(RGBA32(0, 0, 0, 128));
-        rdpq_tex_blit(&dissolve_snapshot, 0, 0, NULL);
-        rdpq_set_mode_standard();
-    }
+    // For timing a crossfade (the cost bench's "both dissolving"): the
+    // still, blended half over the frame, as in a dissolve.
+    if (parts & RENDER_DISSOLVE)
+        render_still_over(0.5f);
 }
 
 void render_unload(void)
@@ -834,10 +721,6 @@ void render_unload(void)
     // scene, is TITLE.md's step 3.)
     rspq_wait();
     free_room(&room);
-    free_room(&room_plain);
-    free_room(&room_split);
-    free_room(&room_reload);
-    free_room(&room_lerp);
     for (int m = 0; m < scene->mover_count; m++) {
         free_room(&movers[m]);
         if (scene->movers[m].wave_metres > 0.0f)

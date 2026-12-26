@@ -454,6 +454,18 @@ missed.
   checks; and the cart's log will say how much smaller and quicker each
   scene's loading is.
 
+**Part 1, built** (2026-12-25 night, before 10): the copies and the code
+that built them are gone, 156 lines; the bench's experiments that drew
+them too, and "room in two colours" from the cost bench. "Both
+dissolving" blends the real still. In ares: the frames the same as
+master's, pixel for pixel (gallery, house, horse, jacket, frozen); every
+round's heap the same as the last, and closed, as before the title
+opened. Building a scene's lists: 10 to 39 ms, from 35 to 190 (the cart
+said 35 to 181 before; to see again). The heap with a scene up: the chair
+1.3 MB, from 2.5; the house 1.44, from 1.86; the gallery 1.08, from 1.48;
+and the freed memory hardly in pieces any more (fragmented 1 to 4 KB,
+from 60 to 290). Two scenes at once now fits with room.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem, one per build

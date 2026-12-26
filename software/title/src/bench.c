@@ -24,10 +24,10 @@ static const experiment_t EXPERIMENTS[] = {
     { "room", RENDER_ROOM | RENDER_DEPTH, false },
     { "both", RENDER_ALL, false },
     // The second run's questions: what the room costs without the depth
-    // buffer; with its textures blending two colours; and the whole scene
-    // with a crossfade's snapshot over it.
+    // buffer, and the whole scene with the dissolve's still over it. (And
+    // once, with its textures blending two colours: free, so no longer
+    // asked; the copy of the scene it needed is gone, TITLE.md, "Step 4b".)
     { "room without depth", RENDER_ROOM, false },
-    { "room in two colours", RENDER_ROOM | RENDER_DEPTH | RENDER_LERP, false },
     { "both dissolving", RENDER_ALL | RENDER_DISSOLVE, false },
 };
 #else
@@ -36,12 +36,9 @@ static const experiment_t EXPERIMENTS[] = {
     { "room", RENDER_ROOM | RENDER_DEPTH, false },
     { "room, no depth buffer", RENDER_ROOM, false },
     { "room, tiny", RENDER_ROOM | RENDER_DEPTH, true },
-    // What the triangles cost: no textures, and four times as many.
-    { "room, no textures", RENDER_ROOM | RENDER_PLAIN | RENDER_DEPTH, false },
-    { "room, textures loaded for every batch", RENDER_ROOM | RENDER_RELOAD | RENDER_DEPTH, false },
-    { "room in quarters", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, false },
-    { "room in quarters, no depth buffer", RENDER_ROOM | RENDER_SPLIT, false },
-    { "room in quarters, tiny", RENDER_ROOM | RENDER_SPLIT | RENDER_DEPTH, true },
+    // (What the triangles cost, no textures, textures loaded for every
+    // batch, four times the triangles: answered, the cost model and NOTES;
+    // the scene's copies they drew are gone, TITLE.md, "Step 4b".)
     { "both", RENDER_ALL, false },
     { "both, tiny", RENDER_ALL, true },
     { "clear only, tiny", 0, true },
@@ -67,7 +64,7 @@ static bool measuring;
 static void skip_impossible(void)
 {
     while (current < ROUNDS * (int)EXPERIMENT_COUNT) {
-        int extras = EXPERIMENTS[current % EXPERIMENT_COUNT].parts & (RENDER_PLAIN | RENDER_SPLIT | RENDER_RELOAD);
+        int extras = EXPERIMENTS[current % EXPERIMENT_COUNT].parts & ~RENDER_ALL;
         if ((extras & ~RENDER_CAN) == 0)
             return;
         current++;

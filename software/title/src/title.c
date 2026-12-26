@@ -197,7 +197,7 @@ static bool tiny;
 // What's drawn, and whether each frame is finished before the next
 // (title_test).
 // A build can start with part of it, to look at in an emulator
-// (make CFLAGS_EXTRA="-DTITLE_PARTS=17": RENDER_ROOM | RENDER_SPLIT).
+// (make CFLAGS_EXTRA="-DTITLE_PARTS=1": RENDER_ROOM, no depth buffer).
 #ifndef TITLE_PARTS
 #define TITLE_PARTS RENDER_ALL
 #endif

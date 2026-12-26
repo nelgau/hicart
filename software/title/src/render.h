@@ -28,15 +28,10 @@ static const float RENDER_BACKGROUND[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
 #define RENDER_DEPTH 4      // the depth buffer: off, things overlap wrongly
 #define RENDER_ALL (RENDER_ROOM | RENDER_DEPTH)
 
-// And for measuring what triangles cost, the room drawn differently, where
-// the renderer can (RENDER_CAN):
-#define RENDER_PLAIN 8      // without its textures
-#define RENDER_SPLIT 16     // each triangle cut into four: the same pixels
-#define RENDER_RELOAD 32    // its textures loaded again for every batch
-#define RENDER_LERP 64      // its textures blending two colours, not multiplying
-                            // one (shade to the environment colour; for timing)
-#define RENDER_DISSOLVE 128 // a full-screen picture blended over it all, as a
-                            // crossfade's snapshot would be (for timing)
+// And for measuring, where the renderer can (RENDER_CAN). (Once more of
+// them, each drawing its own copy of the scene; gone, TITLE.md, "Step 4b".)
+#define RENDER_DISSOLVE 128 // the still blended half over it all, as in a
+                            // dissolve (for timing)
 extern const int RENDER_CAN;
 
 // The renderer's two jobs, apart (TITLE.md, "Step 4"). render_open and
