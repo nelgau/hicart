@@ -9,7 +9,7 @@
 // The file's shape (glb2scene.py, write_scene_file, where it's written): in
 // the cart's byte order, so its numbers and arrays are read as they are.
 #define MAGIC "HISC"
-#define VERSION 1
+#define VERSION 2       // 2: the scene's start and end (scene.h)
 #define HEADER_BYTES 12
 #define SCENE_BYTES 152
 #define TEXTURE_BYTES 24
@@ -262,7 +262,9 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
     floats(&c, s.light_direction, 3);
     bytes3(&c, s.light_colour);
     bytes3(&c, s.light_ambient);
-    skip(&c, 2);
+    s.start = u8(&c);
+    s.end = u8(&c);
+    assertf(s.start <= SCENE_CUT && s.end <= SCENE_CUT, "scene_file: %s: its start or end isn't one known", path);
     s.texture_count = (int)u32(&c);
     uint32_t texture_at = u32(&c);
     s.mesh_count = (int)u32(&c);

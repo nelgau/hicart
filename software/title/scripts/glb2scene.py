@@ -632,7 +632,7 @@ def read_scene(path):
     # Where the camera drifts round: the empty named focus (or the world's
     # origin).
     anchor = focus or identity()
-    framing = read_framing(path)
+    framing, edges = read_shot(path)
     reframe(camera, anchor, framing)
     fit_depth_range(meshes, camera)
     mover_list = []
@@ -692,7 +692,7 @@ def read_scene(path):
         raise SceneError(f"{len(textures)} textures, more than {MAX_TEXTURES} (REQUIREMENTS.md)")
     return {"meshes": meshes, "textures": textures, "camera": camera, "focus": anchor,
             "movers": mover_list, "fog": fog, "background": background,
-            "framing": framing, "light": light}
+            "framing": framing, "edges": edges, "light": light}
 
 
 # A scene's framing, ours, kept apart from the scene its Claude made: in
@@ -705,18 +705,37 @@ def read_scene(path):
 # jacket's black), so the preview doesn't count it as the set run out.
 FRAMING_KEYS = {"pan": 0.0, "tilt": 0.0, "dolly": 1.0, "backdrop": False}
 
+# And how the scene can start and end (docs/TITLE.md, "Step 4c"), each a
+# question: must it start live (moving as it dissolves in)? If not, and it
+# has to wait as a still, does it ease into motion or start at once (cut)?
+# Must it end live? If not, and it has to stop as a still, does it ease to
+# a stop or stop at once? By default a scene starts live and ends easing
+# (Nelson): the scene after it moves from its first frame. In the scene's
+# file as numbers, in this order.
+EDGES = ("live", "ease", "cut")
+EDGE_KEYS = {"start": "live", "end": "ease"}
 
-def read_framing(path):
+
+def read_shot(path):
+    """Our choices for the scene at `path`, from the shot.json beside it (or
+    the defaults): its framing, and how it can start and end."""
     framing = dict(FRAMING_KEYS)
+    edges = dict(EDGE_KEYS)
     where = os.path.join(os.path.dirname(os.path.abspath(path)), "shot.json")
     if os.path.exists(where):
         with open(where) as f:
             given = json.load(f)
-        unknown = set(given) - set(FRAMING_KEYS) - {"why"}
+        known = list(FRAMING_KEYS) + list(EDGE_KEYS)
+        unknown = set(given) - set(known) - {"why"}
         if unknown:
-            raise SceneError(f"shot.json: {', '.join(sorted(unknown))}: not known (only {', '.join(FRAMING_KEYS)})")
+            raise SceneError(f"shot.json: {', '.join(sorted(unknown))}: not known (only {', '.join(known)})")
         framing.update({k: v for k, v in given.items() if k in FRAMING_KEYS})
-    return framing
+        for k in EDGE_KEYS:
+            if k in given:
+                if given[k] not in EDGES:
+                    raise SceneError(f"shot.json: {k}: {given[k]!r}, not one of {', '.join(EDGES)}")
+                edges[k] = given[k]
+    return framing, edges
 
 
 def reframe(camera, anchor, framing):
@@ -801,16 +820,18 @@ def c_float(v):
 # aligned to 8 bytes for the RDP; where the C has a pointer, the file has
 # the array's offset from the file's start (0: none). The loader reads the
 # records field by field (src/scene_file.c), and uses the arrays where they
-# lie. A change to any record's shape is a new SCENE_FILE_VERSION.
+# lie. A change to any record's shape, or to what its bytes mean, is a new
+# SCENE_FILE_VERSION. 2: the scene's start and end (EDGES), where 1 had
+# two bytes of padding.
 SCENE_FILE_MAGIC = b"HISC"
-SCENE_FILE_VERSION = 1
+SCENE_FILE_VERSION = 2
 SCENE_FILE_ALIGN = 8
 # The records, as struct packs them (big-endian, no padding of its own):
 SCENE_FILE_HEADER = ">4sII"               # magic, version, the file's size
-SCENE_FILE_SCENE = (">4f16f3f2f3sB3sB3f3s3s2x"  # yfov_degrees, aspect, znear, zfar; view; focus;
+SCENE_FILE_SCENE = (">4f16f3f2f3sB3sB3f3s3sBB"  # yfov_degrees, aspect, znear, zfar; view; focus;
                                                  # fog_near, fog_far; fog_colour; has_background;
                                                  # background; has_light; light_direction;
-                                                 # light_colour; light_ambient
+                                                 # light_colour; light_ambient; start, end
                     "6I")                        # texture, mesh and mover counts, each with its
                                                  # records' offset
 SCENE_FILE_TEXTURE = ">HHHBBH2xIII"      # width, height, flags, soft_alpha, index_bits,
@@ -919,6 +940,7 @@ def write_scene_file(scene, out):
         1 if light else 0,
         *((as_c(v) for v in light[0]) if light else (0.0,) * 3),
         bytes(light[1]) if light else bytes(3), bytes(light[2]) if light else bytes(3),
+        EDGES.index(scene["edges"]["start"]), EDGES.index(scene["edges"]["end"]),
         len(textures), texture_at if textures else 0, len(meshes), mesh_at, len(movers), mover_at if movers else 0)
     for t in textures:
         out_bytes += struct.pack(SCENE_FILE_TEXTURE, *t[:6], where(t[6]), t[7], where(t[8]))
@@ -1725,7 +1747,9 @@ def summary(scene):
         counts[size] = counts.get(size, 0) + 1
     sizes = ", ".join(f"{n} at {w}x{h}" for (w, h), n in sorted(counts.items(), key=lambda kv: (-kv[0][0] * kv[0][1], kv[0])))
     textures = f"{len(scene['textures'])} textures ({sizes})" if counts else "no textures"
-    return f"{len(scene['meshes'])} meshes, {triangles} triangles, {vertices} vertices, {textures}"
+    edges = scene["edges"]
+    return (f"{len(scene['meshes'])} meshes, {triangles} triangles, {vertices} vertices, {textures}; "
+            f"starts {edges['start']}, ends {edges['end']}")
 
 
 def main():

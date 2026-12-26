@@ -79,6 +79,11 @@ typedef struct {
     float spin_seconds;
 } scene_mover_t;
 
+// How a scene can start and end (docs/TITLE.md, "Step 4c"; its shot.json):
+// live, it must be moving as it dissolves in, or out; otherwise, if it has
+// to wait (or stop) as a still, it eases into (or out of) motion, or cuts.
+typedef enum { SCENE_LIVE, SCENE_EASE, SCENE_CUT } scene_edge_t;
+
 typedef struct {
     const scene_mesh_t *meshes;
     int mesh_count;
@@ -113,6 +118,9 @@ typedef struct {
     float light_direction[3];
     uint8_t light_colour[3];
     uint8_t light_ambient[3];
+
+    // How it can start and end.
+    scene_edge_t start, end;
 } scene_t;
 
 // Where a mover is at a moment (milliseconds, whole, so it stays exact
