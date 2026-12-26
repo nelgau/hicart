@@ -17,13 +17,21 @@
 // The scenes, from art/scenes/, as files in the ROM's filesystem (TITLE.md,
 // "Step 2: a scene is a file"), as many as the build carries ("Step 3"):
 // the first is shown; every SCENE_SHOW_MS, or at C-right, the next comes in
-// through a dissolve ("Step 4"). The next is read and built while the old
-// one goes on ("Step 4b"); then the renderer takes a still of the old one,
-// the old one goes, and the still blends away over the next.
+// through a dissolve ("Step 4"). The old scene goes on throughout
+// ("Step 4b"): the next is read and built, its first frame is drawn into
+// the still a little each frame, the still blends in over the old scene,
+// and then the old one goes and the next comes to life, from the very
+// frame the still shows.
 static int scene_count;
 static int shown;                       // which of them
 static const scene_t *scene;            // opened
 static render_scene_t *rendered;        // and loaded into the renderer (NULL: not)
+
+// Each scene has its own clock, so the next can wait at the moment its
+// still shows and start from there: the title's clock (title_frame's
+// now_ms), less the scene's offset. The first scene's offset is 0.
+static uint32_t shown_offset;
+static uint32_t next_ms;                // the next scene's time, held for its still
 
 // The next scene, while it arrives: read (loading), then built a little
 // each frame, BUILD_US of the CPU's time, after the frame is handed over
@@ -34,6 +42,12 @@ static const scene_t *next_scene;
 static render_scene_t *next_rendered;
 static bool next_ready;
 static uint32_t next_read, next_built;  // in us, for the log
+
+// Its still drawn over this many frames, a run of its pieces each: about
+// 2.5 ms of the RDP's time a frame, for the busiest scenes 22.5 + 2.8 of
+// the 33 (TITLE.md, "Step 4b", part 4; over 4 frames, twice that).
+#define STILL_FRAMES 8
+static int still_part;
 
 // The time constants, to be tuned by watching (Nelson: 15 seconds a scene,
 // "20 tops"). A build for an emulator can shorten a scene's time
@@ -47,8 +61,8 @@ static uint32_t next_read, next_built;  // in us, for the log
 #define DISSOLVE_MS 1500
 
 // Where the change of scene is: showing one; loading the next while it
-// shows; or dissolving its still away over the next.
-typedef enum { SHOWING, LOADING, DISSOLVING } change_t;
+// shows; drawing the next's still; or dissolving it in over this one.
+typedef enum { SHOWING, LOADING, PREPARING, DISSOLVING } change_t;
 static change_t change;
 static uint32_t change_since;           // by the console's clock, in ms
 static scene_load_t *loading;
@@ -79,31 +93,6 @@ static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
 {
     return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
 }
-#endif
-
-#ifdef STRIP_TEST
-// TITLE.md, "Step 4b", part 4, the first experiment (make CFLAGS_EXTRA=
-// -DSTRIP_TEST): while each scene shows, a second copy of it is loaded (as
-// the next scene will be), and each frame, before the frame itself, one
-// strip of the copy's frame is drawn into the still: as many strips as the
-// step says, none, then the whole frame in 1, 2, 4 and 8. Each step is
-// STRIP_FRAMES frames, measured by the cart's counters and logged; then the
-// next scene comes. With STRIP_SHOW=n too (and FREEZE_MS), it stays at n
-// strips, and once they're all drawn the still is shown in place of the
-// frame: in ares, the picture should be the frame's, to the pixel. With
-// MESH_TEST too, the other way: the still drawn a run of its pieces a frame,
-// the whole of it over as many frames as the step says (with a depth buffer
-// of its own, so its depth lasts from frame to frame).
-#ifdef STRIP_SHOW
-static const int strip_steps[] = { STRIP_SHOW };
-#else
-static const int strip_steps[] = { 0, 1, 2, 4, 8 };
-#endif
-#define STRIP_STEPS ((int)(sizeof(strip_steps) / sizeof(strip_steps[0])))
-#define STRIP_FRAMES 90
-static render_scene_t *strip_scene;
-static int strip_step, strip_frame;
-static char strip_label[64];
 #endif
 
 static bool heap_holds_same(const heap_stats_t *a, const heap_stats_t *b)
@@ -152,11 +141,6 @@ static void hide(void)
     next_rendered = NULL;
     next_scene = NULL;
     next_ready = false;
-#ifdef STRIP_TEST
-    if (strip_scene != NULL)
-        render_unload(strip_scene);
-    strip_scene = NULL;
-#endif
 
     if (rendered != NULL)
         render_unload(rendered);
@@ -207,8 +191,9 @@ static void begin_change(uint32_t clock_ms)
 
 // At the start of each frame while the next arrives: its read moved along,
 // and once in, its building begun (title_frame moves that along, after the
-// frame); once built, a still of this one, this one gone, and the dissolve.
-static void keep_loading(float sway, float bob, uint32_t now_ms, uint32_t clock_ms)
+// frame); once built, its still begun, its clock held where the still
+// shows it.
+static void keep_loading(uint32_t now_ms)
 {
     if (loading != NULL) {
         next_scene = scene_load_poll(loading);
@@ -221,21 +206,32 @@ static void keep_loading(float sway, float bob, uint32_t now_ms, uint32_t clock_
     }
     if (!next_ready)
         return;
-    render_take_still(rendered, sway, bob, now_ms);
+    arrived(load_started, next_read, next_built);
+    next_ms = now_ms;
+    still_part = 0;
+    change = PREPARING;
+}
+
+#ifndef DISSOLVE_HOLD   // which never finishes one
+// The dissolve done: the old scene gone, and the next shown, its clock
+// going on from where its still held it.
+static void swap(uint32_t now_ms, uint32_t clock_ms)
+{
     render_unload(rendered);
     scene_close(scene);
     scene = next_scene;
     rendered = next_rendered;
     shown = next_shown;
+    shown_offset = now_ms - next_ms;
     next_scene = NULL;
     next_rendered = NULL;
     next_ready = false;
-    arrived(load_started, next_read, next_built);
-    change = DISSOLVING;
+    change = SHOWING;
     change_since = clock_ms;
     if (shown == 0)
         count_round();
 }
+#endif
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
 // to side round the scene's focus, and a little up and down, at different
@@ -253,6 +249,13 @@ static void keep_loading(float sway, float bob, uint32_t now_ms, uint32_t clock_
 static float phase(uint32_t now_ms, uint32_t period)
 {
     return (float)(now_ms % period) / (float)period;
+}
+
+// The camera's drift, by a scene's clock.
+static void drift(uint32_t ms, float *sway, float *bob)
+{
+    *sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(ms, SWAY_MS));
+    *bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(ms, BOB_MS));
 }
 
 // PRESS START is shown for this many frames, then hidden as many.
@@ -291,6 +294,7 @@ void title_open(void)
     render_open();
     scene_count = scene_list_open();
     show(0);
+    shown_offset = 0;
     rounds = 0;
     change = SHOWING;
     change_since = get_ticks_ms();
@@ -362,7 +366,7 @@ void title_frame(void)
         debugf("drawing %s\n", tiny ? "tiny (32 by 24)" : "full size");
     }
 
-    // The drift, and where everything that moves is, by the clock.
+    // The title's clock: the scenes' clocks are it, less their offsets.
 #ifdef FREEZE_MS
     uint32_t now_ms = FREEZE_MS;
 #elif defined(CRACK_HUNT)
@@ -370,29 +374,14 @@ void title_frame(void)
 #else
     uint32_t now_ms = get_ticks_ms();
 #endif
-    float sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS));
-    float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
 
     // The change of scene, by the console's own clock (a frozen picture's
     // scenes still change).
     uint32_t clock_ms = get_ticks_ms();
-#ifdef STRIP_TEST
-    // The experiment's steps, while a scene shows; when they're done, the
-    // next scene.
-    if (change == SHOWING && strip_scene == NULL) {
-        strip_scene = render_load(scene);
-        strip_step = 0;
-        strip_frame = 0;
-        perf_restart();
-    }
-    bool change_now = pressed.c_right;
-#else
-    bool change_now = pressed.c_right || clock_ms - change_since >= SCENE_SHOW_MS;
-#endif
-    if (change == SHOWING && change_now)
+    if (change == SHOWING && (pressed.c_right || clock_ms - change_since >= SCENE_SHOW_MS))
         begin_change(clock_ms);
     else if (change == LOADING)
-        keep_loading(sway, bob, now_ms, clock_ms);
+        keep_loading(now_ms);
     float still = 0.0f;
     if (change == DISSOLVING) {
 #ifdef DISSOLVE_HOLD
@@ -400,14 +389,19 @@ void title_frame(void)
         // -DDISSOLVE_HOLD=50): held there, that many percent of the still.
         still = DISSOLVE_HOLD / 100.0f;
 #else
-        still = 1.0f - (float)(clock_ms - change_since) / DISSOLVE_MS;
-        if (still <= 0.0f) {
+        still = (float)(clock_ms - change_since) / DISSOLVE_MS;
+        if (still >= 1.0f) {
             still = 0.0f;
-            change = SHOWING;
-            change_since = clock_ms;
+            swap(now_ms, clock_ms);
         }
 #endif
     }
+
+    // The drift, and where everything that moves is, by the shown scene's
+    // clock.
+    uint32_t scene_ms = now_ms - shown_offset;
+    float sway, bob;
+    drift(scene_ms, &sway, &bob);
 
     perf_wait_begin();
     surface_t *disp = display_get();
@@ -425,26 +419,18 @@ void title_frame(void)
         rdpq_debug_log(true);
     }
 #endif
-#ifdef STRIP_TEST
-    int strips = strip_scene != NULL ? strip_steps[strip_step] : 0;
-#ifdef MESH_TEST
-    if (strips > 0)
-        render_still_part(strip_scene, sway, bob, now_ms, strip_frame % strips, strips);
-#else
-    if (strips > 0)
-        render_still_strip(strip_scene, sway, bob, now_ms, strip_frame % strips, strips);
-#endif
-#endif
+    // A part of the next scene's still, as its clock holds it.
+    if (change == PREPARING) {
+        float next_sway, next_bob;
+        drift(next_ms, &next_sway, &next_bob);
+        render_still_part(next_rendered, next_sway, next_bob, next_ms, still_part, STILL_FRAMES);
+    }
     rdpq_attach(disp, display_get_zbuf());
 
-    render_frame(rendered, sway, bob, tiny, parts, now_ms);
+    render_frame(rendered, sway, bob, tiny, parts, scene_ms);
     render_still_over(still);
-#ifdef STRIP_SHOW
-    if (strips > 0 && strip_frame >= strips)
-        render_still_copy();
-#endif
 #ifdef CRACK_HUNT
-    hunt_cracks(disp, now_ms);
+    hunt_cracks(disp, scene_ms);
 #endif
 
     draw_overlay();
@@ -462,25 +448,11 @@ void title_frame(void)
     }
 #endif
 
-#ifdef STRIP_TEST
-    if (strip_scene != NULL && ++strip_frame == STRIP_FRAMES) {
-#ifndef STRIP_SHOW
-#ifdef MESH_TEST
-        snprintf(strip_label, sizeof strip_label, "%s, in %d frames", scene_list_path(shown), strip_steps[strip_step]);
-#else
-        snprintf(strip_label, sizeof strip_label, "%s, %d strips", scene_list_path(shown), strip_steps[strip_step]);
-#endif
-        perf_report_now(strip_label);
-        strip_frame = 0;
-        perf_restart();
-        if (++strip_step == STRIP_STEPS) {
-            render_unload(strip_scene);
-            strip_scene = NULL;
-            begin_change(clock_ms);
-        }
-#endif
+    // Once its still is whole, the dissolve.
+    if (change == PREPARING && ++still_part == STILL_FRAMES) {
+        change = DISSOLVING;
+        change_since = clock_ms;
     }
-#endif
 
     // The next scene's building, a little, while this frame is drawn.
     if (change == LOADING && next_rendered != NULL && !next_ready) {

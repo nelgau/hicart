@@ -66,23 +66,15 @@ void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int part
 void render_unload(render_scene_t *rs);
 void render_close(void);
 
-// The dissolve between scenes (TITLE.md, "Step 4"), the renderer's: the
-// still is a loaded scene's frame, drawn once more (as render_frame would
-// draw it, without what the title draws over it); then blended over the
-// next scene's frames, `amount` of it (1: all still; 0: none), after
-// render_frame, into the attached framebuffer.
-void render_take_still(render_scene_t *rs, float sway, float bob, uint32_t now_ms);
-void render_still_over(float amount);
-
-#ifdef STRIP_TEST
-// The still drawn a strip at a time (TITLE.md, "Step 4b", part 4), and the
-// still shown as it is: for the experiment (title.c, STRIP_TEST).
-void render_still_strip(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int strip, int strips);
-// Or a run of its pieces at a time, over `parts` calls, with a depth buffer
-// of its own (-DMESH_TEST too).
+// The dissolve between scenes (TITLE.md, "Step 4b"), the renderer's: the
+// still is the next scene's first frame (as render_frame would draw it,
+// without what the title draws over it), drawn into it over `parts` calls,
+// part 0 first, each a run of the frame's pieces (render_still_part), while
+// the old scene plays; then blended in over the old scene's frames,
+// `amount` of it (0: none; 1: all still), after render_frame, into the
+// attached framebuffer (render_still_over).
 void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int part, int parts);
-void render_still_copy(void);
-#endif
+void render_still_over(float amount);
 
 // The name of the renderer, for the log.
 extern const char *const RENDER_NAME;

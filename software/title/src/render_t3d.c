@@ -196,14 +196,14 @@ struct render_scene {
 };
 
 // The renderer's own, for its whole life (render_open): the still, for the
-// dissolve between scenes (TITLE.md, "Step 4"): a scene's frame, drawn once
-// more, kept while the next arrives and blended away over it, the size of
-// the screen; and the identity, which every draw list starts from.
+// dissolve between scenes (TITLE.md, "Step 4b"): the next scene's first
+// frame, drawn into it a run of pieces a frame while the old scene plays,
+// then blended in over the old one; its depth buffer, which keeps its depth
+// from frame to frame; and the identity, which every draw list starts
+// from.
 static surface_t still;
+static surface_t still_depth;
 static T3DMat4FP *identity;
-#ifdef STRIP_TEST
-static surface_t still_depth;   // for the experiment drawing the still over frames
-#endif
 
 // ---------------------------------------------------------------------------
 // Matrices: T3DMat4 is column-major, m[column][row], as GL's are.
@@ -676,7 +676,8 @@ void render_open(void)
     t3d_mat4_to_fixed(identity, &one);
 
     still = surface_alloc(FMT_RGBA16, 320, 240);
-    assertf(still.buffer != NULL, "render: no memory for the still");
+    still_depth = surface_alloc(FMT_RGBA16, 320, 240);
+    assertf(still.buffer != NULL && still_depth.buffer != NULL, "render: no memory for the still");
 }
 
 void render_close(void)
@@ -686,24 +687,14 @@ void render_close(void)
     rspq_wait();
     surface_free(&still);
     still = (surface_t){ 0 };
-#ifdef STRIP_TEST
-    if (still_depth.buffer != NULL)
-        surface_free(&still_depth);
+    surface_free(&still_depth);
     still_depth = (surface_t){ 0 };
-#endif
     free_uncached(identity);
     t3d_destroy();
 }
 
 // ---------------------------------------------------------------------------
-// The dissolve's still (TITLE.md, "Step 4").
-
-void render_take_still(render_scene_t *rs, float sway, float bob, uint32_t now_ms)
-{
-    rdpq_attach(&still, display_get_zbuf());
-    render_frame(rs, sway, bob, false, RENDER_ALL, now_ms);
-    rdpq_detach_wait();
-}
+// The dissolve's still (TITLE.md, "Step 4b"), blended over what's drawn.
 
 void render_still_over(float amount)
 {
@@ -847,8 +838,7 @@ render_scene_t *render_load(const scene_t *scene)
 }
 
 // The frame, or a band of it, rows `top` to `bottom` (the whole: 0 to 240).
-static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms, int top,
-                 int bottom, span_t *span)
+static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms, span_t *span)
 {
     const scene_t *scene = rs->scene;
     float units = rs->units;
@@ -874,8 +864,6 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
         rdpq_mode_zbuf(false, false);
     }
     t3d_viewport_attach(vp);
-    if (top != 0 || bottom != 240)
-        rdpq_set_scissor(0, top, 320, bottom);
 
     // The light on the scene's lit meshes, if it has any (scene.h).
     if (scene->has_light) {
@@ -974,25 +962,15 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
 
 void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms)
 {
-    draw(rs, sway, bob, tiny, parts, now_ms, 0, 240, NULL);
+    draw(rs, sway, bob, tiny, parts, now_ms, NULL);
 }
 
-#ifdef STRIP_TEST
-// TITLE.md, "Step 4b", part 4, the first experiment: a scene's frame drawn
-// into the still a strip at a time, one strip of `strips` a call. Each
-// strip is cleared and drawn whole, depth and all, within the call, so the
-// one depth buffer serves; the frame drawn after it clears it again.
-void render_still_strip(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int strip, int strips)
-{
-    rdpq_attach(&still, display_get_zbuf());
-    draw(rs, sway, bob, false, RENDER_ALL, now_ms, 240 * strip / strips, 240 * (strip + 1) / strips, NULL);
-    rdpq_detach();
-}
-
-// The other way (TITLE.md, "Step 4b", part 4): the frame drawn into the still
-// a run of its pieces at a time, part `part` of `parts`, the still's own
-// depth buffer (still_depth) keeping its depth from call to call.
-
+// The still, drawn a run of the frame's pieces at a time: part `part` of
+// `parts`, its depth buffer keeping the depth from part to part. Drawn
+// whole, in one go, a still costs about a frame (some 20 ms of the RDP's
+// time); in strips instead, each strip all the scene's triangles again,
+// they cost about 5 ms each, however thin (TITLE.md, "Step 4b", part 4,
+// the cart's numbers).
 static int frame_pieces(const render_scene_t *rs)
 {
     int count = rs->room.background.count + rs->room.block.count + rs->room.glass.count;
@@ -1003,26 +981,12 @@ static int frame_pieces(const render_scene_t *rs)
 
 void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int part, int parts)
 {
-    if (still_depth.buffer == NULL) {
-        still_depth = surface_alloc(FMT_RGBA16, 320, 240);
-        assertf(still_depth.buffer != NULL, "render: no memory for the still's depth");
-    }
     int count = frame_pieces(rs);
     span_t span = { count * part / parts, count * (part + 1) / parts, 0 };
     rdpq_attach(&still, &still_depth);
-    draw(rs, sway, bob, false, RENDER_ALL, now_ms, 0, 240, &span);
+    draw(rs, sway, bob, false, RENDER_ALL, now_ms, &span);
     rdpq_detach();
 }
-
-// The still, as it is, over the whole frame (for comparing it with the frame
-// itself, picture by picture).
-void render_still_copy(void)
-{
-    rdpq_set_mode_copy(false);
-    rdpq_tex_blit(&still, 0, 0, NULL);
-    rdpq_set_mode_standard();
-}
-#endif
 
 void render_unload(render_scene_t *rs)
 {
