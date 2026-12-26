@@ -41,6 +41,8 @@ int main(void)
     rdpq_debug_start();
 #endif
     joypad_init();
+    // The ROM's filesystem: the scene's file (TITLE.md, "Step 2").
+    dfs_init(DFS_DEFAULT_LOCATION);
 
     heap_line("before the title");
     title_open();

@@ -6,6 +6,8 @@
 #include "perf.h"
 #include "render.h"
 #include "scene.h"
+#include "scene_check.h"
+#include "scene_file.h"
 #include "title.h"
 
 // The title screen: a scene, and over it the title and PRESS START,
@@ -19,7 +21,16 @@
 #define TITLE_SCENE scene_gallery_006c
 #endif
 extern const scene_t TITLE_SCENE;
-static const scene_t *const SCENE = &TITLE_SCENE;
+
+// And the same scene as a file in the ROM's filesystem (TITLE.md, "Step 2:
+// a scene is a file"), named by the build. For now the title draws the one
+// compiled in, unless the build says to load it from its file
+// (make CFLAGS_EXTRA=-DSCENE_FROM_FILE); once they're proven the same, the
+// file is the only way in.
+#ifndef TITLE_SCENE_FILE
+#define TITLE_SCENE_FILE "gallery-006c.scene"
+#endif
+static const scene_t *scene;
 
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
@@ -72,7 +83,16 @@ void title_open(void)
     title_surface = lettering_surface(&lettering_title);
     press_start_surface = lettering_surface(&lettering_press_start);
 
-    render_open(SCENE);
+#ifdef SCENE_FILE_CHECK
+    scene_file_check(&TITLE_SCENE, TITLE_SCENE_FILE);
+#endif
+#ifdef SCENE_FROM_FILE
+    scene = scene_open(TITLE_SCENE_FILE);
+    debugf("the scene from its file, %s\n", TITLE_SCENE_FILE);
+#else
+    scene = &TITLE_SCENE;
+#endif
+    render_open(scene);
     debugf("drawn with %s\n", RENDER_NAME);
 
     frame = 0;

@@ -1,0 +1,23 @@
+#ifndef SCENE_FILE_H
+#define SCENE_FILE_H
+
+#include "scene.h"
+
+// A scene from its file in the ROM's filesystem (TITLE.md, "Step 2: a
+// scene is a file"), as glb2c.py's write_scene_file writes it: read through
+// the title's door (rom_file.h), its records read field by field into a
+// scene_t, its arrays used where they lie. Everything it takes, scene_close
+// gives back (TITLE.md, rule 4).
+//
+// For now it waits for its read: it polls the door until the scene is in,
+// before the first frame (loading while another scene shows is the
+// dissolve's step).
+
+// The scene in the file at `path` (in the ROM's filesystem); asserts, saying
+// why, if it isn't there or isn't a scene this title reads.
+const scene_t *scene_open(const char *path);
+
+// Frees all of it: the scene, its tables, and its arrays.
+void scene_close(const scene_t *scene);
+
+#endif

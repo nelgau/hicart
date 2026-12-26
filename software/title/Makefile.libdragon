@@ -8,6 +8,11 @@ SCENE ?= gallery/006c
 BUILD_DIR = build/$(subst /,-,$(SCENE))
 ROM_NAME = title-$(subst /,-,$(SCENE))
 
+# The ROM's filesystem (TITLE.md, "Step 2: a scene is a file"): the scene's
+# file, which the outer Makefile writes, copied in under the scene's name.
+N64_MKDFS_ROOT = $(BUILD_DIR)/filesystem
+SCENE_FILE_NAME = $(subst /,-,$(SCENE)).scene
+
 include $(N64_INST)/include/n64.mk
 
 SRCS = $(wildcard $(SOURCE_DIR)/*.c)
@@ -31,6 +36,13 @@ SCENE_C_DIR = build/scenes
 SCENE_SRCS = $(SCENE_C_DIR)/$(SCENE)/scene.c
 OBJS += $(SCENE_SRCS:$(SCENE_C_DIR)/%.c=$(BUILD_DIR)/scenes/%.o)
 CFLAGS += -DTITLE_SCENE=scene_$(subst /,_,$(SCENE))
+
+$(BUILD_DIR)/filesystem/$(SCENE_FILE_NAME): build/scenes/$(SCENE)/scene.scene
+	@mkdir -p $(dir $@)
+	cp $< $@
+$(BUILD_DIR)/title.dfs: $(BUILD_DIR)/filesystem/$(SCENE_FILE_NAME)
+$(ROM_NAME).z64: $(BUILD_DIR)/title.dfs
+CFLAGS += -DTITLE_SCENE_FILE='"$(SCENE_FILE_NAME)"'
 
 $(BUILD_DIR)/scenes/%.o: $(SCENE_C_DIR)/%.c
 	@mkdir -p $(dir $@)
