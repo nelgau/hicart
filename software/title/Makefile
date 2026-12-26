@@ -50,7 +50,10 @@ $(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scrip
 	$(PYTHON) scripts/png2c.py $@ lettering_title=assets/title.png lettering_press_start=assets/press-start.png
 
 .PHONY: build
+# Before the ROM: an order of its scenes in which every change works, or the
+# build stops, saying why (scripts/scene_order.py; docs/TITLE.md, "Step 4c").
 build: $(SCENE_FILES) $(LETTERING_SRC)
+	$(PYTHON) scripts/scene_order.py $(SCENE_FILES)
 	$(LIBDRAGON_MAKE) all SCENE_LIST="$(SCENE_LIST)" ROM_TAG=$(ROM_TAG) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 # Our choices for a scene, beside it (shot.json, if it has one: its
