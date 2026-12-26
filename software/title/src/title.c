@@ -33,32 +33,54 @@ static int shown;                       // which of them, in the list
 static int order[MAX_SCENES];
 static int position;
 static int next_position;
+static scene_edge_t starts[MAX_SCENES], ends[MAX_SCENES];  // each scene's, by list number
+
+// Which way round a change goes (TITLE.md, "Step 4c"): the old scene stays
+// live, and the next is the still, if the old one must end live; otherwise
+// the old one is the still and the next comes in live, from its first frame.
+static bool old_stays_live;
 static const scene_t *scene;            // opened
 static render_scene_t *rendered;        // and loaded into the renderer (NULL: not)
 
-// Each scene has its own clock, so the next can wait at the moment its
-// still shows and start from there (scene_clock). The first scene's is the
-// title's own (title_frame's now_ms).
-static uint32_t shown_base;             // the scene's time when it came to life
-static uint32_t shown_since;            // the title's, then
-static bool shown_eases;                // whether it came to life from a still
-static uint32_t next_ms;                // the next scene's time, held for its still
-
-// A scene coming to life from its still doesn't start at full speed (it
-// held still through the whole dissolve, and starting at once was abrupt
-// on the cart): its clock speeds up evenly from nothing to the title's
-// over EASE_MS, so where everything is and how fast it moves both carry
-// on without a jolt (Nelson's easing, TITLE.md, "Later").
+// Each scene has its own clock (scene_clock), from the title's (title_frame's
+// now_ms), so a scene can wait at the moment its still shows and start from
+// there, or slow to a stop for its still to be taken. The first scene's runs
+// with the title's.
+//
+// A scene doesn't start or stop at full speed when its marks say it eases
+// (TITLE.md, "Step 4c"; starting at once was abrupt on the cart): its clock
+// speeds up evenly from nothing to the title's over EASE_MS, or slows evenly
+// from it to nothing, so where everything is and how fast it moves both
+// carry on without a jolt (Nelson's easing, "Later"). Cut, it starts at
+// full speed, or stops dead (held).
 #define EASE_MS 1000
+typedef enum { CLOCK_RUNS, CLOCK_EASES_IN, CLOCK_EASES_OUT, CLOCK_HELD } clock_way_t;
+static clock_way_t shown_way;
+static uint32_t shown_base;             // the scene's time when its clock began this way
+static uint32_t shown_since;            // the title's, then
+static uint32_t next_ms;                // the next scene's time, held for its still
 
 static uint32_t scene_clock(uint32_t now_ms)
 {
     uint32_t since = now_ms - shown_since;
-    if (!shown_eases)
+    switch (shown_way) {
+    case CLOCK_EASES_IN:
+        return shown_base + (since < EASE_MS ? since * since / (2 * EASE_MS) : since - EASE_MS / 2);
+    case CLOCK_EASES_OUT:
+        return shown_base + (since < EASE_MS ? since - since * since / (2 * EASE_MS) : EASE_MS / 2);
+    case CLOCK_HELD:
+        return shown_base;
+    default:
         return shown_base + since;
-    if (since < EASE_MS)
-        return shown_base + since * since / (2 * EASE_MS);
-    return shown_base + since - EASE_MS / 2;
+    }
+}
+
+// The shown scene's clock, going on from `base` this way from now.
+static void set_clock(clock_way_t way, uint32_t base, uint32_t now_ms)
+{
+    shown_way = way;
+    shown_base = base;
+    shown_since = now_ms;
 }
 
 // The next scene, while it arrives: read (loading), then built a little
@@ -89,8 +111,9 @@ static int still_part;
 #define DISSOLVE_MS 1500
 
 // Where the change of scene is: showing one; loading the next while it
-// shows; drawing the next's still; or dissolving it in over this one.
-typedef enum { SHOWING, LOADING, PREPARING, DISSOLVING } change_t;
+// shows; stopping this one (when it's to be the still); drawing the still;
+// or dissolving.
+typedef enum { SHOWING, LOADING, STOPPING, PREPARING, DISSOLVING } change_t;
 static change_t change;
 static uint32_t change_since;           // by the console's clock, in ms
 static scene_load_t *loading;
@@ -232,9 +255,10 @@ static void begin_change(uint32_t clock_ms)
 
 // At the start of each frame while the next arrives: its read moved along,
 // and once in, its building begun (title_frame moves that along, after the
-// frame); once built, its still begun, its clock held where the still
-// shows it.
-static void keep_loading(uint32_t now_ms)
+// frame); once built, the change's way round chosen: this scene stays live,
+// and the next's still is begun, its clock held where the still shows it;
+// or this one is stopped, by its end mark, for its own still.
+static void keep_loading(uint32_t now_ms, uint32_t clock_ms)
 {
     if (loading != NULL) {
         next_scene = scene_load_poll(loading);
@@ -248,15 +272,20 @@ static void keep_loading(uint32_t now_ms)
     if (!next_ready)
         return;
     arrived(next_position, true, load_started, next_read, next_built);
-    next_ms = now_ms;
     still_part = 0;
-    change = PREPARING;
+    old_stays_live = ends[shown] == SCENE_LIVE;
+    if (old_stays_live) {
+        next_ms = now_ms;
+        change = PREPARING;
+    } else {
+        set_clock(ends[shown] == SCENE_EASE ? CLOCK_EASES_OUT : CLOCK_HELD, scene_clock(now_ms), now_ms);
+        change = STOPPING;
+        change_since = clock_ms;
+    }
 }
 
-// The dissolve done: the old scene gone, and the next shown, its clock
-// going on from where its still held it. (A build holding a dissolve
-// partway, DISSOLVE_HOLD, never gets here.)
-__attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
+// The next shown: the old scene gone, its clock and its place handed on.
+static void hand_on(clock_way_t way, uint32_t base, uint32_t now_ms)
 {
     render_unload(rendered);
     scene_close(scene);
@@ -264,16 +293,31 @@ __attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
     rendered = next_rendered;
     shown = next_shown;
     position = next_position;
-    shown_base = next_ms;
-    shown_since = now_ms;
-    shown_eases = true;
+    set_clock(way, base, now_ms);
     next_scene = NULL;
     next_rendered = NULL;
     next_ready = false;
-    change = SHOWING;
-    change_since = clock_ms;
     if (position == 0)
         count_round();
+}
+
+// The old scene's still drawn: it goes, and the next comes in live under
+// the still, running from its first frame, as the still dissolves away.
+static void bring_in(uint32_t now_ms, uint32_t clock_ms)
+{
+    hand_on(CLOCK_RUNS, now_ms, now_ms);
+    change = DISSOLVING;
+    change_since = clock_ms;
+}
+
+// The old scene live to the end of the dissolve: it goes, and the next
+// comes to life from where its still held it, waking by its start mark.
+// (A build holding a dissolve partway, DISSOLVE_HOLD, never gets here.)
+__attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
+{
+    hand_on(starts[next_shown] == SCENE_CUT ? CLOCK_RUNS : CLOCK_EASES_IN, next_ms, now_ms);
+    change = SHOWING;
+    change_since = clock_ms;
 }
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
@@ -337,7 +381,6 @@ void title_open(void)
     render_open();
     scene_count = scene_list_open();
     assertf(scene_count <= MAX_SCENES, "title: %d scenes, more than %d", scene_count, MAX_SCENES);
-    scene_edge_t starts[MAX_SCENES], ends[MAX_SCENES];
     for (int i = 0; i < scene_count; i++)
         scene_edges(scene_list_path(i), &starts[i], &ends[i]);
     bool ordered = scene_order_find(starts, ends, scene_count, SCENE_ORDER_SEED, order);
@@ -348,9 +391,7 @@ void title_open(void)
     debugf("\n");
     position = 0;
     show(order[0]);
-    shown_base = 0;
-    shown_since = 0;
-    shown_eases = false;
+    set_clock(CLOCK_RUNS, 0, 0);
     rounds = 0;
     change = SHOWING;
     change_since = get_ticks_ms();
@@ -437,7 +478,9 @@ void title_frame(void)
     if (change == SHOWING && (pressed.c_right || clock_ms - change_since >= SCENE_SHOW_MS))
         begin_change(clock_ms);
     else if (change == LOADING)
-        keep_loading(now_ms);
+        keep_loading(now_ms, clock_ms);
+    else if (change == STOPPING && (ends[shown] == SCENE_CUT || clock_ms - change_since >= EASE_MS))
+        change = PREPARING;
     float still = 0.0f;
     if (change == DISSOLVING) {
 #ifdef DISSOLVE_HOLD
@@ -445,10 +488,18 @@ void title_frame(void)
         // -DDISSOLVE_HOLD=50): held there, that many percent of the still.
         still = DISSOLVE_HOLD / 100.0f;
 #else
-        still = (float)(clock_ms - change_since) / DISSOLVE_MS;
-        if (still >= 1.0f) {
+        // The still blending in over the live old scene, or away over the
+        // live new one.
+        float through = (float)(clock_ms - change_since) / DISSOLVE_MS;
+        still = old_stays_live ? through : 1.0f - through;
+        if (through >= 1.0f) {
             still = 0.0f;
-            swap(now_ms, clock_ms);
+            if (old_stays_live) {
+                swap(now_ms, clock_ms);
+            } else {
+                change = SHOWING;
+                change_since = clock_ms;
+            }
         }
 #endif
     }
@@ -475,11 +526,16 @@ void title_frame(void)
         rdpq_debug_log(true);
     }
 #endif
-    // A part of the next scene's still, as its clock holds it.
+    // A part of the still: the next scene's, as its clock holds it; or this
+    // one's, stopped, as it's drawn below.
     if (change == PREPARING) {
-        float next_sway, next_bob;
-        drift(next_ms, &next_sway, &next_bob);
-        render_still_part(next_rendered, next_sway, next_bob, next_ms, still_part, STILL_FRAMES);
+        if (old_stays_live) {
+            float next_sway, next_bob;
+            drift(next_ms, &next_sway, &next_bob);
+            render_still_part(next_rendered, next_sway, next_bob, next_ms, still_part, STILL_FRAMES);
+        } else {
+            render_still_part(rendered, sway, bob, scene_ms, still_part, STILL_FRAMES);
+        }
     }
     rdpq_attach(disp, display_get_zbuf());
 
@@ -504,10 +560,15 @@ void title_frame(void)
     }
 #endif
 
-    // Once its still is whole, the dissolve.
+    // Once the still is whole, the dissolve: over the live old scene; or,
+    // the old one gone, away over the live new one.
     if (change == PREPARING && ++still_part == STILL_FRAMES) {
-        change = DISSOLVING;
-        change_since = clock_ms;
+        if (old_stays_live) {
+            change = DISSOLVING;
+            change_since = clock_ms;
+        } else {
+            bring_in(now_ms, clock_ms);
+        }
     }
 
     // The next scene's building, a little, while this frame is drawn.
