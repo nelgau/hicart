@@ -78,6 +78,9 @@ void render_still_over(float amount);
 // The still drawn a strip at a time (TITLE.md, "Step 4b", part 4), and the
 // still shown as it is: for the experiment (title.c, STRIP_TEST).
 void render_still_strip(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int strip, int strips);
+// Or a run of its pieces at a time, over `parts` calls, with a depth buffer
+// of its own (-DMESH_TEST too).
+void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int part, int parts);
 void render_still_copy(void);
 #endif
 

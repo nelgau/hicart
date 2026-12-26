@@ -33,6 +33,7 @@ const int RENDER_CAN = RENDER_DISSOLVE;
 // of a scene already showing.
 typedef struct {
     rspq_block_t **blocks;
+    bool *tlut_in;              // whether palettes are on where each starts
     int count;
 } pieces_t;
 
@@ -51,6 +52,61 @@ static void pieces_run(const pieces_t *pieces)
 {
     for (int i = 0; i < pieces->count; i++)
         rspq_block_run(pieces->blocks[i]);
+}
+
+static T3DMat4FP *identity;     // (below, with the still)
+
+// Part of a frame, for drawing one over several frames (TITLE.md, "Step
+// 4b", part 4): only the pieces numbered `first` to `end` (not including
+// it), counted through the frame as they come (`at`).
+typedef struct {
+    int first, end;
+    int at;
+} span_t;
+
+// Whether a list of `count` pieces, starting where the span has got to, has
+// any in it.
+static bool span_touches(const span_t *span, int count)
+{
+    return span == NULL || (span->at + count > span->first && span->at < span->end);
+}
+
+// A pass's pieces, or those of them in the span. A run that starts after
+// the pass's first piece sets up what that piece would have (the identity,
+// the background's modes, palettes as they were); one that ends before its
+// last puts it back, as the last would have.
+static void pieces_run_in(const pieces_t *pieces, bool background, span_t *span)
+{
+    if (span == NULL) {
+        pieces_run(pieces);
+        return;
+    }
+    int lo = span->first - span->at, hi = span->end - span->at;
+    span->at += pieces->count;
+    if (lo < 0)
+        lo = 0;
+    if (hi > pieces->count)
+        hi = pieces->count;
+    if (lo >= hi)
+        return;
+    if (lo > 0) {
+        t3d_matrix_push(identity);
+        if (background) {
+            rdpq_mode_push();
+            rdpq_mode_zbuf(false, false);
+        }
+        if (pieces->tlut_in[lo])
+            rdpq_mode_tlut(TLUT_RGBA16);
+    }
+    for (int i = lo; i < hi; i++)
+        rspq_block_run(pieces->blocks[i]);
+    if (hi < pieces->count) {
+        if (pieces->tlut_in[hi])
+            rdpq_mode_tlut(TLUT_NONE);
+        if (background)
+            rdpq_mode_pop();
+        t3d_matrix_pop(1);
+    }
 }
 
 // Two colours (a mesh's two_colour): its texture blends from its shade
@@ -145,6 +201,9 @@ struct render_scene {
 // the screen; and the identity, which every draw list starts from.
 static surface_t still;
 static T3DMat4FP *identity;
+#ifdef STRIP_TEST
+static surface_t still_depth;   // for the experiment drawing the still over frames
+#endif
 
 // ---------------------------------------------------------------------------
 // Matrices: T3DMat4 is column-major, m[column][row], as GL's are.
@@ -320,7 +379,9 @@ static void builder_begin(builder_t *b, render_scene_t *rs, int mover)
     // with nothing in it (as it always did).
     for (int pass = 0; pass < PASSES; pass++) {
         int most = pass == PASS_REST && in_each[pass] == 0 ? 1 : in_each[pass];
-        pass_pieces(&b->room, pass)->blocks = most ? malloc(sizeof(rspq_block_t *) * most) : NULL;
+        pieces_t *pieces = pass_pieces(&b->room, pass);
+        pieces->blocks = most ? malloc(sizeof(rspq_block_t *) * most) : NULL;
+        pieces->tlut_in = most ? malloc(sizeof(bool) * most) : NULL;
     }
 }
 
@@ -463,6 +524,7 @@ static bool builder_step(builder_t *b, int max_meshes)
         t3d_matrix_push(identity);
         b->tlut = false;
     }
+    pieces->tlut_in[pieces->count] = b->tlut;
     if (first && b->pass == PASS_BACKGROUND) {
         // Behind everything else, so it needs no depth test and writes no
         // depth, which is most of what its pixels and rows would cost
@@ -511,6 +573,7 @@ static void free_pieces(pieces_t *pieces)
     for (int i = 0; i < pieces->count; i++)
         rspq_block_free(pieces->blocks[i]);
     free(pieces->blocks);
+    free(pieces->tlut_in);
 }
 
 static void free_room(room_t *r)
@@ -623,6 +686,11 @@ void render_close(void)
     rspq_wait();
     surface_free(&still);
     still = (surface_t){ 0 };
+#ifdef STRIP_TEST
+    if (still_depth.buffer != NULL)
+        surface_free(&still_depth);
+    still_depth = (surface_t){ 0 };
+#endif
     free_uncached(identity);
     t3d_destroy();
 }
@@ -780,7 +848,7 @@ render_scene_t *render_load(const scene_t *scene)
 
 // The frame, or a band of it, rows `top` to `bottom` (the whole: 0 to 240).
 static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms, int top,
-                 int bottom)
+                 int bottom, span_t *span)
 {
     const scene_t *scene = rs->scene;
     float units = rs->units;
@@ -834,16 +902,24 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
         ? RGBA32(scene->background[0], scene->background[1], scene->background[2], 0xFF)
         : RGBA32((uint8_t)(RENDER_BACKGROUND[0] * 255), (uint8_t)(RENDER_BACKGROUND[1] * 255),
                  (uint8_t)(RENDER_BACKGROUND[2] * 255), 0xFF);
-    t3d_screen_clear_color(background);
-    t3d_screen_clear_depth();
+    if (span == NULL || span->first == 0) {
+        t3d_screen_clear_color(background);
+        t3d_screen_clear_depth();
+    }
 
     if (parts & RENDER_ROOM) {
         const room_t *drawn = &rs->room;
-        pieces_run(&drawn->background);
-        pieces_run(&drawn->block);
+        pieces_run_in(&drawn->background, true, span);
+        pieces_run_in(&drawn->block, false, span);
         // What moves: each in its frame, turned and rolled to where it is.
         for (int m = 0; m < scene->mover_count; m++) {
             const scene_mover_t *mover = &scene->movers[m];
+            const pieces_t *pieces = mover->wave_metres > 0.0f ? &rs->waves[m].rooms[rs->frame_slot].block
+                                                               : &rs->movers[m].block;
+            if (!span_touches(span, pieces->count)) {
+                span->at += pieces->count;
+                continue;
+            }
             float degrees, roll, slide, spun;
             scene_mover_pose(mover, now_ms, &degrees, &roll, &slide, &spun);
             T3DMat4 frame = from_gl(mover->matrix, units);
@@ -861,19 +937,21 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
             if (mover->wave_metres > 0.0f) {
                 wave_t *wave = &rs->waves[m];
                 wave_move(mover, wave, wave->rooms[rs->frame_slot].vertices, now_ms);
-                pieces_run(&wave->rooms[rs->frame_slot].block);
-            } else {
-                pieces_run(&rs->movers[m].block);
             }
+            pieces_run_in(pieces, false, span);
             t3d_matrix_pop(1);
         }
         // Then the glass, the room's and the movers', over all of it.
-        pieces_run(&drawn->glass);
+        pieces_run_in(&drawn->glass, false, span);
         for (int m = 0; m < scene->mover_count; m++) {
             if (rs->movers[m].glass.count == 0)
                 continue;
+            if (!span_touches(span, rs->movers[m].glass.count)) {
+                span->at += rs->movers[m].glass.count;
+                continue;
+            }
             t3d_matrix_push(&rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m]);
-            pieces_run(&rs->movers[m].glass);
+            pieces_run_in(&rs->movers[m].glass, false, span);
             t3d_matrix_pop(1);
         }
     }
@@ -896,7 +974,7 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
 
 void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms)
 {
-    draw(rs, sway, bob, tiny, parts, now_ms, 0, 240);
+    draw(rs, sway, bob, tiny, parts, now_ms, 0, 240, NULL);
 }
 
 #ifdef STRIP_TEST
@@ -907,7 +985,32 @@ void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int part
 void render_still_strip(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int strip, int strips)
 {
     rdpq_attach(&still, display_get_zbuf());
-    draw(rs, sway, bob, false, RENDER_ALL, now_ms, 240 * strip / strips, 240 * (strip + 1) / strips);
+    draw(rs, sway, bob, false, RENDER_ALL, now_ms, 240 * strip / strips, 240 * (strip + 1) / strips, NULL);
+    rdpq_detach();
+}
+
+// The other way (TITLE.md, "Step 4b", part 4): the frame drawn into the still
+// a run of its pieces at a time, part `part` of `parts`, the still's own
+// depth buffer (still_depth) keeping its depth from call to call.
+
+static int frame_pieces(const render_scene_t *rs)
+{
+    int count = rs->room.background.count + rs->room.block.count + rs->room.glass.count;
+    for (int m = 0; m < rs->scene->mover_count; m++)
+        count += rs->movers[m].block.count + rs->movers[m].glass.count;
+    return count;
+}
+
+void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int part, int parts)
+{
+    if (still_depth.buffer == NULL) {
+        still_depth = surface_alloc(FMT_RGBA16, 320, 240);
+        assertf(still_depth.buffer != NULL, "render: no memory for the still's depth");
+    }
+    int count = frame_pieces(rs);
+    span_t span = { count * part / parts, count * (part + 1) / parts, 0 };
+    rdpq_attach(&still, &still_depth);
+    draw(rs, sway, bob, false, RENDER_ALL, now_ms, 0, 240, &span);
     rdpq_detach();
 }
 

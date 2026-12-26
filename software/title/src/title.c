@@ -90,7 +90,10 @@ static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
 // STRIP_FRAMES frames, measured by the cart's counters and logged; then the
 // next scene comes. With STRIP_SHOW=n too (and FREEZE_MS), it stays at n
 // strips, and once they're all drawn the still is shown in place of the
-// frame: in ares, the picture should be the frame's, to the pixel.
+// frame: in ares, the picture should be the frame's, to the pixel. With
+// MESH_TEST too, the other way: the still drawn a run of its pieces a frame,
+// the whole of it over as many frames as the step says (with a depth buffer
+// of its own, so its depth lasts from frame to frame).
 #ifdef STRIP_SHOW
 static const int strip_steps[] = { STRIP_SHOW };
 #else
@@ -424,8 +427,13 @@ void title_frame(void)
 #endif
 #ifdef STRIP_TEST
     int strips = strip_scene != NULL ? strip_steps[strip_step] : 0;
+#ifdef MESH_TEST
+    if (strips > 0)
+        render_still_part(strip_scene, sway, bob, now_ms, strip_frame % strips, strips);
+#else
     if (strips > 0)
         render_still_strip(strip_scene, sway, bob, now_ms, strip_frame % strips, strips);
+#endif
 #endif
     rdpq_attach(disp, display_get_zbuf());
 
@@ -457,7 +465,11 @@ void title_frame(void)
 #ifdef STRIP_TEST
     if (strip_scene != NULL && ++strip_frame == STRIP_FRAMES) {
 #ifndef STRIP_SHOW
+#ifdef MESH_TEST
+        snprintf(strip_label, sizeof strip_label, "%s, in %d frames", scene_list_path(shown), strip_steps[strip_step]);
+#else
         snprintf(strip_label, sizeof strip_label, "%s, %d strips", scene_list_path(shown), strip_steps[strip_step]);
+#endif
         perf_report_now(strip_label);
         strip_frame = 0;
         perf_restart();
