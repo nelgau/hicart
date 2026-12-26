@@ -381,7 +381,7 @@ jacket, the mask, the type, the chair, the horse could stop, slow, or
 start late, and no one would know). Slowing the umbrella to a stop would
 look wrong too (Nelson). So, next:
 
-## Step 4b: the old scene stays live; the new one comes to life (parts 1 to 3 built; 4 and 5 next)
+## Step 4b: the old scene stays live; the new one comes to life (built; to see on the cart)
 
 **The idea** (Nelson's, 2026-12-25 night): the side of a dissolve that's
 live never looks wrong; only the frozen side can. His first thought: mark
@@ -529,6 +529,59 @@ gaps are reused, not piling up (Nelson). The round check compares used
 and free, and logs the fragmentation; closing still gives back
 everything to the byte. If the gaps ever matter, each scene could have
 its memory in one block of its own; not needed.
+
+**Part 4, measured** (2026-12-26, late morning): two ways to draw the
+next scene's first frame into the still a little each frame, tried on the
+cart by an experiment ROM (since gone; in git, d9daafc and 83d80d9) that
+drew a second copy of each scene into the still while it played, each
+way at four sizes, and logged the RDP's time. What drawing the still added
+to a frame, in ms, against the scene's own 16.5 to 22.5:
+
+| | 2 a frame | 4 | 8 |
+|---|---|---|---|
+| *Strips* (all of the scene, cut to a band) | +8.3 to 12.1 | +7.6 to 8.7 | +5.4 to 7.1 |
+| *A run of pieces a frame* (own depth buffer) | +8.3 to 10.2 | +4.3 to 5.7 | +2.2 to 2.8 |
+
+A strip costs about 5 ms however thin: every strip sends and sets up the
+whole scene's triangles again, and only its pixels are fewer. At 8 strips
+the chair fell to 27 frames a second. A run of pieces draws each triangle
+once, so the still costs what a frame does (about 20 ms), spread: over 8
+frames under 3 ms a frame, every scene at 30 frames a second. So, pieces,
+over 8 frames (Nelson), for a quarter of a second no one sees, and a
+depth buffer for the still, 150 KB, for the title's life.
+
+**Parts 4 and 5, built** (2026-12-26, midday). A change of scene now:
+
+1. The old scene plays on throughout.
+2. The next is read, then built 8 ms of the CPU a frame (part 3).
+3. Its first frame is drawn into the still over 8 frames, a run of its
+   pieces each (`render_still_part`). A run that starts or ends inside a
+   pass sets up, or puts back, what the pass's first or last piece would
+   (the identity, the background's modes, palettes as each piece found
+   them, recorded per piece).
+4. The still dissolves in over the old scene, 1.5 s.
+5. The old scene goes, and the next comes to life from the very frame
+   the still shows: each scene has its own clock (the title's, less an
+   offset), so the next waits at its still's moment and goes on from
+   there.
+
+Proven in ares: the frozen title the same as master's, all seven scenes;
+every scene's still, built over 8 frames while the one before it played
+and held at the dissolve's end, the same as that scene drawn whole, to
+the byte (every change in the cart's order); the heap holding as much
+round after round, and closing as it opened. The same frames the old
+scenes used to freeze on now keep moving: the umbrella turns through the
+whole change.
+
+*A bug the proof found:* a run of pieces holding only a mover's glass
+pushed that mover's matrix before it had been worked out for the frame
+(the loop over the movers skipped one with nothing in the run). In ares,
+the mask's glass and back face were missing from its still. The
+experiment hadn't shown it, since it drew the still over and over until
+every matrix held the frozen one. Found by drawing the still's first few
+parts over frames and the same pieces in one go: two parts agreed, the
+third, only glass on a mover, added nothing over frames. Now every
+mover's matrix is worked out on every draw.
 
 ## What's there today (2026-12-25)
 
