@@ -660,6 +660,17 @@ type, house. Every seed from 1 to 2000 finds one (1310 different); two
 galleries and the house stop the build, saying why. The title still shows
 the scenes in the list's order until part 2.
 
+**Part 2, built** (2026-12-26, afternoon): the order found at boot. The
+title reads each scene's start and end alone, from its file's first
+sector (a few ms for all seven, behind the logo to come), finds the order
+with the build's search (scene_order.c: the same xorshift32 shuffle, the
+same backing up; the same order as the Python for seeds 1 to 2000), seed
+1, logs it and steps through it: mask, gallery, horse, jacket, chair,
+type, house. In that order the round heap check wobbled by 16 to 24 bytes
+(alignment slack, shifting with where each round's gaps fall, never
+climbing), so a round now holds as much as the one before within 64 bytes
+(Nelson); closing still gives back everything to the byte.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem; a build carries
