@@ -150,6 +150,7 @@ static void hide(void)
     scene = NULL;
 }
 
+#ifndef DISSOLVE_HOLD   // which never finishes a round
 // Each time round the list, the heap as the round before; and in an
 // emulator's build, once, closing the title and opening it again.
 static void count_round(void)
@@ -178,6 +179,7 @@ static void count_round(void)
     }
 #endif
 }
+#endif
 
 // Time for the next scene: its read begun, this one going on.
 static void begin_change(uint32_t clock_ms)
