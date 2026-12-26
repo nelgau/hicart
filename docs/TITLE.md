@@ -646,6 +646,19 @@ made the old scene always the live one and the new one always the still;
   its still is drawn while it holds, a run of pieces a frame, as the
   entering one's is now.
 
+**Part 1, built** (2026-12-26, afternoon): framing.json is shot.json (the
+same 24 scene files, byte for byte); shot.json can say `"start"` and
+`"end"`, each `"live"`, `"ease"` or `"cut"`, missing meaning start live,
+end ease; glb2scene writes them into the two bytes of padding the scene's
+record had (the file's version is 2) and says them in its summary; the
+title reads them. The cart's marks: the gallery live both ends; the
+jacket, the chair and the type easing both ends; the rest the default.
+The build checks an order exists before the ROM (scripts/scene_order.py)
+and prints it: with the fixed seed, mask, gallery, jacket, horse, chair,
+type, house. Every seed from 1 to 2000 finds one (1310 different); two
+galleries and the house stop the build, saying why. The title still shows
+the scenes in the list's order until part 2.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem; a build carries
