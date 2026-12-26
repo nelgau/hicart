@@ -255,11 +255,20 @@ console.
 
 ### 5. The title screen and the label
 
-- [ ] Talk the concept through: "Ferkovian Brainworms", the spinning
+- [x] Talk the concept through: "Ferkovian Brainworms", the spinning
       rainbow umbrella, and other of Alex's images as very simple 3D
+      (12-17 to 12-25: seven scenes made with other Claudes, the title's
+      layout, Crown; art/scenes, and NOTES)
+- [ ] The title's own work, step by step: docs/TITLE.md's plan (12-25:
+      steps 1 to 4 done, the umbrella the gallery's own, scenes as files,
+      the cart's seven carried, the dissolve; 4b's first part done, its
+      others next; then the cleanup, then into the player)
 - [ ] Memory: the title and the Vines have to live together under 4 MB
       without fragmenting; understand how each allocates, and check it on
-      the cart with the heap lines
+      the cart with the heap lines (12-25, the title's half: it gives
+      back everything it takes, checked on the cart each time round its
+      scenes and on closing; at most 1.4 MB with a scene up. Together,
+      at the merge: TITLE.md's step 6)
 - [ ] The music
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
