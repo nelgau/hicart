@@ -487,30 +487,40 @@ texture slots, which were the program's own memory before.
 
 **Part 3, built** (2026-12-26 morning): building in pieces. A pass's draw
 list is a list of blocks (pieces), each starting and ending in the same
-state, so any can follow any other; a builder makes them a few whole
-meshes at a time. Proven first built all at once: the framebuffer the
+state, so any can follow any other; a builder makes them, one mesh a
+piece. Proven first built all at once: the framebuffer the
 same as master's for all seven scenes, with one piece a pass and with
 every mesh its own piece. Then the title: at a change, the old scene
 goes on while the next is read, then built 8 ms of the CPU's time a
 frame, after each frame is handed over (the CPU waits 28 ms or more of
-every frame for the screen). Once built, the still of the old scene, and
+every frame for the screen): pieces until the 8 ms is spent. Once built, the still of the old scene, and
 the dissolve as before: the old scene freezes only through the dissolve
-now, not while the next loads. The slowest single mesh, in ares (whose
-build times match the cart's): the horse's, 6.4 ms; every other under
-4 ms. So whole meshes are fine-grained enough, and no frame builds for
-much more than 14 ms. Most scenes are built in 2 or 3 frames, the house
-in 5.
+now, not while the next loads. The slowest single mesh, on the cart:
+the horse's, 8.5 to 8.8 ms (ares said 6.4: its totals match the cart's,
+its single meshes not quite); every other under 4.5. So whole meshes are
+fine-grained enough, and no frame builds for much more than 17 ms. On
+the cart, no frame missed, the RDP as busy as before. Most scenes are
+built in 2 to 4 frames, the house in 7.
+
+*Why one mesh a piece:* first built as many meshes a piece as fit in
+the budget, a scene came in a few more or fewer pieces as its frames ran
+faster or slower, and its memory with them: on the cart, round 2 used
+2 KB less than round 1. A piece of one mesh, always, and the budget
+deciding only how many are built in a frame, makes the same blocks in
+the same order whatever the timing (Nelson: "we shouldn't build
+different things because of timing"). The cost: a block run per mesh
+when the scene is drawn, and about 11 KB more for the gallery (a block's
+own overhead, per mesh); to see on the cart.
 
 *The heap, with two scenes taking turns in it:* round after round it
 holds the same, used and free, but where the gaps fall shifts (in ares,
-fragmented 130 to 390 KB over six rounds, wandering, not growing; free
-2.69 MB, so the largest stretch is over 2.2 MB, and a scene needs at
-most about 700 KB of its own). The round check compares used and free
-now, and logs the fragmentation; closing still gives back everything to
-the byte. (Built by time, a scene's pieces depend on how quickly its
-frames ran, so a run that must repeat exactly builds by count:
-`-DPOLL_PIECES=1 -DPIECE_MESHES=4`.) If the gaps ever matter, each scene
-could have its memory in one block of its own; not needed yet.
+fragmented 130 to 400 KB, wandering, not growing; free 2.69 MB, so the
+largest stretch is over 2.2 MB, and a scene needs at most about 700 KB
+of its own). The same seven scenes come round in the same order, so the
+gaps are reused, not piling up (Nelson). The round check compares used
+and free, and logs the fragmentation; closing still gives back
+everything to the byte. If the gaps ever matter, each scene could have
+its memory in one block of its own; not needed.
 
 ## What's there today (2026-12-25)
 
