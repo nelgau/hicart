@@ -101,6 +101,7 @@ typedef struct {
     int used;                   // vertices packed so far (always even between batches)
     int pass;                   // the pass being built (PASSES: done)
     int next;                   // the next mesh to look at
+    bool tlut;                  // palettes on, where the last piece left them
     int loads;                  // texture loads a frame
 } builder_t;
 
@@ -447,12 +448,22 @@ static bool builder_step(builder_t *b, int max_meshes)
     if (b->pass == PASSES)
         return true;
 
-    // A piece starts as every piece does, and ends as it began: each can run
-    // after any other.
+    // A pass's pieces always run in order, one after another, so only its
+    // first sets up what the pass needs, and only its last puts it back;
+    // between them, each piece starts where the last left off (palettes on
+    // or off). So the RSP and the RDP get the same commands as they would
+    // from the pass in one piece, but for the jumps from block to block.
+    // (Each piece set up and put back on its own cost the cart up to 2 ms a
+    // frame of the RDP's time, a piece a mesh: the identity pushed again,
+    // the palettes turned off and on again.)
     pieces_t *pieces = pass_pieces(&b->room, b->pass);
+    bool first = pieces->count == 0;
     rspq_block_begin();
-    t3d_matrix_push(identity);
-    if (b->pass == PASS_BACKGROUND) {
+    if (first) {
+        t3d_matrix_push(identity);
+        b->tlut = false;
+    }
+    if (first && b->pass == PASS_BACKGROUND) {
         // Behind everything else, so it needs no depth test and writes no
         // depth, which is most of what its pixels and rows would cost
         // (NOTES, "the depth buffer is most of a scene's time"); what's
@@ -460,7 +471,6 @@ static bool builder_step(builder_t *b, int max_meshes)
         rdpq_mode_push();
         rdpq_mode_zbuf(false, false);
     }
-    bool tlut = false;
     int built = 0;
     for (; b->next < scene->mesh_count; b->next++) {
         if (!in_pass(&scene->meshes[b->next], b->mover, b->pass))
@@ -468,7 +478,7 @@ static bool builder_step(builder_t *b, int max_meshes)
         if (max_meshes && built == max_meshes)
             break;
         uint64_t start = get_ticks();
-        build_mesh(b, b->next, &tlut);
+        build_mesh(b, b->next, &b->tlut);
         uint32_t us = TICKS_TO_US(get_ticks() - start);
         if (us > b->rs->slowest_us) {
             b->rs->slowest_us = us;
@@ -476,10 +486,13 @@ static bool builder_step(builder_t *b, int max_meshes)
         }
         built++;
     }
-    set_palette_mode(&tlut, false);
-    if (b->pass == PASS_BACKGROUND)
-        rdpq_mode_pop();
-    t3d_matrix_pop(1);
+    // The pass's last piece, if no mesh of it is left.
+    if (b->next == scene->mesh_count) {
+        set_palette_mode(&b->tlut, false);
+        if (b->pass == PASS_BACKGROUND)
+            rdpq_mode_pop();
+        t3d_matrix_pop(1);
+    }
     pieces->blocks[pieces->count++] = rspq_block_end();
     return false;
 }

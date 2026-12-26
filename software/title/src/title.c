@@ -74,10 +74,12 @@ static int rounds;
 static bool reopened;
 #endif
 
+#ifdef SCENE_STEP_MS
 static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
 {
     return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
 }
+#endif
 
 static bool heap_holds_same(const heap_stats_t *a, const heap_stats_t *b)
 {
