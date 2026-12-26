@@ -101,7 +101,10 @@ merged on Nelson's word.
    then the still blended away over the new one. One frame's memory
    (about 150 KB), not two scenes'. Done 2026-12-25, and seen on the cart;
    but the old scene freezes as it goes, so next is step 4b (below): the
-   old scene stays live, the new one comes to life. Its part 1 is done.
+   old scene stays live, the new one comes to life. Done 2026-12-26, and
+   seen on the cart, the new scene easing into motion.
+4c. **How each scene starts and ends** (below): marked per scene, and the
+   order of scenes chosen so every change works.
 5. **Cleaning up,** step by step, each proven: the behaviours split apart
    (rule 3), measuring moved out (rule 6).
 6. **Into the player,** through a small door: open a scene, draw a frame,
@@ -582,6 +585,43 @@ every matrix held the frozen one. Found by drawing the still's first few
 parts over frames and the same pieces in one go: two parts agreed, the
 third, only glass on a mover, added nothing over frames. Now every
 mover's matrix is worked out on every draw.
+
+## Step 4c: how each scene starts and ends (to talk through)
+
+Seen on the cart after 4b (Nelson, 2026-12-26): it works, the umbrella
+turning through the whole change and each new scene easing into motion;
+but scenes differ in what they can bear. Some must be moving as they
+dissolve in; some can wait as a still and then ease in, or start at once;
+some must keep moving as they dissolve out (the gallery: its umbrella,
+both ways); some can ease to a stop, or stop at once; and some, the chair
+and the type, move so little that anything does.
+
+At every change one side is the still: two scenes live at once would be
+about 40 ms of the RDP's time for the busiest pair, in a 33 ms frame. 4b
+made the old scene always the live one and the new one always the still;
+4c lets either side be.
+
+- **Two marks a scene:** how it can start (*live*; *eased in*, from a
+  still; *cut*, from a still at full speed) and how it can end (*live*;
+  *eased out*, to a still; *cut*, stopped dead). Easing out is Nelson's
+  (TITLE.md, "Later": the clock slowing to a stop); it's no fix for the
+  gallery, whose umbrella must never stop.
+- **At each change,** the side that must be live is live, the other is
+  the still. A scene that must end live can never be followed by one that
+  must start live: two scenes like the gallery never come one after the
+  other, and the gallery's neighbours must be scenes that can stop before
+  it and wait as a still after it (Nelson's ordering, "Later").
+- **The seed chooses only orders in which every change works** (the
+  EEPROM seed, "Later").
+- **Where the marks live:** with our other choices about a scene, in the
+  file beside its scene.glb that glb2scene already reads (today
+  framing.json, holding its tilt), so the scene itself stays as its
+  Claude made it. That file holds more than framing now, so perhaps
+  renamed: `direction.json`, the director's choices for a scene (Claude's
+  suggestion; Nelson's to name).
+- **To work out when we start:** the old scene as the still needs its
+  still drawn while it plays, as the new one's is now, or eased to a stop
+  first; and what each of the seven scenes is marked.
 
 ## What's there today (2026-12-25)
 
