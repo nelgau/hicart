@@ -255,9 +255,10 @@ title build again; a proof built with flags is built from clean.
 
 ## Step 3: the scenes a build carries (2026-12-25; built)
 
-**What.** `make title SCENE=house/003b` carries one scene, as before (the
-cost bench builds this way); `SCENES="house/003b horse/002b"` a list, in
-its order; `SCENES=cart` Alex's seven. Each scene's file goes into the
+**What.** `make title` carries Alex's seven (`SCENES=cart`, the default:
+what's built is what ships, unless we say otherwise, Nelson); `SCENE=
+house/003b` one, while working on it (the cost bench builds this way);
+`SCENES="house/003b horse/002b"` a few, in their order. Each scene's file goes into the
 ROM's filesystem, with `scenes.list`, their names in order, which the
 title reads through the door. The ROM is named for what it carries:
 `title-house-003b.z64`, `title-house-003b-and-more.z64`, `title-cart.z64`.

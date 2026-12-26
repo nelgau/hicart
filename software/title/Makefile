@@ -24,14 +24,14 @@ PYTHON ?= python3
 # 2: a scene is a file"), and goes into the ROM's filesystem named after
 # its folder (gallery/006c becomes gallery-006c.scene).
 SCENES_DIR = ../../art/scenes
-SCENE ?= gallery/006c
 
-# The scenes a build carries (TITLE.md, "Step 3"): one while working on
-# something, so the cart flashes quickly (SCENE, as above), or a list of
-# them, shown in its order (SCENES="house/003b horse/002b"), or all of
-# Alex's (SCENES=cart). The title shows the first, and C-right steps on.
+# The scenes a build carries (TITLE.md, "Step 3"). By default, the cart's:
+# what Alex gets is what's built, unless we say otherwise (Nelson). While
+# working on one, SCENE=house/003b, so the cart flashes quickly; a few,
+# shown in their order, SCENES="house/003b horse/002b". The title shows
+# the first, and C-right steps on.
 CART_SCENES = gallery/006c house/003b horse/002b jacket/002c mask/002b chair/002b type/002b
-SCENES ?= $(SCENE)
+SCENES ?= $(if $(SCENE),$(SCENE),cart)
 SCENE_LIST = $(if $(filter cart,$(SCENES)),$(CART_SCENES),$(SCENES))
 SCENE_FILES = $(SCENE_LIST:%=build/scenes/%/scene.scene)
 
