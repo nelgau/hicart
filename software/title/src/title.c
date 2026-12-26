@@ -28,10 +28,29 @@ static const scene_t *scene;            // opened
 static render_scene_t *rendered;        // and loaded into the renderer (NULL: not)
 
 // Each scene has its own clock, so the next can wait at the moment its
-// still shows and start from there: the title's clock (title_frame's
-// now_ms), less the scene's offset. The first scene's offset is 0.
-static uint32_t shown_offset;
+// still shows and start from there (scene_clock). The first scene's is the
+// title's own (title_frame's now_ms).
+static uint32_t shown_base;             // the scene's time when it came to life
+static uint32_t shown_since;            // the title's, then
+static bool shown_eases;                // whether it came to life from a still
 static uint32_t next_ms;                // the next scene's time, held for its still
+
+// A scene coming to life from its still doesn't start at full speed (it
+// held still through the whole dissolve, and starting at once was abrupt
+// on the cart): its clock speeds up evenly from nothing to the title's
+// over EASE_MS, so where everything is and how fast it moves both carry
+// on without a jolt (Nelson's easing, TITLE.md, "Later").
+#define EASE_MS 1000
+
+static uint32_t scene_clock(uint32_t now_ms)
+{
+    uint32_t since = now_ms - shown_since;
+    if (!shown_eases)
+        return shown_base + since;
+    if (since < EASE_MS)
+        return shown_base + since * since / (2 * EASE_MS);
+    return shown_base + since - EASE_MS / 2;
+}
 
 // The next scene, while it arrives: read (loading), then built a little
 // each frame, BUILD_US of the CPU's time, after the frame is handed over
@@ -222,7 +241,9 @@ __attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
     scene = next_scene;
     rendered = next_rendered;
     shown = next_shown;
-    shown_offset = now_ms - next_ms;
+    shown_base = next_ms;
+    shown_since = now_ms;
+    shown_eases = true;
     next_scene = NULL;
     next_rendered = NULL;
     next_ready = false;
@@ -293,7 +314,9 @@ void title_open(void)
     render_open();
     scene_count = scene_list_open();
     show(0);
-    shown_offset = 0;
+    shown_base = 0;
+    shown_since = 0;
+    shown_eases = false;
     rounds = 0;
     change = SHOWING;
     change_since = get_ticks_ms();
@@ -365,7 +388,7 @@ void title_frame(void)
         debugf("drawing %s\n", tiny ? "tiny (32 by 24)" : "full size");
     }
 
-    // The title's clock: the scenes' clocks are it, less their offsets.
+    // The title's clock: each scene's runs from it (scene_clock).
 #ifdef FREEZE_MS
     uint32_t now_ms = FREEZE_MS;
 #elif defined(CRACK_HUNT)
@@ -398,7 +421,7 @@ void title_frame(void)
 
     // The drift, and where everything that moves is, by the shown scene's
     // clock.
-    uint32_t scene_ms = now_ms - shown_offset;
+    uint32_t scene_ms = scene_clock(now_ms);
     float sway, bob;
     drift(scene_ms, &sway, &bob);
 
