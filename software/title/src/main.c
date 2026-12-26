@@ -90,7 +90,9 @@ int main(void)
         // How fast it really draws, and where the time goes (an emulator's
         // count is the TV's 60 fields a second, whatever the program does):
         // every few seconds, in the log.
+#ifndef STRIP_TEST     // which reports its own (title.c)
         perf_report_every(5000, capped ? " (capped)" : " (uncapped)");
+#endif
 
         if (pressed.z) {
             capped = !capped;

@@ -74,6 +74,13 @@ void render_close(void);
 void render_take_still(render_scene_t *rs, float sway, float bob, uint32_t now_ms);
 void render_still_over(float amount);
 
+#ifdef STRIP_TEST
+// The still drawn a strip at a time (TITLE.md, "Step 4b", part 4), and the
+// still shown as it is: for the experiment (title.c, STRIP_TEST).
+void render_still_strip(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int strip, int strips);
+void render_still_copy(void);
+#endif
+
 // The name of the renderer, for the log.
 extern const char *const RENDER_NAME;
 

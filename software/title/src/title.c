@@ -81,6 +81,28 @@ static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
 }
 #endif
 
+#ifdef STRIP_TEST
+// TITLE.md, "Step 4b", part 4, the first experiment (make CFLAGS_EXTRA=
+// -DSTRIP_TEST): while each scene shows, a second copy of it is loaded (as
+// the next scene will be), and each frame, before the frame itself, one
+// strip of the copy's frame is drawn into the still: as many strips as the
+// step says, none, then the whole frame in 1, 2, 4 and 8. Each step is
+// STRIP_FRAMES frames, measured by the cart's counters and logged; then the
+// next scene comes. With STRIP_SHOW=n too (and FREEZE_MS), it stays at n
+// strips, and once they're all drawn the still is shown in place of the
+// frame: in ares, the picture should be the frame's, to the pixel.
+#ifdef STRIP_SHOW
+static const int strip_steps[] = { STRIP_SHOW };
+#else
+static const int strip_steps[] = { 0, 1, 2, 4, 8 };
+#endif
+#define STRIP_STEPS ((int)(sizeof(strip_steps) / sizeof(strip_steps[0])))
+#define STRIP_FRAMES 90
+static render_scene_t *strip_scene;
+static int strip_step, strip_frame;
+static char strip_label[64];
+#endif
+
 static bool heap_holds_same(const heap_stats_t *a, const heap_stats_t *b)
 {
     return a->used == b->used && a->free == b->free;
@@ -127,6 +149,11 @@ static void hide(void)
     next_rendered = NULL;
     next_scene = NULL;
     next_ready = false;
+#ifdef STRIP_TEST
+    if (strip_scene != NULL)
+        render_unload(strip_scene);
+    strip_scene = NULL;
+#endif
 
     if (rendered != NULL)
         render_unload(rendered);
@@ -346,7 +373,20 @@ void title_frame(void)
     // The change of scene, by the console's own clock (a frozen picture's
     // scenes still change).
     uint32_t clock_ms = get_ticks_ms();
-    if (change == SHOWING && (pressed.c_right || clock_ms - change_since >= SCENE_SHOW_MS))
+#ifdef STRIP_TEST
+    // The experiment's steps, while a scene shows; when they're done, the
+    // next scene.
+    if (change == SHOWING && strip_scene == NULL) {
+        strip_scene = render_load(scene);
+        strip_step = 0;
+        strip_frame = 0;
+        perf_restart();
+    }
+    bool change_now = pressed.c_right;
+#else
+    bool change_now = pressed.c_right || clock_ms - change_since >= SCENE_SHOW_MS;
+#endif
+    if (change == SHOWING && change_now)
         begin_change(clock_ms);
     else if (change == LOADING)
         keep_loading(sway, bob, now_ms, clock_ms);
@@ -382,10 +422,19 @@ void title_frame(void)
         rdpq_debug_log(true);
     }
 #endif
+#ifdef STRIP_TEST
+    int strips = strip_scene != NULL ? strip_steps[strip_step] : 0;
+    if (strips > 0)
+        render_still_strip(strip_scene, sway, bob, now_ms, strip_frame % strips, strips);
+#endif
     rdpq_attach(disp, display_get_zbuf());
 
     render_frame(rendered, sway, bob, tiny, parts, now_ms);
     render_still_over(still);
+#ifdef STRIP_SHOW
+    if (strips > 0 && strip_frame >= strips)
+        render_still_copy();
+#endif
 #ifdef CRACK_HUNT
     hunt_cracks(disp, now_ms);
 #endif
@@ -402,6 +451,22 @@ void title_frame(void)
         rspq_wait();
         rdpq_debug_log(false);
         debugf("end of the RDP log\n");
+    }
+#endif
+
+#ifdef STRIP_TEST
+    if (strip_scene != NULL && ++strip_frame == STRIP_FRAMES) {
+#ifndef STRIP_SHOW
+        snprintf(strip_label, sizeof strip_label, "%s, %d strips", scene_list_path(shown), strip_steps[strip_step]);
+        perf_report_now(strip_label);
+        strip_frame = 0;
+        perf_restart();
+        if (++strip_step == STRIP_STEPS) {
+            render_unload(strip_scene);
+            strip_scene = NULL;
+            begin_change(clock_ms);
+        }
+#endif
     }
 #endif
 

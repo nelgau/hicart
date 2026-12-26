@@ -778,7 +778,9 @@ render_scene_t *render_load(const scene_t *scene)
     return rs;
 }
 
-void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms)
+// The frame, or a band of it, rows `top` to `bottom` (the whole: 0 to 240).
+static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms, int top,
+                 int bottom)
 {
     const scene_t *scene = rs->scene;
     float units = rs->units;
@@ -804,6 +806,8 @@ void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int part
         rdpq_mode_zbuf(false, false);
     }
     t3d_viewport_attach(vp);
+    if (top != 0 || bottom != 240)
+        rdpq_set_scissor(0, top, 320, bottom);
 
     // The light on the scene's lit meshes, if it has any (scene.h).
     if (scene->has_light) {
@@ -889,6 +893,33 @@ void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int part
     if (parts & RENDER_DISSOLVE)
         render_still_over(0.5f);
 }
+
+void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms)
+{
+    draw(rs, sway, bob, tiny, parts, now_ms, 0, 240);
+}
+
+#ifdef STRIP_TEST
+// TITLE.md, "Step 4b", part 4, the first experiment: a scene's frame drawn
+// into the still a strip at a time, one strip of `strips` a call. Each
+// strip is cleared and drawn whole, depth and all, within the call, so the
+// one depth buffer serves; the frame drawn after it clears it again.
+void render_still_strip(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int strip, int strips)
+{
+    rdpq_attach(&still, display_get_zbuf());
+    draw(rs, sway, bob, false, RENDER_ALL, now_ms, 240 * strip / strips, 240 * (strip + 1) / strips);
+    rdpq_detach();
+}
+
+// The still, as it is, over the whole frame (for comparing it with the frame
+// itself, picture by picture).
+void render_still_copy(void)
+{
+    rdpq_set_mode_copy(false);
+    rdpq_tex_blit(&still, 0, 0, NULL);
+    rdpq_set_mode_standard();
+}
+#endif
 
 void render_unload(render_scene_t *rs)
 {
