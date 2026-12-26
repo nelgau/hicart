@@ -381,7 +381,7 @@ jacket, the mask, the type, the chair, the horse could stop, slow, or
 start late, and no one would know). Slowing the umbrella to a stop would
 look wrong too (Nelson). So, next:
 
-## Step 4b: the old scene stays live; the new one comes to life (part 1 built; parts 2 to 5 next)
+## Step 4b: the old scene stays live; the new one comes to life (parts 1 and 2 built; 3 to 5 next)
 
 **The idea** (Nelson's, 2026-12-25 night): the side of a dissolve that's
 live never looks wrong; only the frozen side can. His first thought: mark
@@ -467,6 +467,23 @@ said 35 to 181 before; to see again). The heap with a scene up: the chair
 1.3 MB, from 2.5; the house 1.44, from 1.86; the gallery 1.08, from 1.48;
 and the freed memory hardly in pieces any more (fragmented 1 to 4 KB,
 from 60 to 290). Two scenes at once now fits with room.
+
+**Part 2, built** (2026-12-26 morning): the renderer holds scenes by
+handle. Everything it kept for one scene in file-wide variables (the
+scene, its units, its two viewports, its texture surfaces, its draw
+lists, its movers' matrices and which set of them the next frame writes)
+is in a `render_scene_t`, which `render_load` returns and
+`render_frame`, `render_take_still` and `render_unload` take. Tiny3D,
+the identity matrix and the still stay the renderer's, for the title's
+life. The title still loads one scene at a time; nothing drawn changes.
+In ares, a hash of the framebuffer itself (frame 120, the clock frozen):
+the same as master's for all seven of the cart's scenes. (ares's
+pictures of the same ROM vary from run to run by a few levels in about
+1 pixel in 150, the "dither noise" of earlier checks: a picture can't
+say *the same*, the framebuffer can.) Every round's heap the same as the
+last, and closed, as before the title opened. A scene's heap is 2.5 KB
+more (the gallery 1,085,808, from 1,083,232): the handle, mostly its 64
+texture slots, which were the program's own memory before.
 
 ## What's there today (2026-12-25)
 
