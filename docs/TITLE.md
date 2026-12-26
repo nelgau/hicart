@@ -104,7 +104,8 @@ merged on Nelson's word.
    old scene stays live, the new one comes to life. Done 2026-12-26, and
    seen on the cart, the new scene easing into motion.
 4c. **How each scene starts and ends** (below): marked per scene, and the
-   order of scenes chosen so every change works.
+   order of scenes chosen so every change works. Built 2026-12-26, to see
+   on the cart.
 5. **Cleaning up,** step by step, each proven: the behaviours split apart
    (rule 3), measuring moved out (rule 6).
 6. **Into the player,** through a small door: open a scene, draw a frame,
@@ -586,7 +587,7 @@ parts over frames and the same pieces in one go: two parts agreed, the
 third, only glass on a mover, added nothing over frames. Now every
 mover's matrix is worked out on every draw.
 
-## Step 4c: how each scene starts and ends (to talk through)
+## Step 4c: how each scene starts and ends (built; to see on the cart)
 
 Seen on the cart after 4b (Nelson, 2026-12-26): it works, the umbrella
 turning through the whole change and each new scene easing into motion;
@@ -670,6 +671,27 @@ type, house. In that order the round heap check wobbled by 16 to 24 bytes
 (alignment slack, shifting with where each round's gaps fall, never
 climbing), so a round now holds as much as the one before within 64 bytes
 (Nelson); closing still gives back everything to the byte.
+
+**Part 3, built** (2026-12-26, afternoon): a change runs either way round.
+A scene's clock can now run, ease in, ease out (slowing evenly from the
+title's speed to nothing over a second, the mirror of easing in) or be
+held. When the old scene needn't end live (every one but the gallery):
+
+1. the next is read and built while the old plays;
+2. the old scene stops by its end mark: eases out, or is held at once;
+3. its still is drawn over 8 frames while it holds (drawn live too, the
+   same picture);
+4. it goes, and the next comes in live under the still, its clock running
+   from its first frame, as the still dissolves away.
+
+When the old scene must end live (the gallery), as in 4b: the next's still
+is drawn and dissolves in over the live gallery, and the next wakes by its
+start mark (eases in, or cuts). Proven in ares, the clock frozen, a dissolve
+held at all still: the still is the old scene drawn whole where the old
+scene is the still (mask then house, horse then chair), and the next drawn
+whole where the old stays live (the gallery then the jacket, the type, the
+horse), to the byte; the frozen title the same as master's; the heap
+holding as much round after round, and closing as it opened.
 
 ## What's there today (2026-12-25)
 
