@@ -486,9 +486,10 @@ more (the gallery 1,085,808, from 1,083,232): the handle, mostly its 64
 texture slots, which were the program's own memory before.
 
 **Part 3, built** (2026-12-26 morning): building in pieces. A pass's draw
-list is a list of blocks (pieces), each starting and ending in the same
-state, so any can follow any other; a builder makes them, one mesh a
-piece. Proven first built all at once: the framebuffer the
+list is a list of blocks (pieces), run in order; a builder makes them,
+one mesh a piece. Only a pass's first piece sets up what the pass needs
+(the identity, the background's modes) and only its last puts it back;
+each between starts where the one before left off (palettes on or off). Proven first built all at once: the framebuffer the
 same as master's for all seven scenes, with one piece a pass and with
 every mesh its own piece. Then the title: at a change, the old scene
 goes on while the next is read, then built 8 ms of the CPU's time a
@@ -510,7 +511,14 @@ deciding only how many are built in a frame, makes the same blocks in
 the same order whatever the timing (Nelson: "we shouldn't build
 different things because of timing"). The cost: a block run per mesh
 when the scene is drawn, and about 11 KB more for the gallery (a block's
-own overhead, per mesh); to see on the cart.
+own overhead, per mesh). At first each piece set up and put back on its
+own, so any could follow any other: the cart's RDP was up to 2 ms a frame
+busier (the mask 68% to 74%, the type 52% to 59%), the identity pushed
+for every mesh, palettes off and on again between them. With the setup
+shared by a pass's pieces, one frame's RDP commands are master's, word
+for word but for addresses (ares, the gallery and the type, as far as
+the log reached: a whole frame's log is slower than rspq's watchdog
+allows).
 
 *The heap, with two scenes taking turns in it:* round after round it
 holds the same, used and free, but where the gaps fall shifts (in ares,
