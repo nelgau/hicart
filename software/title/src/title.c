@@ -7,6 +7,7 @@
 #include "render.h"
 #include "scene.h"
 #include "scene_file.h"
+#include "scene_order.h"
 #include "title.h"
 
 // The title screen: a scene, and over it the title and PRESS START,
@@ -16,14 +17,22 @@
 
 // The scenes, from art/scenes/, as files in the ROM's filesystem (TITLE.md,
 // "Step 2: a scene is a file"), as many as the build carries ("Step 3"):
-// the first is shown; every SCENE_SHOW_MS, or at C-right, the next comes in
-// through a dissolve ("Step 4"). The old scene goes on throughout
+// shown in an order found for them ("Step 4c", below); every SCENE_SHOW_MS,
+// or at C-right, the next comes in through a dissolve ("Step 4"). The old scene goes on throughout
 // ("Step 4b"): the next is read and built, its first frame is drawn into
 // the still a little each frame, the still blends in over the old scene,
 // and then the old one goes and the next comes to life, from the very
 // frame the still shows.
 static int scene_count;
-static int shown;                       // which of them
+static int shown;                       // which of them, in the list
+
+// The order they're shown in (TITLE.md, "Step 4c"): found at open from each
+// scene's start and end, so every change works; and where in it the title
+// is. One round is the order once through.
+#define MAX_SCENES 32
+static int order[MAX_SCENES];
+static int position;
+static int next_position;
 static const scene_t *scene;            // opened
 static render_scene_t *rendered;        // and loaded into the renderer (NULL: not)
 
@@ -119,13 +128,15 @@ static bool heap_holds_same(const heap_stats_t *a, const heap_stats_t *b)
     return a->used == b->used && a->free == b->free;
 }
 
-// A scene's arrival, logged: which, how long it took to read and to build,
-// and the heap (`both`: with the scene before it still there).
-static void arrived(int which, bool both, uint32_t start, uint32_t read, uint32_t built)
+// A scene's arrival, logged: its place in the order, how long it took to
+// read and to build, and the heap (`both`: with the scene before it still
+// there).
+static void arrived(int place, bool both, uint32_t start, uint32_t read, uint32_t built)
 {
     heap_stats_t heap;
     sys_get_heap_stats(&heap);
-    debugf("scene %d of %d: %s (heap used %d, fragmented %d%s)\n", which + 1, scene_count, scene_list_path(which),
+    debugf("scene %d of %d: %s (heap used %d, fragmented %d%s)\n", place + 1, scene_count,
+           scene_list_path(order[place]),
            heap.used, heap.fragmented, both ? ", with the scene before it" : "");
     debugf("  read in %lu ms, built in %lu ms\n", (unsigned long)(read - start) / 1000,
            (unsigned long)(built - read) / 1000);
@@ -139,7 +150,7 @@ static void show(int which)
     scene = scene_open(scene_list_path(shown));
     uint32_t read = get_ticks_us();
     rendered = render_load(scene);
-    arrived(shown, false, start, read, get_ticks_us());
+    arrived(position, false, start, read, get_ticks_us());
 }
 
 static void hide(void)
@@ -201,7 +212,8 @@ static void count_round(void)
 // Time for the next scene: its read begun, this one going on.
 static void begin_change(uint32_t clock_ms)
 {
-    next_shown = (shown + 1) % scene_count;
+    next_position = (position + 1) % scene_count;
+    next_shown = order[next_position];
     load_started = get_ticks_us();
     loading = scene_load_begin(scene_list_path(next_shown));
     change = LOADING;
@@ -225,7 +237,7 @@ static void keep_loading(uint32_t now_ms)
     }
     if (!next_ready)
         return;
-    arrived(next_shown, true, load_started, next_read, next_built);
+    arrived(next_position, true, load_started, next_read, next_built);
     next_ms = now_ms;
     still_part = 0;
     change = PREPARING;
@@ -241,6 +253,7 @@ __attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
     scene = next_scene;
     rendered = next_rendered;
     shown = next_shown;
+    position = next_position;
     shown_base = next_ms;
     shown_since = now_ms;
     shown_eases = true;
@@ -249,7 +262,7 @@ __attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
     next_ready = false;
     change = SHOWING;
     change_since = clock_ms;
-    if (shown == 0)
+    if (position == 0)
         count_round();
 }
 
@@ -313,7 +326,18 @@ void title_open(void)
     sys_get_heap_stats(&heap_before_open);
     render_open();
     scene_count = scene_list_open();
-    show(0);
+    assertf(scene_count <= MAX_SCENES, "title: %d scenes, more than %d", scene_count, MAX_SCENES);
+    scene_edge_t starts[MAX_SCENES], ends[MAX_SCENES];
+    for (int i = 0; i < scene_count; i++)
+        scene_edges(scene_list_path(i), &starts[i], &ends[i]);
+    bool ordered = scene_order_find(starts, ends, scene_count, SCENE_ORDER_SEED, order);
+    assertf(ordered, "title: no order of the scenes works (the build checks this: scripts/scene_order.py)");
+    debugf("the order (seed %d):", SCENE_ORDER_SEED);
+    for (int i = 0; i < scene_count; i++)
+        debugf(" %s", scene_list_path(order[i]));
+    debugf("\n");
+    position = 0;
+    show(order[0]);
     shown_base = 0;
     shown_since = 0;
     shown_eases = false;

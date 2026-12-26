@@ -38,4 +38,8 @@ int scene_list_open(void);
 const char *scene_list_path(int i);
 void scene_list_close(void);
 
+// A scene's start and end (scene.h), read alone from its file, waiting: to
+// order the scenes before any is loaded (scene_order.h).
+void scene_edges(const char *path, scene_edge_t *start, scene_edge_t *end);
+
 #endif

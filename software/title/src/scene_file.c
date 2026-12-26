@@ -12,6 +12,10 @@
 #define VERSION 2       // 2: the scene's start and end (scene.h)
 #define HEADER_BYTES 12
 #define SCENE_BYTES 152
+// Where the scene's start and end lie (its record's last two bytes but the
+// counts and offsets): read alone by scene_edges, at boot, to order the
+// scenes before any is loaded; the parse checks they're where it finds them.
+#define EDGES_AT (HEADER_BYTES + 126)
 #define TEXTURE_BYTES 24
 #define MESH_BYTES 40
 #define MOVER_BYTES 116
@@ -144,7 +148,36 @@ static uint8_t *read_whole(const char *path, uint32_t *size)
     return bytes;
 }
 
-// ---------------------------------------------------------------------------
+// A scene's start and end alone, from its file's first sector, waiting.
+void scene_edges(const char *path, scene_edge_t *start, scene_edge_t *end)
+{
+    rom_file_t file;
+    int answer = 0;
+    rom_find_t find = { .path = path, .file = &file, .done = found, .ctx = &answer };
+    rom_find_submit(&find, 0);
+    while (answer == 0)
+        rom_file_poll();
+    assertf(answer > 0, "scene_file: no %s in the ROM's filesystem", path);
+    assertf(file.size >= HEADER_BYTES + SCENE_BYTES, "scene_file: %s isn't a scene file", path);
+
+    uint8_t *head = memalign(ROM_FILE_ALIGN, ROM_FILE_SECTOR_SIZE);
+    assertf(head != NULL, "scene_file: no memory to read %s's head", path);
+    bool done = false;
+    rom_read_t read = { .file = &file, .offset = 0, .len = ROM_FILE_SECTOR_SIZE, .dst = head, .done = read_done,
+                        .ctx = &done };
+    rom_read_submit(&read, 0);
+    while (!done)
+        rom_file_poll();
+    assertf(memcmp(head, MAGIC, 4) == 0, "scene_file: %s isn't a scene file", path);
+    uint32_t version = ((uint32_t)head[4] << 24) | ((uint32_t)head[5] << 16) | ((uint32_t)head[6] << 8) | head[7];
+    assertf(version == VERSION, "scene_file: %s is version %lu; this title reads %d", path, (unsigned long)version,
+            VERSION);
+    assertf(head[EDGES_AT] <= SCENE_CUT && head[EDGES_AT + 1] <= SCENE_CUT,
+            "scene_file: %s: its start or end isn't one known", path);
+    *start = (scene_edge_t)head[EDGES_AT];
+    *end = (scene_edge_t)head[EDGES_AT + 1];
+    free(head);
+}
 
 // ---------------------------------------------------------------------------
 // Loading without waiting (TITLE.md, "Step 4"): a find, then a read a piece
@@ -262,6 +295,7 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
     floats(&c, s.light_direction, 3);
     bytes3(&c, s.light_colour);
     bytes3(&c, s.light_ambient);
+    assertf(c.at == EDGES_AT, "scene_file: the start and end aren't where scene_edges reads them");
     s.start = u8(&c);
     s.end = u8(&c);
     assertf(s.start <= SCENE_CUT && s.end <= SCENE_CUT, "scene_file: %s: its start or end isn't one known", path);
