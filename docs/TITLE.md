@@ -510,6 +510,11 @@ from 60 to 290). Two scenes at once now fits with room.
   gallery could never come back to back. Step 4b puts the still at every
   scene's start; if a scene turns out not to bear that, or 4b's cost
   leaves some change with the old side still, this is the way out.
+  Another (Nelson's too): a scene that can't stop dead can be eased to a
+  stop, its clock slowing over a second or so before the still is
+  taken, and a scene arriving as a still can ease its clock up from
+  nothing. It costs only the time the scene is given, so it may be the
+  cheapest fix of all; the mark would say which scenes need it.
 - **Skipping textures that are off screen** (house 003b's Claude): about
   0.7 ms.
 - **Clearing out the scenes we don't use** (Nelson, 2026-12-25): once the
