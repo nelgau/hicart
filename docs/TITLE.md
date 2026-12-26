@@ -616,9 +616,9 @@ made the old scene always the live one and the new one always the still;
 - **Where the marks live:** with our other choices about a scene, in the
   file beside its scene.glb that glb2scene already reads (today
   framing.json, holding its tilt), so the scene itself stays as its
-  Claude made it. That file holds more than framing now, so perhaps
-  renamed: `direction.json`, the director's choices for a scene (Claude's
-  suggestion; Nelson's to name).
+  Claude made it. That file holds more than framing now, so it's renamed
+  `shot.json` (Nelson): a scene's framing and how it cuts in and out are
+  what you'd decide for a shot.
 - **To work out when we start:** the old scene as the still needs its
   still drawn while it plays, as the new one's is now, or eased to a stop
   first; and what each of the seven scenes is marked.
