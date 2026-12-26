@@ -431,6 +431,29 @@ missed.
 3. *Building in slices,* then the still in slices, then the dissolve
    turned round.
 
+**Part 1, surveyed** (2026-12-25 night; what's built and what reads it):
+
+- The renderer builds each scene five times: the room, and four copies
+  only the experiments draw. *No textures* (`room_plain`), *triangles
+  split in four* (`room_split`) and *textures loaded for every batch*
+  (`room_reload`) are drawn only by the bench on the cart (L), whose
+  questions were answered days ago (the cost model, and NOTES). *Two
+  colours* (`room_lerp`, built with `building_lerp`) is drawn only by the
+  cost bench's "room in two colours", answered too: blending two colours
+  costs nothing.
+- The cost bench's model is fitted on "clear only", "room" and "both",
+  which need no copy: the scene as it is, its parts switched off or on.
+  "Room without depth" needs none either. "Both dissolving" draws a test
+  picture of its own over the scene; the real still can stand in for it
+  now. `cost/fit.py` reads a run's second-run lines only where they were
+  measured, so a run without "room in two colours" still fits.
+- So: the four copies go, with `split_meshes` and `building_lerp`; the
+  bench's experiments that draw them go (its others stay, until the bench
+  moves out of the title, a later part of the cleanup); "both dissolving"
+  blends the real still. Proven by the same pictures and step 3's heap
+  checks; and the cart's log will say how much smaller and quicker each
+  scene's loading is.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem, one per build
