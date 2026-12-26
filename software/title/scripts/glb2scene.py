@@ -1717,8 +1717,15 @@ def wave_report(scene):
 def summary(scene):
     triangles = sum(len(m["indices"]) // 3 for m in scene["meshes"])
     vertices = sum(len(m["positions"]) for m in scene["meshes"])
-    sizes = ", ".join(f"{t['width']}x{t['height']}" for t in scene["textures"]) or "none"
-    return f"{len(scene['meshes'])} meshes, {triangles} triangles, {vertices} vertices, textures: {sizes}"
+    # How many of each size, largest first (Nelson: a size each made the line
+    # too long to read).
+    counts = {}
+    for t in scene["textures"]:
+        size = (t["width"], t["height"])
+        counts[size] = counts.get(size, 0) + 1
+    sizes = ", ".join(f"{n} at {w}x{h}" for (w, h), n in sorted(counts.items(), key=lambda kv: (-kv[0][0] * kv[0][1], kv[0])))
+    textures = f"{len(scene['textures'])} textures ({sizes})" if counts else "no textures"
+    return f"{len(scene['meshes'])} meshes, {triangles} triangles, {vertices} vertices, {textures}"
 
 
 def main():
