@@ -306,31 +306,52 @@ of the Vines stays a fade through black (VINES, "Step 2: the fades").
 - *The order* is the list's, for now; random comes with the seed
   ("Later").
 
-**How.** One scene in memory at a time stays true (step 3): the old one is
-closed before the next opens, and a still carries the picture across.
+**First, the renderer's two jobs, apart** (Nelson: it was confusing that
+the renderer closes, and doesn't own the dissolve). Today `render_open` and
+`render_close` do two things under one name: set up the renderer itself
+(Tiny3D, the viewports, the matrices) and prepare one scene (its draw
+lists). So stepping to the next scene shuts the whole renderer down and
+starts it again, Tiny3D too, only to change what it draws. Split:
 
-1. *The still.* At the change, the old scene's frame is drawn once more,
-   into a surface of the title's own the size of the screen (320 by 240,
-   16 bits: 150 KB) rather than to the screen, without the lettering. The
-   surface is the title's for as long as it's open (made at `title_open`,
-   freed at `title_close`), not made and freed at each dissolve.
-2. *The old scene closes* (`render_close`, `scene_close`), its memory all
-   given back, while the screen shows the still, with the lettering over
+- `render_open` and `render_close`, once, for the title's whole life:
+  Tiny3D, the viewports, the matrices, and the still (below). A renderer
+  lives as long as the title; scenes come and go through it.
+- `render_load(scene)` and `render_unload()`, for each scene: its draw
+  lists, built and freed.
+- The dissolve is drawing, so it's the renderer's: `render_still()` takes
+  a still of the scene showing now, and drawing a frame takes how much of
+  the still lies over the scene. The title decides only when (the timer,
+  C-right) and which scene comes next.
+
+A refactor first, proven unchanged before the dissolve is built on it: the
+same pictures, and step 3's heap checks.
+
+**Then the dissolve.** One scene in memory at a time stays true (step 3):
+the old one is unloaded before the next loads, and the still carries the
+picture across.
+
+1. *The still.* At the change, the renderer draws the old scene's frame
+   once more into its still, a surface the size of the screen (320 by
+   240, 16 bits: 150 KB), made at `render_open` and freed at
+   `render_close`, not at each dissolve. Without the lettering, which the
+   title draws over everything.
+2. *The old scene goes* (`render_unload`, `scene_close`), its memory all
+   given back, while the screen shows the still with the lettering over
    it: a copy, almost free.
-3. *The next scene loads without waiting.* Its read goes to the door, and
-   the title's loop calls the door's poll each frame while the still
-   shows (the first real use of the door's background reads). Then the
-   renderer builds the scene's draw lists (`render_open`), on the CPU;
-   that part can't run in the background yet. How long it takes is the
-   number this needs: the log will say, for each scene, how long reading
-   and building take on the cart. If building takes longer than a frame,
-   the still just stays up a moment longer; it's a still, so nothing
-   stutters.
-4. *The blend.* The new scene draws live, and the still is blended over
-   it, from covering it entirely to nothing, over the 1.5 seconds. On the
-   cart, that blend cost 4.6 ms of the RDP's time a frame (4.1 to 4.8,
-   over 33 scenes: the cost bench's "both dissolving", 2026-12-24), inside
-   the share of a frame set aside for it (a scene has 22 of the 33 ms).
+3. *The next scene arrives without waiting.* Its read goes to the door,
+   and the title's loop calls the door's poll each frame while the still
+   shows (the first real use of the door's background reads). Then
+   `render_load` builds its draw lists, on the CPU, not in the background.
+   How long that takes decides whether it ever needs to be: the log says,
+   for each scene, how long reading and building take on the cart. If
+   building takes longer than a frame, the still stays up a moment longer;
+   it's a still, so nothing stutters. Building in the background is only
+   for if the numbers ask for it.
+4. *The blend.* The new scene draws live, the still blended over it, from
+   covering it entirely to nothing, over the 1.5 seconds. On the cart,
+   that blend cost 4.6 ms of the RDP's time a frame (4.1 to 4.8, over 33
+   scenes: the cost bench's "both dissolving", 2026-12-24), inside the
+   share of a frame set aside for it (a scene has 22 of the 33 ms).
 
 **Proving it.** On the cart: 30 frames a second through a dissolve, the
 heap each round the same as the last and, closed, as before opening
