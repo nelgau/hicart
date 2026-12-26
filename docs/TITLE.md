@@ -381,7 +381,7 @@ jacket, the mask, the type, the chair, the horse could stop, slow, or
 start late, and no one would know). Slowing the umbrella to a stop would
 look wrong too (Nelson). So, next:
 
-## Step 4b: the old scene stays live; the new one comes to life (parts 1 and 2 built; 3 to 5 next)
+## Step 4b: the old scene stays live; the new one comes to life (parts 1 to 3 built; 4 and 5 next)
 
 **The idea** (Nelson's, 2026-12-25 night): the side of a dissolve that's
 live never looks wrong; only the frozen side can. His first thought: mark
@@ -484,6 +484,33 @@ say *the same*, the framebuffer can.) Every round's heap the same as the
 last, and closed, as before the title opened. A scene's heap is 2.5 KB
 more (the gallery 1,085,808, from 1,083,232): the handle, mostly its 64
 texture slots, which were the program's own memory before.
+
+**Part 3, built** (2026-12-26 morning): building in pieces. A pass's draw
+list is a list of blocks (pieces), each starting and ending in the same
+state, so any can follow any other; a builder makes them a few whole
+meshes at a time. Proven first built all at once: the framebuffer the
+same as master's for all seven scenes, with one piece a pass and with
+every mesh its own piece. Then the title: at a change, the old scene
+goes on while the next is read, then built 8 ms of the CPU's time a
+frame, after each frame is handed over (the CPU waits 28 ms or more of
+every frame for the screen). Once built, the still of the old scene, and
+the dissolve as before: the old scene freezes only through the dissolve
+now, not while the next loads. The slowest single mesh, in ares (whose
+build times match the cart's): the horse's, 6.4 ms; every other under
+4 ms. So whole meshes are fine-grained enough, and no frame builds for
+much more than 14 ms. Most scenes are built in 2 or 3 frames, the house
+in 5.
+
+*The heap, with two scenes taking turns in it:* round after round it
+holds the same, used and free, but where the gaps fall shifts (in ares,
+fragmented 130 to 390 KB over six rounds, wandering, not growing; free
+2.69 MB, so the largest stretch is over 2.2 MB, and a scene needs at
+most about 700 KB of its own). The round check compares used and free
+now, and logs the fragmentation; closing still gives back everything to
+the byte. (Built by time, a scene's pieces depend on how quickly its
+frames ran, so a run that must repeat exactly builds by count:
+`-DPOLL_PIECES=1 -DPIECE_MESHES=4`.) If the gaps ever matter, each scene
+could have its memory in one block of its own; not needed yet.
 
 ## What's there today (2026-12-25)
 
