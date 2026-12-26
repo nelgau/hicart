@@ -55,10 +55,13 @@ static scene_load_t *loading;
 static uint32_t load_started;           // in us, for the log
 
 // The title gives back everything it takes (TITLE.md, rule 4). Each time
-// round the list, the heap should be as it was the round before (nothing
-// creeping; the first time round lays the scenes out in a fresh heap, so
-// it's the second that's compared), and once the title is closed, as it
-// was before it opened.
+// round the list, the heap should hold as much as it did the round before,
+// used and free (nothing creeping); and once the title is closed, be as it
+// was before it opened, to the byte. Where the free memory lies, in how
+// many pieces, isn't compared round to round: the next scene is built
+// while the old one is still there (TITLE.md, "Step 4b"), so they take
+// turns in the heap and the gaps between them shift; it's logged, to
+// watch.
 static heap_stats_t heap_before_open;
 static heap_stats_t heap_last_round;
 static int rounds;
@@ -74,6 +77,11 @@ static bool reopened;
 static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
 {
     return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
+}
+
+static bool heap_holds_same(const heap_stats_t *a, const heap_stats_t *b)
+{
+    return a->used == b->used && a->free == b->free;
 }
 
 // The scene's arrival, logged: how long it took to read and to build, and
@@ -137,8 +145,8 @@ static void count_round(void)
         debugf("round 1 of %d scenes: the heap used %d, free %d, fragmented %d\n", scene_count, now.used,
                now.free, now.fragmented);
     else
-        debugf("round %d of %d scenes: the heap %s the round before (used %d, free %d, fragmented %d)\n",
-               rounds, scene_count, heap_same(&now, &heap_last_round) ? "the same as" : "DIFFERENT from",
+        debugf("round %d of %d scenes: the heap %s the round before (used %d, free %d; fragmented %d)\n",
+               rounds, scene_count, heap_holds_same(&now, &heap_last_round) ? "holds as much as" : "DIFFERENT from",
                now.used, now.free, now.fragmented);
     heap_last_round = now;
 #ifdef SCENE_STEP_MS

@@ -276,6 +276,12 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
 #define PIECE_MESHES 0
 #endif
 
+// And for a check that has to repeat exactly (the title's heap, round after
+// round: title.c, SCENE_STEP_MS), render_load_poll can build by count, not
+// by time: so many pieces a call (make CFLAGS_EXTRA="-DPOLL_PIECES=1
+// -DPIECE_MESHES=4"). By time, how many pieces a scene comes in depends on
+// how quickly its frames ran, and so does the heap, a little.
+
 
 static bool in_pass(const scene_mesh_t *mesh, int mover, int pass)
 {
@@ -728,9 +734,18 @@ bool render_load_poll(render_scene_t *rs, uint32_t budget_us)
     uint64_t deadline = budget_us ? get_ticks() + TICKS_FROM_US(budget_us) : 0;
     rs->polls++;
     bool first = true;
+#ifdef POLL_PIECES
+    int pieces = 0;
+    if (budget_us)
+        deadline = 0;
+#endif
     while (rs->list < rs->list_count) {
         if (!first && deadline && get_ticks() >= deadline)
             return false;
+#ifdef POLL_PIECES
+        if (budget_us && pieces++ == POLL_PIECES)
+            return false;
+#endif
         first = false;
         if (!rs->building) {
             builder_begin(&rs->builder, rs, rs->lists[rs->list].mover);
