@@ -272,3 +272,52 @@ void scene_close(const scene_t *scene)
     free(opened->bytes);
     free(opened);
 }
+
+// ---------------------------------------------------------------------------
+// The list
+
+#define LIST_PATH "scenes.list"
+#define MAX_SCENES 16
+#define MAX_NAME 64
+
+static int list_count;
+static char (*list_paths)[MAX_NAME];    // each a name and ".scene"
+
+int scene_list_open(void)
+{
+    uint32_t size;
+    uint8_t *bytes = read_whole(LIST_PATH, &size);
+    list_paths = malloc(MAX_SCENES * MAX_NAME);
+    assertf(list_paths != NULL, "scene_file: no memory for the list");
+    list_count = 0;
+    uint32_t start = 0;
+    for (uint32_t at = 0; at <= size; at++) {
+        if (at < size && bytes[at] != '\n')
+            continue;
+        uint32_t length = at - start;
+        if (length > 0) {
+            assertf(list_count < MAX_SCENES, "scene_file: more than %d scenes in %s", MAX_SCENES, LIST_PATH);
+            assertf(length + sizeof ".scene" <= MAX_NAME, "scene_file: a name too long in %s", LIST_PATH);
+            memcpy(list_paths[list_count], bytes + start, length);
+            memcpy(list_paths[list_count] + length, ".scene", sizeof ".scene");
+            list_count++;
+        }
+        start = at + 1;
+    }
+    free(bytes);
+    assertf(list_count > 0, "scene_file: %s names no scenes", LIST_PATH);
+    return list_count;
+}
+
+const char *scene_list_path(int i)
+{
+    assertf(i >= 0 && i < list_count, "scene_file: no scene %d of %d", i, list_count);
+    return list_paths[i];
+}
+
+void scene_list_close(void)
+{
+    free(list_paths);
+    list_paths = NULL;
+    list_count = 0;
+}

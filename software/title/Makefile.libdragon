@@ -1,17 +1,20 @@
 V = 0
 SOURCE_DIR = src
 
-# The scene (the outer Makefile). Each has its own build folder and its own
-# ROM, so switching never mixes them: build/stage-001 makes
-# title-stage-001.z64.
-SCENE ?= gallery/006c
-BUILD_DIR = build/$(subst /,-,$(SCENE))
-ROM_NAME = title-$(subst /,-,$(SCENE))
+# The scenes, and the ROM's name (the outer Makefile says both). Each build
+# has its own folder and its own ROM, so switching never mixes them:
+# build/stage-001 makes title-stage-001.z64.
+SCENE_LIST ?= gallery/006c
+ROM_TAG ?= $(subst /,-,$(firstword $(SCENE_LIST)))
+BUILD_DIR = build/$(ROM_TAG)
+ROM_NAME = title-$(ROM_TAG)
 
-# The ROM's filesystem (TITLE.md, "Step 2: a scene is a file"): the scene's
-# file, which the outer Makefile writes, copied in under the scene's name.
+# The ROM's filesystem (TITLE.md, "Step 2: a scene is a file"; "Step 3"):
+# each scene's file, which the outer Makefile writes, copied in under the
+# scene's name (gallery/006c: gallery-006c.scene), and scenes.list, their
+# names in the order the title shows them.
 N64_MKDFS_ROOT = $(BUILD_DIR)/filesystem
-SCENE_FILE_NAME = $(subst /,-,$(SCENE)).scene
+SCENE_NAMES = $(subst /,-,$(SCENE_LIST))
 
 include $(N64_INST)/include/n64.mk
 
@@ -29,15 +32,26 @@ $(TINY3D_LIB):
 # linked twice).
 $(BUILD_DIR)/$(ROM_NAME).elf: | $(TINY3D_LIB)
 
-# The scene's file: scripts/glb2scene.py writes it, from the outer Makefile
-# (outside the toolchain's container, which doesn't see art/), into
-# build/scenes/<subject>/<number>/; here it's copied into the filesystem.
-$(BUILD_DIR)/filesystem/$(SCENE_FILE_NAME): build/scenes/$(SCENE)/scene.scene
+# The scenes' files: scripts/glb2scene.py writes them, from the outer
+# Makefile (outside the toolchain's container, which doesn't see art/), into
+# build/scenes/<subject>/<number>/; here they're copied into the filesystem.
+define scene_into_filesystem
+$(BUILD_DIR)/filesystem/$(subst /,-,$(1)).scene: build/scenes/$(1)/scene.scene
+	@mkdir -p $$(dir $$@)
+	cp $$< $$@
+endef
+$(foreach scene,$(SCENE_LIST),$(eval $(call scene_into_filesystem,$(scene))))
+
+# The list, written again whenever it changes (FORCE, compared first).
+$(BUILD_DIR)/filesystem/scenes.list: FORCE
 	@mkdir -p $(dir $@)
-	cp $< $@
-$(BUILD_DIR)/title.dfs: $(BUILD_DIR)/filesystem/$(SCENE_FILE_NAME)
+	@printf '%s\n' $(SCENE_NAMES) > $@.new
+	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+.PHONY: FORCE
+FORCE:
+
+$(BUILD_DIR)/title.dfs: $(BUILD_DIR)/filesystem/scenes.list $(SCENE_NAMES:%=$(BUILD_DIR)/filesystem/%.scene)
 $(ROM_NAME).z64: $(BUILD_DIR)/title.dfs
-CFLAGS += -DTITLE_SCENE_FILE='"$(SCENE_FILE_NAME)"'
 
 # The title's lettering, as C (the outer Makefile writes it, from assets/).
 OBJS += $(BUILD_DIR)/lettering.o

@@ -759,6 +759,11 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms)
 
 void render_close(void)
 {
+    // The RSP and the RDP may still be drawing the last frames (up to
+    // FRAMES_IN_FLIGHT of them), from the blocks, vertices and matrices
+    // about to be freed, and with Tiny3D about to go: wait for them first.
+    // (Closing mid-run, to step to the next scene, is TITLE.md's step 3.)
+    rspq_wait();
     free_room(&room);
     free_room(&room_plain);
     free_room(&room_split);

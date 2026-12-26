@@ -93,7 +93,7 @@ merged on Nelson's word.
    most one.
 3. **Choosing which scenes a build carries:** one or two while working on
    something, so the cart flashes quickly (about 45 s a megabyte to
-   write); all of them for Alex.
+   write); all of them for Alex (below). Done 2026-12-25.
 4. **The dissolve between scenes,** inside the title. Into and out of the
    Vines stays a fade through black (VINES, "Step 2: the fades"), so each
    side unloads before the other loads. One way, to try: the last frame
@@ -253,6 +253,39 @@ its file:
 Learned on the way: a change to `CFLAGS_EXTRA` alone doesn't make the
 title build again; a proof built with flags is built from clean.
 
+## Step 3: the scenes a build carries (2026-12-25; built)
+
+**What.** `make title SCENE=house/003b` carries one scene, as before (the
+cost bench builds this way); `SCENES="house/003b horse/002b"` a list, in
+its order; `SCENES=cart` Alex's seven. Each scene's file goes into the
+ROM's filesystem, with `scenes.list`, their names in order, which the
+title reads through the door. The ROM is named for what it carries:
+`title-house-003b.z64`, `title-house-003b-and-more.z64`, `title-cart.z64`.
+The title shows the first; C-right closes it all the way and opens the
+next, so only one is in memory at a time (until the dissolve, which will
+need the next loading while the last still shows). For an emulator,
+`-DSCENE_STEP_MS=3000` steps on a clock, and after its second round closes
+the title and opens it again.
+
+**What stepping found** (Nelson saw the plan; these came up building it):
+
+- *Closing mid-run crashed the RSP.* Nothing had closed a scene while the
+  title ran: the RSP and RDP were still drawing the last frames from what
+  was freed. `render_close` now waits for them first (`rspq_wait`).
+- *Two lazy allocations, inside the title's memory* (VINES, rule 5): the
+  depth buffer, made the first time it's asked for (the first frame), and
+  newlib's buffers for printing a float, made the first time one's
+  printed (the first frame-rate report), 200 bytes, kept for good. Left
+  inside the title, the small block split the freed memory: closed, the
+  title left 1.2 MB of the heap in pieces. Both are made at boot now, in
+  `main.c`, beside the display.
+
+**Proven**, in ares, all seven stepping on a clock: each round of the heap
+the same as the round before (used, free, fragmented); closed, the heap
+the same as before the title opened; reached by stepping, each scene
+draws the same picture as alone, pixel for pixel (frozen, matched shot by
+shot). The default build, a list, and the cost bench's build all build.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem, one per build
@@ -277,3 +310,9 @@ title build again; a proof built with flags is built from clean.
   alpha's. A package when he wants it, beside the code.
 - **Skipping textures that are off screen** (house 003b's Claude): about
   0.7 ms.
+- **Clearing out the scenes we don't use** (Nelson, 2026-12-25): once the
+  set is settled, every attempt in `art/scenes` not on the cart's list
+  and not kept on purpose leaves the tree (git keeps it, with its ABOUT
+  and MESSAGE). Together, at a natural time: things building up in the
+  repository wear on Nelson, and knowing there's a time to clear them
+  helps.

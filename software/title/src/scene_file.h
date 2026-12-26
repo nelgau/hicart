@@ -21,4 +21,13 @@ const scene_t *scene_open(const char *path);
 // Frees all of it: the scene, its tables, and its arrays.
 void scene_close(const scene_t *scene);
 
+// The scenes this build carries (TITLE.md, "Step 3"): scenes.list in the
+// ROM's filesystem, a name a line, in the order the title shows them.
+// scene_list_open reads it (waiting, as scene_open does) and says how many;
+// scene_list_path gives the i-th's file, for scene_open; scene_list_close
+// frees it.
+int scene_list_open(void);
+const char *scene_list_path(int i);
+void scene_list_close(void);
+
 #endif

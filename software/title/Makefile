@@ -25,10 +25,21 @@ PYTHON ?= python3
 # its folder (gallery/006c becomes gallery-006c.scene).
 SCENES_DIR = ../../art/scenes
 SCENE ?= gallery/006c
-SCENE_FILE = build/scenes/$(SCENE)/scene.scene
 
-# Each scene makes its own ROM, named after it: title-stage-001.z64.
-OUT_Z64 = title-$(subst /,-,$(SCENE)).z64
+# The scenes a build carries (TITLE.md, "Step 3"): one while working on
+# something, so the cart flashes quickly (SCENE, as above), or a list of
+# them, shown in its order (SCENES="house/003b horse/002b"), or all of
+# Alex's (SCENES=cart). The title shows the first, and C-right steps on.
+CART_SCENES = gallery/006c house/003b horse/002b jacket/002c mask/002b chair/002b type/002b
+SCENES ?= $(SCENE)
+SCENE_LIST = $(if $(filter cart,$(SCENES)),$(CART_SCENES),$(SCENES))
+SCENE_FILES = $(SCENE_LIST:%=build/scenes/%/scene.scene)
+
+# Each build makes its own ROM, named for what it carries: one scene's
+# after it (title-stage-001.z64), the cart's set title-cart.z64, any other
+# list after its first scene (title-house-003b-and-more.z64).
+ROM_TAG = $(if $(filter cart,$(SCENES)),cart,$(subst /,-,$(firstword $(SCENE_LIST)))$(if $(word 2,$(SCENE_LIST)),-and-more))
+OUT_Z64 = title-$(ROM_TAG).z64
 
 .DEFAULT_GOAL := build
 
@@ -39,8 +50,8 @@ $(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scrip
 	$(PYTHON) scripts/png2c.py $@ lettering_title=assets/title.png lettering_press_start=assets/press-start.png
 
 .PHONY: build
-build: $(SCENE_FILE) $(LETTERING_SRC)
-	$(LIBDRAGON_MAKE) all SCENE=$(SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
+build: $(SCENE_FILES) $(LETTERING_SRC)
+	$(LIBDRAGON_MAKE) all SCENE_LIST="$(SCENE_LIST)" ROM_TAG=$(ROM_TAG) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 # A scene's framing, ours, beside it (framing.json, if it has one), is part
 # of its file: a change to it builds the scene again.

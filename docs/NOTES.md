@@ -3,6 +3,25 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-25, evening: a build carries a list of scenes
+
+Step 3 of TITLE.md's plan (TITLE.md, "Step 3"): `SCENES=cart` carries
+Alex's seven, `SCENES="a b"` any list, `SCENE=a` one as before; the title
+reads `scenes.list` through the door, shows the first, and C-right steps
+on, closing one scene all the way before opening the next.
+
+Stepping found two things, both fixed and proven in ares:
+
+- The RSP crashed: render_close freed what the last frames in flight were
+  still drawing. It waits for the RSP and RDP first now.
+- The title didn't give back everything: libdragon's depth buffer (made
+  on first use) and newlib's float-printing buffers (made the first time
+  one's printed, 200 bytes) were made inside its memory, and the small one
+  left 1.2 MB of the freed heap in pieces. Both made at boot now.
+
+Then: every round the heap the same as the last; closed, the same as
+before it opened; each scene, stepped to, the same picture as alone.
+
 ## 2026-12-25, evening: glb2c.py is now glb2scene.py
 
 It no longer writes C (below): it writes the `.scene` file the title loads,

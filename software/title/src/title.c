@@ -14,13 +14,85 @@
 // composed around it: Crown, centred at the top (NOTES, "the title's
 // layout: Crown"; the lettering, scripts/lettering.py).
 
-// The scene, from art/scenes/, as a file in the ROM's filesystem (TITLE.md,
-// "Step 2: a scene is a file"), named by the build: make title
-// SCENE=gallery/004 loads gallery-004.scene.
-#ifndef TITLE_SCENE_FILE
-#define TITLE_SCENE_FILE "gallery-006c.scene"
-#endif
+// The scenes, from art/scenes/, as files in the ROM's filesystem (TITLE.md,
+// "Step 2: a scene is a file"), as many as the build carries ("Step 3"):
+// the first is shown, and C-right steps to the next, closing the one before
+// all the way, so only one is in memory at a time.
+static int scene_count;
+static int shown;                       // which of them
 static const scene_t *scene;
+
+// The title gives back everything it takes (TITLE.md, rule 4). Each time
+// round the list, the heap should be as it was the round before (nothing
+// creeping; the first time round lays the scenes out in a fresh heap, so
+// it's the second that's compared), and once the title is closed, as it
+// was before it opened.
+static heap_stats_t heap_before_open;
+static heap_stats_t heap_last_round;
+static int rounds;
+
+// For an emulator, with no hand on C-right: a step every so many
+// milliseconds (make CFLAGS_EXTRA=-DSCENE_STEP_MS=4000); and after the
+// second round, the title closed and opened again, to check it gave back
+// everything.
+#ifdef SCENE_STEP_MS
+static uint32_t stepped_at;
+static bool reopened;
+#endif
+
+static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
+{
+    return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
+}
+
+static void show(int which)
+{
+    shown = which;
+    scene = scene_open(scene_list_path(shown));
+    render_open(scene);
+    heap_stats_t heap;
+    sys_get_heap_stats(&heap);
+    debugf("scene %d of %d: %s (heap used %d, fragmented %d)\n", shown + 1, scene_count, scene_list_path(shown),
+           heap.used, heap.fragmented);
+}
+
+static void hide(void)
+{
+    render_close();
+    scene_close(scene);
+    scene = NULL;
+}
+
+static void step(void)
+{
+    hide();
+    show((shown + 1) % scene_count);
+    if (shown != 0)
+        return;
+    heap_stats_t now;
+    sys_get_heap_stats(&now);
+    rounds++;
+    if (rounds == 1)
+        debugf("round 1 of %d scenes: the heap used %d, free %d, fragmented %d\n", scene_count, now.used,
+               now.free, now.fragmented);
+    else
+        debugf("round %d of %d scenes: the heap %s the round before (used %d, free %d, fragmented %d)\n",
+               rounds, scene_count, heap_same(&now, &heap_last_round) ? "the same as" : "DIFFERENT from",
+               now.used, now.free, now.fragmented);
+    heap_last_round = now;
+#ifdef SCENE_STEP_MS
+    if (rounds == 2 && !reopened) {
+        reopened = true;
+        title_close();
+        heap_stats_t closed;
+        sys_get_heap_stats(&closed);
+        debugf("the title closed: the heap %s before it opened (used %d, free %d, fragmented %d)\n",
+               heap_same(&closed, &heap_before_open) ? "the same as" : "DIFFERENT from", closed.used,
+               closed.free, closed.fragmented);
+        title_open();
+    }
+#endif
+}
 
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
@@ -73,10 +145,14 @@ void title_open(void)
     title_surface = lettering_surface(&lettering_title);
     press_start_surface = lettering_surface(&lettering_press_start);
 
-    scene = scene_open(TITLE_SCENE_FILE);
-    debugf("the scene from its file, %s\n", TITLE_SCENE_FILE);
-    render_open(scene);
+    sys_get_heap_stats(&heap_before_open);
+    scene_count = scene_list_open();
+    show(0);
+    rounds = 0;
     debugf("drawn with %s\n", RENDER_NAME);
+#ifdef SCENE_STEP_MS
+    stepped_at = get_ticks_ms();
+#endif
 
     frame = 0;
 }
@@ -143,6 +219,14 @@ void title_frame(void)
         tiny = !tiny;
         debugf("drawing %s\n", tiny ? "tiny (32 by 24)" : "full size");
     }
+    if (pressed.c_right)
+        step();
+#ifdef SCENE_STEP_MS
+    if (get_ticks_ms() - stepped_at >= SCENE_STEP_MS) {
+        stepped_at = get_ticks_ms();
+        step();
+    }
+#endif
 
     perf_wait_begin();
     surface_t *disp = display_get();
@@ -202,5 +286,6 @@ void title_test(int test_parts, bool test_tiny, bool test_finish)
 
 void title_close(void)
 {
-    render_close();
+    hide();
+    scene_list_close();
 }
