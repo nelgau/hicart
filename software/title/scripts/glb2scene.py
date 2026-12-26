@@ -696,7 +696,7 @@ def read_scene(path):
 
 
 # A scene's framing, ours, kept apart from the scene its Claude made: in
-# framing.json beside its scene.glb (art/scenes/README.md), applied to its
+# shot.json beside its scene.glb (art/scenes/README.md), applied to its
 # camera here, so the cart gets it with the rest. pan moves the whole scene
 # that many pixels right (negative, left), tilt that many down (negative,
 # up), by turning the camera; dolly moves the camera that many times as far
@@ -708,13 +708,13 @@ FRAMING_KEYS = {"pan": 0.0, "tilt": 0.0, "dolly": 1.0, "backdrop": False}
 
 def read_framing(path):
     framing = dict(FRAMING_KEYS)
-    where = os.path.join(os.path.dirname(os.path.abspath(path)), "framing.json")
+    where = os.path.join(os.path.dirname(os.path.abspath(path)), "shot.json")
     if os.path.exists(where):
         with open(where) as f:
             given = json.load(f)
         unknown = set(given) - set(FRAMING_KEYS) - {"why"}
         if unknown:
-            raise SceneError(f"framing.json: {', '.join(sorted(unknown))}: not known (only {', '.join(FRAMING_KEYS)})")
+            raise SceneError(f"shot.json: {', '.join(sorted(unknown))}: not known (only {', '.join(FRAMING_KEYS)})")
         framing.update({k: v for k, v in given.items() if k in FRAMING_KEYS})
     return framing
 
@@ -1519,15 +1519,15 @@ def marked_bare(scene, frame, image):
 def edges_report(scene, frames):
     framing = scene["framing"]
     moved = ", ".join(f"{k} {framing[k]:g}" for k in ("pan", "tilt", "dolly") if framing[k] != FRAMING_KEYS[k])
-    lines = [f"  framing (framing.json): {moved}"] if moved else []
+    lines = [f"  framing (shot.json): {moved}"] if moved else []
     if framing["backdrop"]:
-        return lines + ["  the set's edge: not checked (framing.json: the background is the backdrop)"]
+        return lines + ["  the set's edge: not checked (shot.json: the background is the backdrop)"]
     worst = max(int(bare_edge(scene, f).sum()) for f in frames)
     if worst:
         lines.append(f"  WARNING: the set runs out in the frame: "
                      f"{worst:,} pixels of nothing but the background colour, at worst, in magenta on the "
                      f"pictures. Build the set further, or frame it closer (or, if the background is meant to "
-                     f"show, framing.json: \"backdrop\": true)")
+                     f"show, shot.json: \"backdrop\": true)")
     else:
         lines.append("  the set's edge: none showing, anywhere in the frame")
     return lines
@@ -1583,7 +1583,7 @@ def room_check(scene, rgbas, out=None):
 def room_report(short, out=None):
     target = f"{ROOM_PX} px each way, {ROOM_DOLLY - 1:.0%} further back"
     if short is None:
-        return f"  room to reframe ({target}): not checked (framing.json: the background is the backdrop)"
+        return f"  room to reframe ({target}): not checked (shot.json: the background is the backdrop)"
     if not any(short.values()):
         return f"  room to reframe ({target}): enough, every way"
     each = ", ".join(f"{name} {'ok' if n == 0 else f'{n:,} pixels short'}" for name, n in short.items())

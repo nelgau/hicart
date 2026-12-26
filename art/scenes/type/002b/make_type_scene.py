@@ -5,7 +5,7 @@ screen's scene.
 
     make_type_scene.py [OUT.glb]        (by default type.glb)
 
-Needs numpy and Pillow. If there's a framing.json beside OUT.glb, the set is
+Needs numpy and Pillow. If there's a shot.json beside OUT.glb, the set is
 built to fill that framing, with room to move it.
 
 How it goes, top to bottom:
@@ -287,7 +287,7 @@ PHOTO_TURN = np.array([[0.9718, 0.1177, -0.2045], [-0.2330, 0.6161, -0.7524], [0
 PHOTO_FOCAL, PHOTO_CENTRE, PHOTO_SIZE = 934.7, 306, 588
 
 # Ours: the same camera, a little closer in, and moved across itself so the
-# type sits between the title and PRESS START. (framing.json does the rest.)
+# type sits between the title and PRESS START. (shot.json does the rest.)
 ZOOM = 1.24
 SHIFT_RIGHT, SHIFT_UP = -3.6, -0.6
 SCREEN_W, SCREEN_H = 320, 240
@@ -362,7 +362,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else "type.glb"
 
 def read_framing():
     """The framing beside the .glb, if there is one, as glb2c.py reads it."""
-    where = os.path.join(os.path.dirname(os.path.abspath(OUT)), "framing.json")
+    where = os.path.join(os.path.dirname(os.path.abspath(OUT)), "shot.json")  # framing.json until 2026-12-26
     if not os.path.exists(where):
         return {}
     with open(where) as f:

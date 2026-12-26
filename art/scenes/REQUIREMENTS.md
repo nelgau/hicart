@@ -52,7 +52,7 @@ composed), but not lettering of the scene's own, which turns into one
 cluster with the title's.
 
 **Your camera, and our framing.** The camera in your file is yours. How
-your scene sits under the title is ours: a `framing.json` beside your
+your scene sits under the title is ours: a `shot.json` beside your
 `scene.glb` (if there is one) turns or pulls back the camera a little
 (pan and tilt in screen pixels, dolly as a ratio: 1.1 is 10% further
 away), and the preview applies it when it's there. Leave your camera

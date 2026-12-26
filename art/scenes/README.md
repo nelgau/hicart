@@ -20,10 +20,11 @@ A new attempt is a new number; the title draws one at a time
 (`make title SCENE=gallery/004`; the cart's seven if none is named,
 `SCENES` for a few: software/title/Makefile).
 
-**Framing is ours, kept apart.** An attempt's `scene.glb` stays as its
-maker sent it. How we frame it under the title goes in a `framing.json`
-beside it, applied to its camera when it's turned into its file (so the cart
-gets it too), each change its own commit saying what moved and why:
+**The shot is ours, kept apart.** An attempt's `scene.glb` stays as its
+maker sent it. How we frame it under the title goes in a `shot.json`
+beside it (`framing.json` until 2026-12-26; docs/TITLE.md, "Step 4c"),
+applied to its camera when it's turned into its file (so the cart gets it
+too), each change its own commit saying what moved and why:
 
     { "tilt": 6, "dolly": 1.1, "why": "less of the forehead (Nelson)" }
 
