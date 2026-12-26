@@ -94,6 +94,11 @@ typedef struct {
 } wave_t;
 static wave_t waves[MAX_MOVERS];
 
+// The still, for the dissolve between scenes (TITLE.md, "Step 4"): the last
+// scene's frame, drawn once more, kept while the next arrives and blended
+// away over it. The size of the screen, for the renderer's whole life.
+static surface_t still;
+
 static T3DMat4FP *mover_matrices;
 static T3DMat4FP *identity;
 static int frame_slot;
@@ -562,6 +567,9 @@ void render_open(void)
     viewport = t3d_viewport_create();
     tiny_viewport = t3d_viewport_create();
     t3d_viewport_set_area(&tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
+
+    still = surface_alloc(FMT_RGBA16, 320, 240);
+    assertf(still.buffer != NULL, "render: no memory for the still");
 }
 
 void render_close(void)
@@ -573,9 +581,43 @@ void render_close(void)
         surface_free(&dissolve_snapshot);
         dissolve_snapshot = (surface_t){ 0 };
     }
+    surface_free(&still);
+    still = (surface_t){ 0 };
     free_uncached(mover_matrices);
     free_uncached(identity);
     t3d_destroy();
+}
+
+// ---------------------------------------------------------------------------
+// The dissolve's still (TITLE.md, "Step 4").
+
+void render_take_still(float sway, float bob, uint32_t now_ms)
+{
+    rdpq_attach(&still, display_get_zbuf());
+    render_frame(sway, bob, false, RENDER_ALL, now_ms);
+    rdpq_detach_wait();
+}
+
+void render_still_only(void)
+{
+    rdpq_set_mode_copy(false);
+    rdpq_tex_blit(&still, 0, 0, NULL);
+    rdpq_set_mode_standard();
+}
+
+void render_still_over(float amount)
+{
+    if (amount <= 0.0f)
+        return;
+    // As the cost bench measured it (RENDER_DISSOLVE): the still's texels
+    // blended over what's drawn, by the fog colour's alpha.
+    rdpq_set_mode_standard();
+    rdpq_mode_combiner(RDPQ_COMBINER_TEX);
+    rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY_CONST);
+    int alpha = (int)(amount * 255.0f + 0.5f);
+    rdpq_set_fog_color(RGBA32(0, 0, 0, alpha > 255 ? 255 : alpha));
+    rdpq_tex_blit(&still, 0, 0, NULL);
+    rdpq_set_mode_standard();
 }
 
 // ---------------------------------------------------------------------------

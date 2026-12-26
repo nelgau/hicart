@@ -146,10 +146,95 @@ static uint8_t *read_whole(const char *path, uint32_t *size)
 
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Loading without waiting (TITLE.md, "Step 4"): a find, then a read a piece
+// at a time, each moved along by the door's poll, then the parse.
+
+struct scene_load_s {
+    const char *path;
+    rom_file_t file;
+    rom_find_t find;
+    rom_read_t read;
+    int found;                  // 0: still looking; 1: there; -1: not
+    bool read_done;
+    bool reading;
+    uint32_t offset;            // read to here
+    uint8_t *bytes;
+};
+
+static void load_found(void *ctx, rom_find_t *f, bool here)
+{
+    (void)f;
+    ((scene_load_t *)ctx)->found = here ? 1 : -1;
+}
+
+static void load_read(void *ctx, rom_read_t *r)
+{
+    (void)r;
+    ((scene_load_t *)ctx)->read_done = true;
+}
+
+static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size);
+
+static void next_piece(scene_load_t *load)
+{
+    uint32_t end = rom_file_piece_end(&load->file, load->offset);
+    load->read = (rom_read_t){ .file = &load->file, .offset = load->offset, .len = end - load->offset,
+                               .dst = load->bytes + load->offset, .done = load_read, .ctx = load };
+    load->read_done = false;
+    load->reading = true;
+    rom_read_submit(&load->read, 0);
+}
+
+scene_load_t *scene_load_begin(const char *path)
+{
+    scene_load_t *load = malloc(sizeof *load);
+    assertf(load != NULL, "scene_file: no memory to load %s", path);
+    *load = (scene_load_t){ .path = path };
+    load->find = (rom_find_t){ .path = path, .file = &load->file, .done = load_found, .ctx = load };
+    rom_find_submit(&load->find, 0);
+    return load;
+}
+
+const scene_t *scene_load_poll(scene_load_t *load)
+{
+    rom_file_poll();
+    if (load->found == 0)
+        return NULL;
+    assertf(load->found > 0, "scene_file: no %s in the ROM's filesystem", load->path);
+    if (load->bytes == NULL) {
+        // Room for whole sectors, as the door's reads land.
+        uint32_t room = (load->file.size + ROM_FILE_SECTOR_SIZE - 1) & ~(uint32_t)(ROM_FILE_SECTOR_SIZE - 1);
+        load->bytes = memalign(ROM_FILE_ALIGN, room);
+        assertf(load->bytes != NULL, "scene_file: no memory for %s (%lu bytes)", load->path, (unsigned long)room);
+        next_piece(load);
+        return NULL;
+    }
+    if (!load->read_done)
+        return NULL;
+    // A piece at a time, as the card's reads go (in the ROM, one piece).
+    load->offset = rom_file_piece_end(&load->file, load->offset);
+    if (load->offset < load->file.size) {
+        next_piece(load);
+        return NULL;
+    }
+    const scene_t *scene = parse(load->path, load->bytes, load->file.size);
+    free(load);
+    return scene;
+}
+
 const scene_t *scene_open(const char *path)
 {
-    uint32_t size;
-    uint8_t *bytes = read_whole(path, &size);
+    scene_load_t *load = scene_load_begin(path);
+    const scene_t *scene;
+    while ((scene = scene_load_poll(load)) == NULL)
+        ;
+    return scene;
+}
+
+// The file's records, read into a scene_t; the arrays used where they lie.
+static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
+{
     cursor_t c = { bytes, size, 0 };
 
     assertf(size >= HEADER_BYTES + SCENE_BYTES && memcmp(bytes, MAGIC, 4) == 0,

@@ -287,7 +287,7 @@ the same as before the title opened; reached by stepping, each scene
 draws the same picture as alone, pixel for pixel (frozen, matched shot by
 shot). The default build, a list, and the cost bench's build all build.
 
-## Step 4: the dissolve between scenes (2026-12-25, for review)
+## Step 4: the dissolve between scenes (2026-12-25; built, to see on the cart)
 
 **What.** Every so often the title changes scene, through a dissolve: the
 old scene's last picture fades away over the next one, alive. Into and out
@@ -357,6 +357,19 @@ picture across.
 heap each round the same as the last and, closed, as before opening
 (step 3's checks, kept); in ares, a dissolve frozen at its middle, to see
 it's a blend of the two.
+
+**Built, 2026-12-25 evening** (while Nelson called his dad), in two
+commits: the renderer's two jobs apart, proven unchanged (the same
+pictures as before; step 3's heap checks); then the dissolve:
+`scene_load_begin` and `scene_load_poll` (a load moved along by the
+door's poll, a frame at a time), the renderer's still (`render_take_still`,
+`render_still_only`, `render_still_over`), and the title's change of scene
+in three phases: showing, loading behind the still, dissolving. In ares:
+the heap the same round after round and, closed, as before opening (150
+KB more while open: the still); a dissolve held halfway
+(`-DDISSOLVE_HOLD=50`) within 2.5 levels of the two scenes' average
+(median; 10 at worst: 16-bit colour's rounding); the frames between
+dissolves the same as before, pixel for pixel. On the cart: still to see.
 
 ## What's there today (2026-12-25)
 

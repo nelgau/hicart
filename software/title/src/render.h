@@ -57,6 +57,16 @@ void render_frame(float sway, float bob, bool tiny, int parts, uint32_t now_ms);
 void render_unload(void);
 void render_close(void);
 
+// The dissolve between scenes (TITLE.md, "Step 4"), the renderer's: the
+// still is the loaded scene's frame, drawn once more (as render_frame would
+// draw it, without what the title draws over it); kept while the next
+// scene arrives, shown alone (render_still_only); then blended over the
+// new scene's frames, `amount` of it (1: all still; 0: none), after
+// render_frame. Each into the attached framebuffer.
+void render_take_still(float sway, float bob, uint32_t now_ms);
+void render_still_only(void);
+void render_still_over(float amount);
+
 // The name of the renderer, for the log.
 extern const char *const RENDER_NAME;
 

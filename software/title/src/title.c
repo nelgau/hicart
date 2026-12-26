@@ -16,11 +16,33 @@
 
 // The scenes, from art/scenes/, as files in the ROM's filesystem (TITLE.md,
 // "Step 2: a scene is a file"), as many as the build carries ("Step 3"):
-// the first is shown, and C-right steps to the next, closing the one before
-// all the way, so only one is in memory at a time.
+// the first is shown; every SCENE_SHOW_MS, or at C-right, the next comes in
+// through a dissolve ("Step 4"). One scene is in memory at a time: the
+// renderer takes a still of the old one, the old one goes, the next loads
+// while the still shows, and then the still blends away over it.
 static int scene_count;
 static int shown;                       // which of them
-static const scene_t *scene;
+static const scene_t *scene;            // opened (NULL while the next loads)
+static bool rendered;                   // and loaded into the renderer
+
+// The time constants, to be tuned by watching (Nelson: 15 seconds a scene,
+// "20 tops"). A build for an emulator can shorten a scene's time
+// (make CFLAGS_EXTRA=-DSCENE_STEP_MS=3000), and then also checks, after
+// the second round, that closing the title gives back everything.
+#ifdef SCENE_STEP_MS
+#define SCENE_SHOW_MS SCENE_STEP_MS
+#else
+#define SCENE_SHOW_MS 15000
+#endif
+#define DISSOLVE_MS 1500
+
+// Where the change of scene is: showing one; loading the next behind the
+// still; or dissolving the still away over it.
+typedef enum { SHOWING, LOADING, DISSOLVING } change_t;
+static change_t change;
+static uint32_t change_since;           // by the console's clock, in ms
+static scene_load_t *loading;
+static uint32_t load_started;           // in us, for the log
 
 // The title gives back everything it takes (TITLE.md, rule 4). Each time
 // round the list, the heap should be as it was the round before (nothing
@@ -36,7 +58,6 @@ static int rounds;
 // second round, the title closed and opened again, to check it gave back
 // everything.
 #ifdef SCENE_STEP_MS
-static uint32_t stepped_at;
 static bool reopened;
 #endif
 
@@ -45,16 +66,10 @@ static bool heap_same(const heap_stats_t *a, const heap_stats_t *b)
     return a->used == b->used && a->free == b->free && a->fragmented == b->fragmented;
 }
 
-static void show(int which)
+// The scene's arrival, logged: how long it took to read and to build (the
+// still covers both: TITLE.md, "Step 4"), and the heap.
+static void arrived(uint32_t start, uint32_t read)
 {
-    shown = which;
-    // How long a scene takes to arrive, read and then built, on the cart
-    // (TITLE.md, "Step 4": the dissolve's still covers it, so it decides
-    // whether building ever needs to happen in the background).
-    uint32_t start = get_ticks_us();
-    scene = scene_open(scene_list_path(shown));
-    uint32_t read = get_ticks_us();
-    render_load(scene);
     uint32_t built = get_ticks_us();
     heap_stats_t heap;
     sys_get_heap_stats(&heap);
@@ -64,19 +79,38 @@ static void show(int which)
            (unsigned long)(built - read) / 1000);
 }
 
+// The first scene, waiting for it (before the first frame).
+static void show(int which)
+{
+    shown = which;
+    uint32_t start = get_ticks_us();
+    scene = scene_open(scene_list_path(shown));
+    uint32_t read = get_ticks_us();
+    render_load(scene);
+    rendered = true;
+    arrived(start, read);
+}
+
 static void hide(void)
 {
-    render_unload();
-    scene_close(scene);
+    if (loading != NULL) {
+        // Closing while the next was loading: let it finish, then close it.
+        while ((scene = scene_load_poll(loading)) == NULL)
+            ;
+        loading = NULL;
+    }
+    if (rendered)
+        render_unload();
+    rendered = false;
+    if (scene != NULL)
+        scene_close(scene);
     scene = NULL;
 }
 
-static void step(void)
+// Each time round the list, the heap as the round before; and in an
+// emulator's build, once, closing the title and opening it again.
+static void count_round(void)
 {
-    hide();
-    show((shown + 1) % scene_count);
-    if (shown != 0)
-        return;
     heap_stats_t now;
     sys_get_heap_stats(&now);
     rounds++;
@@ -102,6 +136,37 @@ static void step(void)
 #endif
 }
 
+// Time for the next scene: a still of this one, this one gone, the next's
+// read begun.
+static void begin_change(float sway, float bob, uint32_t now_ms, uint32_t clock_ms)
+{
+    render_take_still(sway, bob, now_ms);
+    hide();
+    shown = (shown + 1) % scene_count;
+    load_started = get_ticks_us();
+    loading = scene_load_begin(scene_list_path(shown));
+    change = LOADING;
+    change_since = clock_ms;
+}
+
+// While the still shows: the read moved along; once it's in, built, and the
+// dissolve begins.
+static void keep_loading(uint32_t clock_ms)
+{
+    const scene_t *arrived_scene = scene_load_poll(loading);
+    if (arrived_scene == NULL)
+        return;
+    loading = NULL;
+    scene = arrived_scene;
+    uint32_t read = get_ticks_us();
+    render_load(scene);
+    rendered = true;
+    arrived(load_started, read);
+    change = DISSOLVING;
+    change_since = clock_ms;
+    if (shown == 0)
+        count_round();
+}
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
 // to side round the scene's focus, and a little up and down, at different
@@ -158,10 +223,9 @@ void title_open(void)
     scene_count = scene_list_open();
     show(0);
     rounds = 0;
+    change = SHOWING;
+    change_since = get_ticks_ms();
     debugf("drawn with %s\n", RENDER_NAME);
-#ifdef SCENE_STEP_MS
-    stepped_at = get_ticks_ms();
-#endif
 
     frame = 0;
 }
@@ -228,14 +292,40 @@ void title_frame(void)
         tiny = !tiny;
         debugf("drawing %s\n", tiny ? "tiny (32 by 24)" : "full size");
     }
-    if (pressed.c_right)
-        step();
-#ifdef SCENE_STEP_MS
-    if (get_ticks_ms() - stepped_at >= SCENE_STEP_MS) {
-        stepped_at = get_ticks_ms();
-        step();
-    }
+
+    // The drift, and where everything that moves is, by the clock.
+#ifdef FREEZE_MS
+    uint32_t now_ms = FREEZE_MS;
+#elif defined(CRACK_HUNT)
+    uint32_t now_ms = (uint32_t)frame * 33;
+#else
+    uint32_t now_ms = get_ticks_ms();
 #endif
+    float sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS));
+    float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
+
+    // The change of scene, by the console's own clock (a frozen picture's
+    // scenes still change).
+    uint32_t clock_ms = get_ticks_ms();
+    if (change == SHOWING && (pressed.c_right || clock_ms - change_since >= SCENE_SHOW_MS))
+        begin_change(sway, bob, now_ms, clock_ms);
+    else if (change == LOADING)
+        keep_loading(clock_ms);
+    float still = 0.0f;
+    if (change == DISSOLVING) {
+#ifdef DISSOLVE_HOLD
+        // For a picture of a dissolve partway (make CFLAGS_EXTRA=
+        // -DDISSOLVE_HOLD=50): held there, that many percent of the still.
+        still = DISSOLVE_HOLD / 100.0f;
+#else
+        still = 1.0f - (float)(clock_ms - change_since) / DISSOLVE_MS;
+        if (still <= 0.0f) {
+            still = 0.0f;
+            change = SHOWING;
+            change_since = clock_ms;
+        }
+#endif
+    }
 
     perf_wait_begin();
     surface_t *disp = display_get();
@@ -255,17 +345,12 @@ void title_frame(void)
 #endif
     rdpq_attach(disp, display_get_zbuf());
 
-    // The drift, and where everything that moves is, by the clock.
-#ifdef FREEZE_MS
-    uint32_t now_ms = FREEZE_MS;
-#elif defined(CRACK_HUNT)
-    uint32_t now_ms = (uint32_t)frame * 33;
-#else
-    uint32_t now_ms = get_ticks_ms();
-#endif
-    float sway = SWAY_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, SWAY_MS));
-    float bob = BOB_DEGREES * sinf(2.0f * (float)M_PI * phase(now_ms, BOB_MS));
-    render_frame(sway, bob, tiny, parts, now_ms);
+    if (change == LOADING) {
+        render_still_only();
+    } else {
+        render_frame(sway, bob, tiny, parts, now_ms);
+        render_still_over(still);
+    }
 #ifdef CRACK_HUNT
     hunt_cracks(disp, now_ms);
 #endif

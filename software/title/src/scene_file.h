@@ -21,6 +21,14 @@ const scene_t *scene_open(const char *path);
 // Frees all of it: the scene, its tables, and its arrays.
 void scene_close(const scene_t *scene);
 
+// The same, without waiting (TITLE.md, "Step 4"): scene_load_begin starts
+// the read; scene_load_poll, called once a frame, moves it along (it polls
+// the door) and gives the scene once it's in, NULL until then. The load is
+// freed when it gives the scene. scene_open is these two, waiting.
+typedef struct scene_load_s scene_load_t;
+scene_load_t *scene_load_begin(const char *path);
+const scene_t *scene_load_poll(scene_load_t *load);
+
 // The scenes this build carries (TITLE.md, "Step 3"): scenes.list in the
 // ROM's filesystem, a name a line, in the order the title shows them.
 // scene_list_open reads it (waiting, as scene_open does) and says how many;
