@@ -150,7 +150,6 @@ static void hide(void)
     scene = NULL;
 }
 
-#ifndef DISSOLVE_HOLD   // which never finishes a round
 // Each time round the list, the heap as the round before; and in an
 // emulator's build, once, closing the title and opening it again.
 static void count_round(void)
@@ -179,7 +178,6 @@ static void count_round(void)
     }
 #endif
 }
-#endif
 
 // Time for the next scene: its read begun, this one going on.
 static void begin_change(uint32_t clock_ms)
@@ -214,10 +212,10 @@ static void keep_loading(uint32_t now_ms)
     change = PREPARING;
 }
 
-#ifndef DISSOLVE_HOLD   // which never finishes one
 // The dissolve done: the old scene gone, and the next shown, its clock
-// going on from where its still held it.
-static void swap(uint32_t now_ms, uint32_t clock_ms)
+// going on from where its still held it. (A build holding a dissolve
+// partway, DISSOLVE_HOLD, never gets here.)
+__attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
 {
     render_unload(rendered);
     scene_close(scene);
@@ -233,7 +231,6 @@ static void swap(uint32_t now_ms, uint32_t clock_ms)
     if (shown == 0)
         count_round();
 }
-#endif
 
 // The camera drifts, so the scene isn't still: it swings slowly from side
 // to side round the scene's focus, and a little up and down, at different
