@@ -94,7 +94,7 @@ merged on Nelson's word.
 3. **Choosing which scenes a build carries:** one or two while working on
    something, so the cart flashes quickly (about 45 s a megabyte to
    write); all of them for Alex (below). Done 2026-12-25.
-4. **The dissolve between scenes,** inside the title. Into and out of the
+4. **The dissolve between scenes,** inside the title (below). Into and out of the
    Vines stays a fade through black (VINES, "Step 2: the fades"), so each
    side unloads before the other loads. One way, to try: the last frame
    of the old scene kept as a still, the new scene loaded while it shows,
@@ -286,6 +286,56 @@ the same as the round before (used, free, fragmented); closed, the heap
 the same as before the title opened; reached by stepping, each scene
 draws the same picture as alone, pixel for pixel (frozen, matched shot by
 shot). The default build, a list, and the cost bench's build all build.
+
+## Step 4: the dissolve between scenes (2026-12-25, for review)
+
+**What.** Every so often the title changes scene, through a dissolve: the
+old scene's last picture fades away over the next one, alive. Into and out
+of the Vines stays a fade through black (VINES, "Step 2: the fades").
+
+**The time constants,** to be tuned by watching on the bench (Nelson:
+"I have to see it to get a sense of these"), each one number in `title.c`:
+
+- *A scene stays 15 seconds* (Nelson: 15, "20 tops"): long enough for a
+  scene to show its motion, short enough that Alex finds out they change.
+  He'll likely find out first by booting it again and seeing another.
+- *The dissolve takes 1.5 seconds:* slower than the title's 0.6 s fades
+  (a whole world changing should feel gentle, not a cut), quick enough
+  not to drag.
+- *C-right* starts the dissolve too, so it can be seen without waiting.
+- *The order* is the list's, for now; random comes with the seed
+  ("Later").
+
+**How.** One scene in memory at a time stays true (step 3): the old one is
+closed before the next opens, and a still carries the picture across.
+
+1. *The still.* At the change, the old scene's frame is drawn once more,
+   into a surface of the title's own the size of the screen (320 by 240,
+   16 bits: 150 KB) rather than to the screen, without the lettering. The
+   surface is the title's for as long as it's open (made at `title_open`,
+   freed at `title_close`), not made and freed at each dissolve.
+2. *The old scene closes* (`render_close`, `scene_close`), its memory all
+   given back, while the screen shows the still, with the lettering over
+   it: a copy, almost free.
+3. *The next scene loads without waiting.* Its read goes to the door, and
+   the title's loop calls the door's poll each frame while the still
+   shows (the first real use of the door's background reads). Then the
+   renderer builds the scene's draw lists (`render_open`), on the CPU;
+   that part can't run in the background yet. How long it takes is the
+   number this needs: the log will say, for each scene, how long reading
+   and building take on the cart. If building takes longer than a frame,
+   the still just stays up a moment longer; it's a still, so nothing
+   stutters.
+4. *The blend.* The new scene draws live, and the still is blended over
+   it, from covering it entirely to nothing, over the 1.5 seconds. On the
+   cart, that blend cost 4.6 ms of the RDP's time a frame (4.1 to 4.8,
+   over 33 scenes: the cost bench's "both dissolving", 2026-12-24), inside
+   the share of a frame set aside for it (a scene has 22 of the 33 ms).
+
+**Proving it.** On the cart: 30 frames a second through a dissolve, the
+heap each round the same as the last and, closed, as before opening
+(step 3's checks, kept); in ares, a dissolve frozen at its middle, to see
+it's a blend of the two.
 
 ## What's there today (2026-12-25)
 
