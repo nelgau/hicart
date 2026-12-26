@@ -269,18 +269,16 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
     rdpq_tex_upload(TILE0, surface, &parms);
 }
 
-// How many meshes a piece holds at most: no limit, one piece a pass, unless
-// a build asks (make CFLAGS_EXTRA=-DPIECE_MESHES=1: every mesh its own
-// piece, to prove the pieces draw what the whole did).
+// How many meshes a piece holds: one. A scene comes in the same pieces
+// every time, whatever the timing (render_load_poll's budget says only how
+// many are built in a call), so its memory is the same every time too, and
+// the title's heap check can be exact. (Pieces sized by time, as many
+// meshes as fit in the budget, came out a few more or fewer as frames ran
+// faster or slower, and the heap with them.) A build can ask for more
+// (make CFLAGS_EXTRA=-DPIECE_MESHES=4), or none (0: a pass in one piece).
 #ifndef PIECE_MESHES
-#define PIECE_MESHES 0
+#define PIECE_MESHES 1
 #endif
-
-// And for a check that has to repeat exactly (the title's heap, round after
-// round: title.c, SCENE_STEP_MS), render_load_poll can build by count, not
-// by time: so many pieces a call (make CFLAGS_EXTRA="-DPOLL_PIECES=1
-// -DPIECE_MESHES=4"). By time, how many pieces a scene comes in depends on
-// how quickly its frames ran, and so does the heap, a little.
 
 
 static bool in_pass(const scene_mesh_t *mesh, int mover, int pass)
@@ -432,10 +430,9 @@ static void build_mesh(builder_t *b, int m, bool *tlut)
     b->used = used;
 }
 
-// The next piece: up to `max_meshes` meshes (0: no limit), and once at
-// least one is built, none started after `deadline` (in ticks; 0: none).
-// Returns true once the room is built.
-static bool builder_step(builder_t *b, int max_meshes, uint64_t deadline)
+// The next piece: up to `max_meshes` meshes (0: no limit). Returns true
+// once the room is built.
+static bool builder_step(builder_t *b, int max_meshes)
 {
     const scene_t *scene = b->rs->scene;
     while (b->pass < PASSES) {
@@ -468,7 +465,7 @@ static bool builder_step(builder_t *b, int max_meshes, uint64_t deadline)
     for (; b->next < scene->mesh_count; b->next++) {
         if (!in_pass(&scene->meshes[b->next], b->mover, b->pass))
             continue;
-        if (built > 0 && ((max_meshes && built == max_meshes) || (deadline && get_ticks() >= deadline)))
+        if (max_meshes && built == max_meshes)
             break;
         uint64_t start = get_ticks();
         build_mesh(b, b->next, &tlut);
@@ -733,25 +730,17 @@ bool render_load_poll(render_scene_t *rs, uint32_t budget_us)
 {
     uint64_t deadline = budget_us ? get_ticks() + TICKS_FROM_US(budget_us) : 0;
     rs->polls++;
+    // A piece at least, then pieces until the budget is spent.
     bool first = true;
-#ifdef POLL_PIECES
-    int pieces = 0;
-    if (budget_us)
-        deadline = 0;
-#endif
     while (rs->list < rs->list_count) {
         if (!first && deadline && get_ticks() >= deadline)
             return false;
-#ifdef POLL_PIECES
-        if (budget_us && pieces++ == POLL_PIECES)
-            return false;
-#endif
         first = false;
         if (!rs->building) {
             builder_begin(&rs->builder, rs, rs->lists[rs->list].mover);
             rs->building = true;
         }
-        if (!builder_step(&rs->builder, PIECE_MESHES, deadline))
+        if (!builder_step(&rs->builder, PIECE_MESHES))
             continue;
         int loads;
         *rs->lists[rs->list].room = builder_finish(&rs->builder, &loads);
