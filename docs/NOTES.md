@@ -3,6 +3,28 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-25, evening: a scene is a file
+
+Step 2 of TITLE.md's plan, done: the title loads its scene from a file in
+the ROM's filesystem, while it runs, instead of having it compiled in, so
+it can hold one scene at a time and give it back (TITLE.md, "Step 2: a
+scene is a file", how it went).
+
+- The file: `glb2c.py SCENE.glb OUT.scene` (HISC, version 1), its numbers
+  the six digits the C had, so each file is the one proven the same.
+- The door, `software/title/src/rom_file.c`, the shape of the player's
+  card_file, the ROM behind it; reads keep the card's rules. Its poll is
+  called by whatever loop is running (Nelson: each loop calls the poll).
+- On the cart (Nelson), gallery 006c from its file: the same as compiled
+  in, byte by byte, the heap the same after open and close twice, 30
+  frames a second, RDP busy 51%, as before. The log through the cart's
+  own gateware made the check possible on the console itself (Nelson:
+  "so amazing").
+- Gone: the scene as C (the converter's C writer, its compile rules),
+  and the check, which had nothing left to compare. The cost bench builds
+  through `make title`, so its scenes are files too.
+- A trap: a change to `CFLAGS_EXTRA` alone doesn't rebuild the title.
+
 ## 2026-12-25, afternoon: the umbrella is the gallery's own
 
 The first step of TITLE.md's plan, done: nothing the title draws is built

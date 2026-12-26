@@ -4,7 +4,8 @@
 #include "scene.h"
 
 // A scene from its file in the ROM's filesystem (TITLE.md, "Step 2: a
-// scene is a file"), as glb2c.py's write_scene_file writes it: read through
+// scene is a file"), as glb2c.py's write_scene_file writes it; the only way
+// a scene reaches the title. Read through
 // the title's door (rom_file.h), its records read field by field into a
 // scene_t, its arrays used where they lie. Everything it takes, scene_close
 // gives back (TITLE.md, rule 4).

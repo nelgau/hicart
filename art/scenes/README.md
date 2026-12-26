@@ -1,7 +1,7 @@
 # The scenes
 
 3D rooms tried for the title screen, each a `.glb` that
-`software/title/scripts/glb2c.py` turns into C.
+`software/title/scripts/glb2c.py` turns into the file the title loads.
 
 - `REQUIREMENTS.md`: what any scene must be. Give it to whoever makes one.
 - One folder per subject (`gallery/`), with its `BRIEF.md`: what was asked,
@@ -21,7 +21,7 @@ A new attempt is a new number; the title draws one at a time
 
 **Framing is ours, kept apart.** An attempt's `scene.glb` stays as its
 maker sent it. How we frame it under the title goes in a `framing.json`
-beside it, applied to its camera when it's turned into C (so the cart
+beside it, applied to its camera when it's turned into its file (so the cart
 gets it too), each change its own commit saying what moved and why:
 
     { "tilt": 6, "dolly": 1.1, "why": "less of the forehead (Nelson)" }

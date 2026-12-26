@@ -29,25 +29,15 @@ $(TINY3D_LIB):
 # linked twice).
 $(BUILD_DIR)/$(ROM_NAME).elf: | $(TINY3D_LIB)
 
-# The scenes, as C: scripts/glb2c.py writes them, from the outer Makefile
-# (outside the toolchain's container, which doesn't see art/), and the
-# C of each attempt is in build/scenes/<subject>/<number>/.
-SCENE_C_DIR = build/scenes
-SCENE_SRCS = $(SCENE_C_DIR)/$(SCENE)/scene.c
-OBJS += $(SCENE_SRCS:$(SCENE_C_DIR)/%.c=$(BUILD_DIR)/scenes/%.o)
-CFLAGS += -DTITLE_SCENE=scene_$(subst /,_,$(SCENE))
-
+# The scene's file: scripts/glb2c.py writes it, from the outer Makefile
+# (outside the toolchain's container, which doesn't see art/), into
+# build/scenes/<subject>/<number>/; here it's copied into the filesystem.
 $(BUILD_DIR)/filesystem/$(SCENE_FILE_NAME): build/scenes/$(SCENE)/scene.scene
 	@mkdir -p $(dir $@)
 	cp $< $@
 $(BUILD_DIR)/title.dfs: $(BUILD_DIR)/filesystem/$(SCENE_FILE_NAME)
 $(ROM_NAME).z64: $(BUILD_DIR)/title.dfs
 CFLAGS += -DTITLE_SCENE_FILE='"$(SCENE_FILE_NAME)"'
-
-$(BUILD_DIR)/scenes/%.o: $(SCENE_C_DIR)/%.c
-	@mkdir -p $(dir $@)
-	@echo "    [CC] $<"
-	$(CC) -c $(CFLAGS) -I$(SOURCE_DIR) -o $@ $<
 
 # The title's lettering, as C (the outer Makefile writes it, from assets/).
 OBJS += $(BUILD_DIR)/lettering.o
@@ -73,4 +63,4 @@ $(BUILD_DIR)/$(ROM_NAME).elf: $(OBJS)
 clean:
 	rm -rf build *.z64
 
--include $(wildcard $(BUILD_DIR)/*.d $(BUILD_DIR)/scenes/*/*/*.d)
+-include $(wildcard $(BUILD_DIR)/*.d)

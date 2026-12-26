@@ -20,13 +20,11 @@ PYTHON ?= python3
 
 # The scene, from art/scenes/ (REQUIREMENTS.md there has the rules): an
 # attempt at a subject, as subject/number, its file scene.glb. It's turned
-# into C before the toolchain runs, named after its folder (gallery/006c
-# becomes scene_gallery_006c).
+# into the file the title loads before the toolchain runs (TITLE.md, "Step
+# 2: a scene is a file"), and goes into the ROM's filesystem named after
+# its folder (gallery/006c becomes gallery-006c.scene).
 SCENES_DIR = ../../art/scenes
 SCENE ?= gallery/006c
-SCENE_SRC = build/scenes/$(SCENE)/scene.c
-# And as a file, for the ROM's filesystem (TITLE.md, "Step 2: a scene is a
-# file"): the same scene, loaded while the title runs.
 SCENE_FILE = build/scenes/$(SCENE)/scene.scene
 
 # Each scene makes its own ROM, named after it: title-stage-001.z64.
@@ -41,18 +39,15 @@ $(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scrip
 	$(PYTHON) scripts/png2c.py $@ lettering_title=assets/title.png lettering_press_start=assets/press-start.png
 
 .PHONY: build
-build: $(SCENE_SRC) $(SCENE_FILE) $(LETTERING_SRC)
+build: $(SCENE_FILE) $(LETTERING_SRC)
 	$(LIBDRAGON_MAKE) all SCENE=$(SCENE) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 # A scene's framing, ours, beside it (framing.json, if it has one), is part
-# of its C: a change to it builds the scene again.
+# of its file: a change to it builds the scene again.
 .SECONDEXPANSION:
-build/scenes/%/scene.c: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py $$(wildcard $(SCENES_DIR)/$$*/framing.json)
-	@mkdir -p $(dir $@)
-	$(PYTHON) scripts/glb2c.py $< $(subst /,_,$*) $@
 build/scenes/%/scene.scene: $(SCENES_DIR)/%/scene.glb scripts/glb2c.py $$(wildcard $(SCENES_DIR)/$$*/framing.json)
 	@mkdir -p $(dir $@)
-	$(PYTHON) scripts/glb2c.py $< $(subst /,_,$*) $@
+	$(PYTHON) scripts/glb2c.py $< $@
 
 .PHONY: clean
 clean:

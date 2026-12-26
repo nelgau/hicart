@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""A scene for the title screen, from a .glb to C.
+"""A scene for the title screen, from a .glb to the file the cart loads.
+(Its name is from when it wrote C, compiled into the title: TITLE.md,
+"Step 2".)
 
-    glb2c.py SCENE.glb NAME OUT.c
+    glb2c.py SCENE.glb OUT.scene
 
-writes OUT.c, defining `const scene_t scene_NAME` (src/scene.h): the scene's
+writes OUT.scene, which src/scene_file.c reads into a scene_t (src/scene.h):
+the scene's
 triangles in world space, with their colours and texture coordinates, its
 textures (grey, or in colour, or cut out), the camera, the point it
 drifts round (the scene's focus, or the world's origin), and the objects
@@ -775,170 +778,23 @@ def fit_depth_range(meshes, camera):
 
 
 # ---------------------------------------------------------------------------
-# Writing C
+# Writing the scene's file
 
 
 def c_float(v):
-    """A float literal C accepts: 1 becomes 1.0f, not 1f."""
+    """Six significant digits, as the scene's C had them when files were
+    proven the same as it (TITLE.md, "Step 2"): kept, so the files stay
+    those bytes. 1 becomes 1.0f."""
     text = f"{v:.6g}"
     if "." not in text and "e" not in text:
         text += ".0"
     return text + "f"
 
 
-def c_floats(values):
-    return ", ".join(c_float(v) for v in values)
-
-
-def c_rows(items, per_line):
-    lines = []
-    for n in range(0, len(items), per_line):
-        lines.append("    " + ", ".join(items[n:n + per_line]) + ",")
-    return "\n".join(lines)
-
-
-def mover_field(mesh):
-    out = f", .mover = {mesh['mover']}" if mesh["mover"] else ""
-    if mesh["glass_alpha"] is not None:
-        out += ", .glass = true"
-    if mesh["background"]:
-        out += ", .background = true"
-    if mesh.get("shade_colour") is not None:
-        out += ", .two_colour = true, .shade_colour = { " + ", ".join(str(c) for c in mesh["shade_colour"]) + " }"
-    return out
-
-
-def write_c(scene, name, source, out):
-    lines = [
-        f"// {source}, for the title screen: written by scripts/glb2c.py. Don't edit.",
-        "",
-        '#include "scene.h"',
-        "",
-    ]
-    for t, texture in enumerate(scene["textures"]):
-        texels = [str(v) for v in texture["texels"]]
-        lines.append(f"static const uint8_t texels_{t}[] __attribute__((aligned(8))) = {{")
-        lines.append(c_rows(texels, 16))
-        lines.append("};")
-        lines.append("")
-        if texture["palette"] is not None:
-            colours = [f"0x{v:04x}" for v in texture["palette"]]
-            lines.append(f"static const uint16_t palette_{t}[] __attribute__((aligned(8))) = {{")
-            lines.append(c_rows(colours, 8))
-            lines.append("};")
-            lines.append("")
-    if scene["textures"]:
-        lines.append(f"static const scene_texture_t textures[] = {{")
-        for t, texture in enumerate(scene["textures"]):
-            lines.append(
-                f"    {{ .width = {texture['width']}, .height = {texture['height']}, .texels = texels_{t},"
-                f" .repeat_s = {str(texture['wrap_s'] != WRAP_CLAMP).lower()},"
-                f" .repeat_t = {str(texture['wrap_t'] != WRAP_CLAMP).lower()},"
-                f" .mirror_s = {str(texture['wrap_s'] == WRAP_MIRROR).lower()},"
-                f" .mirror_t = {str(texture['wrap_t'] == WRAP_MIRROR).lower()},"
-                f" .nearest = {str(texture['nearest']).lower()}"
-                f"{', .colour = true' if texture['colour'] else ''}"
-                f"{', .cutout = true' if texture['cutout'] else ''}"
-                f"{', .soft_alpha = ' + str(texture['soft_alpha']) if texture.get('soft_alpha') else ''}"
-                + (f", .palette = palette_{t}, .palette_colours = {len(texture['palette'])},"
-                   f" .index_bits = {texture['index_bits']}" if texture["palette"] is not None else "")
-                + " },"
-            )
-        lines.append("};")
-        lines.append("")
-
-    for m, mesh in enumerate(scene["meshes"]):
-        lines.append(f"// {mesh['name']}: {len(mesh['indices']) // 3} triangles")
-        lines.append(f"static const float positions_{m}[] = {{")
-        lines.append(c_rows([c_floats(p) for p in mesh["drawn_positions"]], 2))
-        lines.append("};")
-        lines.append(f"static const uint8_t colours_{m}[] = {{")
-        alphas = mesh["alphas"] or [255] * len(mesh["colours"])
-        lines.append(c_rows([", ".join(str(v) for v in c) + f", {a}" for c, a in zip(mesh["colours"], alphas)], 4))
-        lines.append("};")
-        if mesh["normals"] is not None:
-            lines.append(f"static const float normals_{m}[] = {{")
-            lines.append(c_rows([c_floats(n) for n in mesh["normals"]], 2))
-            lines.append("};")
-        if mesh["texcoords"] is not None:
-            lines.append(f"static const float texcoords_{m}[] = {{")
-            lines.append(c_rows([c_floats(t) for t in mesh["texcoords"]], 4))
-            lines.append("};")
-        lines.append(f"static const uint16_t indices_{m}[] = {{")
-        lines.append(c_rows([str(i) for i in mesh["indices"]], 12))
-        lines.append("};")
-        lines.append("")
-
-    lines.append("static const scene_mesh_t meshes[] = {")
-    for m, mesh in enumerate(scene["meshes"]):
-        texcoords = f"texcoords_{m}" if mesh["texcoords"] is not None else "NULL"
-        lines.append(
-            f"    {{ .positions = positions_{m}, .colours = colours_{m}, .texcoords = {texcoords},"
-            f" .indices = indices_{m}, .vertex_count = {len(mesh['positions'])},"
-            f" .index_count = {len(mesh['indices'])}, .texture = {mesh['texture']}"
-            f"{mover_field(mesh)}"
-            f"{f', .normals = normals_{m}' if mesh['normals'] is not None else ''} }},"
-        )
-    lines.append("};")
-    lines.append("")
-
-    if scene["movers"]:
-        lines.append("static const scene_mover_t movers[] = {")
-        for mover in scene["movers"]:
-            lines.append(
-                f"    {{ .matrix = {{ {c_floats(column_major(mover['matrix']))} }},"
-                f" .swing_degrees = {c_float(mover['swing_degrees'])},"
-                f" .swing_seconds = {c_float(mover['swing_seconds'])},"
-                f" .roll_radius = {c_float(mover['roll_radius'])},"
-                f" .slide_metres = {c_float(mover['slide_metres'])},"
-                f" .slide_seconds = {c_float(mover['slide_seconds'])}"
-                + "".join(f", .{k} = {c_float(mover[k])}" for k in ("swing_phase", "slide_phase") if mover[k])
-                + ("".join(f", .{k} = {c_float(mover[k])}" for k in ("wave_metres", "wave_seconds", "wave_length", "wave_depth"))
-                   if mover["wave_metres"] else "")
-                + (f", .wave_shade = {c_float(mover['wave_shade'])}" if mover["wave_metres"] and mover["wave_shade"] else "")
-                + (f", .spin_seconds = {c_float(mover['spin_seconds'])}" if mover["spin_seconds"] else "")
-                + " },"
-            )
-        lines.append("};")
-        lines.append("")
-
-    camera = scene["camera"]
-    lines.append(f"const scene_t scene_{name} = {{")
-    lines.append(f"    .meshes = meshes, .mesh_count = {len(scene['meshes'])},")
-    if scene["textures"]:
-        lines.append(f"    .textures = textures, .texture_count = {len(scene['textures'])},")
-    else:
-        lines.append("    .textures = NULL, .texture_count = 0,")
-    lines.append(f"    .yfov_degrees = {c_float(math.degrees(camera['yfov']))},")
-    lines.append(f"    .aspect = {c_float(camera['aspect'])},")
-    lines.append(f"    .znear = {c_float(camera['znear'])}, .zfar = {c_float(camera['zfar'])},")
-    lines.append(f"    .view = {{ {c_floats(column_major(camera['view']))} }},")
-    lines.append(f"    .focus = {{ {c_floats([scene['focus'][r][3] for r in range(3)])} }},")
-    if scene["movers"]:
-        lines.append(f"    .movers = movers, .mover_count = {len(scene['movers'])},")
-    if scene["fog"]:
-        near, far, colour = scene["fog"]
-        lines.append(f"    .fog_near = {c_float(near)}, .fog_far = {c_float(far)}, "
-                     f".fog_colour = {{ {', '.join(str(v) for v in colour)} }},")
-    if scene["background"]:
-        lines.append(f"    .has_background = true, .background = {{ {', '.join(str(v) for v in scene['background'])} }},")
-    if scene["light"]:
-        direction, colour, ambient = scene["light"]
-        lines.append(f"    .has_light = true, .light_direction = {{ {c_floats(direction)} }},")
-        lines.append(f"    .light_colour = {{ {', '.join(str(v) for v in colour)} }},"
-                     f" .light_ambient = {{ {', '.join(str(v) for v in ambient)} }},")
-    lines.append("};")
-    lines.append("")
-
-    with open(out, "w") as f:
-        f.write("\n".join(lines))
-
-
 # The scene as a file (TITLE.md, "Step 2: a scene is a file"), for the cart
-# to load while it runs, instead of compiling it in: the same scene as
-# write_c's C, value for value. Every number in it is the one the C's text
-# makes (c_float's six digits, then a 32-bit float), so a scene loaded from
-# its file is the same, bit for bit, as the same scene compiled in.
+# to load while it runs. Every number in it is c_float's six digits, then a
+# 32-bit float: as the C the scenes were once compiled in from, so a
+# scene's file is the one proven the same as it.
 #
 # In the cart's byte order (big-endian). A header, then a record for the
 # scene, one for each texture, mesh and mover, then the arrays, each
@@ -1020,7 +876,7 @@ def write_scene_file(scene, out):
 
     movers = []
     for mover in scene["movers"]:
-        # As write_c: a wave's fields only with a wave (0 without), and so on.
+        # A wave's fields only with a wave (0 without), as they were proven.
         wave = mover["wave_metres"] != 0
         movers.append([*column_major(mover["matrix"]),
                        mover["swing_degrees"], mover["swing_seconds"], mover["roll_radius"],
@@ -1868,7 +1724,7 @@ def summary(scene):
 def main():
     mode = sys.argv[1] if len(sys.argv) in (3, 4) and sys.argv[1] in ("--preview", "--film") else None
     previewing = mode is not None
-    if len(sys.argv) != 4 and not previewing:
+    if not previewing and (len(sys.argv) != 3 or not sys.argv[2].endswith(".scene")):
         sys.exit(__doc__.split("\n\n")[1] + "\n" + __doc__.split("\n\n")[4]
                  + "\n    glb2c.py --film SCENE.glb [OUT.gif]")
     source = sys.argv[2] if previewing else sys.argv[1]
@@ -1895,11 +1751,8 @@ def main():
         print(holes_report(found) + (f"; marked in {out.rsplit('.', 1)[0]}-holes.png"
                                      if found and mode == "--film" else ""))
     else:
-        name, out = sys.argv[2:]
-        if out.endswith(".scene"):
-            write_scene_file(scene, out)
-        else:
-            write_c(scene, name, source.rsplit("/", 1)[-1], out)
+        out = sys.argv[2]
+        write_scene_file(scene, out)
         print(f"glb2c: {source}: {summary(scene)}; depth {camera['znear']:.2f} to {camera['zfar']:.2f} m")
     junctions = t_junctions(scene["meshes"])
     if junctions:

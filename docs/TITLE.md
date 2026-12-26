@@ -86,7 +86,7 @@ merged on Nelson's word.
 1. **The umbrella becomes part of its scene** (below). Done 2026-12-25.
 2. **A scene is a file** in the ROM's filesystem, loaded when it's shown
    and freed after: offsets in the file, made pointers once it's loaded
-   (below).
+   (below). Done 2026-12-25.
    Proven by a scene loaded from its file drawing the same frame as the
    same scene compiled in. Measured 2026-12-25: the seven scenes are 40 to
    186 KB each, 830 KB together; loaded one at a time, the title holds at
@@ -170,7 +170,7 @@ were. The title's default scene is gallery 006c. The cost bench, which
 measures gallery 001 among its real scenes, renames that node to focus
 when it copies the scene in, so it's measured without the umbrella.
 
-## Step 2: a scene is a file (2026-12-25, talked through)
+## Step 2: a scene is a file (2026-12-25; built)
 
 **Why.** A scene is C today, compiled in: one per build, and all of it in
 RAM for as long as the program runs (libdragon loads the whole program).
@@ -236,10 +236,28 @@ its file:
   one way in, the way the cart will use. The cost bench moves its test
   scenes into the filesystem too.
 
+**How it went.** Built the same day, in three commits, each proven:
+
+1. `glb2c.py` writes the file (HISC, version 1). A separate reader
+   compared every field and array value of all 24 scenes' files against
+   their C, and caught three bytes broken on purpose.
+2. The door (`rom_file`), `scene_open` and `scene_close`, with a check
+   built in: on the console, in ares for all seven scenes and on the cart
+   (Nelson) for gallery 006c, the scene from its file was the same as the
+   compiled-in one, field by field and byte by byte, and the heap the same
+   after opening and closing it twice; frozen, each drew the same
+   picture.
+3. The compiled-in path removed: the C writer, its compile rules, the
+   check. Every scene's file byte for byte as before; the same pictures.
+
+Learned on the way: a change to `CFLAGS_EXTRA` alone doesn't make the
+title build again; a proof built with flags is built from clean.
+
 ## What's there today (2026-12-25)
 
-- `scene.h`: a scene is C, compiled in; one per build (`make title
-  SCENE=...`). Its movers are one struct, `scene_mover_t`: swing, roll,
+- `scene.h`: a scene is a file in the ROM's filesystem, one per build
+  (`make title SCENE=...`), loaded by `scene_file.c` through the door,
+  `rom_file.c`. Its movers are one struct, `scene_mover_t`: swing, roll,
   slide, wave and spin fields in each. Its focus is a point.
 - `render.h`: `render_frame` takes the drift and the experiments'
   switches (`tiny`, `RENDER_SPLIT`, `RENDER_RELOAD`, ...). Nothing in it

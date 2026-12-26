@@ -6,7 +6,6 @@
 #include "perf.h"
 #include "render.h"
 #include "scene.h"
-#include "scene_check.h"
 #include "scene_file.h"
 #include "title.h"
 
@@ -15,18 +14,9 @@
 // composed around it: Crown, centred at the top (NOTES, "the title's
 // layout: Crown"; the lettering, scripts/lettering.py).
 
-// The scene, from art/scenes/ (the build turns its .glb into C, and names
-// it: make title SCENE=gallery/004 draws scene_gallery_004).
-#ifndef TITLE_SCENE
-#define TITLE_SCENE scene_gallery_006c
-#endif
-extern const scene_t TITLE_SCENE;
-
-// And the same scene as a file in the ROM's filesystem (TITLE.md, "Step 2:
-// a scene is a file"), named by the build. For now the title draws the one
-// compiled in, unless the build says to load it from its file
-// (make CFLAGS_EXTRA=-DSCENE_FROM_FILE); once they're proven the same, the
-// file is the only way in.
+// The scene, from art/scenes/, as a file in the ROM's filesystem (TITLE.md,
+// "Step 2: a scene is a file"), named by the build: make title
+// SCENE=gallery/004 loads gallery-004.scene.
 #ifndef TITLE_SCENE_FILE
 #define TITLE_SCENE_FILE "gallery-006c.scene"
 #endif
@@ -83,15 +73,8 @@ void title_open(void)
     title_surface = lettering_surface(&lettering_title);
     press_start_surface = lettering_surface(&lettering_press_start);
 
-#ifdef SCENE_FILE_CHECK
-    scene_file_check(&TITLE_SCENE, TITLE_SCENE_FILE);
-#endif
-#ifdef SCENE_FROM_FILE
     scene = scene_open(TITLE_SCENE_FILE);
     debugf("the scene from its file, %s\n", TITLE_SCENE_FILE);
-#else
-    scene = &TITLE_SCENE;
-#endif
     render_open(scene);
     debugf("drawn with %s\n", RENDER_NAME);
 
