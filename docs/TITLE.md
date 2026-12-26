@@ -99,7 +99,9 @@ merged on Nelson's word.
    side unloads before the other loads. One way, to try: the last frame
    of the old scene kept as a still, the new scene loaded while it shows,
    then the still blended away over the new one. One frame's memory
-   (about 150 KB), not two scenes'.
+   (about 150 KB), not two scenes'. Done 2026-12-25, and seen on the cart;
+   but the old scene freezes as it goes, so next is step 4b (below): the
+   old scene stays live, the new one comes to life. Its part 1 is done.
 5. **Cleaning up,** step by step, each proven: the behaviours split apart
    (rule 3), measuring moved out (rule 6).
 6. **Into the player,** through a small door: open a scene, draw a frame,
@@ -287,7 +289,7 @@ the same as before the title opened; reached by stepping, each scene
 draws the same picture as alone, pixel for pixel (frozen, matched shot by
 shot). The default build, a list, and the cost bench's build all build.
 
-## Step 4: the dissolve between scenes (2026-12-25; built, to see on the cart)
+## Step 4: the dissolve between scenes (2026-12-25; built, seen on the cart)
 
 **What.** Every so often the title changes scene, through a dissolve: the
 old scene's last picture fades away over the next one, alive. Into and out
@@ -379,7 +381,7 @@ jacket, the mask, the type, the chair, the horse could stop, slow, or
 start late, and no one would know). Slowing the umbrella to a stop would
 look wrong too (Nelson). So, next:
 
-## Step 4b: the old scene stays live; the new one comes to life (planned)
+## Step 4b: the old scene stays live; the new one comes to life (part 1 built; parts 2 to 5 next)
 
 **The idea** (Nelson's, 2026-12-25 night): the side of a dissolve that's
 live never looks wrong; only the frozen side can. His first thought: mark
@@ -468,16 +470,27 @@ from 60 to 290). Two scenes at once now fits with room.
 
 ## What's there today (2026-12-25)
 
-- `scene.h`: a scene is a file in the ROM's filesystem, one per build
-  (`make title SCENE=...`), loaded by `scene_file.c` through the door,
-  `rom_file.c`. Its movers are one struct, `scene_mover_t`: swing, roll,
-  slide, wave and spin fields in each. Its focus is a point.
-- `render.h`: `render_frame` takes the drift and the experiments'
-  switches (`tiny`, `RENDER_SPLIT`, `RENDER_RELOAD`, ...). Nothing in it
+- `scene.h`: a scene is a file in the ROM's filesystem; a build carries
+  the cart's seven by default, or what it names (`SCENE=`, `SCENES=`),
+  listed in `scenes.list`. `scene_file.c` loads one through the door,
+  `rom_file.c`, waiting (`scene_open`) or a frame at a time
+  (`scene_load_begin`, `scene_load_poll`). Its movers are one struct,
+  `scene_mover_t`: swing, roll, slide, wave and spin fields in each. Its
+  focus is a point.
+- `render.h`: the renderer opens once (`render_open`, `render_close`), and
+  scenes load and unload through it (`render_load`, `render_unload`), each
+  built once. `render_frame` takes the drift, and still the experiments'
+  `tiny` and `parts`. The dissolve's still is the renderer's
+  (`render_take_still`, `render_still_only`, `render_still_over`). Nothing
   is built in: meshes, movers, and a light if the scene has one.
-- `title.c`: the overlay (the lettering, PRESS START), the clock, and
+- `title.c`: the overlay (the lettering, PRESS START), the clock, the
+  change of scene (showing, loading behind the still, dissolving: 15 s a
+  scene, 1.5 s a dissolve, C-right for the next), the heap checks, and
   the crack hunt and the RDP log, for debugging.
-- `bench.c`, `perf.c`: the measuring.
+- `main.c`: what's made at boot so it isn't made inside the title: the
+  depth buffer, and newlib's float-printing buffers.
+- `bench.c`, `perf.c`: the measuring, still inside the title (rule 6:
+  out with the cleanup; the cost bench as its own program then).
 
 ## Later
 
