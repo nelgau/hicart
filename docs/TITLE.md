@@ -795,6 +795,28 @@ In this order, each proven unchanged (rule 7), each its own branch:
        are worked out when it's built, and shown to Nelson then. Names
        for behaviours and how special cases are written come later, with
        the eyes and the stick, by the same rule.
+   - *Built in two parts* (2026-12-27). In the seven scenes, one mover sits
+     inside another: the mask's gleam, inside the mask. Keeping the tree
+     changes how it moves (today it ignores the mask's turn), so the lists
+     come first, proven unchanged everywhere, and the tree second, with the
+     gleam the one change, for Nelson's eyes.
+   - *Part 2a, the lists: built.* Scene file version 4: a mover is its
+     frame and up to four behaviours (`SCENE_MAX_BEHAVIOURS`), each its
+     kind, its numbers' size and its numbers (`scene_behaviour_t`, scene.h;
+     glb2scene's `BEHAVIOURS` gives each kind's numbers and defaults). One
+     case per kind in render.c's `behaviour_move`, applied outermost first;
+     a wave moves its cloth's vertices (`wave_move`), so it can only come
+     first. The converter reads a node's `behaviours` list, or the flat
+     keys the scenes use today into the same list, in the order the cart
+     always applied them: wave, spin, swing or rock, slide. It refuses an
+     unknown kind or number, a missing one, a wave not first, and both
+     forms at once, each saying why. What the scenes use: the house's
+     cloths wave then swing; the horse rocks; the sea slides; the umbrella
+     spins; the rest swing. Proven: all seven scenes master's at all eight
+     moments (`prove-frames.sh --moving`); the house, the horse and the
+     gallery rewritten as lists give the same file, byte for byte, as flat;
+     held stills exact (gallery then jacket, horse then chair); the heap
+     holding round to round (+0).
 
    **Then the eyes, before the player goes in** (Nelson, 2026-12-26): of
    the special cases, only one comes before step 6, the jacket's eyes,
