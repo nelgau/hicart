@@ -931,6 +931,10 @@ In parts, each proven and merged on Nelson's word:
    handed, instead of fetching one; `title_skip()` changes the scene now,
    so the title no longer reads the joypad (the title program calls it on
    C-right; the player never does). Proven: the same frames.
+   *Built 2026-12-27:* the title program's `main.c` now fetches the
+   framebuffer (waiting for it, in `perf`'s wait) and reads C-right.
+   The cart's seven scenes made the same frames as master's, held still;
+   the horse and the jacket the same at all eight moving moments.
 2. **Each screen owns its display,** in the player, with the old title
    still in place, so one thing changes at a time. Proven: the same
    pictures, and the heap the same over rounds.
@@ -959,7 +963,8 @@ In parts, each proven and merged on Nelson's word:
   is built in: meshes, movers, and a light if the scene has one.
 - `title.c`: the overlay (the lettering, PRESS START), the clock, the
   change of scene (showing, loading behind the still, dissolving: 15 s a
-  scene, 1.5 s a dissolve, C-right for the next), the heap checks, and
+  scene, 1.5 s a dissolve, `title_skip` for the next: the title program
+  calls it on C-right, since step 6's door), the heap checks, and
   the crack hunt and the RDP log, for debugging.
 - `main.c`: what's made at boot so it isn't made inside the title: the
   depth buffer, and newlib's float-printing buffers.
