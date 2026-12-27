@@ -17,9 +17,6 @@ static uint64_t frame_start;    // CPU ticks
 static uint64_t wait_start;
 static uint32_t last_dp_busy;
 static uint32_t last_dp_clock;
-static uint32_t last_dp_pipe;
-static uint32_t last_dp_tmem;
-static uint64_t draw_start;
 static bool started;
 
 // Over the window since the last report:
@@ -30,13 +27,6 @@ static uint64_t working_ticks;      // spent working, not waiting
 static uint64_t waiting_ticks;
 static uint64_t rdp_busy;       // RCP clocks
 static uint64_t rdp_clock;
-// Two more of the RDP's counters, for the experiments: DP_PIPE_BUSY, the
-// clocks its pipeline (the pixels) was busy, and DP_TMEM_BUSY, the clocks
-// its texture memory was (loading textures, and reading texels). DP_BUSY,
-// above, counts while it has commands waiting, whether or not it's drawing.
-static uint64_t rdp_pipe;
-static uint64_t rdp_tmem;
-static uint64_t drawing_ticks;  // CPU ticks, perf_draw_begin to _end
 static uint64_t wave_ticks;     // CPU ticks moving waves' vertices
 static uint64_t wave_vertices;
 
@@ -64,8 +54,6 @@ void perf_frame_begin(void)
         window_start_ms = get_ticks_ms();
         last_dp_busy = *DP_BUSY & DP_COUNTER_MASK;
         last_dp_clock = *DP_CLOCK & DP_COUNTER_MASK;
-        last_dp_pipe = *DP_PIPE_BUSY & DP_COUNTER_MASK;
-        last_dp_tmem = *DP_TMEM_BUSY & DP_COUNTER_MASK;
     }
 }
 
@@ -90,59 +78,21 @@ void perf_frame_end(void)
     uint32_t dp_clock = *DP_CLOCK & DP_COUNTER_MASK;
     rdp_clock += (dp_clock - last_dp_clock) & DP_COUNTER_MASK;
     last_dp_clock = dp_clock;
-    uint32_t dp_pipe = *DP_PIPE_BUSY & DP_COUNTER_MASK;
-    rdp_pipe += (dp_pipe - last_dp_pipe) & DP_COUNTER_MASK;
-    last_dp_pipe = dp_pipe;
-    uint32_t dp_tmem = *DP_TMEM_BUSY & DP_COUNTER_MASK;
-    rdp_tmem += (dp_tmem - last_dp_tmem) & DP_COUNTER_MASK;
-    last_dp_tmem = dp_tmem;
 
     frames++;
 }
 
-void perf_draw_begin(void)
-{
-    draw_start = get_ticks();
-}
-
-void perf_draw_end(void)
-{
-    drawing_ticks += get_ticks() - draw_start;
-}
-
-void perf_restart(void)
+static void restart(void)
 {
     window_start = get_ticks();
     window_start_ms = get_ticks_ms();
     frames = 0;
     working_ticks = 0;
     waiting_ticks = 0;
-    drawing_ticks = 0;
     rdp_busy = 0;
     rdp_clock = 0;
-    rdp_pipe = 0;
-    rdp_tmem = 0;
     wave_ticks = 0;
     wave_vertices = 0;
-}
-
-// RCP clocks over the frames, in milliseconds a frame.
-static float rcp_ms(uint64_t clocks)
-{
-    return 1000.0f * clocks / RCP_FREQUENCY / frames;
-}
-
-void perf_report_now(const char *label)
-{
-    if (!started || frames == 0) {
-        return;
-    }
-    float seconds = (float)(get_ticks() - window_start) / TICKS_PER_SECOND;
-    float draw_ms = 1000.0f * drawing_ticks / TICKS_PER_SECOND / frames;
-    debugf("%s: %.1f frames a second; drawn in %.2f ms; RDP pipe %.2f ms, texture memory %.2f, commands waiting %.2f\n",
-           label, frames / seconds, draw_ms, rcp_ms(rdp_pipe), rcp_ms(rdp_tmem), rcp_ms(rdp_busy));
-    report_waves();
-    perf_restart();
 }
 
 void perf_report_every(uint32_t ms, const char *note)
@@ -165,5 +115,5 @@ void perf_report_every(uint32_t ms, const char *note)
            work_ms, wait_ms, frame_ms, note);
     report_waves();
 
-    perf_restart();
+    restart();
 }

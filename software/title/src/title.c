@@ -359,21 +359,6 @@ static void drift(uint32_t ms, float *sway, float *bob)
 // PRESS START is shown for this many frames, then hidden as many.
 #define BLINK_FRAMES 30
 
-// A test: R draws the scene into a tiny corner of the screen, 32 by 24, and
-// back. The vertex work is the same, but there are almost no pixels: if
-// the frame rate barely changes, vertices are the limit, not pixels.
-static bool tiny;
-
-// What's drawn, and whether each frame is finished before the next
-// (title_test).
-// A build can start with part of it, to look at in an emulator
-// (make CFLAGS_EXTRA="-DTITLE_PARTS=1": RENDER_ROOM, no depth buffer).
-#ifndef TITLE_PARTS
-#define TITLE_PARTS RENDER_ALL
-#endif
-static int parts = TITLE_PARTS;
-static bool finish;
-
 static surface_t title_surface, press_start_surface;
 static int frame;
 
@@ -469,10 +454,6 @@ void title_frame(void)
     frame++;
 
     joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
-    if (pressed.r) {
-        tiny = !tiny;
-        debugf("drawing %s\n", tiny ? "tiny (32 by 24)" : "full size");
-    }
 
     // The title's clock: each scene's runs from it (scene_clock).
 #ifdef FREEZE_MS
@@ -524,9 +505,6 @@ void title_frame(void)
     perf_wait_begin();
     surface_t *disp = display_get();
     perf_wait_end();
-    if (finish) {
-        perf_draw_begin();
-    }
 #ifdef RDP_LOG_FRAME
     // One frame's RDP commands, in the log (make CFLAGS_EXTRA="-DRDP_LOG_FRAME=300"),
     // every triangle. A big frame's log is slower than rspq's wait allows,
@@ -550,7 +528,7 @@ void title_frame(void)
     }
     rdpq_attach(disp, display_get_zbuf());
 
-    render_frame(rendered, sway, bob, tiny, parts, scene_ms);
+    render_frame(rendered, sway, bob, scene_ms);
     render_still_over(still);
 #ifdef SHOW_STILL
     // For checking a still (scripts/prove-frames.sh --still): through the
@@ -582,10 +560,6 @@ void title_frame(void)
         debugf("frame %d's hash: %08lx\n", FRAME_HASH, (unsigned long)hash);
     }
 #endif
-    if (finish) {
-        rspq_wait();
-        perf_draw_end();
-    }
 #ifdef RDP_LOG_FRAME
     if (frame == RDP_LOG_FRAME) {
         rspq_wait();
@@ -611,13 +585,6 @@ void title_frame(void)
         if (next_ready)
             next_built = get_ticks_us();
     }
-}
-
-void title_test(int test_parts, bool test_tiny, bool test_finish)
-{
-    parts = test_parts;
-    tiny = test_tiny;
-    finish = test_finish;
 }
 
 void title_close(void)

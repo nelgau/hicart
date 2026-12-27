@@ -3,6 +3,20 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-26, evening: the bench, retired
+
+Step 5's second item (TITLE.md, "Step 5"). The plan was to move the cost
+bench out into a program of its own; Nelson chose to retire it instead.
+Its questions were answered on 2026-12-24, its fit lives on as
+glb2scene's `COST_NS`, and a separate program would have had to keep up
+with every change to the renderer. Gone: bench.c, the part flags and the
+tiny corner in the renderer, `title_test`, the L, R and Z buttons (the
+frame cap is always on), perf.c's bench timers, `cost/` and
+scripts/cost-bench.sh. The health line stays. Proven with prove-frames.sh:
+all seven scenes the same as master, the held still exact; the heap
+holds round to round. It's all at 591a85e if it's ever wanted again
+(TITLE.md says how).
+
 ## 2026-12-25, night: the experiments' copies of each scene, gone
 
 Step 4b's first part (TITLE.md, "Step 4b", part 1): the renderer built

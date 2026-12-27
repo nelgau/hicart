@@ -1060,10 +1060,12 @@ FILM_FPS = 15
 # The cart's dither, a 4 by 4 Bayer square, over the 5 bits a channel.
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
-# What the RDP spends, measured on the cart by the cost bench (cost/fit.py,
-# fitted on its test scenes; cost/runs/2026-12-24: it predicts the cart's
-# own scenes within 8%). In nanoseconds. Texturing and fog add nothing a
-# pixel; a triangle off the screen costs the RDP nothing.
+# What the RDP spends, measured on the cart by the cost bench (fitted on its
+# test scenes, 2026-12-24: it predicts the cart's own scenes within 8%). In
+# nanoseconds. Texturing and fog add nothing a pixel; a triangle off the
+# screen costs the RDP nothing. The bench is retired (2026-12-26, TITLE.md,
+# "Step 5"); its test scenes, fit and runs are in git at 591a85e
+# (software/title/cost/, scripts/cost-bench.sh, src/bench.c).
 COST_NS = {
     "triangles": 1212.5,        # a triangle on the screen
     "rows": 1090.4,             # each row of pixels it covers: most of a scene's time
@@ -1194,7 +1196,7 @@ class Frame:
         self.pixels = 0
         self.glass_pixels = 0
         self.beyond_guard = 0
-        # For the cost bench (cost/fit.py): what the rasterizer is handed.
+        # What the rasterizer is handed, as COST_NS counts it.
         self.triangles = 0          # triangles with a pixel on the screen
         self.rows = 0               # their rows of pixels, summed
         self.textured_pixels = 0

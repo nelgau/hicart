@@ -8,7 +8,6 @@
 #include "render.h"
 
 const char *const RENDER_NAME = "Tiny3D";
-const int RENDER_CAN = RENDER_DISSOLVE;
 
 // Tiny3D's positions are 16-bit whole numbers, so the world here is in
 // millimetres, the scene's metres times 1000, unless the scene reaches
@@ -166,7 +165,6 @@ struct render_scene {
     const scene_t *scene;
     float units;                // in a metre
     T3DViewport viewport;       // its lens
-    T3DViewport tiny_viewport;
     surface_t texture_surfaces[MAX_TEXTURES];
     room_t room;
     room_t movers[MAX_MOVERS];
@@ -707,8 +705,8 @@ void render_still_over(float amount)
 {
     if (amount <= 0.0f)
         return;
-    // As the cost bench measured it (RENDER_DISSOLVE): the still's texels
-    // blended over what's drawn, by the fog colour's alpha.
+    // The still's texels blended over what's drawn, by the fog colour's
+    // alpha (measured on the cart: about 4.6 ms of the RDP's time).
     rdpq_set_mode_standard();
     rdpq_mode_combiner(RDPQ_COMBINER_TEX);
     rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY_CONST);
@@ -772,11 +770,7 @@ render_scene_t *render_load_begin(const scene_t *scene)
     rs->units = units;
 
     rs->viewport = t3d_viewport_create();
-    rs->tiny_viewport = t3d_viewport_create();
-    t3d_viewport_set_area(&rs->tiny_viewport, 0, 240 - RENDER_TINY_HEIGHT, RENDER_TINY_WIDTH, RENDER_TINY_HEIGHT);
     t3d_viewport_set_projection(&rs->viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units,
-                                scene->zfar * units);
-    t3d_viewport_set_projection(&rs->tiny_viewport, T3D_DEG_TO_RAD(scene->yfov_degrees), scene->znear * units,
                                 scene->zfar * units);
 
     assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d", scene->texture_count, MAX_TEXTURES);
@@ -845,11 +839,11 @@ render_scene_t *render_load(const scene_t *scene)
 }
 
 // The frame, or a band of it, rows `top` to `bottom` (the whole: 0 to 240).
-static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms, span_t *span)
+static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, span_t *span)
 {
     const scene_t *scene = rs->scene;
     float units = rs->units;
-    T3DViewport *vp = tiny ? &rs->tiny_viewport : &rs->viewport;
+    T3DViewport *vp = &rs->viewport;
 
     // The camera, and its drift: the world turned a little about the
     // scene's focus.
@@ -867,9 +861,6 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
 
     t3d_frame_start();
     rdpq_mode_antialias(AA_NONE);   // as GL draws: no coverage
-    if (!(parts & RENDER_DEPTH)) {
-        rdpq_mode_zbuf(false, false);
-    }
     t3d_viewport_attach(vp);
 
     // The light on the scene's lit meshes, if it has any (scene.h).
@@ -902,78 +893,69 @@ static void draw(render_scene_t *rs, float sway, float bob, bool tiny, int parts
         t3d_screen_clear_depth();
     }
 
-    if (parts & RENDER_ROOM) {
-        const room_t *drawn = &rs->room;
-        pieces_run_in(&drawn->background, true, span);
-        pieces_run_in(&drawn->block, false, span);
-        // What moves: each in its frame, turned and rolled to where it is.
-        for (int m = 0; m < scene->mover_count; m++) {
-            const scene_mover_t *mover = &scene->movers[m];
-            const pieces_t *pieces = mover->wave_metres > 0.0f ? &rs->waves[m].rooms[rs->frame_slot].block
-                                                               : &rs->movers[m].block;
-            // Its matrix, for this frame's slot, whatever's drawn of it: its
-            // glass, below, uses it too, and may be in the span when the
-            // rest isn't (TITLE.md, "Step 4b", part 4: a still part with
-            // only a mover's glass drew it with a matrix never written).
-            float degrees, roll, slide, spun;
-            scene_mover_pose(mover, now_ms, &degrees, &roll, &slide, &spun);
-            T3DMat4 frame = from_gl(mover->matrix, units);
-            T3DMat4 rolled = translation(slide * units, 0.0f, roll * units);
-            T3DMat4 turned = rotation(degrees, 0);
-            T3DMat4 model = times(&frame, &rolled);
-            model = times(&model, &turned);
-            if (mover->spin_seconds > 0.0f) {
-                T3DMat4 spinning = rotation(spun, 2);
-                model = times(&model, &spinning);
-            }
-            T3DMat4FP *matrix = &rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m];
-            t3d_mat4_to_fixed(matrix, &model);
-            if (!span_touches(span, pieces->count)) {
-                span->at += pieces->count;
-                continue;
-            }
-            t3d_matrix_push(matrix);
-            if (mover->wave_metres > 0.0f) {
-                wave_t *wave = &rs->waves[m];
-                wave_move(mover, wave, wave->rooms[rs->frame_slot].vertices, now_ms);
-            }
-            pieces_run_in(pieces, false, span);
-            t3d_matrix_pop(1);
+    const room_t *drawn = &rs->room;
+    pieces_run_in(&drawn->background, true, span);
+    pieces_run_in(&drawn->block, false, span);
+    // What moves: each in its frame, turned and rolled to where it is.
+    for (int m = 0; m < scene->mover_count; m++) {
+        const scene_mover_t *mover = &scene->movers[m];
+        const pieces_t *pieces = mover->wave_metres > 0.0f ? &rs->waves[m].rooms[rs->frame_slot].block
+                                                           : &rs->movers[m].block;
+        // Its matrix, for this frame's slot, whatever's drawn of it: its
+        // glass, below, uses it too, and may be in the span when the
+        // rest isn't (TITLE.md, "Step 4b", part 4: a still part with
+        // only a mover's glass drew it with a matrix never written).
+        float degrees, roll, slide, spun;
+        scene_mover_pose(mover, now_ms, &degrees, &roll, &slide, &spun);
+        T3DMat4 frame = from_gl(mover->matrix, units);
+        T3DMat4 rolled = translation(slide * units, 0.0f, roll * units);
+        T3DMat4 turned = rotation(degrees, 0);
+        T3DMat4 model = times(&frame, &rolled);
+        model = times(&model, &turned);
+        if (mover->spin_seconds > 0.0f) {
+            T3DMat4 spinning = rotation(spun, 2);
+            model = times(&model, &spinning);
         }
-        // Then the glass, the room's and the movers', over all of it.
-        pieces_run_in(&drawn->glass, false, span);
-        for (int m = 0; m < scene->mover_count; m++) {
-            if (rs->movers[m].glass.count == 0)
-                continue;
-            if (!span_touches(span, rs->movers[m].glass.count)) {
-                span->at += rs->movers[m].glass.count;
-                continue;
-            }
-            t3d_matrix_push(&rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m]);
-            pieces_run_in(&rs->movers[m].glass, false, span);
-            t3d_matrix_pop(1);
+        T3DMat4FP *matrix = &rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m];
+        t3d_mat4_to_fixed(matrix, &model);
+        if (!span_touches(span, pieces->count)) {
+            span->at += pieces->count;
+            continue;
         }
+        t3d_matrix_push(matrix);
+        if (mover->wave_metres > 0.0f) {
+            wave_t *wave = &rs->waves[m];
+            wave_move(mover, wave, wave->rooms[rs->frame_slot].vertices, now_ms);
+        }
+        pieces_run_in(pieces, false, span);
+        t3d_matrix_pop(1);
+    }
+    // Then the glass, the room's and the movers', over all of it.
+    pieces_run_in(&drawn->glass, false, span);
+    for (int m = 0; m < scene->mover_count; m++) {
+        if (rs->movers[m].glass.count == 0)
+            continue;
+        if (!span_touches(span, rs->movers[m].glass.count)) {
+            span->at += rs->movers[m].glass.count;
+            continue;
+        }
+        t3d_matrix_push(&rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m]);
+        pieces_run_in(&rs->movers[m].glass, false, span);
+        t3d_matrix_pop(1);
     }
 
     // The next frame's matrices go in the next slot: the RSP may still be
     // reading this one's.
     rs->frame_slot = (rs->frame_slot + 1) % FRAMES_IN_FLIGHT;
 
-    // Back to the whole screen, for the overlay (in the tiny test, GL leaves
-    // its scissor too, so the overlay is cut there as well).
-    if (!tiny)
-        rdpq_set_scissor(0, 0, 320, 240);
+    // Back to the whole screen, for what's drawn over it.
+    rdpq_set_scissor(0, 0, 320, 240);
     rdpq_set_mode_standard();
-
-    // For timing a crossfade (the cost bench's "both dissolving"): the
-    // still, blended half over the frame, as in a dissolve.
-    if (parts & RENDER_DISSOLVE)
-        render_still_over(0.5f);
 }
 
-void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms)
+void render_frame(render_scene_t *rs, float sway, float bob, uint32_t now_ms)
 {
-    draw(rs, sway, bob, tiny, parts, now_ms, NULL);
+    draw(rs, sway, bob, now_ms, NULL);
 }
 
 // The still, drawn a run of the frame's pieces at a time: part `part` of
@@ -995,7 +977,7 @@ void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_m
     int count = frame_pieces(rs);
     span_t span = { count * part / parts, count * (part + 1) / parts, 0 };
     rdpq_attach(&still, &still_depth);
-    draw(rs, sway, bob, false, RENDER_ALL, now_ms, &span);
+    draw(rs, sway, bob, now_ms, &span);
     rdpq_detach();
 }
 

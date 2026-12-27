@@ -13,9 +13,4 @@ void title_frame(void);
 
 void title_close(void);
 
-// For the experiments (bench.c): what to draw (render.h's RENDER_ALL,
-// normally), whether in the tiny corner, and whether to finish each frame
-// before going on (perf_draw_begin and _end time it).
-void title_test(int parts, bool tiny, bool finish);
-
 #endif

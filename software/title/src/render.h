@@ -18,22 +18,6 @@ static const float RENDER_BACKGROUND[4] = { 1.0f, 0.0f, 1.0f, 1.0f };
 static const float RENDER_BACKGROUND[4] = { 0.86f, 0.86f, 0.85f, 1.0f };
 #endif
 
-// The tiny test's corner.
-#define RENDER_TINY_WIDTH 32
-#define RENDER_TINY_HEIGHT 24
-
-// What render_frame draws: all of it, or (for the experiments, bench.c)
-// some of it. The screen is always cleared.
-#define RENDER_ROOM 1
-#define RENDER_DEPTH 4      // the depth buffer: off, things overlap wrongly
-#define RENDER_ALL (RENDER_ROOM | RENDER_DEPTH)
-
-// And for measuring, where the renderer can (RENDER_CAN). (Once more of
-// them, each drawing its own copy of the scene; gone, TITLE.md, "Step 4b".)
-#define RENDER_DISSOLVE 128 // the still blended half over it all, as in a
-                            // dissolve (for timing)
-extern const int RENDER_CAN;
-
 // The renderer's two jobs, apart (TITLE.md, "Step 4"). render_open and
 // render_close, once, for the title's whole life: Tiny3D, and what doesn't
 // depend on a scene. render_load and render_unload, for each scene: its
@@ -58,10 +42,8 @@ bool render_load_poll(render_scene_t *rs, uint32_t budget_us);
 
 // Draws it into the attached framebuffer, as it is at `now_ms`: the camera
 // turned about the scene's focus by `sway` degrees (side to side) and
-// `bob` (up and down). `tiny` draws into a 32-by-24 corner instead (a
-// test: the same vertices, almost no pixels). `parts` says what to draw
-// (RENDER_ALL, normally).
-void render_frame(render_scene_t *rs, float sway, float bob, bool tiny, int parts, uint32_t now_ms);
+// `bob` (up and down).
+void render_frame(render_scene_t *rs, float sway, float bob, uint32_t now_ms);
 
 void render_unload(render_scene_t *rs);
 void render_close(void);

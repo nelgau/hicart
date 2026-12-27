@@ -730,13 +730,24 @@ In this order, each proven unchanged (rule 7), each its own branch:
    gallery then jacket's the jacket, both exact; and a sway changed by a
    tenth of a degree, DIFFERENT. Master as the base works once this is
    merged (master before it has no FRAME_HASH).
-2. **Measuring moved out (rule 6).** The L-button bench (bench.c), the
-   cost modes (`RENDER_DISSOLVE`, `title_test`'s parts and its finishing
-   each frame), the test buttons (R, the tiny corner; Z, the frame cap) and
-   `cost/` go to a program of their own (software/title-bench, say),
-   sharing the renderer. The five-second health line ("30 frames a second;
-   RDP busy ...") stays in the title, cheap and read every day (Claude's
-   suggestion; Nelson's to say).
+2. **Measuring retired (rule 6; done, 2026-12-26).** Not moved out to a
+   program of its own, as first planned: retired (Nelson's call). Its
+   questions are answered, its numbers live on in glb2scene's `COST_NS`,
+   and a program kept beside the title would have to follow every change
+   to the renderer, for questions nobody is asking. Gone: the L-button
+   bench (bench.c), the cost modes (`RENDER_DISSOLVE` and the other part
+   flags, `title_test`'s parts and its finishing each frame), the test
+   buttons (R, the tiny corner; Z, the frame cap: the cap is always on
+   now), perf.c's bench timers and extra RDP counters, `cost/` (its test
+   scenes, the fit and the 2026-12-24 runs) and scripts/cost-bench.sh.
+   The five-second health line ("30 frames a second; RDP busy ...")
+   stays. Proven: all seven scenes' frames master's, the held still
+   exact, the heap holding round to round. **To bring it back:** it's all
+   at master 591a85e, the commit before: `git show 591a85e:software/title/src/bench.c`,
+   or `git checkout 591a85e -- software/title/cost scripts/cost-bench.sh
+   software/title/src/bench.c software/title/src/bench.h`, and then
+   `render_frame`'s parts and tiny arguments back, since the bench drew
+   through them.
 3. **The behaviours split apart (rule 3).** Today a mover is one struct
    with every motion's numbers, most of them 0. Instead (Nelson and
    Claude, 2026-12-26):
@@ -792,8 +803,9 @@ In this order, each proven unchanged (rule 7), each its own branch:
   the crack hunt and the RDP log, for debugging.
 - `main.c`: what's made at boot so it isn't made inside the title: the
   depth buffer, and newlib's float-printing buffers.
-- `bench.c`, `perf.c`: the measuring, still inside the title (rule 6:
-  out with the cleanup; the cost bench as its own program then).
+- `perf.c`: the five-second health line (frames a second, the RDP's
+  busy share, the CPU's time and its wait). The bench is retired (step
+  5, item 2).
 
 ## Later
 

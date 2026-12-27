@@ -3,7 +3,6 @@
 
 #include <libdragon.h>
 
-#include "bench.h"
 #include "perf.h"
 #include "title.h"
 
@@ -32,11 +31,8 @@ int main(void)
     // Every frame on screen for two of the TV's fields, evenly: on the cart
     // the galleries draw at 35 to 40 frames a second, so unlimited, some
     // frames stayed up for one field and some for two, and the motion
-    // juddered. Half the TV's rate: 30 on NTSC, 25 on PAL. Z lifts the cap
-    // and puts it back, to measure how fast it can go.
-    float fps_cap = get_tv_type() == TV_PAL ? 25.0f : 30.0f;
-    bool capped = true;
-    display_set_fps_limit(fps_cap);
+    // juddered. Half the TV's rate: 30 on NTSC, 25 on PAL.
+    display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
     // A float printed once, now: the first time newlib prints one, it makes
     // the buffers its conversion needs and keeps them for good (200 bytes),
     // and the first is the frame-rate report, inside the title's memory
@@ -70,33 +66,11 @@ int main(void)
 
         joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
 
-        // L: the experiments (bench.c), a minute of them. While they run,
-        // they keep the log, and lift the cap; after, it's as it was.
-        if (pressed.l) {
-            bench_start(capped ? fps_cap : 0.0f);
-        }
-#ifdef BENCH_START_MS
-        // In an emulator, with no hand on L (make CFLAGS_EXTRA=-DBENCH_START_MS=8000).
-        static bool bench_started;
-        if (!bench_started && get_ticks_ms() >= BENCH_START_MS) {
-            bench_started = true;
-            bench_start(capped ? fps_cap : 0.0f);
-        }
-#endif
-        if (bench_frame()) {
-            continue;
-        }
-
         // How fast it really draws, and where the time goes (an emulator's
         // count is the TV's 60 fields a second, whatever the program does):
         // every few seconds, in the log.
-        perf_report_every(5000, capped ? " (capped)" : " (uncapped)");
+        perf_report_every(5000, " (capped)");
 
-        if (pressed.z) {
-            capped = !capped;
-            display_set_fps_limit(capped ? fps_cap : 0.0f);
-            debugf("frame-rate cap %s\n", capped ? "on" : "off");
-        }
         if (pressed.start) {
             debugf("start pressed\n");
         }
