@@ -847,6 +847,19 @@ In this order, each proven unchanged (rule 7), each its own branch:
      keys, still read. Converting the seven scenes' glbs to lists is a
      separate, later step, each proven by its scene file, byte for byte
      (a scene rewritten as lists writes the same file as flat).
+   - *The eyes: a behavior, not a special case* (2026-12-27). Looking
+     around is general (any scene with eyes, or a head), so it's a kind,
+     `look`: from the clock alone, a place to look each slot of `seconds`,
+     mixed from the slot and a `seed`, eased towards exponentially (the
+     pure form of the first viewer's 35% of what's left each frame), so
+     it's the same every run and proven like the others. The jacket's eyes
+     look 11 degrees across and 9 up; his head, with the same seed, 4 and
+     3, slower (`ease` 0.25): his head turns after his eyes, as in the
+     viewer Nelson liked (jacket/002c, NOTE.md). Added in jacket.py, which
+     regenerates the glb exactly apart from those extras. The stick comes
+     later, as the special case: following it, then holding the look 3 s
+     after it lets go. Proven: the six other scenes master's; in ares, the
+     jacket frozen in four slots, his eyes in four places, together.
 
    **Then the eyes, before the player goes in** (Nelson, 2026-12-26): of
    the special cases, only one comes before step 6, the jacket's eyes,

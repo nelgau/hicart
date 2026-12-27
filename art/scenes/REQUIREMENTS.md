@@ -142,6 +142,7 @@ as the camera moves. The converter warns of them.
   | `slide` | along its own X axis, `meters` in `seconds` (1), then starts over (steps, waves); `phase` (0) |
   | `spin` | once round its own Z axis in `seconds`, without stopping |
   | `wave` | a ripple through its cloth: `meters`, `seconds` (2), `length` (1), `shade` (0) |
+  | `look` | looks around, as eyes do: somewhere new every `seconds` (1.7), up to `across` degrees each way about its Y and `up` about its X; gets two thirds of the way there in `ease` seconds (0.08), then holds. Looks with the same `seed` (1) look together: give a head a smaller look with its eyes' seed, and the eyes, inside it, add theirs |
 
   `phase` (0 to 1) starts a cycle that far through, so two alike can move
   out of step, or a row of them can make a wave travel along it. For
