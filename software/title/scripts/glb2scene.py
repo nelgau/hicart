@@ -10,12 +10,12 @@ the scene's
 triangles in world space, with their colours and texture coordinates, its
 textures (grey, or in colour, or cut out), the camera, the point it
 drifts round (the scene's focus, or the world's origin), and the objects
-that move: a node with behaviours, each a kind and its own numbers
-(TITLE.md, "Step 5", the behaviours split; BEHAVIOURS below): a swing
+that move: a node with behaviors, each a kind and its own numbers
+(TITLE.md, "Step 5", the behaviors split; BEHAVIORS below): a swing
 rocks it about its own X axis, a rock rolls it as it swings, a slide moves
 it along its own X axis and back to the start, a spin turns it about its Z,
 a wave runs through its cloth. Written as a list in its extras
-("behaviours", innermost first) or, as the scenes so far are, flat
+("behaviors", innermost first) or, as the scenes so far are, flat
 (swing_degrees, swing_seconds and so on, read into the same list).
 Up to MAX_MOVERS of them. A textured material with shade_colour
 (hex) in its extras blends from it (dark texels) to the vertex colours
@@ -235,36 +235,36 @@ def column_major(m):
     return [m[r][c] for c in range(4) for r in range(4)]
 
 
-# The behaviours a node can have (TITLE.md, "Step 5", the behaviours split):
+# The behaviors a node can have (TITLE.md, "Step 5", the behaviors split):
 # each kind's numbers, in the order the file holds them, with what each is
 # when a scene leaves it out (None: it must say). A node's list is
 # innermost first: the first moves the node in its own frame, the next
 # moves that, and so on; a wave, which moves the cloth's vertices rather
 # than the node, can only come first. The file holds each as its kind, its
-# size and its numbers (src/scene_file.c reads them into a scene_behaviour_t).
-BEHAVIOURS = {                  # kind: its number in the file, its numbers
+# size and its numbers (src/scene_file.c reads them into a scene_behavior_t).
+BEHAVIORS = {                  # kind: its number in the file, its numbers
     "swing": (1, (("degrees", None), ("seconds", 3.0), ("phase", 0.0))),
     "rock": (2, (("degrees", None), ("seconds", 3.0), ("phase", 0.0), ("radius", None))),
-    "slide": (3, (("metres", None), ("seconds", 1.0), ("phase", 0.0))),
+    "slide": (3, (("meters", None), ("seconds", 1.0), ("phase", 0.0))),
     "spin": (4, (("seconds", None),)),
-    "wave": (5, (("metres", None), ("seconds", 2.0), ("length", 1.0), ("depth", 0.0), ("shade", 0.0))),
+    "wave": (5, (("meters", None), ("seconds", 2.0), ("length", 1.0), ("depth", 0.0), ("shade", 0.0))),
 }
-MAX_BEHAVIOURS = 4              # a node's (src/scene.h, SCENE_MAX_BEHAVIOURS)
+MAX_BEHAVIORS = 4              # a node's (src/scene.h, SCENE_MAX_BEHAVIORS)
 FLAT_KEYS = ("swing_degrees", "swing_seconds", "swing_phase", "roll_radius", "slide_metres", "slide_seconds",
              "slide_phase", "wave_metres", "wave_seconds", "wave_length", "wave_shade", "spin_seconds")
 
 
 def is_mover(node):
     extras = node.get("extras", {})
-    return "behaviours" in extras or any(k in extras for k in ("swing_degrees", "slide_metres", "wave_metres",
+    return "behaviors" in extras or any(k in extras for k in ("swing_degrees", "slide_metres", "wave_metres",
                                                                  "spin_seconds"))
 
 
-def behaviour(kind, given, name):
-    """One behaviour: its kind and its numbers, each given or its default."""
-    if kind not in BEHAVIOURS:
-        raise SceneError(f"{name}: a behaviour of kind {kind!r}: the kinds are {', '.join(BEHAVIOURS)}")
-    numbers = BEHAVIOURS[kind][1]
+def behavior(kind, given, name):
+    """One behavior: its kind and its numbers, each given or its default."""
+    if kind not in BEHAVIORS:
+        raise SceneError(f"{name}: a behavior of kind {kind!r}: the kinds are {', '.join(BEHAVIORS)}")
+    numbers = BEHAVIORS[kind][1]
     unknown = set(given) - {key for key, _ in numbers} - {"kind"}
     if unknown:
         raise SceneError(f"{name}: a {kind} has no {', '.join(sorted(unknown))} "
@@ -282,63 +282,63 @@ def behaviour(kind, given, name):
     return out
 
 
-def behaviours_of(node):
-    """A moving node's behaviours, innermost first: from its list, or read
+def behaviors_of(node):
+    """A moving node's behaviors, innermost first: from its list, or read
     from the flat keys the scenes so far use, in the order the cart has
     always applied them (the wave on the cloth; the spin; the swing, or the
     rock; the slide, outermost)."""
     extras = node.get("extras", {})
     name = node.get("name", "a node")
-    if "behaviours" in extras:
+    if "behaviors" in extras:
         if any(k in extras for k in FLAT_KEYS):
-            raise SceneError(f"{name}: its behaviours as a list and flat too: one or the other")
-        found = [behaviour(b.get("kind"), b, name) for b in extras["behaviours"]]
+            raise SceneError(f"{name}: its behaviors as a list and flat too: one or the other")
+        found = [behavior(b.get("kind"), b, name) for b in extras["behaviors"]]
         if any(b["kind"] == "wave" for b in found[1:]):
             raise SceneError(f"{name}: a wave moves the cloth's own vertices, so it can only come first")
-        if any(b["kind"] == "wave" and "depth" in given for b, given in zip(found, extras["behaviours"])):
+        if any(b["kind"] == "wave" and "depth" in given for b, given in zip(found, extras["behaviors"])):
             raise SceneError(f"{name}: a wave's depth is found from its cloth, not given")
     else:
         found = []
         if float(extras.get("wave_metres", 0.0)) > 0.0:
-            found.append(behaviour("wave", {
-                "metres": extras["wave_metres"], "seconds": extras.get("wave_seconds", 2.0),
+            found.append(behavior("wave", {
+                "meters": extras["wave_metres"], "seconds": extras.get("wave_seconds", 2.0),
                 "length": extras.get("wave_length", 1.0), "shade": extras.get("wave_shade", 0.0)}, name))
         if float(extras.get("spin_seconds", 0.0)) > 0.0:
-            found.append(behaviour("spin", {"seconds": extras["spin_seconds"]}, name))
+            found.append(behavior("spin", {"seconds": extras["spin_seconds"]}, name))
         if "swing_degrees" in extras:
             swing = {"degrees": extras["swing_degrees"], "seconds": extras.get("swing_seconds", 3.0),
                      "phase": extras.get("swing_phase", 0.0)}
             if float(extras.get("roll_radius", 0.0)):
-                found.append(behaviour("rock", {**swing, "radius": extras["roll_radius"]}, name))
+                found.append(behavior("rock", {**swing, "radius": extras["roll_radius"]}, name))
             else:
-                found.append(behaviour("swing", swing, name))
+                found.append(behavior("swing", swing, name))
         if float(extras.get("slide_metres", 0.0)):
-            found.append(behaviour("slide", {
-                "metres": extras["slide_metres"], "seconds": extras.get("slide_seconds", 1.0),
+            found.append(behavior("slide", {
+                "meters": extras["slide_metres"], "seconds": extras.get("slide_seconds", 1.0),
                 "phase": extras.get("slide_phase", 0.0)}, name))
     if not found:
-        raise SceneError(f"{name}: it moves, but has no behaviours")
-    if len(found) > MAX_BEHAVIOURS:
-        raise SceneError(f"{name}: {len(found)} behaviours, more than {MAX_BEHAVIOURS}")
+        raise SceneError(f"{name}: it moves, but has no behaviors")
+    if len(found) > MAX_BEHAVIORS:
+        raise SceneError(f"{name}: {len(found)} behaviors, more than {MAX_BEHAVIORS}")
     return found
 
 
-def flat_view(behaviours):
-    """The behaviours as the preview reads them: the flat fields, each 0
+def flat_view(behaviors):
+    """The behaviors as the preview reads them: the flat fields, each 0
     (or its default) where nothing gives it."""
     m = {"swing_degrees": 0.0, "swing_seconds": 3.0, "roll_radius": 0.0, "slide_metres": 0.0,
          "slide_seconds": 1.0, "swing_phase": 0.0, "slide_phase": 0.0, "wave_metres": 0.0,
          "wave_seconds": 2.0, "wave_length": 1.0, "wave_shade": 0.0, "wave_depth": 0.0, "spin_seconds": 0.0}
-    for b in behaviours:
+    for b in behaviors:
         if b["kind"] in ("swing", "rock"):
             m.update(swing_degrees=b["degrees"], swing_seconds=b["seconds"], swing_phase=b["phase"],
                      roll_radius=b.get("radius", 0.0))
         elif b["kind"] == "slide":
-            m.update(slide_metres=b["metres"], slide_seconds=b["seconds"], slide_phase=b["phase"])
+            m.update(slide_metres=b["meters"], slide_seconds=b["seconds"], slide_phase=b["phase"])
         elif b["kind"] == "spin":
             m.update(spin_seconds=b["seconds"])
         elif b["kind"] == "wave":
-            m.update(wave_metres=b["metres"], wave_seconds=b["seconds"], wave_length=b["length"],
+            m.update(wave_metres=b["meters"], wave_seconds=b["seconds"], wave_length=b["length"],
                      wave_shade=b["shade"], wave_depth=b["depth"])
     return m
 
@@ -740,8 +740,8 @@ def read_scene(path):
     fit_depth_range(meshes, camera)
     mover_list = []
     for index in movers:
-        behaviours = behaviours_of(gltf["nodes"][index])
-        mover_list.append({"matrix": mover_world[index], "behaviours": behaviours, **flat_view(behaviours)})
+        behaviors = behaviors_of(gltf["nodes"][index])
+        mover_list.append({"matrix": mover_world[index], "behaviors": behaviors, **flat_view(behaviors)})
     # The scene's own settings, from its extras (Blender's scene properties):
     # fog_near and fog_far in metres, fog_colour and background as sRGB hex.
     extras = gltf["scenes"][gltf.get("scene", 0)].get("extras", {})
@@ -774,7 +774,7 @@ def read_scene(path):
             if lowest <= 0:
                 raise SceneError("a wave's cloth must hang below its node's X axis (its -Y)")
             mover["wave_depth"] = lowest
-            mover["behaviours"][0]["depth"] = lowest
+            mover["behaviors"][0]["depth"] = lowest
     if len(mover_list) > MAX_MOVERS:
         raise SceneError(f"{len(mover_list)} things that move, more than {MAX_MOVERS} (REQUIREMENTS.md)")
     if len(textures) > MAX_TEXTURES:
@@ -914,7 +914,7 @@ def c_float(v):
 # lie. A change to any record's shape, or to what its bytes mean, is a new
 # SCENE_FILE_VERSION. 2: the scene's start and end (EDGES), where 1 had
 # two bytes of padding. 3: those bytes mean live, either, still (in 2,
-# live, ease, cut). 4: a mover is its matrix and a list of behaviours, each
+# live, ease, cut). 4: a mover is its matrix and a list of behaviors, each
 # its kind, size and numbers (in 3, one record with every motion's numbers).
 SCENE_FILE_MAGIC = b"HISC"
 SCENE_FILE_VERSION = 4
@@ -932,9 +932,9 @@ SCENE_FILE_TEXTURE = ">HHHBBH2xIII"      # width, height, flags, soft_alpha, ind
 SCENE_FILE_MESH = ">IIiiB3s5I"           # vertex_count, index_count, texture, mover, flags,
                                          # shade_colour; positions, colours, texcoords,
                                          # indices, normals
-SCENE_FILE_MOVER = ">16fII"              # matrix; its behaviours' count, and their offset
-SCENE_FILE_BEHAVIOUR = ">II"             # each behaviour: its kind, its numbers' size in
-                                         # bytes; then its numbers (floats, BEHAVIOURS)
+SCENE_FILE_MOVER = ">16fII"              # matrix; its behaviors' count, and their offset
+SCENE_FILE_BEHAVIOR = ">II"             # each behavior: its kind, its numbers' size in
+                                         # bytes; then its numbers (floats, BEHAVIORS)
 # A texture's flags, and a mesh's, one bit each:
 TEXTURE_FLAGS = ("repeat_s", "repeat_t", "mirror_s", "mirror_t", "nearest", "colour", "cutout")
 MESH_FLAGS = ("glass", "background", "two_colour")
@@ -990,12 +990,12 @@ def write_scene_file(scene, out):
     movers = []
     for mover in scene["movers"]:
         listed = bytearray()
-        for b in mover["behaviours"]:
-            number, keys = BEHAVIOURS[b["kind"]]
+        for b in mover["behaviors"]:
+            number, keys = BEHAVIORS[b["kind"]]
             values = [as_c(b[key]) for key, _ in keys]
-            listed += struct.pack(SCENE_FILE_BEHAVIOUR, number, 4 * len(values))
+            listed += struct.pack(SCENE_FILE_BEHAVIOR, number, 4 * len(values))
             listed += struct.pack(f">{len(values)}f", *values)
-        movers.append(([as_c(v) for v in column_major(mover["matrix"])], len(mover["behaviours"]),
+        movers.append(([as_c(v) for v in column_major(mover["matrix"])], len(mover["behaviors"]),
                        array(bytes(listed))))
 
     camera = scene["camera"]

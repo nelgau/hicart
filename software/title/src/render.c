@@ -265,12 +265,12 @@ static float cycle(uint32_t now_ms, float seconds, float phase)
     return period ? (float)((now_ms + ahead) % period) / (float)period : 0.0f;
 }
 
-// One behaviour (scene.h), at `now_ms`: what it does to `model`, the frame
+// One behavior (scene.h), at `now_ms`: what it does to `model`, the frame
 // of everything inside it. One case per kind; a new kind is a record in
 // scene.h, a case here, and its numbers in glb2scene.py (TITLE.md, "Step 5",
-// the behaviours split). A wave moves its cloth's vertices, not the frame
+// the behaviors split). A wave moves its cloth's vertices, not the frame
 // (wave_move).
-static void behaviour_move(const scene_behaviour_t *b, uint32_t now_ms, float units, T3DMat4 *model)
+static void behavior_move(const scene_behavior_t *b, uint32_t now_ms, float units, T3DMat4 *model)
 {
     switch (b->kind) {
     case SCENE_SWING: {
@@ -290,7 +290,7 @@ static void behaviour_move(const scene_behaviour_t *b, uint32_t now_ms, float un
         break;
     }
     case SCENE_SLIDE: {
-        float slide = b->slide.metres * cycle(now_ms, b->slide.seconds, b->slide.phase);
+        float slide = b->slide.meters * cycle(now_ms, b->slide.seconds, b->slide.phase);
         T3DMat4 slid = translation(slide * units, 0.0f, 0.0f);
         *model = times(model, &slid);
         break;
@@ -658,7 +658,7 @@ static uint32_t brighter(uint32_t rgba, int32_t times)
 // A wave's rest, once its copies are built (render_load_poll).
 static void wave_finish(render_scene_t *rs, int m)
 {
-    const scene_behaviour_t *w = scene_mover_wave(&rs->scene->movers[m]);
+    const scene_behavior_t *w = scene_mover_wave(&rs->scene->movers[m]);
     wave_t *wave = &rs->waves[m];
     float units = rs->units;
     wave->count = wave->rooms[0].vertex_count;
@@ -669,7 +669,7 @@ static void wave_finish(render_scene_t *rs, int m)
         const int16_t *rest = position_of(wave->rooms[0].vertices, i);
         float hang = -rest[1] / (w->wave.depth * units);
         hang = hang < 0.0f ? 0.0f : (hang > 1.0f ? 1.0f : hang);
-        float height = w->wave.metres * units * hang;
+        float height = w->wave.meters * units * hang;
         float kx = 2.0f * (float)M_PI * rest[0] / (w->wave.length * units);
         wave->rest_z[i] = rest[2];
         wave->along_sin[i] = height * sinf(kx);
@@ -680,7 +680,7 @@ static void wave_finish(render_scene_t *rs, int m)
         wave->rest_rgba = malloc(sizeof(uint32_t) * wave->count);
         for (int i = 0; i < wave->count; i++)
             wave->rest_rgba[i] = *colour_of(wave->rooms[0].vertices, i);
-        wave->shade = 256.0f * w->wave.shade / (w->wave.metres * units);
+        wave->shade = 256.0f * w->wave.shade / (w->wave.meters * units);
     }
 }
 
@@ -694,7 +694,7 @@ static void wave_close(wave_t *wave)
     free(wave->rest_rgba);
 }
 
-static void wave_move(const scene_behaviour_t *w, wave_t *wave, T3DVertPacked *vertices, uint32_t now_ms)
+static void wave_move(const scene_behavior_t *w, wave_t *wave, T3DVertPacked *vertices, uint32_t now_ms)
 {
     uint64_t start = get_ticks();
     uint32_t period = (uint32_t)(w->wave.seconds * 1000.0f);
@@ -951,7 +951,7 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
     // What moves: each in its frame, turned and rolled to where it is.
     for (int m = 0; m < scene->mover_count; m++) {
         const scene_mover_t *mover = &scene->movers[m];
-        const scene_behaviour_t *w = scene_mover_wave(mover);
+        const scene_behavior_t *w = scene_mover_wave(mover);
         const pieces_t *pieces = w ? &rs->waves[m].rooms[rs->frame_slot].block : &rs->movers[m].block;
         // Its matrix, for this frame's slot, whatever's drawn of it: its
         // glass, below, uses it too, and may be in the span when the
@@ -960,8 +960,8 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
         // Its frame, then what it does, outermost first, each moving
         // everything inside it.
         T3DMat4 model = from_gl(mover->matrix, units);
-        for (int b = mover->behaviour_count - 1; b >= 0; b--)
-            behaviour_move(&mover->behaviours[b], now_ms, units, &model);
+        for (int b = mover->behavior_count - 1; b >= 0; b--)
+            behavior_move(&mover->behaviors[b], now_ms, units, &model);
         T3DMat4FP *matrix = &rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m];
         t3d_mat4_to_fixed(matrix, &model);
         if (!span_touches(span, pieces->count)) {

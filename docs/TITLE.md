@@ -817,6 +817,17 @@ In this order, each proven unchanged (rule 7), each its own branch:
      gallery rewritten as lists give the same file, byte for byte, as flat;
      held stills exact (gallery then jacket, horse then chair); the heap
      holding round to round (+0).
+   - *US spelling* (Nelson, 2026-12-27: US spelling everywhere, especially
+     in code). The new list format was renamed before anything used it:
+     the extras key is `behaviors`, a wave's and a slide's distance is
+     `meters`, and the code says `scene_behavior_t` and `behavior_move`. A
+     list written with `metres` is refused, naming the right word. The
+     scenes' flat keys (`wave_metres` and so on) stay as they are in the
+     glbs, read as before. The rest of the project's British spellings
+     (colour, metres, behaviour in these notes) go in one rename pass
+     later, proven by the same bytes; new work is in US spelling. Proven:
+     the converter writes the same scene files (house, horse, gallery,
+     mask), and all seven scenes draw master's frames.
 
    **Then the eyes, before the player goes in** (Nelson, 2026-12-26): of
    the special cases, only one comes before step 6, the jacket's eyes,

@@ -49,51 +49,51 @@ typedef struct {
                                 // it's drawn, not baked; or NULL
 } scene_mesh_t;
 
-// What a thing that moves does: one behaviour (TITLE.md, "Step 5", the
-// behaviours split), its kind and its own numbers. Each is a function of
-// the clock (render.c, behaviour_move).
+// What a thing that moves does: one behavior (TITLE.md, "Step 5", the
+// behaviors split), its kind and its own numbers. Each is a function of
+// the clock (render.c, behavior_move).
 typedef enum {
     SCENE_SWING = 1,            // rocks about its own X axis, `degrees` each way,
                                 // once in `seconds`
     SCENE_ROCK = 2,             // the same, and rolls along its own Z axis as it turns,
-                                // as a curve of `radius` metres rolls on the floor
-    SCENE_SLIDE = 3,            // slides along its own X axis, `metres` in `seconds`, then
+                                // as a curve of `radius` meters rolls on the floor
+    SCENE_SLIDE = 3,            // slides along its own X axis, `meters` in `seconds`, then
                                 // starts again from where it began (steps moving on by one
                                 // step, which looks the same as standing still, but moving)
     SCENE_SPIN = 4,             // turns round its own Z axis once in `seconds`
     SCENE_WAVE = 5,             // a wave through its cloth: each vertex pushed along Z by
-                                // `metres` x how far it hangs below the X axis (to `depth`,
+                                // `meters` x how far it hangs below the X axis (to `depth`,
                                 // the lowest, it grows from 0 to all of it) x a sine
                                 // travelling along X, `length` long, once every `seconds`;
                                 // its folds catch the light: each vertex's colour times
                                 // 1 + `shade` x how far it hangs x the wave's slope
-} scene_behaviour_kind_t;
+} scene_behavior_kind_t;
 
 typedef struct {
-    scene_behaviour_kind_t kind;
+    scene_behavior_kind_t kind;
     union {
         struct { float degrees, seconds, phase; } swing;        // phase: where in its
         struct { float degrees, seconds, phase, radius; } rock; // cycle it starts, 0 to 1
-        struct { float metres, seconds, phase; } slide;         // (so two alike can be
+        struct { float meters, seconds, phase; } slide;         // (so two alike can be
         struct { float seconds; } spin;                         // out of step)
-        struct { float metres, seconds, length, depth, shade; } wave;
+        struct { float meters, seconds, length, depth, shade; } wave;
     };
-} scene_behaviour_t;
+} scene_behavior_t;
 
 // A thing that moves: its frame in the world, and what it does, innermost
 // first (the first moves it in its own frame, the next moves that; a wave,
 // which moves its cloth's vertices, comes first, if at all).
-#define SCENE_MAX_BEHAVIOURS 4
+#define SCENE_MAX_BEHAVIORS 4
 typedef struct {
     float matrix[16];           // its frame in the world (column-major)
-    int behaviour_count;
-    scene_behaviour_t behaviours[SCENE_MAX_BEHAVIOURS];
+    int behavior_count;
+    scene_behavior_t behaviors[SCENE_MAX_BEHAVIORS];
 } scene_mover_t;
 
 // Its wave, or NULL.
-static inline const scene_behaviour_t *scene_mover_wave(const scene_mover_t *mover)
+static inline const scene_behavior_t *scene_mover_wave(const scene_mover_t *mover)
 {
-    return mover->behaviour_count > 0 && mover->behaviours[0].kind == SCENE_WAVE ? &mover->behaviours[0] : NULL;
+    return mover->behavior_count > 0 && mover->behaviors[0].kind == SCENE_WAVE ? &mover->behaviors[0] : NULL;
 }
 
 // Whether a scene wants to be live at its start and its end (docs/TITLE.md,
