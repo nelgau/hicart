@@ -99,7 +99,9 @@ test ROMs in `roms/`, his own copies, not in git: `make flash-testrom` and a gat
   fast-forward.
 - Refactors are proven unchanged before anything else changes: for the
   player, the same bytes with `make player-verify BASE=<ref>` and the frame
-  hash; for the Makefiles, the same commands from `make -n`; elsewhere, the same bytes built before and after against the same
+  hash; for the title, the same frames with
+  `software/title/scripts/prove-frames.sh` (a hash of the framebuffer, in
+  ares); for the Makefiles, the same commands from `make -n`; elsewhere, the same bytes built before and after against the same
   toolchain.
 - Baselines (`software/player/tests/baselines/`) change only with Nelson's
   OK, after looking at what changed.

@@ -89,7 +89,7 @@ if [ $STILL = 1 ]; then
     scene=$(echo "$which" | sed 's/-/\//')
     FLAGS="-DFREEZE_MS=1234"
     want=$(hash_of "$ROOT" whole "$FRAME" SCENE="$scene")
-    verdict=$([ "$got" = "$want" ] && echo "the same" || { failed=1; echo "DIFFERENT"; })
+    if [ "$got" = "$want" ]; then verdict="the same"; else verdict="DIFFERENT"; failed=1; fi
     echo "$a then $b: the still is $scene: $got; $scene drawn whole: $want: $verdict"
 else
     tree=$(base_tree)
@@ -98,7 +98,7 @@ else
         name=$(echo "$scene" | tr / -)
         b=$(hash_of "$tree" "base-$name" "$FRAME" SCENE="$scene")
         h=$(hash_of "$ROOT" "this-$name" "$FRAME" SCENE="$scene")
-        verdict=$([ "$b" = "$h" ] && echo "the same" || { failed=1; echo "DIFFERENT"; })
+        if [ "$b" = "$h" ]; then verdict="the same"; else verdict="DIFFERENT"; failed=1; fi
         echo "$scene: $BASE $b, this tree $h: $verdict"
     done
     git -C "$ROOT" worktree remove --force "$tree" >/dev/null 2>&1

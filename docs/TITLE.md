@@ -718,7 +718,18 @@ In this order, each proven unchanged (rule 7), each its own branch:
    outside the repo. It becomes a build flag (the frame to hash) and a
    script: "the same frames as master?" in one command, for a scene, a
    list, a frozen picture or a held dissolve. First, so the rest is cheap
-   to prove.
+   to prove. *Built 2026-12-26:* `FRAME_HASH=N` (frame
+   N's framebuffer hashed, FNV-1a, in the log) and `SHOW_STILL` (through a
+   dissolve, the still alone, and the log naming which scene it is);
+   `software/title/scripts/prove-frames.sh [--base REF] SCENE...` (each
+   scene frozen, built from REF, master by default, and from this tree,
+   in ares: the same or DIFFERENT, exit 1 if any differs) and `--still A
+   B` (the held still against the scene it should be, drawn whole). Its
+   hashes are the ones the temporary patch gave all day (gallery
+   dcd6c3c3, horse 96e98508); it found mask then house's still the mask,
+   gallery then jacket's the jacket, both exact; and a sway changed by a
+   tenth of a degree, DIFFERENT. Master as the base works once this is
+   merged (master before it has no FRAME_HASH).
 2. **Measuring moved out (rule 6).** The L-button bench (bench.c), the
    cost modes (`RENDER_DISSOLVE`, `title_test`'s parts and its finishing
    each frame), the test buttons (R, the tiny corner; Z, the frame cap) and
