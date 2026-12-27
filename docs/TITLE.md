@@ -893,6 +893,55 @@ In this order, each proven unchanged (rule 7), each its own branch:
    - A walk through the title's code together, for anything else
      (Nelson).
 
+## Step 6: into the player (talked through 2026-12-27; to build)
+
+The player is a row of screens (`software/player`, `src/core/main.c`): the
+logo once, then the title, and from it the Vines or the egg, and the
+title again; each runs until it's done and returns, on black, and none
+knows what came before or after it. Step 6 replaces the player's
+`screens/title.c`, today the drawn Home Invaders picture, with this
+title. The player's core doesn't change: `main.c` still calls
+`title_play()` and gets back START or the egg.
+
+Decided (Nelson, 2026-12-27):
+
+- **Each screen owns its display.** Each opens the display it needs as it
+  starts, on black, and closes it as it ends, after its fade: the title
+  at 16 bits (what it's built and measured for; 32 would about double its
+  drawing), the logo, the Vines and the egg at 32, as now. So no screen
+  depends on another having put things back, and `boot_display` stops
+  opening one for all of them. The framebuffers come and go with each
+  screen, so the heap is proven to come back the same, round after round.
+- **The title and the Vines meet through black,** a fade, never a
+  dissolve; dissolves are only between scenes inside the title.
+- **A does what START does** on the title. Skipping a scene (C-right) is
+  for working on the title only.
+- **One program ships: the player.** The title program stays as a tool
+  while it's useful (the frame proofs run it in ares; a one-scene build
+  flashes in seconds); once the player can do its jobs (a development
+  build straight to the title, with chosen scenes), it can go.
+- **Readable, as the player is** (Nelson: it took a long time to get the
+  player's code that clear, and he wants to be able to read it): the new
+  title screen reads like the player's other screens, the 3D behind a few
+  calls named for what they do; each part a small change he can read.
+
+In parts, each proven and merged on Nelson's word:
+
+1. **The door.** `title_frame(screen)` draws into the framebuffer it's
+   handed, instead of fetching one; `title_skip()` changes the scene now,
+   so the title no longer reads the joypad (the title program calls it on
+   C-right; the player never does). Proven: the same frames.
+2. **Each screen owns its display,** in the player, with the old title
+   still in place, so one thing changes at a time. Proven: the same
+   pictures, and the heap the same over rounds.
+3. **The player builds the title in:** its sources, Tiny3D (started when
+   the title opens, stopped when it closes, so it's never beside the video
+   decoder), and the cart's scenes in its filesystem.
+4. **The new title screen:** 16 bits, fading in and out through black, A
+   or START into the Vines, L and R to the egg, the music.
+5. **Memory, proven:** title, Vines, title, egg, many rounds, the heap
+   holding (the player's own heap line, each time the title comes up).
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem; a build carries
