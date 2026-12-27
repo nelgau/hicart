@@ -49,35 +49,52 @@ typedef struct {
                                 // it's drawn, not baked; or NULL
 } scene_mesh_t;
 
-// Something that moves: it rocks about its own X axis, a swing of so many
-// degrees each way, once in so many seconds; a rocker also rolls along its
-// own Z axis as it turns, as a curve of that radius rolls on the floor. Or
-// it slides along its own X axis, so many metres in so many seconds, then
-// starts again from where it began (steps moving on by one step, which
-// looks the same as standing still, but moving).
+// What a thing that moves does: one behaviour (TITLE.md, "Step 5", the
+// behaviours split), its kind and its own numbers. Each is a function of
+// the clock (render.c, behaviour_move).
+typedef enum {
+    SCENE_SWING = 1,            // rocks about its own X axis, `degrees` each way,
+                                // once in `seconds`
+    SCENE_ROCK = 2,             // the same, and rolls along its own Z axis as it turns,
+                                // as a curve of `radius` metres rolls on the floor
+    SCENE_SLIDE = 3,            // slides along its own X axis, `metres` in `seconds`, then
+                                // starts again from where it began (steps moving on by one
+                                // step, which looks the same as standing still, but moving)
+    SCENE_SPIN = 4,             // turns round its own Z axis once in `seconds`
+    SCENE_WAVE = 5,             // a wave through its cloth: each vertex pushed along Z by
+                                // `metres` x how far it hangs below the X axis (to `depth`,
+                                // the lowest, it grows from 0 to all of it) x a sine
+                                // travelling along X, `length` long, once every `seconds`;
+                                // its folds catch the light: each vertex's colour times
+                                // 1 + `shade` x how far it hangs x the wave's slope
+} scene_behaviour_kind_t;
+
+typedef struct {
+    scene_behaviour_kind_t kind;
+    union {
+        struct { float degrees, seconds, phase; } swing;        // phase: where in its
+        struct { float degrees, seconds, phase, radius; } rock; // cycle it starts, 0 to 1
+        struct { float metres, seconds, phase; } slide;         // (so two alike can be
+        struct { float seconds; } spin;                         // out of step)
+        struct { float metres, seconds, length, depth, shade; } wave;
+    };
+} scene_behaviour_t;
+
+// A thing that moves: its frame in the world, and what it does, innermost
+// first (the first moves it in its own frame, the next moves that; a wave,
+// which moves its cloth's vertices, comes first, if at all).
+#define SCENE_MAX_BEHAVIOURS 4
 typedef struct {
     float matrix[16];           // its frame in the world (column-major)
-    float swing_degrees;
-    float swing_seconds;
-    float roll_radius;          // metres, or 0
-    float slide_metres;         // or 0
-    float slide_seconds;
-    float swing_phase;          // where in its cycle each starts, 0 to 1 (so
-    float slide_phase;          // two alike can be out of step)
-    // A wave through its cloth (or 0): each vertex, in the mover's frame,
-    // pushed along Z by wave_metres x how far it hangs below the X axis
-    // (to wave_depth, the lowest, it grows from 0 to all of it) x a sine
-    // travelling along X, wave_length long, once every wave_seconds.
-    float wave_metres;
-    float wave_seconds;
-    float wave_length;
-    float wave_depth;           // metres: the cloth's lowest point below its X axis
-    float wave_shade;           // its folds catch the light: each vertex's colour
-                                // times 1 + wave_shade x how far it hangs (0 to 1)
-                                // x the wave's slope (the sine's cosine)
-    // It spins (or 0): once round its own Z axis in this many seconds.
-    float spin_seconds;
+    int behaviour_count;
+    scene_behaviour_t behaviours[SCENE_MAX_BEHAVIOURS];
 } scene_mover_t;
+
+// Its wave, or NULL.
+static inline const scene_behaviour_t *scene_mover_wave(const scene_mover_t *mover)
+{
+    return mover->behaviour_count > 0 && mover->behaviours[0].kind == SCENE_WAVE ? &mover->behaviours[0] : NULL;
+}
 
 // Whether a scene wants to be live at its start and its end (docs/TITLE.md,
 // "Step 4c"; its shot.json): live, it must be moving as it dissolves in, or
@@ -123,27 +140,5 @@ typedef struct {
     // How it can start and end.
     scene_edge_t start, end;
 } scene_t;
-
-// Where a mover is at a moment (milliseconds, whole, so it stays exact
-// however long the title runs): turned by `degrees` about its X axis,
-// rolled `roll` metres along its Z axis, so a rocker's curve rolls on the
-// floor without slipping, slid `slide` metres along its X axis, and spun
-// `spin` degrees round its Z axis.
-static inline void scene_mover_pose(const scene_mover_t *mover, uint32_t now_ms, float *degrees, float *roll,
-                                    float *slide, float *spin)
-{
-    // A phase starts the cycle that far through: in whole milliseconds too.
-    uint32_t period = (uint32_t)(mover->swing_seconds * 1000.0f);
-    uint32_t ahead = (uint32_t)(mover->swing_phase * (float)period);
-    float phase = period ? (float)((now_ms + ahead) % period) / (float)period : 0.0f;
-    *degrees = mover->swing_degrees * sinf(2.0f * (float)M_PI * phase);
-    *roll = mover->roll_radius * *degrees * (float)M_PI / 180.0f;
-    uint32_t slide_period = (uint32_t)(mover->slide_seconds * 1000.0f);
-    uint32_t slide_ahead = (uint32_t)(mover->slide_phase * (float)slide_period);
-    float slide_phase = slide_period ? (float)((now_ms + slide_ahead) % slide_period) / (float)slide_period : 0.0f;
-    *slide = mover->slide_metres * slide_phase;
-    uint32_t spin_period = (uint32_t)(mover->spin_seconds * 1000.0f);
-    *spin = spin_period ? 360.0f * (float)(now_ms % spin_period) / (float)spin_period : 0.0f;
-}
 
 #endif

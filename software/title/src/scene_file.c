@@ -9,7 +9,8 @@
 // The file's shape (glb2scene.py, write_scene_file, where it's written): in
 // the cart's byte order, so its numbers and arrays are read as they are.
 #define MAGIC "HISC"
-#define VERSION 3       // 2: the scene's start and end (scene.h); 3: live, either, still
+#define VERSION 4       // 2: the scene's start and end (scene.h); 3: live, either, still;
+                        // 4: a mover's behaviours, each its kind, size and numbers
 #define HEADER_BYTES 12
 #define SCENE_BYTES 152
 // Where the scene's start and end lie (its record's last two bytes but the
@@ -102,6 +103,36 @@ static const void *array(const cursor_t *c, uint32_t offset, uint32_t bytes, con
     assertf(offset % 8 == 0, "scene_file: %s at %lu, not aligned", what, (unsigned long)offset);
     assertf(offset + bytes <= c->size, "scene_file: %s runs past the file's end", what);
     return c->bytes + offset;
+}
+
+// One behaviour (scene.h): its kind, its numbers' size, its numbers. The
+// size is checked against the kind's, so a file and a loader that don't
+// agree on a kind say so.
+static void read_behaviour(cursor_t *c, scene_behaviour_t *b, const char *path)
+{
+    b->kind = (scene_behaviour_kind_t)u32(c);
+    uint32_t size = u32(c);
+    int count = 0;
+    float *numbers = NULL;
+    switch (b->kind) {
+    case SCENE_SWING: count = 3; numbers = &b->swing.degrees; break;
+    case SCENE_ROCK:  count = 4; numbers = &b->rock.degrees; break;
+    case SCENE_SLIDE: count = 3; numbers = &b->slide.metres; break;
+    case SCENE_SPIN:  count = 1; numbers = &b->spin.seconds; break;
+    case SCENE_WAVE:  count = 5; numbers = &b->wave.metres; break;
+    default: assertf(false, "scene_file: %s: a behaviour of kind %d, not one known", path, (int)b->kind);
+    }
+    assertf(size == 4 * (uint32_t)count, "scene_file: %s: a behaviour of kind %d with %lu bytes of numbers, not %d",
+            path, (int)b->kind, (unsigned long)size, 4 * count);
+    floats(c, numbers, count);
+}
+
+static bool has_wave(const scene_mover_t *mover)
+{
+    for (int i = 0; i < mover->behaviour_count; i++)
+        if (mover->behaviours[i].kind == SCENE_WAVE)
+            return true;
+    return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -364,19 +395,17 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
         scene_mover_t *mover = &movers[n];
         *mover = (scene_mover_t){ 0 };
         floats(&c, mover->matrix, 16);
-        mover->swing_degrees = f32(&c);
-        mover->swing_seconds = f32(&c);
-        mover->roll_radius = f32(&c);
-        mover->slide_metres = f32(&c);
-        mover->slide_seconds = f32(&c);
-        mover->swing_phase = f32(&c);
-        mover->slide_phase = f32(&c);
-        mover->wave_metres = f32(&c);
-        mover->wave_seconds = f32(&c);
-        mover->wave_length = f32(&c);
-        mover->wave_depth = f32(&c);
-        mover->wave_shade = f32(&c);
-        mover->spin_seconds = f32(&c);
+        mover->behaviour_count = (int)u32(&c);
+        uint32_t listed = u32(&c);
+        assertf(mover->behaviour_count >= 1 && mover->behaviour_count <= SCENE_MAX_BEHAVIOURS,
+                "scene_file: %s: a mover with %d behaviours", path, mover->behaviour_count);
+        cursor_t b = { c.bytes, c.size, listed };
+        assertf(array(&c, listed, 8, "a mover's behaviours") != NULL, "scene_file: %s: a mover's behaviours missing",
+                path);
+        for (int i = 0; i < mover->behaviour_count; i++)
+            read_behaviour(&b, &mover->behaviours[i], path);
+        assertf(scene_mover_wave(mover) != NULL || !has_wave(mover),
+                "scene_file: %s: a mover's wave isn't first", path);
     }
 
     s.textures = s.texture_count ? textures : NULL;

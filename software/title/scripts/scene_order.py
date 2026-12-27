@@ -37,8 +37,8 @@ def edges(path):
     with open(path, "rb") as f:
         data = f.read()
     magic, version, _size = struct.unpack_from(HEADER, data)
-    if magic != b"HISC" or version != 3:
-        sys.exit(f"scene_order: {path}: not a scene file this reads (version {version}, not 3)")
+    if magic != b"HISC" or version != 4:
+        sys.exit(f"scene_order: {path}: not a scene file this reads (version {version}, not 4)")
     at = struct.calcsize(HEADER) + struct.calcsize(SCENE_BEFORE_EDGES)
     return data[at], data[at + 1]
 

@@ -255,6 +255,58 @@ static T3DMat4 times(const T3DMat4 *a, const T3DMat4 *b)
     return out;
 }
 
+// How far through a cycle of `seconds` the clock is, `phase` of the way
+// ahead (0 to 1), from 0 to 1. In whole milliseconds, so it stays exact
+// however long the title runs.
+static float cycle(uint32_t now_ms, float seconds, float phase)
+{
+    uint32_t period = (uint32_t)(seconds * 1000.0f);
+    uint32_t ahead = (uint32_t)(phase * (float)period);
+    return period ? (float)((now_ms + ahead) % period) / (float)period : 0.0f;
+}
+
+// One behaviour (scene.h), at `now_ms`: what it does to `model`, the frame
+// of everything inside it. One case per kind; a new kind is a record in
+// scene.h, a case here, and its numbers in glb2scene.py (TITLE.md, "Step 5",
+// the behaviours split). A wave moves its cloth's vertices, not the frame
+// (wave_move).
+static void behaviour_move(const scene_behaviour_t *b, uint32_t now_ms, float units, T3DMat4 *model)
+{
+    switch (b->kind) {
+    case SCENE_SWING: {
+        float degrees = b->swing.degrees * sinf(2.0f * (float)M_PI * cycle(now_ms, b->swing.seconds, b->swing.phase));
+        T3DMat4 turned = rotation(degrees, 0);
+        *model = times(model, &turned);
+        break;
+    }
+    case SCENE_ROCK: {
+        // Rolled as far along the floor as its curve has turned.
+        float degrees = b->rock.degrees * sinf(2.0f * (float)M_PI * cycle(now_ms, b->rock.seconds, b->rock.phase));
+        float roll = b->rock.radius * degrees * (float)M_PI / 180.0f;
+        T3DMat4 rolled = translation(0.0f, 0.0f, roll * units);
+        T3DMat4 turned = rotation(degrees, 0);
+        *model = times(model, &rolled);
+        *model = times(model, &turned);
+        break;
+    }
+    case SCENE_SLIDE: {
+        float slide = b->slide.metres * cycle(now_ms, b->slide.seconds, b->slide.phase);
+        T3DMat4 slid = translation(slide * units, 0.0f, 0.0f);
+        *model = times(model, &slid);
+        break;
+    }
+    case SCENE_SPIN: {
+        uint32_t period = (uint32_t)(b->spin.seconds * 1000.0f);
+        float spun = period ? 360.0f * (float)(now_ms % period) / (float)period : 0.0f;
+        T3DMat4 spinning = rotation(spun, 2);
+        *model = times(model, &spinning);
+        break;
+    }
+    case SCENE_WAVE:
+        break;
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The room, once: its triangles in batches the RSP can hold, each with the
 // vertices it needs, packed; and the loads and draws in a display list.
@@ -606,7 +658,7 @@ static uint32_t brighter(uint32_t rgba, int32_t times)
 // A wave's rest, once its copies are built (render_load_poll).
 static void wave_finish(render_scene_t *rs, int m)
 {
-    const scene_mover_t *mover = &rs->scene->movers[m];
+    const scene_behaviour_t *w = scene_mover_wave(&rs->scene->movers[m]);
     wave_t *wave = &rs->waves[m];
     float units = rs->units;
     wave->count = wave->rooms[0].vertex_count;
@@ -615,20 +667,20 @@ static void wave_finish(render_scene_t *rs, int m)
     wave->along_cos = malloc(sizeof(float) * wave->count);
     for (int i = 0; i < wave->count; i++) {
         const int16_t *rest = position_of(wave->rooms[0].vertices, i);
-        float hang = -rest[1] / (mover->wave_depth * units);
+        float hang = -rest[1] / (w->wave.depth * units);
         hang = hang < 0.0f ? 0.0f : (hang > 1.0f ? 1.0f : hang);
-        float height = mover->wave_metres * units * hang;
-        float kx = 2.0f * (float)M_PI * rest[0] / (mover->wave_length * units);
+        float height = w->wave.metres * units * hang;
+        float kx = 2.0f * (float)M_PI * rest[0] / (w->wave.length * units);
         wave->rest_z[i] = rest[2];
         wave->along_sin[i] = height * sinf(kx);
         wave->along_cos[i] = height * cosf(kx);
     }
     wave->rest_rgba = NULL;
-    if (mover->wave_shade > 0.0f) {
+    if (w->wave.shade > 0.0f) {
         wave->rest_rgba = malloc(sizeof(uint32_t) * wave->count);
         for (int i = 0; i < wave->count; i++)
             wave->rest_rgba[i] = *colour_of(wave->rooms[0].vertices, i);
-        wave->shade = 256.0f * mover->wave_shade / (mover->wave_metres * units);
+        wave->shade = 256.0f * w->wave.shade / (w->wave.metres * units);
     }
 }
 
@@ -642,10 +694,10 @@ static void wave_close(wave_t *wave)
     free(wave->rest_rgba);
 }
 
-static void wave_move(const scene_mover_t *mover, wave_t *wave, T3DVertPacked *vertices, uint32_t now_ms)
+static void wave_move(const scene_behaviour_t *w, wave_t *wave, T3DVertPacked *vertices, uint32_t now_ms)
 {
     uint64_t start = get_ticks();
-    uint32_t period = (uint32_t)(mover->wave_seconds * 1000.0f);
+    uint32_t period = (uint32_t)(w->wave.seconds * 1000.0f);
     float phase = period ? 2.0f * (float)M_PI * (float)(now_ms % period) / (float)period : 0.0f;
     float c = cosf(phase), s = sinf(phase);
     for (int i = 0; i < wave->count; i++) {
@@ -791,7 +843,7 @@ render_scene_t *render_load_begin(const scene_t *scene)
     rs->lists[rs->list_count++] = (typeof(rs->lists[0])){ &rs->room, 0, -1 };
     for (int m = 0; m < scene->mover_count; m++) {
         rs->lists[rs->list_count++] = (typeof(rs->lists[0])){ &rs->movers[m], m + 1, -1 };
-        if (scene->movers[m].wave_metres > 0.0f)
+        if (scene_mover_wave(&scene->movers[m]) != NULL)
             for (int c = 0; c < FRAMES_IN_FLIGHT; c++)
                 rs->lists[rs->list_count++] =
                     (typeof(rs->lists[0])){ &rs->waves[m].rooms[c], m + 1, c == FRAMES_IN_FLIGHT - 1 ? m : -1 };
@@ -899,23 +951,17 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
     // What moves: each in its frame, turned and rolled to where it is.
     for (int m = 0; m < scene->mover_count; m++) {
         const scene_mover_t *mover = &scene->movers[m];
-        const pieces_t *pieces = mover->wave_metres > 0.0f ? &rs->waves[m].rooms[rs->frame_slot].block
-                                                           : &rs->movers[m].block;
+        const scene_behaviour_t *w = scene_mover_wave(mover);
+        const pieces_t *pieces = w ? &rs->waves[m].rooms[rs->frame_slot].block : &rs->movers[m].block;
         // Its matrix, for this frame's slot, whatever's drawn of it: its
         // glass, below, uses it too, and may be in the span when the
         // rest isn't (TITLE.md, "Step 4b", part 4: a still part with
         // only a mover's glass drew it with a matrix never written).
-        float degrees, roll, slide, spun;
-        scene_mover_pose(mover, now_ms, &degrees, &roll, &slide, &spun);
-        T3DMat4 frame = from_gl(mover->matrix, units);
-        T3DMat4 rolled = translation(slide * units, 0.0f, roll * units);
-        T3DMat4 turned = rotation(degrees, 0);
-        T3DMat4 model = times(&frame, &rolled);
-        model = times(&model, &turned);
-        if (mover->spin_seconds > 0.0f) {
-            T3DMat4 spinning = rotation(spun, 2);
-            model = times(&model, &spinning);
-        }
+        // Its frame, then what it does, outermost first, each moving
+        // everything inside it.
+        T3DMat4 model = from_gl(mover->matrix, units);
+        for (int b = mover->behaviour_count - 1; b >= 0; b--)
+            behaviour_move(&mover->behaviours[b], now_ms, units, &model);
         T3DMat4FP *matrix = &rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m];
         t3d_mat4_to_fixed(matrix, &model);
         if (!span_touches(span, pieces->count)) {
@@ -923,9 +969,9 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
             continue;
         }
         t3d_matrix_push(matrix);
-        if (mover->wave_metres > 0.0f) {
+        if (w) {
             wave_t *wave = &rs->waves[m];
-            wave_move(mover, wave, wave->rooms[rs->frame_slot].vertices, now_ms);
+            wave_move(w, wave, wave->rooms[rs->frame_slot].vertices, now_ms);
         }
         pieces_run_in(pieces, false, span);
         t3d_matrix_pop(1);
@@ -992,7 +1038,7 @@ void render_unload(render_scene_t *rs)
     free_room(&rs->room);
     for (int m = 0; m < scene->mover_count; m++) {
         free_room(&rs->movers[m]);
-        if (scene->movers[m].wave_metres > 0.0f)
+        if (scene_mover_wave(&scene->movers[m]) != NULL)
             wave_close(&rs->waves[m]);
     }
     free_uncached(rs->mover_matrices);
