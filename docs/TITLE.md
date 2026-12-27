@@ -771,6 +771,16 @@ In this order, each proven unchanged (rule 7), each its own branch:
      behaviours Nelson has in mind, to talk through first.
    - The file's version changes; proven by frames, frozen and at a few
      moments, so the motion is shown unchanged.
+
+   **Then the eyes, before the player goes in** (Nelson, 2026-12-26): of
+   the special cases, only one comes before step 6, the jacket's eyes,
+   the first use of the escape hatch, built on the split. It needs one
+   movement riding on another: the eyes sit under the `head` node, and
+   today a mesh gets only its innermost mover, so they won't follow the
+   head (NOTES, 2026-12-24 evening; the jacket's Claude flagged it too).
+   The other special cases, and the stick's behaviours, come after the
+   player is in. Easy to lose between the split and step 6, which is why
+   it's written here.
 4. **The smaller things:**
    - `render_t3d.c` becomes `render.c`: Tiny3D is the only renderer now
      (Nelson). Proven by the same bytes.
