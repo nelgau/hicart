@@ -1653,7 +1653,7 @@ def write_scene(parts, him, hangs_from, path):
     roots = backdrop_nodes(glb, him)
     roots += [node("jacket"), node("fists"), node("head", HEAD_PIVOT, children=eyes, extras={"behaviors": [HEAD_LOOK]}),
               node("drawstring", hangs_from, drawstring_axes(),
-                   extras={"swing_degrees": SWAY_DEGREES, "swing_seconds": SWAY_SECONDS})]
+                   extras={"behaviors": [{"kind": "swing", "degrees": SWAY_DEGREES, "seconds": SWAY_SECONDS}]})]
 
     camera = glb.put("cameras", {"type": "perspective", "perspective": {
         "yfov": math.radians(CAMERA_FOV), "aspectRatio": 4 / 3, "znear": 1.0, "zfar": 120.0}})

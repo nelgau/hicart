@@ -1204,7 +1204,7 @@ def glare_thing():
                 mesh.add(p, q, r); mesh.add(q, s, r)
     # Its X axis points straight down the disc's own axis.
     frame = np.array([[0, 1, 0, BRASS_X], [-1, 0, 0, BRASS_H], [0, 0, 1, BRASS_Z], [0, 0, 0, 1]], float)
-    return Thing("glare", [mesh], frame, extras={"swing_degrees": GLARE_SWING, "swing_seconds": SWAY_SECONDS})
+    return Thing("glare", [mesh], frame, extras={"behaviors": [{"kind": "swing", "degrees": GLARE_SWING, "seconds": SWAY_SECONDS}]})
 
 
 BOOK_LENGTHS = 6            # it's cut so many times along, for the light to fade over
@@ -1434,7 +1434,7 @@ def main():
               Thing("brass", brass_meshes(points), extras=behind)]
     # The type. The nearer first: a pixel hidden behind what's drawn costs less than one drawn over.
     things.append(type_thing(F, letter_meshes(F, [F_OUTLINE], f_face, f_shoulder) + body_meshes(F), 1, turned=F_LEAN,
-                             extras={"swing_degrees": F_LEAN, "swing_seconds": F_SECONDS}))
+                             extras={"behaviors": [{"kind": "swing", "degrees": F_LEAN, "seconds": F_SECONDS}]}))
     things.append(type_thing(A, letter_meshes(A, [A_OUTLINE, A_HOLE], a_face, a_shoulder) + body_meshes(A), -1))
     things.append(glare_thing())
     write_glb(things, OUT)

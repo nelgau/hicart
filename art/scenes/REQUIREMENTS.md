@@ -156,9 +156,7 @@ as the camera moves. The converter warns of them.
   ```
 
   The converter refuses an unknown kind or number, a number missing, and
-  a wave anywhere but first, saying why. (Scenes made before
-  2026-12-27 give these as flat keys, `swing_degrees`, `wave_metres` and
-  so on; the converter still reads them. New scenes use the list.)
+  a wave anywhere but first, saying why.
 - **Cloth that waves.** A `wave` pushes each vertex under its node along
   the node's Z, by a ripple travelling along its X, `length` long, once
   every `seconds`. At the node's X axis, where the cloth hangs, it doesn't

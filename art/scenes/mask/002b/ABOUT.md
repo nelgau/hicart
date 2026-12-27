@@ -21,3 +21,5 @@ it draws as the preview shows it, no seams between the glass's tiles.
 For the stick, later: its gleam has its own swing under `mask`, and the
 converter gives a mesh only its innermost mover, so the gleam wouldn't
 follow the mask's turn yet; its shadow is a node of its own.
+
+2026-12-27, by the title's Claude: its motion is written as a `behaviors` list (REQUIREMENTS.md, "Things that move") instead of the flat keys (`swing_degrees` and so on), in its script and in `scene.glb`. Nothing else changed: the glb's meshes and textures are the same bytes, and the scene file the cart loads is the same, byte for byte.

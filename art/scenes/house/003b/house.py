@@ -1316,9 +1316,9 @@ def hang(name, meshes, origin, axes, swing, wave):
         m.vertices = [(tuple(lean.T @ np.array(p)), rgb, uv) for p, rgb, uv in m.vertices]
     degrees, seconds, phase = swing
     metres, wave_seconds, length, shade = wave
-    return Node(name, meshes, origin, axes @ lean, {
-        "swing_degrees": degrees, "swing_seconds": seconds, "swing_phase": phase,
-        "wave_metres": metres, "wave_seconds": wave_seconds, "wave_length": length, "wave_shade": shade})
+    return Node(name, meshes, origin, axes @ lean, {"behaviors": [
+        {"kind": "wave", "meters": metres, "seconds": wave_seconds, "length": length, "shade": shade},
+        {"kind": "swing", "degrees": degrees, "seconds": seconds, "phase": phase}]})
 
 
 def build_washing(pole_depth):
@@ -1489,7 +1489,7 @@ def build_sea():
         c = lambda x, z, v, rgb: (np.array([x, 0.0, z]), rgb, (x / SEA_REPEAT, v))
         for k in range(SEA_CELLS):
             m.quad(c(xb[k], zb, vb, cb), c(xb[k + 1], zb, vb, cb), c(xa[k + 1], za, va, ca), c(xa[k], za, va, ca))
-    return Node("sea", [m], (0, SEA_LEVEL, 0), None, {"slide_metres": SEA_REPEAT, "slide_seconds": 22.0})
+    return Node("sea", [m], (0, SEA_LEVEL, 0), None, {"behaviors": [{"kind": "slide", "meters": SEA_REPEAT, "seconds": 22.0}]})
 
 
 # ---------------------------------------------------------------------------

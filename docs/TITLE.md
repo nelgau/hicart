@@ -844,9 +844,18 @@ In this order, each proven unchanged (rule 7), each its own branch:
    - *Documented for the scenes' makers* (2026-12-27): REQUIREMENTS.md
      describes motion as the `behaviors` list, a table of the kinds and
      their numbers, and an example; scenes made before then keep their flat
-     keys, still read. Converting the seven scenes' glbs to lists is a
-     separate, later step, each proven by its scene file, byte for byte
-     (a scene rewritten as lists writes the same file as flat).
+     keys, still read. *Converted the same day* (Nelson: not to leave
+     things in a weird state): the seven scenes' scripts and glbs write
+     `behaviors`. Five scripts (house, mask, chair, type, jacket)
+     regenerate their glbs exactly, so they were rerun; the gallery's and
+     the horse's bake differently from run to run, so their glbs' extras
+     were rewritten directly, and their scripts checked to write the same.
+     Proven: every glb's meshes and textures the same bytes, only the
+     moving nodes' extras changed; every scene file the same, byte for
+     byte. *Still to do:* the converter keeps reading flat keys, because
+     the scenes not in the cart (the 001s, the 002as, the escalators, and
+     so on) still use them; when those are cleared out of the repo
+     (Nelson's cleanup, after step 6), the flat reading goes too.
    - *The eyes: a behavior, not a special case* (2026-12-27). Looking
      around is general (any scene with eyes, or a head), so it's a kind,
      `look`: from the clock alone, a place to look each slot of `seconds`,

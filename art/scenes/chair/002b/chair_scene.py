@@ -1773,7 +1773,7 @@ def main(path):
         x = norm(axis); y = norm(V3(0, 1, 0) - x * x[1]); z = np.cross(x, y)
         R = stage @ np.stack([x, y, z], 1)
         nodes[name] = (o, R, dict(name=name + '_swing', translation=[float(q) for q in to_stage(o)], rotation=[float(q) for q in quaternion(R)],
-                                  extras={'swing_degrees': deg, 'swing_seconds': sec}, children=[]))
+                                  extras={'behaviors': [{'kind': 'swing', 'degrees': deg, 'seconds': sec}]}, children=[]))
     order = ['near_laces', 'near_boot', 'far_laces', 'far_boot', 'jeans', 'plain', 'denim', 'jacket', 'face', 'seat', 'backrest', 'frame', 'green']
     stats = []
     for m in sorted(drawn, key=lambda m: order.index(m.material)):

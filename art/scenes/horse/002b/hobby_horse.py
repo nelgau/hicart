@@ -1614,10 +1614,10 @@ def export(path, tris, section, colours):
     js["nodes"].append({"name": "room", "extras": {"background": True}, "children": [1, 2, 3, 4]})
     for name in ("carpet", "wall", "board", "clock", "window"):
         add_mesh(name, section == SECTIONS.index(name), np.eye(4))
-    add_mesh("horse", section == SECTIONS.index("horse"), HORSE_NODE)["extras"] = {
-        "swing_degrees": SWING_DEGREES, "swing_seconds": SWING_SECONDS, "roll_radius": ROCKER_R}
-    add_mesh("garden", section == SECTIONS.index("garden"), GARDEN_MATRIX)["extras"] = {
-        "swing_degrees": GARDEN_SWING, "swing_seconds": GARDEN_SECONDS}
+    add_mesh("horse", section == SECTIONS.index("horse"), HORSE_NODE)["extras"] = {"behaviors": [
+        {"kind": "rock", "degrees": SWING_DEGREES, "seconds": SWING_SECONDS, "radius": ROCKER_R}]}
+    add_mesh("garden", section == SECTIONS.index("garden"), GARDEN_MATRIX)["extras"] = {"behaviors": [
+        {"kind": "swing", "degrees": GARDEN_SWING, "seconds": GARDEN_SECONDS}]}
     js["cameras"].append({"type": "perspective", "perspective": {
         "yfov": math.radians(CAM_YFOV), "aspectRatio": 4 / 3, "znear": 0.1, "zfar": 12.0}})
     js["nodes"].append({"name": "camera", "camera": 0, "translation": [float(v) for v in CAMERA[:3, 3]], "rotation": quaternion(CAMERA)})

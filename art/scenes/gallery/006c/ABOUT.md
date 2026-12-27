@@ -19,3 +19,5 @@ Checked by Claude Opus 5.5: our framing (006b's) carried on; no warnings;
 frozen in ares, its umbrella is pixel for pixel our test's (gallery 006b
 with the umbrella as an object, software/title/tests/umbrella), and only
 the cloth differs.
+
+2026-12-27, by the title's Claude: its motion is written as a `behaviors` list (REQUIREMENTS.md, "Things that move") instead of the flat keys (`swing_degrees` and so on), in its script and in `scene.glb`. Nothing else changed: the glb's meshes and textures are the same bytes, and the scene file the cart loads is the same, byte for byte.

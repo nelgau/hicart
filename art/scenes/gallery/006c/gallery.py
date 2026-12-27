@@ -1505,7 +1505,7 @@ def write_glb(background, parts, canopy, path):
     x, y, z = np.array(CAMERA) - centre
     spin = node({"name": "canopy-spin", "translation": centre,
                  "rotation": turned_and_tipped(math.atan2(x, z), -math.atan2(y, math.hypot(x, z))),
-                 "extras": {"spin_seconds": UMBRELLA_SPIN_SECONDS}, "children": []})
+                 "extras": {"behaviors": [{"kind": "spin", "seconds": UMBRELLA_SPIN_SECONDS}]}, "children": []})
     attributes = {name: accessor(values, "VEC3", 5126, 34962) for name, values in canopy.items()}
     in_order = accessor(np.arange(len(canopy["POSITION"]), dtype=np.uint16), "SCALAR", 5123, 34963)
     gltf["meshes"].append({"name": "canopy", "primitives": [

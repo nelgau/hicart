@@ -10,3 +10,5 @@ Checked by Claude Opus 5.5: our framing carried on; no warnings; in ares
 the wall's light falls off as the preview draws it. The shadow on the
 wall: Nelson isn't sure (maybe a touch cartoony), and it's left for now,
 to judge on the cart beside the others.
+
+2026-12-27, by the title's Claude: its motion is written as a `behaviors` list (REQUIREMENTS.md, "Things that move") instead of the flat keys (`swing_degrees` and so on), in its script and in `scene.glb`. Nothing else changed: the glb's meshes and textures are the same bytes, and the scene file the cart loads is the same, byte for byte.

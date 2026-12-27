@@ -1076,8 +1076,8 @@ def main():
     lamp, mouth, axis = np.array(LIGHT), np.array(MOUTH), unit(SWING_AXIS)
     centre = lamp + (mouth - lamp) * (SHADOW_Z - lamp[2]) / (mouth[2] - lamp[2])
     square = axes_from_x((0, 0, 1))
-    shadow = g.node(name="shadow", matrix=rigid(square, centre), extras={
-        "swing_degrees": SWING_DEGREES * float(axis[2]), "swing_seconds": SWING_SECONDS})
+    shadow = g.node(name="shadow", matrix=rigid(square, centre), extras={"behaviors": [
+        {"kind": "swing", "degrees": SWING_DEGREES * float(axis[2]), "seconds": SWING_SECONDS}]})
     for k, m in enumerate(tiles):
         g.node(shadow, name=f"shadow-{k + 1}", mesh=g.mesh(f"shadow-{k + 1}", m, glass=True),
                matrix=rigid(square.T, -square.T @ centre))
@@ -1087,7 +1087,7 @@ def main():
     turned = axes_from_x(axis)
     neck = mouth - NECK * axis
     whole = rigid(turned, neck)
-    mask = g.node(name="mask", matrix=whole, extras={"swing_degrees": SWING_DEGREES, "swing_seconds": SWING_SECONDS})
+    mask = g.node(name="mask", matrix=whole, extras={"behaviors": [{"kind": "swing", "degrees": SWING_DEGREES, "seconds": SWING_SECONDS}]})
     own = np.linalg.inv(whole) @ rigid(REST, mouth - REST @ mouth)      # the mask's own axes, under it
     painted = g.node(mask, name="paint", matrix=own)
     g.node(painted, name="liner-brows", mesh=g.mesh("liner-brows", lines))
@@ -1113,7 +1113,7 @@ def main():
     at = at + 1.6 * unit(np.array(CAMERA) - at)       # just clear of the lip as it turns
     g.node(mask, name="gleam", mesh=g.mesh("gleam", gleam, glass=True),
            matrix=np.linalg.inv(whole) @ rigid(turn((0, 0, 1), TILT_REST / 2), at),
-           extras={"swing_degrees": GLEAM_SWING, "swing_seconds": SWING_SECONDS})
+           extras={"behaviors": [{"kind": "swing", "degrees": GLEAM_SWING, "seconds": SWING_SECONDS}]})
 
     g.j["cameras"].append({"type": "perspective", "perspective": {
         "yfov": math.radians(YFOV), "aspectRatio": 4 / 3, "znear": 0.05, "zfar": 3.0}})

@@ -18,3 +18,5 @@ the type-2 package. In its own words: `MESSAGE.md`.
 
 Checked by Claude Opus 5.5: our framing carried on; no warnings; in ares
 it draws as the preview shows it.
+
+2026-12-27, by the title's Claude: its motion is written as a `behaviors` list (REQUIREMENTS.md, "Things that move") instead of the flat keys (`swing_degrees` and so on), in its script and in `scene.glb`. Nothing else changed: the glb's meshes and textures are the same bytes, and the scene file the cart loads is the same, byte for byte.
