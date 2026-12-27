@@ -340,7 +340,10 @@ __attribute__((unused)) static void swap(uint32_t now_ms, uint32_t clock_ms)
 #define BOB_MS 9000
 
 // For comparing two builds picture by picture: the build can stop the
-// clock (make CFLAGS_EXTRA=-DFREEZE_MS=1234), so every frame is the same.
+// clock (make CFLAGS_EXTRA=-DFREEZE_MS=1234), so every frame is the same;
+// or run it from the frame count, FRAME_CLOCK_MS a frame
+// (-DFRAME_CLOCK_MS=250), so the same frame is always the same moment and
+// what moves can be compared too (scripts/prove-frames.sh --moving).
 
 // How far through a cycle of `period` milliseconds the clock is, from 0 to
 // 1. In whole milliseconds, so it stays exact however long the title runs.
@@ -458,6 +461,8 @@ void title_frame(void)
     // The title's clock: each scene's runs from it (scene_clock).
 #ifdef FREEZE_MS
     uint32_t now_ms = FREEZE_MS;
+#elif defined(FRAME_CLOCK_MS)
+    uint32_t now_ms = (uint32_t)frame * FRAME_CLOCK_MS;
 #elif defined(CRACK_HUNT)
     uint32_t now_ms = (uint32_t)frame * 33;
 #else
@@ -547,8 +552,16 @@ void title_frame(void)
     // For proving frames the same (scripts/prove-frames.sh): a hash of this
     // frame's framebuffer itself, every byte (FNV-1a), in the log. ares's
     // pictures of the same frame vary a little from run to run; the
-    // framebuffer doesn't.
-    if (frame == FRAME_HASH) {
+    // framebuffer doesn't. FRAME_HASH_COUNT frames, FRAME_HASH_EVERY apart,
+    // for what moves (one, normally).
+#ifndef FRAME_HASH_COUNT
+#define FRAME_HASH_COUNT 1
+#endif
+#ifndef FRAME_HASH_EVERY
+#define FRAME_HASH_EVERY 1
+#endif
+    if (frame >= FRAME_HASH && (frame - FRAME_HASH) % FRAME_HASH_EVERY == 0 &&
+        (frame - FRAME_HASH) / FRAME_HASH_EVERY < FRAME_HASH_COUNT) {
         rspq_wait();
         data_cache_hit_invalidate(disp->buffer, disp->stride * disp->height);
         uint32_t hash = 2166136261u;
@@ -557,7 +570,7 @@ void title_frame(void)
             hash ^= bytes[i];
             hash *= 16777619u;
         }
-        debugf("frame %d's hash: %08lx\n", FRAME_HASH, (unsigned long)hash);
+        debugf("frame %d's hash: %08lx\n", frame, (unsigned long)hash);
     }
 #endif
 #ifdef RDP_LOG_FRAME

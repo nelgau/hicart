@@ -4,9 +4,13 @@
 # "Step 5"). By a hash of the framebuffer itself, taken in the ROM (FRAME_HASH),
 # since ares's pictures of the same frame vary a little from run to run.
 #
-#   scripts/prove-frames.sh [--base REF] [--frame N] SCENE...
+#   scripts/prove-frames.sh [--base REF] [--frame N] [--moving] SCENE...
 #       Each scene alone, the clock frozen, built from REF (master by default)
 #       and from this tree: frame N's hash from each, the same or not.
+#       --moving runs the clock from the frame count instead, 250 ms a frame,
+#       and hashes 8 frames, 40 apart, from N: 70 seconds of the scene, so
+#       what moves is proven too, at many points of its cycles (REF's title
+#       must know FRAME_CLOCK_MS, from 2026-12-27 on).
 #
 #   scripts/prove-frames.sh --still SCENE SCENE
 #       The two scenes in a build of their own, the clock frozen, the dissolve
@@ -25,6 +29,9 @@ WORK="$ROOT/.prove"
 FRAME=120
 BASE=master
 STILL=0
+MOVING=0
+COUNT=1
+EVERY=1
 
 usage() { sed -n '/^#   scripts/,/^# SCENE/p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
@@ -32,6 +39,7 @@ while [ $# -gt 0 ]; do
         --base) BASE=$2; shift 2 ;;
         --frame) FRAME=$2; shift 2 ;;
         --still) STILL=1; shift ;;
+        --moving) MOVING=1; COUNT=8; EVERY=40; shift ;;
         -h|--help) usage ;;
         -*) usage ;;
         *) break ;;
@@ -42,23 +50,26 @@ done
 mkdir -p "$WORK"
 
 # hash_of TREE NAME N MAKE_ARGS...: the ROM built in TREE with frame N
-# hashed, run in ares until the hash is in its log (longer each try: ares
-# runs at its own pace here), printed.
+# hashed (COUNT frames, EVERY apart), run in ares until the last hash is in
+# its log (longer each try: ares runs at its own pace here), printed, all of
+# them in order.
 hash_of() {
     local tree=$1 name=$2 n=$3; shift 3
     local out="$WORK/$name"
     rm -rf "$out"; mkdir -p "$out"
     make -C "$tree/software/title" clean >/dev/null 2>&1
-    if ! make -C "$tree" title "$@" CFLAGS_EXTRA="$FLAGS -DFRAME_HASH=$n" > "$out/build.log" 2>&1; then
+    local last=$((n + (COUNT - 1) * EVERY))
+    if ! make -C "$tree" title "$@" \
+        CFLAGS_EXTRA="$FLAGS -DFRAME_HASH=$n -DFRAME_HASH_COUNT=$COUNT -DFRAME_HASH_EVERY=$EVERY" > "$out/build.log" 2>&1; then
         echo "BUILD FAILED (see $out/build.log)"; return
     fi
     local rom
     rom=$(ls -t "$tree"/software/title/title-*.z64 | head -1)
     cp "$rom" "$out/rom.z64"
-    for at in 12 30 60; do
+    for at in 12 30 60 120; do
         "$SHOT" "$out/rom.z64" "$out/run" --at "$at" >/dev/null 2>&1
-        if grep -q "^frame $n's hash" "$out/run/log.txt" 2>/dev/null; then
-            grep -o "^frame $n's hash: [0-9a-f]*" "$out/run/log.txt" | awk '{print $4}'
+        if grep -q "^frame $last's hash" "$out/run/log.txt" 2>/dev/null; then
+            grep -o "^frame [0-9]*'s hash: [0-9a-f]*" "$out/run/log.txt" | awk '{print $4}' | paste -sd' '
             return
         fi
     done
@@ -93,7 +104,7 @@ if [ $STILL = 1 ]; then
     echo "$a then $b: the still is $scene: $got; $scene drawn whole: $want: $verdict"
 else
     tree=$(base_tree)
-    FLAGS="-DFREEZE_MS=1234"
+    if [ $MOVING = 1 ]; then FLAGS="-DFRAME_CLOCK_MS=250"; else FLAGS="-DFREEZE_MS=1234"; fi
     for scene in "$@"; do
         name=$(echo "$scene" | tr / -)
         b=$(hash_of "$tree" "base-$name" "$FRAME" SCENE="$scene")
