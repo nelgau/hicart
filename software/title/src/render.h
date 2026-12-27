@@ -1,6 +1,6 @@
-// What the title asks of what draws its 3D: Tiny3D (render_t3d.c). (It
-// once had libdragon's GL beside it, render_gl.c, to compare on the cart;
-// NOTES, "GL removed".)
+// What the title asks of what draws its 3D: Tiny3D (render.c, called
+// render_t3d.c until 2026-12-26: it once had libdragon's GL beside it,
+// render_gl.c, to compare on the cart; NOTES, "GL removed").
 #ifndef RENDER_H
 #define RENDER_H
 

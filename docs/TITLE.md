@@ -797,7 +797,10 @@ In this order, each proven unchanged (rule 7), each its own branch:
    it's written here.
 4. **The smaller things:**
    - `render_t3d.c` becomes `render.c`: Tiny3D is the only renderer now
-     (Nelson). Proven by the same bytes.
+     (Nelson). *Done, 2026-12-26.* Not the same ROM bytes, since the asserts
+     and the crash symbol table carry the file's name; built with the old
+     name mapped in (`-fmacro-prefix-map=src/render.c=src/render_t3d.c`),
+     the program's whole image is master's, byte for byte.
    - The button for the next scene: C-right today; A, perhaps (Nelson),
      decided with the player, so the two agree on what A means.
    - Towards step 6: the title's loop moves out of `main.c` into the

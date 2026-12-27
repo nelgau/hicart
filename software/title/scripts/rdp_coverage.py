@@ -3,7 +3,7 @@
     scripts/rdp_coverage.py LOG X Y COUNT
 
 LOG is a console log with triangles in it, as rdpq's debugger writes them
-with every triangle shown (title.c's RDP_LOG_FRAME, or render_t3d.c's
+with every triangle shown (title.c's RDP_LOG_FRAME, or render.c's
 RDP_LOG_MESH); the first COUNT triangles are looked at. It lists those whose
 edges come near pixel (X, Y), and whether each draws it.
 

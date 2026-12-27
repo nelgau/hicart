@@ -23,7 +23,7 @@ void perf_frame_end(void);
 // Logs a line every `ms` milliseconds; `note` goes at its end.
 void perf_report_every(uint32_t ms, const char *note);
 
-// The CPU's time moving a wave's vertices (render_t3d.c, wave_move).
+// The CPU's time moving a wave's vertices (render.c, wave_move).
 void perf_wave(uint64_t ticks, int vertices);
 
 #endif

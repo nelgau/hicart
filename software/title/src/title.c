@@ -508,7 +508,7 @@ void title_frame(void)
 #ifdef RDP_LOG_FRAME
     // One frame's RDP commands, in the log (make CFLAGS_EXTRA="-DRDP_LOG_FRAME=300"),
     // every triangle. A big frame's log is slower than rspq's wait allows,
-    // and crashes: then log one mesh's (render_t3d.c, RDP_LOG_MESH).
+    // and crashes: then log one mesh's (render.c, RDP_LOG_MESH).
     if (frame == RDP_LOG_FRAME) {
         extern int __rdpq_debug_log_flags;
         __rdpq_debug_log_flags = 1;     // RDPQ_LOG_FLAG_SHOWTRIS: every triangle, not a count

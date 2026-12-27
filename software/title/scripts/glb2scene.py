@@ -101,10 +101,10 @@ class SceneError(Exception):
     pass
 
 
-# The most textures a scene can have (REQUIREMENTS.md; render_t3d.c's
+# The most textures a scene can have (REQUIREMENTS.md; render.c's
 # MAX_TEXTURES): each costs a load a frame, about 50 µs.
 MAX_TEXTURES = 64
-# The most things that move (render_t3d.c's MAX_MOVERS).
+# The most things that move (render.c's MAX_MOVERS).
 MAX_MOVERS = 8
 
 
@@ -1411,7 +1411,7 @@ def draw_frame(scene, rgbas, now_ms):
             frame.triangle(clip[k], carried[k], texture, rgba, mesh["glass_alpha"] is not None,
                            fog[2] if fog else None)
 
-    # As render_t3d.c: the background first, without depth; then the room,
+    # As render.c: the background first, without depth; then the room,
     # what moves, and the glass, the room's and the movers',
     # over all of it.
     frame.background = True
