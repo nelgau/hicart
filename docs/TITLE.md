@@ -841,6 +841,12 @@ In this order, each proven unchanged (rule 7), each its own branch:
      the gleam taking the mask's turn, as its maker asked (mask/002b,
      MESSAGE.md). Side by side in the preview, then on the cart (Nelson,
      2026-12-27: "it works perfectly"). Next: the eyes.
+   - *Documented for the scenes' makers* (2026-12-27): REQUIREMENTS.md
+     describes motion as the `behaviors` list, a table of the kinds and
+     their numbers, and an example; scenes made before then keep their flat
+     keys, still read. Converting the seven scenes' glbs to lists is a
+     separate, later step, each proven by its scene file, byte for byte
+     (a scene rewritten as lists writes the same file as flat).
 
    **Then the eyes, before the player goes in** (Nelson, 2026-12-26): of
    the special cases, only one comes before step 6, the jacket's eyes,

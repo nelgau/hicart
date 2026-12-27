@@ -127,23 +127,46 @@ as the camera moves. The converter warns of them.
   alpha, at 32 bits, 32×32 at most. A grey one, tinted by the vertex
   colours, paints where the glass shows (a reflection, a blush, a smudge)
   at the texture's detail, on a few triangles.
-- **Things that move**, up to 8: a node with extras `swing_degrees` and
-  `swing_seconds` rocks about its own X axis (`roll_radius` too, for a
-  rocker); one with `slide_metres` and `slide_seconds` slides along its
-  own X axis that far, then starts over (steps, waves). Everything under
-  the node moves with it. `swing_phase` and `slide_phase` (0 to 1) start
-  its cycle that far through, so two alike can move out of step, or a row
-  of them can make a wave travel along it. They move rigidly; only a
-  wave (below) bends.
-- **Cloth that waves.** A thing that moves can carry a wave too:
-  `wave_metres`, `wave_seconds` and `wave_length` in its node's extras push
-  each vertex under it along the node's Z, by a ripple travelling along
-  its X, `wave_length` long, once every `wave_seconds`. At the node's X
-  axis, where the cloth hangs, it doesn't move; it grows to `wave_metres`
-  at the cloth's lowest point. `wave_shade` (0 to 1; 0.4 is a start) lights
-  its folds: brighter on one side of each ripple, darker on the other. It
-  bends only at vertices, so give the cloth several across each
-  wavelength. It can swing as well; it can't be glass.
+- **Things that move**, up to 8. A node that moves has a list of
+  behaviors in its extras, `behaviors`, each a `kind` with its own
+  numbers, innermost first: the first moves the node in its own frame,
+  the next moves that, and so on. Everything under the node moves with
+  it, and a thing that moves can sit inside another and move with it too
+  (eyes in a head that turns). They move rigidly; only a wave bends. The
+  kinds, with what each number is when left out (none: it must be given):
+
+  | kind | numbers |
+  |---|---|
+  | `swing` | `degrees` each way about its own X axis; once in `seconds` (3); `phase` (0) |
+  | `rock` | a swing that rolls along its Z as it turns, like a rocker on the floor: `degrees`, `seconds` (3), `phase` (0), and `radius`, its curve's, in meters |
+  | `slide` | along its own X axis, `meters` in `seconds` (1), then starts over (steps, waves); `phase` (0) |
+  | `spin` | once round its own Z axis in `seconds`, without stopping |
+  | `wave` | a ripple through its cloth: `meters`, `seconds` (2), `length` (1), `shade` (0) |
+
+  `phase` (0 to 1) starts a cycle that far through, so two alike can move
+  out of step, or a row of them can make a wave travel along it. For
+  example, a towel that waves and sways, and an umbrella:
+
+  ```json
+  "extras": {"behaviors": [
+      {"kind": "wave", "meters": 0.13, "seconds": 1.25, "shade": 0.34},
+      {"kind": "swing", "degrees": 6, "seconds": 2.3}]}
+  "extras": {"behaviors": [{"kind": "spin", "seconds": 2}]}
+  ```
+
+  The converter refuses an unknown kind or number, a number missing, and
+  a wave anywhere but first, saying why. (Scenes made before
+  2026-12-27 give these as flat keys, `swing_degrees`, `wave_metres` and
+  so on; the converter still reads them. New scenes use the list.)
+- **Cloth that waves.** A `wave` pushes each vertex under its node along
+  the node's Z, by a ripple travelling along its X, `length` long, once
+  every `seconds`. At the node's X axis, where the cloth hangs, it doesn't
+  move; it grows to `meters` at the cloth's lowest point. `shade` (0 to 1;
+  0.4 is a start) lights its folds: brighter on one side of each ripple,
+  darker on the other. It bends only at vertices, so give the cloth
+  several across each wavelength. It moves the cloth itself, not its
+  node, so it comes first in the list; a swing after it sways the waving
+  cloth. It can't be glass.
 - **Two colours in a texture.** A textured material with `shade_colour`
   (hex, sRGB) in its extras blends from that colour where its texels are
   dark to the vertex colours where they're light, instead of from black.
@@ -160,10 +183,6 @@ as the camera moves. The converter warns of them.
   inside, never overlaps itself; outdoors, sky first). It can't move or
   be glass. The preview warns if any of it lands in front of what's drawn
   after it.
-- **Spinning.** A node with `spin_seconds` in its extras turns once round
-  its own Z axis in that many seconds, without stopping, everything under
-  it with it (the umbrella turns once in 2). It counts as one of the 8
-  things that move.
 - **Lit, for the umbrella only (ours, for now).** Everything else keeps
   its light in its colours; only what we ask for is lit as it's drawn.
   A node with `lit: true` in its extras has its mesh lit by the scene's
