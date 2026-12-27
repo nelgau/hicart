@@ -60,11 +60,16 @@ int main(void)
     for (;;) {
         joypad_poll();
 
-        perf_frame_begin();
-        title_frame();
-        perf_frame_end();
-
         joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        if (pressed.c_right)
+            title_skip();
+
+        perf_frame_begin();
+        perf_wait_begin();
+        surface_t *screen = display_get();
+        perf_wait_end();
+        title_frame(screen);
+        perf_frame_end();
 
         // How fast it really draws, and where the time goes (an emulator's
         // count is the TV's 60 fields a second, whatever the program does):

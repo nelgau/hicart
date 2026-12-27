@@ -452,11 +452,17 @@ static void hunt_cracks(surface_t *disp, uint32_t now_ms)
 }
 #endif
 
-void title_frame(void)
+// Asked for by title_skip, taken up at the next frame.
+static bool skip;
+
+void title_skip(void)
+{
+    skip = true;
+}
+
+void title_frame(surface_t *screen)
 {
     frame++;
-
-    joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
 
     // The title's clock: each scene's runs from it (scene_clock).
 #ifdef FREEZE_MS
@@ -472,7 +478,9 @@ void title_frame(void)
     // The change of scene, by the console's own clock (a frozen picture's
     // scenes still change).
     uint32_t clock_ms = get_ticks_ms();
-    if (change == SHOWING && (pressed.c_right || clock_ms - change_since >= SCENE_SHOW_MS))
+    bool skipping = skip;
+    skip = false;
+    if (change == SHOWING && (skipping || clock_ms - change_since >= SCENE_SHOW_MS))
         begin_change(clock_ms);
     else if (change == LOADING)
         keep_loading(now_ms, clock_ms);
@@ -507,9 +515,6 @@ void title_frame(void)
     float sway, bob;
     drift(scene_ms, &sway, &bob);
 
-    perf_wait_begin();
-    surface_t *disp = display_get();
-    perf_wait_end();
 #ifdef RDP_LOG_FRAME
     // One frame's RDP commands, in the log (make CFLAGS_EXTRA="-DRDP_LOG_FRAME=300"),
     // every triangle. A big frame's log is slower than rspq's wait allows,
@@ -531,7 +536,7 @@ void title_frame(void)
             render_still_part(rendered, sway, bob, scene_ms, still_part, STILL_FRAMES);
         }
     }
-    rdpq_attach(disp, display_get_zbuf());
+    rdpq_attach(screen, display_get_zbuf());
 
     render_frame(rendered, sway, bob, scene_ms);
     render_still_over(still);
@@ -542,7 +547,7 @@ void title_frame(void)
         render_still_show();
 #endif
 #ifdef CRACK_HUNT
-    hunt_cracks(disp, scene_ms);
+    hunt_cracks(screen, scene_ms);
 #endif
 
     draw_overlay();
@@ -563,10 +568,10 @@ void title_frame(void)
     if (frame >= FRAME_HASH && (frame - FRAME_HASH) % FRAME_HASH_EVERY == 0 &&
         (frame - FRAME_HASH) / FRAME_HASH_EVERY < FRAME_HASH_COUNT) {
         rspq_wait();
-        data_cache_hit_invalidate(disp->buffer, disp->stride * disp->height);
+        data_cache_hit_invalidate(screen->buffer, screen->stride * screen->height);
         uint32_t hash = 2166136261u;
-        const uint8_t *bytes = disp->buffer;
-        for (int i = 0; i < disp->stride * disp->height; i++) {
+        const uint8_t *bytes = screen->buffer;
+        for (int i = 0; i < screen->stride * screen->height; i++) {
             hash ^= bytes[i];
             hash *= 16777619u;
         }
