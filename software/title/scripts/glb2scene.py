@@ -589,8 +589,26 @@ def read_scene(path):
     texture_glass = {}          # glTF texture index -> first read for glass
 
     meshes = []
-    movers = []                 # node indices, in the order they're first met
+    movers = []                 # node indices, in the order they're first met,
+                                # each after the movers it sits inside
     mover_world = {index: world for index, world, _ in nodes}
+    # The mover each mover sits inside, if any (TITLE.md, "Step 5", the
+    # tree): it moves with that one, as in the glb.
+    parent_node = {child: index for index, node in enumerate(gltf["nodes"]) for child in node.get("children", [])}
+    parent_mover = {}
+    for index, _, _ in nodes:
+        if is_mover(gltf["nodes"][index]):
+            up = parent_node.get(index)
+            while up is not None and not is_mover(gltf["nodes"][up]):
+                up = parent_node.get(up)
+            parent_mover[index] = up
+
+    def add_mover(index):
+        if index in movers:
+            return
+        if parent_mover[index] is not None:
+            add_mover(parent_mover[index])
+        movers.append(index)
     backgrounds = background_nodes(gltf)
     for node_index, world, mover in nodes:
         node = gltf["nodes"][node_index]
@@ -609,8 +627,7 @@ def read_scene(path):
             drawn = positions
             mover_slot = 0
             if mover is not None:
-                if mover not in movers:
-                    movers.append(mover)
+                add_mover(mover)
                 mover_slot = movers.index(mover) + 1
                 into_mover = rigid_inverse(mover_world[mover])
                 drawn = [transform_point(into_mover, p) for p in positions]
@@ -741,7 +758,15 @@ def read_scene(path):
     mover_list = []
     for index in movers:
         behaviors = behaviors_of(gltf["nodes"][index])
-        mover_list.append({"matrix": mover_world[index], "behaviors": behaviors, **flat_view(behaviors)})
+        parent = parent_mover[index]
+        mover_list.append({
+            "matrix": mover_world[index], "behaviors": behaviors, **flat_view(behaviors),
+            # Its place in the mover it sits inside (the slot of that one, 1 up;
+            # 0, none), and its frame in that one's.
+            "parent": movers.index(parent) + 1 if parent is not None else 0,
+            "local": multiply(rigid_inverse(mover_world[parent]), mover_world[index]) if parent is not None
+            else identity(),
+        })
     # The scene's own settings, from its extras (Blender's scene properties):
     # fog_near and fog_far in metres, fog_colour and background as sRGB hex.
     extras = gltf["scenes"][gltf.get("scene", 0)].get("extras", {})
@@ -916,8 +941,10 @@ def c_float(v):
 # two bytes of padding. 3: those bytes mean live, either, still (in 2,
 # live, ease, cut). 4: a mover is its matrix and a list of behaviors, each
 # its kind, size and numbers (in 3, one record with every motion's numbers).
+# 5: a mover can sit inside another, and moves with it (its frame in that
+# one, and which).
 SCENE_FILE_MAGIC = b"HISC"
-SCENE_FILE_VERSION = 4
+SCENE_FILE_VERSION = 5
 SCENE_FILE_ALIGN = 8
 # The records, as struct packs them (big-endian, no padding of its own):
 SCENE_FILE_HEADER = ">4sII"               # magic, version, the file's size
@@ -932,7 +959,10 @@ SCENE_FILE_TEXTURE = ">HHHBBH2xIII"      # width, height, flags, soft_alpha, ind
 SCENE_FILE_MESH = ">IIiiB3s5I"           # vertex_count, index_count, texture, mover, flags,
                                          # shade_colour; positions, colours, texcoords,
                                          # indices, normals
-SCENE_FILE_MOVER = ">16fII"              # matrix; its behaviors' count, and their offset
+SCENE_FILE_MOVER = ">16f16fIII"         # its frame in the world; its frame in the mover
+                                         # it sits inside (unused without one); that one's
+                                         # slot, 1 up (0: none); its behaviors' count, and
+                                         # their offset
 SCENE_FILE_BEHAVIOR = ">II"             # each behavior: its kind, its numbers' size in
                                          # bytes; then its numbers (floats, BEHAVIORS)
 # A texture's flags, and a mesh's, one bit each:
@@ -995,8 +1025,9 @@ def write_scene_file(scene, out):
             values = [as_c(b[key]) for key, _ in keys]
             listed += struct.pack(SCENE_FILE_BEHAVIOR, number, 4 * len(values))
             listed += struct.pack(f">{len(values)}f", *values)
-        movers.append(([as_c(v) for v in column_major(mover["matrix"])], len(mover["behaviors"]),
-                       array(bytes(listed))))
+        movers.append(([as_c(v) for v in column_major(mover["matrix"])],
+                       [as_c(v) for v in column_major(mover["local"])], mover["parent"],
+                       len(mover["behaviors"]), array(bytes(listed))))
 
     camera = scene["camera"]
     fog = scene["fog"]
@@ -1037,8 +1068,8 @@ def write_scene_file(scene, out):
         out_bytes += struct.pack(SCENE_FILE_TEXTURE, *t[:6], where(t[6]), t[7], where(t[8]))
     for m in meshes:
         out_bytes += struct.pack(SCENE_FILE_MESH, *m[:6], *(where(o) for o in m[6:]))
-    for matrix, count, listed in movers:
-        out_bytes += struct.pack(SCENE_FILE_MOVER, *matrix, count, where(listed))
+    for matrix, local, parent, count, listed in movers:
+        out_bytes += struct.pack(SCENE_FILE_MOVER, *matrix, *local, parent, count, where(listed))
     assert len(out_bytes) == records_end
     for offset, data in zip(at, arrays):
         out_bytes += bytes(offset - len(out_bytes)) + data
@@ -1447,8 +1478,9 @@ def draw_frame(scene, rgbas, now_ms):
         slide = mover["slide_metres"] * (((now_ms + slide_ahead) % slide_period) / slide_period if slide_period else 0.0)
         spin_period = int(mover["spin_seconds"] * 1000)
         spin = 360 * (now_ms % spin_period) / spin_period if spin_period else 0.0
-        models.append(np.array(mover["matrix"], float) @ translation_matrix(slide, 0, roll) @ rotation_x(degrees)
-                      @ rotation_z(spin))
+        frame = (models[mover["parent"]] @ np.array(mover["local"], float) if mover["parent"]
+                 else np.array(mover["matrix"], float))
+        models.append(frame @ translation_matrix(slide, 0, roll) @ rotation_x(degrees) @ rotation_z(spin))
 
     frame = Frame(scene["background"] or TITLE_BACKGROUND)
     fog = scene["fog"]

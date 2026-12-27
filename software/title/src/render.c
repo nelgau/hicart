@@ -948,7 +948,10 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
     const room_t *drawn = &rs->room;
     pieces_run_in(&drawn->background, true, span);
     pieces_run_in(&drawn->block, false, span);
-    // What moves: each in its frame, turned and rolled to where it is.
+    // What moves: each in its frame, turned and rolled to where it is; one
+    // inside another, in that one's as it is this frame (TITLE.md, "Step 5",
+    // the tree).
+    T3DMat4 models[MAX_MOVERS];
     for (int m = 0; m < scene->mover_count; m++) {
         const scene_mover_t *mover = &scene->movers[m];
         const scene_behavior_t *w = scene_mover_wave(mover);
@@ -959,9 +962,16 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
         // only a mover's glass drew it with a matrix never written).
         // Its frame, then what it does, outermost first, each moving
         // everything inside it.
-        T3DMat4 model = from_gl(mover->matrix, units);
+        T3DMat4 model;
+        if (mover->parent < 0) {
+            model = from_gl(mover->matrix, units);
+        } else {
+            T3DMat4 local = from_gl(mover->local, units);
+            model = times(&models[mover->parent], &local);
+        }
         for (int b = mover->behavior_count - 1; b >= 0; b--)
             behavior_move(&mover->behaviors[b], now_ms, units, &model);
+        models[m] = model;
         T3DMat4FP *matrix = &rs->mover_matrices[rs->frame_slot * MAX_MOVERS + m];
         t3d_mat4_to_fixed(matrix, &model);
         if (!span_touches(span, pieces->count)) {

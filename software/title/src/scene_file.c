@@ -9,8 +9,9 @@
 // The file's shape (glb2scene.py, write_scene_file, where it's written): in
 // the cart's byte order, so its numbers and arrays are read as they are.
 #define MAGIC "HISC"
-#define VERSION 4       // 2: the scene's start and end (scene.h); 3: live, either, still;
-                        // 4: a mover's behaviors, each its kind, size and numbers
+#define VERSION 5       // 2: the scene's start and end (scene.h); 3: live, either, still;
+                        // 4: a mover's behaviors, each its kind, size and numbers;
+                        // 5: a mover can sit inside another
 #define HEADER_BYTES 12
 #define SCENE_BYTES 152
 // Where the scene's start and end lie (its record's last two bytes but the
@@ -395,6 +396,9 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
         scene_mover_t *mover = &movers[n];
         *mover = (scene_mover_t){ 0 };
         floats(&c, mover->matrix, 16);
+        floats(&c, mover->local, 16);
+        mover->parent = (int)u32(&c) - 1;
+        assertf(mover->parent < n, "scene_file: %s: a mover inside one that isn't before it", path);
         mover->behavior_count = (int)u32(&c);
         uint32_t listed = u32(&c);
         assertf(mover->behavior_count >= 1 && mover->behavior_count <= SCENE_MAX_BEHAVIORS,

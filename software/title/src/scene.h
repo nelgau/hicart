@@ -82,10 +82,14 @@ typedef struct {
 
 // A thing that moves: its frame in the world, and what it does, innermost
 // first (the first moves it in its own frame, the next moves that; a wave,
-// which moves its cloth's vertices, comes first, if at all).
+// which moves its cloth's vertices, comes first, if at all). It can sit
+// inside another mover, as in the glb, and then moves with that one too
+// (TITLE.md, "Step 5", the tree): the mask's gleam turns with the mask.
 #define SCENE_MAX_BEHAVIORS 4
 typedef struct {
     float matrix[16];           // its frame in the world (column-major)
+    int parent;                 // the mover it sits inside, earlier in the list; -1: none
+    float local[16];            // its frame in that one's (column-major), if it has one
     int behavior_count;
     scene_behavior_t behaviors[SCENE_MAX_BEHAVIORS];
 } scene_mover_t;
