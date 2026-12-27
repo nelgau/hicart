@@ -828,6 +828,19 @@ In this order, each proven unchanged (rule 7), each its own branch:
      later, proven by the same bytes; new work is in US spelling. Proven:
      the converter writes the same scene files (house, horse, gallery,
      mask), and all seven scenes draw master's frames.
+   - *Part 2b, the tree: built.* Scene file version 5: a mover keeps the
+     mover it sits inside in the glb (`parent`, earlier in the list) and its
+     frame in that one's (`local`). Drawn, its matrix is its parent's as it
+     is this frame, then its frame within it, then what it does; a mover
+     with no moving parent takes exactly the old path (its world frame). The
+     converter adds a mover's moving ancestors to the list before it. The
+     preview composes the same way. Proven: six scenes master's at all eight
+     moments; the mask, the one scene with a mover inside another (its gleam
+     inside the mask), different at seven of the eight, the same at the one
+     where the mask's own turn passes through zero, so the only change is
+     the gleam taking the mask's turn, as its maker asked (mask/002b,
+     MESSAGE.md). Side by side in the preview, then on the cart (Nelson,
+     2026-12-27: "it works perfectly"). Next: the eyes.
 
    **Then the eyes, before the player goes in** (Nelson, 2026-12-26): of
    the special cases, only one comes before step 6, the jacket's eyes,
