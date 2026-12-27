@@ -730,6 +730,16 @@ In this order, each proven unchanged (rule 7), each its own branch:
    gallery then jacket's the jacket, both exact; and a sway changed by a
    tenth of a degree, DIFFERENT. Master as the base works once this is
    merged (master before it has no FRAME_HASH).
+   *Added 2026-12-27, for the behaviours split:* `--moving`. A frozen
+   frame can't show that a swing's timing changed, so the clock can run
+   from the frame count instead (`FRAME_CLOCK_MS`, 250 ms a frame: a frame
+   is always the same moment) and several frames are hashed
+   (`FRAME_HASH_COUNT`, `FRAME_HASH_EVERY`): with `--moving`, 8 frames 40
+   apart, 70 seconds of each scene. Deterministic (the branch against
+   itself: the same); a swing made 1% wider, DIFFERENT, though one of the
+   eight moments was the same, the horse passing through the middle of its
+   rock, where a wider swing changes nothing: one frozen frame could have
+   landed there. About two minutes a scene, both builds.
 2. **Measuring retired (rule 6; done, 2026-12-26).** Not moved out to a
    program of its own, as first planned: retired (Nelson's call). Its
    questions are answered, its numbers live on in glb2scene's `COST_NS`,
