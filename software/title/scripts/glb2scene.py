@@ -337,10 +337,14 @@ def look_hash(x):
 
 def look_target(slot, seed):
     """As render.c's look_target: where a look looks in its slot, each way
-    from -1 to 1."""
+    from -1 to 1: its direction turned by the golden angle from the last
+    slot's, give or take up to 20 degrees, 60% to all of the way out."""
     h = look_hash((slot ^ (int(seed) * 0x9E3779B9)) & 0xFFFFFFFF)
     v = look_hash(h)
-    return (h >> 8) / 8388608.0 - 1.0, (v >> 8) / 8388608.0 - 1.0
+    turn = (slot * 0x61C88647 + int(seed) * 0x9E3779B9) & 0xFFFFFFFF
+    angle = (turn >> 8) / 16777216.0 * 2 * math.pi + ((h >> 8) / 8388608.0 - 1.0) * math.radians(20.0)
+    out = 0.6 + 0.4 * (v >> 8) / 16777216.0
+    return out * math.cos(angle), out * math.sin(angle)
 
 
 def look_angles(b, now_ms):

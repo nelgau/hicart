@@ -278,12 +278,22 @@ static uint32_t look_hash(uint32_t x)
     return x;
 }
 
+// Each slot's direction turns by the golden angle (137.5 degrees, which
+// never settles into a pattern), give or take up to 20, so every new look
+// is clearly somewhere else: 97 to 178 degrees round from the last (Nelson,
+// 2026-12-27: random places were sometimes too near each other). How far
+// out, from 60% of the way to all of it, is mixed from the slot and seed.
+#define LOOK_JITTER_DEGREES 20.0f
 static void look_target(uint32_t slot, float seed, float *across, float *up)
 {
     uint32_t h = look_hash(slot ^ ((uint32_t)seed * 0x9e3779b9u));
     uint32_t v = look_hash(h);
-    *across = (float)(h >> 8) / 8388608.0f - 1.0f;
-    *up = (float)(v >> 8) / 8388608.0f - 1.0f;
+    uint32_t turn = slot * 0x61c88647u + (uint32_t)seed * 0x9e3779b9u;     // the golden angle, in 2^32ths of a turn
+    float angle = (float)(turn >> 8) / 16777216.0f * 2.0f * (float)M_PI
+                  + ((float)(h >> 8) / 8388608.0f - 1.0f) * T3D_DEG_TO_RAD(LOOK_JITTER_DEGREES);
+    float out = 0.6f + 0.4f * (float)(v >> 8) / 16777216.0f;
+    *across = out * cosf(angle);
+    *up = out * sinf(angle);
 }
 
 // One behavior (scene.h), at `now_ms`: what it does to `model`, the frame
