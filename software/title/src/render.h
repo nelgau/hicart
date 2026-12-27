@@ -75,6 +75,9 @@ void render_close(void);
 // attached framebuffer (render_still_over).
 void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int part, int parts);
 void render_still_over(float amount);
+// The still alone, exactly as it is, over the attached framebuffer: for
+// checking it (title.c, SHOW_STILL).
+void render_still_show(void);
 
 // The name of the renderer, for the log.
 extern const char *const RENDER_NAME;

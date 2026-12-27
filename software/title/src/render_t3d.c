@@ -696,6 +696,13 @@ void render_close(void)
 // ---------------------------------------------------------------------------
 // The dissolve's still (TITLE.md, "Step 4b"), blended over what's drawn.
 
+void render_still_show(void)
+{
+    rdpq_set_mode_copy(false);
+    rdpq_tex_blit(&still, 0, 0, NULL);
+    rdpq_set_mode_standard();
+}
+
 void render_still_over(float amount)
 {
     if (amount <= 0.0f)

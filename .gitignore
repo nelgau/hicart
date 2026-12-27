@@ -8,3 +8,4 @@ __pycache__/
 
 # Python environments made by uv (mastering/.venv)
 .venv/
+/.prove/

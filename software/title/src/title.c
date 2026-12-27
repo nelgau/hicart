@@ -282,6 +282,9 @@ static void keep_loading(uint32_t now_ms, uint32_t clock_ms)
     arrived(next_position, true, load_started, next_read, next_built);
     still_part = 0;
     old_stays_live = old_keeps_life(ends[shown], starts[next_shown]);
+#ifdef SHOW_STILL
+    debugf("the still: %s\n", scene_list_path(old_stays_live ? next_shown : shown));
+#endif
     if (old_stays_live) {
         next_ms = now_ms;
         change = PREPARING;
@@ -549,6 +552,12 @@ void title_frame(void)
 
     render_frame(rendered, sway, bob, tiny, parts, scene_ms);
     render_still_over(still);
+#ifdef SHOW_STILL
+    // For checking a still (scripts/prove-frames.sh --still): through the
+    // dissolve, the still alone, exactly as it is, in place of the blend.
+    if (change == DISSOLVING)
+        render_still_show();
+#endif
 #ifdef CRACK_HUNT
     hunt_cracks(disp, scene_ms);
 #endif
@@ -556,6 +565,23 @@ void title_frame(void)
     draw_overlay();
 
     rdpq_detach_show();
+#ifdef FRAME_HASH
+    // For proving frames the same (scripts/prove-frames.sh): a hash of this
+    // frame's framebuffer itself, every byte (FNV-1a), in the log. ares's
+    // pictures of the same frame vary a little from run to run; the
+    // framebuffer doesn't.
+    if (frame == FRAME_HASH) {
+        rspq_wait();
+        data_cache_hit_invalidate(disp->buffer, disp->stride * disp->height);
+        uint32_t hash = 2166136261u;
+        const uint8_t *bytes = disp->buffer;
+        for (int i = 0; i < disp->stride * disp->height; i++) {
+            hash ^= bytes[i];
+            hash *= 16777619u;
+        }
+        debugf("frame %d's hash: %08lx\n", FRAME_HASH, (unsigned long)hash);
+    }
+#endif
     if (finish) {
         rspq_wait();
         perf_draw_end();
