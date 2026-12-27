@@ -106,8 +106,9 @@ merged on Nelson's word.
 4c. **How each scene starts and ends** (below): marked per scene, and the
    order of scenes chosen so every change works. Built 2026-12-26, to see
    on the cart.
-5. **Cleaning up,** step by step, each proven: the behaviours split apart
-   (rule 3), measuring moved out (rule 6).
+5. **Cleaning up,** step by step, each proven (below): the proof tool in
+   the repo, measuring moved out (rule 6), the behaviours split apart
+   (rule 3), and the smaller things.
 6. **Into the player,** through a small door: open a scene, draw a frame,
    close it.
 
@@ -707,6 +708,58 @@ jacket, the type and the chair still at both ends; the rest either. (The
 file's version is 3.) Proven with held stills for every branch: horse
 then jacket, chair then type, mask then house, the gallery then the type.
 
+## Step 5: cleaning up (talked through 2026-12-26; to build)
+
+In this order, each proven unchanged (rule 7), each its own branch:
+
+1. **The proof tool, in the repo.** All of 4b and 4c were proven by a
+   hash of the framebuffer itself (ares's pictures vary a little from run
+   to run), patched in for the run and taken out again, with scripts kept
+   outside the repo. It becomes a build flag (the frame to hash) and a
+   script: "the same frames as master?" in one command, for a scene, a
+   list, a frozen picture or a held dissolve. First, so the rest is cheap
+   to prove.
+2. **Measuring moved out (rule 6).** The L-button bench (bench.c), the
+   cost modes (`RENDER_DISSOLVE`, `title_test`'s parts and its finishing
+   each frame), the test buttons (R, the tiny corner; Z, the frame cap) and
+   `cost/` go to a program of their own (software/title-bench, say),
+   sharing the renderer. The five-second health line ("30 frames a second;
+   RDP busy ...") stays in the title, cheap and read every day (Claude's
+   suggestion; Nelson's to say).
+3. **The behaviours split apart (rule 3).** Today a mover is one struct
+   with every motion's numbers, most of them 0. Instead (Nelson and
+   Claude, 2026-12-26):
+   - *A behaviour is a kind and its own small record of numbers.* The
+     file holds each as its kind, its size and its bytes, so behaviours
+     can have as many numbers as they need, different for each.
+   - *One function per behaviour,* chosen by its kind: adding one is a
+     record, a function and a case, touching nothing else. "The mess is
+     contained in one function per behaviour" (Nelson).
+   - *An escape hatch, on purpose:* special cases, like Doom's linedef
+     specials, each doing one specific thing. A special case can call the
+     shared behaviours and layer its own on top (a swing that the stick
+     leans, or pushes to one side; Nelson). Named by what it does, not by
+     the scene it's for (rule 1), asked for in the scene's data, and
+     counted in the behaviours table: the room for mess, named.
+   - *The stick, later:* today every behaviour is a pure function of the
+     clock. One that answers the stick needs state of its own, updated
+     each frame with the stick. The split leaves room for that (a
+     behaviour may keep state, and be handed the stick); what the state
+     and the hand-off are, the first real one decides. The stick
+     behaviours Nelson has in mind, to talk through first.
+   - The file's version changes; proven by frames, frozen and at a few
+     moments, so the motion is shown unchanged.
+4. **The smaller things:**
+   - `render_t3d.c` becomes `render.c`: Tiny3D is the only renderer now
+     (Nelson). Proven by the same bytes.
+   - The button for the next scene: C-right today; A, perhaps (Nelson),
+     decided with the player, so the two agree on what A means.
+   - Towards step 6: the title's loop moves out of `main.c` into the
+     title, shaped as the player runs it (`title_play`, with its own
+     loop).
+   - A walk through the title's code together, for anything else
+     (Nelson).
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem; a build carries
@@ -732,6 +785,10 @@ then jacket, chair then type, mask then house, the gallery then the type.
   out with the cleanup; the cost bench as its own program then).
 
 ## Later
+
+- **Where each animation starts** (Nelson, 2026-12-26): tuning the phase
+  each motion starts at (the swing's, say), as the scenes come in and out
+  of their stills.
 
 - **A seed for the title** (Nelson, 2026-12-25): which scene comes first
   can't wait for START, the Vines' entropy. The EEPROM, read and
