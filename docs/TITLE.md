@@ -771,6 +771,20 @@ In this order, each proven unchanged (rule 7), each its own branch:
      behaviours Nelson has in mind, to talk through first.
    - The file's version changes; proven by frames, frozen and at a few
      moments, so the motion is shown unchanged.
+   - *The shape, decided* (Nelson, 2026-12-26 evening; his reasons:
+     simplicity, and the scene file staying consistent with the glb):
+     - The scene file looks like the glb. Each node keeps a list of what
+       it does (the towel: wave, then swing; the horse: rock), and nodes
+       sit inside the nodes they sit inside in the art (the eyes inside
+       the head), so a mesh moves with everything above it.
+     - For now the scenes keep their flat extras, and the converter reads
+       them into lists. A `behaviours` list in a node's extras, each
+       entry a kind and its own numbers, comes when the scenes are
+       remade.
+     - How it's laid out in bytes, the converter's code and the proofs
+       are worked out when it's built, and shown to Nelson then. Names
+       for behaviours and how special cases are written come later, with
+       the eyes and the stick, by the same rule.
 
    **Then the eyes, before the player goes in** (Nelson, 2026-12-26): of
    the special cases, only one comes before step 6, the jacket's eyes,
