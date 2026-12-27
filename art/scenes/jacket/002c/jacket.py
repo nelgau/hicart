@@ -49,6 +49,16 @@ CAMERA_FOV = 34.0                           # degrees, top to bottom
 # The drawstring's sway, from side to side as the camera sees it.
 SWAY_DEGREES, SWAY_SECONDS = 5.7, 3.3
 
+# Looking around, as the first viewer did (NOTE.md, "For when the eyes
+# move"; added by the title's Claude, 2026-12-27): somewhere new every 1.7 s,
+# got to quickly (the viewer covered 35% of what was left each frame, at 30
+# a second: two thirds of the way in 0.08 s), then held; the eyes about 11
+# degrees from side to side and 9 up and down; the head the same way, about
+# 4, and slower, turning after them. The same seed, so they look together;
+# the eyes sit in the head, so they add to its turn.
+EYES_LOOK = {"kind": "look", "across": 11.0, "up": 9.0, "seconds": 1.7, "ease": 0.08, "seed": 1}
+HEAD_LOOK = {"kind": "look", "across": 4.0, "up": 3.0, "seconds": 1.7, "ease": 0.25, "seed": 1}
+
 BACKGROUND = "0d0a0f"
 
 
@@ -1638,9 +1648,10 @@ def write_scene(parts, him, hangs_from, path):
             entry["matrix"] = as_matrix(axes, origin - within)
         return glb.put("nodes", entry)
 
-    eyes = [node("eye_left", eye_centre(1), within=HEAD_PIVOT), node("eye_right", eye_centre(-1), within=HEAD_PIVOT)]
+    eyes = [node("eye_left", eye_centre(1), within=HEAD_PIVOT, extras={"behaviors": [EYES_LOOK]}),
+            node("eye_right", eye_centre(-1), within=HEAD_PIVOT, extras={"behaviors": [EYES_LOOK]})]
     roots = backdrop_nodes(glb, him)
-    roots += [node("jacket"), node("fists"), node("head", HEAD_PIVOT, children=eyes),
+    roots += [node("jacket"), node("fists"), node("head", HEAD_PIVOT, children=eyes, extras={"behaviors": [HEAD_LOOK]}),
               node("drawstring", hangs_from, drawstring_axes(),
                    extras={"swing_degrees": SWAY_DEGREES, "swing_seconds": SWAY_SECONDS})]
 

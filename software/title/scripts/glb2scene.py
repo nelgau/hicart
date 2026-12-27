@@ -248,6 +248,7 @@ BEHAVIORS = {                  # kind: its number in the file, its numbers
     "slide": (3, (("meters", None), ("seconds", 1.0), ("phase", 0.0))),
     "spin": (4, (("seconds", None),)),
     "wave": (5, (("meters", None), ("seconds", 2.0), ("length", 1.0), ("depth", 0.0), ("shade", 0.0))),
+    "look": (6, (("across", None), ("up", None), ("seconds", 1.7), ("ease", 0.08), ("seed", 1.0))),
 }
 MAX_BEHAVIORS = 4              # a node's (src/scene.h, SCENE_MAX_BEHAVIORS)
 FLAT_KEYS = ("swing_degrees", "swing_seconds", "swing_phase", "roll_radius", "slide_metres", "slide_seconds",
@@ -321,6 +322,35 @@ def behaviors_of(node):
     if len(found) > MAX_BEHAVIORS:
         raise SceneError(f"{name}: {len(found)} behaviors, more than {MAX_BEHAVIORS}")
     return found
+
+
+def look_hash(x):
+    """As render.c's look_hash: an integer mixed well (lowbias32)."""
+    x &= 0xFFFFFFFF
+    x ^= x >> 16
+    x = (x * 0x7FEB352D) & 0xFFFFFFFF
+    x ^= x >> 15
+    x = (x * 0x846CA68B) & 0xFFFFFFFF
+    x ^= x >> 16
+    return x
+
+
+def look_target(slot, seed):
+    """As render.c's look_target: where a look looks in its slot, each way
+    from -1 to 1."""
+    h = look_hash((slot ^ (int(seed) * 0x9E3779B9)) & 0xFFFFFFFF)
+    v = look_hash(h)
+    return (h >> 8) / 8388608.0 - 1.0, (v >> 8) / 8388608.0 - 1.0
+
+
+def look_angles(b, now_ms):
+    """As render.c's SCENE_LOOK: its angles across and up at `now_ms`."""
+    period = int(b["seconds"] * 1000)
+    slot, into = (now_ms // period, now_ms % period) if period else (0, 0)
+    to = look_target(slot, b["seed"])
+    was = look_target((slot - 1) & 0xFFFFFFFF, b["seed"])
+    left = math.exp(-into / (b["ease"] * 1000.0))
+    return (b["across"] * (to[0] + (was[0] - to[0]) * left), b["up"] * (to[1] + (was[1] - to[1]) * left))
 
 
 def flat_view(behaviors):
@@ -1468,6 +1498,11 @@ def draw_frame(scene, rgbas, now_ms):
 
     models = [np.eye(4)]
     for mover in scene["movers"]:
+        looked = np.eye(4)
+        for b in mover["behaviors"]:
+            if b["kind"] == "look":
+                across, up = look_angles(b, now_ms)
+                looked = looked @ rotation_y(across) @ rotation_x(up)
         # As scene.h's scene_mover_pose: a phase starts the cycle that far in.
         period = int(mover["swing_seconds"] * 1000)
         ahead = int(mover["swing_phase"] * period)
@@ -1480,7 +1515,7 @@ def draw_frame(scene, rgbas, now_ms):
         spin = 360 * (now_ms % spin_period) / spin_period if spin_period else 0.0
         frame = (models[mover["parent"]] @ np.array(mover["local"], float) if mover["parent"]
                  else np.array(mover["matrix"], float))
-        models.append(frame @ translation_matrix(slide, 0, roll) @ rotation_x(degrees) @ rotation_z(spin))
+        models.append(frame @ translation_matrix(slide, 0, roll) @ rotation_x(degrees) @ rotation_z(spin) @ looked)
 
     frame = Frame(scene["background"] or TITLE_BACKGROUND)
     fog = scene["fog"]

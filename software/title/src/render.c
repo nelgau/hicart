@@ -265,6 +265,27 @@ static float cycle(uint32_t now_ms, float seconds, float phase)
     return period ? (float)((now_ms + ahead) % period) / (float)period : 0.0f;
 }
 
+// Looking around (SCENE_LOOK): a slot's place to look comes from the slot
+// and the seed, mixed (lowbias32), so it's the same every run and the same
+// for every look with that seed; glb2scene's preview does the same.
+static uint32_t look_hash(uint32_t x)
+{
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+static void look_target(uint32_t slot, float seed, float *across, float *up)
+{
+    uint32_t h = look_hash(slot ^ ((uint32_t)seed * 0x9e3779b9u));
+    uint32_t v = look_hash(h);
+    *across = (float)(h >> 8) / 8388608.0f - 1.0f;
+    *up = (float)(v >> 8) / 8388608.0f - 1.0f;
+}
+
 // One behavior (scene.h), at `now_ms`: what it does to `model`, the frame
 // of everything inside it. One case per kind; a new kind is a record in
 // scene.h, a case here, and its numbers in glb2scene.py (TITLE.md, "Step 5",
@@ -300,6 +321,24 @@ static void behavior_move(const scene_behavior_t *b, uint32_t now_ms, float unit
         float spun = period ? 360.0f * (float)(now_ms % period) / (float)period : 0.0f;
         T3DMat4 spinning = rotation(spun, 2);
         *model = times(model, &spinning);
+        break;
+    }
+    case SCENE_LOOK: {
+        // Where it looked before, eased towards where it looks now: what's
+        // left of the way shrinks by e every `ease` seconds, so by the next
+        // slot it has long since arrived (the pure form of the viewer's 35%
+        // of what's left each frame, which the jacket's maker wrote down).
+        uint32_t period = (uint32_t)(b->look.seconds * 1000.0f);
+        uint32_t slot = period ? now_ms / period : 0;
+        uint32_t into = period ? now_ms % period : 0;
+        float to_across, to_up, was_across, was_up;
+        look_target(slot, b->look.seed, &to_across, &to_up);
+        look_target(slot - 1, b->look.seed, &was_across, &was_up);
+        float left = expf(-(float)into / (b->look.ease * 1000.0f));
+        T3DMat4 across = rotation(b->look.across * (to_across + (was_across - to_across) * left), 1);
+        T3DMat4 up = rotation(b->look.up * (to_up + (was_up - to_up) * left), 0);
+        *model = times(model, &across);
+        *model = times(model, &up);
         break;
     }
     case SCENE_WAVE:

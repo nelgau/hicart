@@ -121,6 +121,7 @@ static void read_behavior(cursor_t *c, scene_behavior_t *b, const char *path)
     case SCENE_SLIDE: count = 3; numbers = &b->slide.meters; break;
     case SCENE_SPIN:  count = 1; numbers = &b->spin.seconds; break;
     case SCENE_WAVE:  count = 5; numbers = &b->wave.meters; break;
+    case SCENE_LOOK:  count = 5; numbers = &b->look.across; break;
     default: assertf(false, "scene_file: %s: a behavior of kind %d, not one known", path, (int)b->kind);
     }
     assertf(size == 4 * (uint32_t)count, "scene_file: %s: a behavior of kind %d with %lu bytes of numbers, not %d",

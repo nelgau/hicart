@@ -67,6 +67,12 @@ typedef enum {
                                 // travelling along X, `length` long, once every `seconds`;
                                 // its folds catch the light: each vertex's colour times
                                 // 1 + `shade` x how far it hangs x the wave's slope
+    SCENE_LOOK = 6,             // looks around, as eyes do: every `seconds`, somewhere new,
+                                // up to `across` degrees each way about its own Y axis and
+                                // `up` about its X; gets there quickly (two thirds of the
+                                // way in `ease` seconds) and holds. Looks with the same
+                                // `seed` look the same way at the same moments (eyes, and
+                                // the head they're in)
 } scene_behavior_kind_t;
 
 typedef struct {
@@ -77,6 +83,7 @@ typedef struct {
         struct { float meters, seconds, phase; } slide;         // (so two alike can be
         struct { float seconds; } spin;                         // out of step)
         struct { float meters, seconds, length, depth, shade; } wave;
+        struct { float across, up, seconds, ease, seed; } look;
     };
 } scene_behavior_t;
 
