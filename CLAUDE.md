@@ -17,7 +17,8 @@ top-level folder, change this list in the same commit.
 - `gateware/`: the FPGA design (the Python package `hicart`) and its tests.
 - `firmware/`: code for the soft cores (RISC-V).
 - `software/`: code for the N64, its programs side by side (the player,
-  the bring-up, the title screen), sharing one libdragon (Nelson's fork).
+  the title screen inside it, and the bring-up), sharing one libdragon
+  (Nelson's fork) and Tiny3D.
 - `media/`: the sources of Alex's Vines.
 - `mastering/`: step 1, the media to masters.
 - `cards/`: step 2, the masters to the SD cards.
@@ -100,7 +101,7 @@ test ROMs in `roms/`, his own copies, not in git: `make flash-testrom` and a gat
 - Refactors are proven unchanged before anything else changes: for the
   player, the same bytes with `make player-verify BASE=<ref>` and the frame
   hash; for the title, the same frames with
-  `software/title/scripts/prove-frames.sh` (a hash of the framebuffer, in
+  `software/player/scripts/prove-frames.sh` (a hash of the framebuffer, in
   ares); for the Makefiles, the same commands from `make -n`; elsewhere, the same bytes built before and after against the same
   toolchain.
 - Baselines (`software/player/tests/baselines/`) change only with Nelson's

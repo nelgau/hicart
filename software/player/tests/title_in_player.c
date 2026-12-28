@@ -7,7 +7,7 @@
 #include "title/title.h"
 
 // The 3D title, inside the player (TITLE.md, "Step 6: into the player",
-// part 3): built from software/title/'s code into a player ROM, with the
+// part 3): the title's code built into a player ROM, with the
 // cart's scenes in its filesystem, before the title screen uses it. Opened
 // on the display it's made for, run through its scenes' changes (each
 // skipped to as soon as the scene before is showing), and closed: it must
@@ -23,8 +23,8 @@
 int main(void) {
     boot();
 
-    // The title's display, as the title program opens it (software/title/src/
-    // main.c): 16 bits, three framebuffers, and every frame on screen for two
+    // The title's display, as the title alone opens it (tests/
+    // title_alone.c): 16 bits, three framebuffers, and every frame on screen for two
     // of the TV's fields. The depth buffer now, with the display: libdragon
     // makes it the first time it's asked for, and keeps it until the display
     // closes.

@@ -3,7 +3,7 @@
 // end live never followed by one that must start live, the last back round
 // to the first included.
 //
-// The same search as the build's check (scripts/scene_order.py), step for
+// The same search as the build's check (scripts/title/scene_order.py), step for
 // step: the scenes shuffled from `seed` (Fisher-Yates, by xorshift32), then
 // the order built one scene at a time, trying them in the shuffled order and
 // backing up from a dead end. So it always finishes, finds an order whenever

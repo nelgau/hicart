@@ -1,7 +1,7 @@
 # The scenes
 
 3D rooms tried for the title screen, each a `.glb` that
-`software/title/scripts/glb2scene.py` turns into the file the title loads.
+`software/player/scripts/title/glb2scene.py` turns into the file the title loads.
 
 - `REQUIREMENTS.md`: what any scene must be. Give it to whoever makes one.
 - One folder per subject (`gallery/`), with its `BRIEF.md`: what was asked,
@@ -18,7 +18,7 @@
 
 A new attempt is a new number; the title draws one at a time
 (`make title SCENE=gallery/004`; the cart's seven if none is named,
-`SCENES` for a few: software/title/Makefile).
+`SCENES` for a few: software/player/Makefile, "The title alone").
 
 **The shot is ours, kept apart.** An attempt's `scene.glb` stays as its
 maker sent it. How we frame it under the title goes in a `shot.json`

@@ -1,6 +1,6 @@
 #include "title/scene_order.h"
 
-// The search (scene_order.h), as scripts/scene_order.py does it.
+// The search (scene_order.h), as scripts/title/scene_order.py does it.
 
 #define MAX_ORDERED 32
 

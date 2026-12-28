@@ -1,8 +1,8 @@
 # The title: its scenes, and what draws them
 
 The title screen's 3D: the scenes in `art/scenes/`, how they become what
-the cart draws (`software/title/scripts/glb2scene.py`), and what draws them
-(`software/title/`). The screen around it (the fades, START, the way into
+the cart draws (`software/player/scripts/title/glb2scene.py`), and what
+draws them (`software/player/src/title/`). The screen around it (the fades, START, the way into
 the Vines) is the player's, in VINES.md ("The front door").
 
 Begun 2026-12-25, as the scenes were finished and the work turned back to
@@ -1025,6 +1025,25 @@ In parts, each proven and merged on Nelson's word:
    the same (`prove-frames.sh`). The title program (its main, scripts,
    assets, `scenes.mk` and Makefile) stays in `software/title/` until the
    player takes over its jobs, building from the moved code meanwhile.
+
+   *Done 2026-12-28,* the rest moved, so `software/title/` is gone. Its
+   scripts are the player's `scripts/title/` (the converter, the
+   lettering's, the order check, the RDP tool), the lettering's pictures
+   `assets/title/`, the cart's scene list `scenes.mk`, and the player's
+   Makefile makes the title's inputs. The title program is the player's
+   title alone, `tests/title_alone.c` (Nelson kept it: the frame proofs
+   need the title drawn at once, at full strength, with nothing before
+   it, and it's how scenes go onto the cart quickly): `make title
+   SCENE=house/003b` builds `hicart-title-alone-house-003b.z64`, each
+   choice of scenes in its own folder with its own copy of the title's
+   objects, so the debugging switches never reach the product's.
+   `prove-frames.sh` is beside `verify.sh`, and builds a tree from before
+   (the title program) or after (the title alone), so it compared them:
+   the seven scenes frozen, horse and jacket at 8 moments, and a held
+   dissolve's still, all the same as master's title program; the scenes'
+   files and the lettering the same bytes; every player ROM the same
+   (verify, which on the way was fixed to compare all of them: it had
+   been comparing 3 of 14, and on the Mac none). Step 6 is done.
 
 ## What's there today (2026-12-25)
 

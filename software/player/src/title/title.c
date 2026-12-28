@@ -14,7 +14,7 @@
 // The title screen: a scene, and over it the title and PRESS START,
 // blinking. The title keeps its place whatever the scene, so scenes are
 // composed around it: Crown, centred at the top (NOTES, "the title's
-// layout: Crown"; the lettering, scripts/lettering.py).
+// layout: Crown"; the lettering, scripts/title/lettering.py).
 
 // The scenes, from art/scenes/, as files in the ROM's filesystem (TITLE.md,
 // "Step 2: a scene is a file"), as many as the build carries ("Step 3"):

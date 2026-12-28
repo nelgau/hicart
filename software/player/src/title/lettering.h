@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-// The title screen's lettering (scripts/lettering.py draws it, png2c.py
+// The title screen's lettering (scripts/title/lettering.py draws it, png2c.py
 // makes it C): a picture in 16 bits a texel (RGBA16; its one bit of alpha
 // says where it's drawn), and where on the screen it sits.
 typedef struct {
