@@ -3,6 +3,52 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-27, night: newlib's own memory
+
+What newlib allocates for itself now comes from a pool of its own, and
+never touches the heap (`src/core/newlib_pool.c`, which says it all at
+its top). Nelson's idea, after the boot-time warm-up for float printing
+(through newlib's private `_Balloc`, and only for the floats we thought
+to try): "if we could allocate a pool of memory that would satisfy
+everything newlib needs, once at boot, we're free to use newlib as we
+have", rather than our own float printing, which someone would forget.
+
+Talked through slowly before building, since it reaches under code that
+isn't ours:
+- *Two roads to one door.* Our code and libdragon call `malloc` (and
+  `calloc`, `realloc`, `memalign`), a one-line wrapper around newlib's
+  `_malloc_r`; newlib's own code calls `_malloc_r` directly. By the time
+  a request reaches `_malloc_r`, nothing says which road it came on.
+- *The linker's `--wrap`* puts a function of ours in front of any call
+  that crosses from one object file to another. In newlib every one of
+  these lives in a file of its own (checked with `nm`), so every call is
+  caught, the ones newlib's allocator makes to itself included.
+- *The rule.* Allocating goes by the road: through a front door (a flag
+  raised on the way down) gets the heap; underneath with the flag down is
+  newlib's own, and gets the pool. Freeing goes by the address. newlib's
+  `setvbuf` allocates through `malloc` and frees underneath, its `tzset`
+  the other way round: by address, both land right. A call underneath
+  while newlib's allocator is already working is its own business, and
+  goes straight through.
+- *One thing at a time.* The player runs no threads; an allocation inside
+  an interrupt would read the flag as the interrupted code left it, so it
+  asserts (`exception_is_running`, true only in an interrupt handler).
+- *Bounded.* Everything newlib keeps is a cache or a table that grows to
+  the most it has needed at once (the biggest float, the most files open)
+  and stops; functions that allocate for their caller (`strdup`,
+  `asprintf`) would be front doors, but none is linked (libdragon's
+  `__strdup` is its own, through `malloc`).
+
+Measured in ares: 1,488 bytes after boot, 2,624 after 20,000 random
+floats and the largest and smallest doubles, still 2,624 after the front
+door test's logo and five trips. The pool is 8 KB; full, it asserts and
+says to make it bigger. The heap is the same to the byte every time the
+title comes up (used 264,928, 4 KB less than with newlib in it), and
+the full checks pass. The tests that watch the heap (the flip test, the
+front door's leftovers, the padded builds' trace) hear the pool file's
+`heap_asked` and `heap_given_back` instead of wrapping the allocator
+themselves, since a function can be wrapped only once.
+
 ## 2026-12-27, evening: What the screens left behind
 
 Step 6's part 2 (TITLE.md): each screen opens its own display and closes
@@ -30,12 +76,11 @@ What was kept, and what gives it back now:
 - *newlib's float printing*: Bigints on a free list, one list per size,
   and a chain of powers of five, kept for good. The Vines' logs print
   floats of every size, and a run's timings decided which line first
-  needed more, so the heap settled on some runs and not others. Made in
-  `boot()` now: the largest and smallest doubles printed, then eight of
-  each of the five smallest sizes made and handed back (`_Balloc`,
-  `_Bfree`). 20,000 random floats in the player's formats, printed right
-  after boot, made nothing; either half alone left blocks. The title
-  program met the same thing at step 3, with one float.
+  needed more, so the heap settled on some runs and not others. First
+  made at boot through newlib's private `_Balloc` and `_Bfree`; Nelson
+  found that hacky, and newlib now has memory of its own instead (below,
+  "newlib's own memory"). The title program met the same thing at step
+  3, with one float.
 
 The front door test now checks the rule directly (VINES, rule 5;
 `tests/leftovers.h`): whatever a screen asked of the heap and still holds
