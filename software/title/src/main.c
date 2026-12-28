@@ -68,7 +68,7 @@ int main(void)
         perf_wait_begin();
         surface_t *screen = display_get();
         perf_wait_end();
-        title_frame(screen);
+        title_frame(screen, 1.0f);
         perf_frame_end();
 
         // How fast it really draws, and where the time goes (an emulator's

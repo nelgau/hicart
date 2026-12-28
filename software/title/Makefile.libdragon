@@ -53,6 +53,17 @@ FORCE:
 $(BUILD_DIR)/title.dfs: $(BUILD_DIR)/filesystem/scenes.list $(SCENE_NAMES:%=$(BUILD_DIR)/filesystem/%.scene)
 $(ROM_NAME).z64: $(BUILD_DIR)/title.dfs
 
+# The fade the title is drawn with (title_frame's alpha): the player's own,
+# src/core/fade.c, so there's one; borrowed until the title moves into the
+# player (TITLE.md, "Step 6", part 6).
+PLAYER_SRC = ../player/src
+CFLAGS += -I$(PLAYER_SRC)
+OBJS += $(BUILD_DIR)/fade.o
+$(BUILD_DIR)/fade.o: $(PLAYER_SRC)/core/fade.c
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $<"
+	$(CC) -c $(CFLAGS) -o $@ $<
+
 # The title's lettering, as C (the outer Makefile writes it, from assets/).
 OBJS += $(BUILD_DIR)/lettering.o
 $(BUILD_DIR)/lettering.o: build/lettering.c

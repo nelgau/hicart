@@ -3,6 +3,7 @@
 #include <libdragon.h>
 
 #include "lettering.h"
+#include "core/fade.h"
 #include "perf.h"
 #include "render.h"
 #include "scene.h"
@@ -363,6 +364,14 @@ static void drift(uint32_t ms, float *sway, float *bob)
 #define BLINK_FRAMES 30
 
 static surface_t title_surface, press_start_surface;
+
+// Lit for good, rather than blinking (title_press_start_steady).
+static bool press_start_steady;
+
+void title_press_start_steady(void)
+{
+    press_start_steady = true;
+}
 static int frame;
 
 static surface_t lettering_surface(const lettering_t *lettering)
@@ -375,6 +384,7 @@ void title_open(void)
 {
     title_surface = lettering_surface(&lettering_title);
     press_start_surface = lettering_surface(&lettering_press_start);
+    press_start_steady = false;
 
     sys_get_heap_stats(&heap_before_open);
     render_open();
@@ -408,7 +418,7 @@ static void draw_overlay(void)
 #ifdef FREEZE_MS
     bool shown = true;
 #else
-    bool shown = (frame / BLINK_FRAMES) % 2 == 0;
+    bool shown = press_start_steady || (frame / BLINK_FRAMES) % 2 == 0;
 #endif
     if (shown) {
         rdpq_tex_blit(&press_start_surface, lettering_press_start.x, lettering_press_start.y, NULL);
@@ -460,7 +470,7 @@ void title_skip(void)
     skip = true;
 }
 
-void title_frame(surface_t *screen)
+void title_frame(surface_t *screen, float alpha)
 {
     frame++;
 
@@ -551,6 +561,7 @@ void title_frame(surface_t *screen)
 #endif
 
     draw_overlay();
+    fade_cover(alpha);
 
     rdpq_detach_show();
 #ifdef FRAME_HASH
