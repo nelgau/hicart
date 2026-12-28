@@ -960,6 +960,29 @@ In parts, each proven and merged on Nelson's word:
    other ROM, the cart's included, byte for byte as before.
 4. **The new title screen:** 16 bits, fading in and out through black, A
    or START into the Vines, L and R to the egg, the music.
+   *Built 2026-12-28.* Nelson left the factoring to Claude for now, to
+   explore together once step 6 is done ("I'm not sure I fully understand
+   the responsibilities of each part yet"). As built: the 3D title
+   (`software/title/src/title.c`) draws the title, its scenes, changes,
+   lettering and PRESS START's blink, and knows nothing of the player; the
+   player's title screen (`screens/title.c`, the same shape as before)
+   opens a display of its own (16 bits, three framebuffers, the 30 or 25
+   limit, the depth buffer; the next screen's `display_init` lifts the
+   limit), starts the music, reads the joypad and fades, asking the title
+   for each frame: `title_frame(screen, alpha)`, the alpha the player's
+   `fade_cover`, which the title program borrows. The title still shows
+   each frame itself, since it goes on building the next scene while the
+   RDP draws it. `title_press_start_steady()` keeps PRESS START lit once a
+   choice is made. The refactor proven first: the title program's frames
+   the same as master's, all seven scenes frozen, the horse and the jacket
+   at eight moving moments. The cart's scenes are in every ROM's
+   filesystem (`hicart.dfs`, 939 KB), and the Home Invaders sprites out
+   (the drawing stays in `art/` for now). The front door test passes with
+   it: five trips, the heap the same to the byte each time the title came
+   up (186,480 bytes used, 78 KB less, without the old pictures), nothing
+   left behind. The flip test's held bytes rose 96: libdragon's ROM
+   filesystem keeps a lookup table from boot, 16 bytes a file, and there
+   are six more.
 5. **Memory, proven:** title, Vines, title, egg, many rounds, the heap
    holding (the player's own heap line, each time the title comes up).
 6. **The title project, dismantled** (Nelson, 2026-12-28: "we're not
