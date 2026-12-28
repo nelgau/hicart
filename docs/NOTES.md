@@ -3,6 +3,56 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-27, evening: What the screens left behind
+
+Step 6's part 2 (TITLE.md): each screen opens its own display and closes
+it. Built as planned, the Vines ran out of memory on their second trip.
+The heap at every open and close, and then a trace of every block a
+screen still held when it closed, showed why: libdragon and newlib keep
+some blocks for good, made the first time something is used, and with
+the framebuffers coming and going, those landed in the middle of the
+stretch the Vines need whole (about 2.7 MB of a 4 MB console). The
+memory wasn't used up; it was cut in the wrong place. With the display
+open from boot, at the bottom of the heap, they had landed above it.
+
+What was kept, and what gives it back now:
+
+- *The YUV blitter's buffer*, 25 KB, made on the Vines' first frame and
+  freed only by `yuv_close`. `boot()` called `yuv_init` (from the video
+  example the player started from), so libdragon's count never came back
+  to zero. The renderer opens and closes YUV itself; boot no longer does.
+  This was the "first Vines leave 25 KB behind" of 2026-12-09.
+- *The mixer's decoder state for sounds held whole* (the blip, the
+  chime): 48 bytes, made the first time a channel plays one, kept while
+  it plays the same one. The fork reserves it now
+  (`mixer_ch_reserve_vadpcm_resident`, libdragon's
+  `mixer-reserve-resident` branch), in `sound_init`.
+- *newlib's float printing*: Bigints on a free list, one list per size,
+  and a chain of powers of five, kept for good. The Vines' logs print
+  floats of every size, and a run's timings decided which line first
+  needed more, so the heap settled on some runs and not others. Made in
+  `boot()` now: the largest and smallest doubles printed, then eight of
+  each of the five smallest sizes made and handed back (`_Balloc`,
+  `_Bfree`). 20,000 random floats in the player's formats, printed right
+  after boot, made nothing; either half alone left blocks. The title
+  program met the same thing at step 3, with one float.
+
+The front door test now checks the rule directly (VINES, rule 5;
+`tests/leftovers.h`): whatever a screen asked of the heap and still holds
+when it returns is printed with who asked for it, and any of it fails the
+test. It wraps newlib's own `_malloc_r` and the rest, not `malloc`, so it
+sees newlib's blocks too: the float printing's were invisible to it at
+first.
+
+With all of it, the heap is the same, to the byte, every time the title
+comes up, from the first (used 268,936, fragmented 336): before, it took
+two trips to settle and never came back to where it started. Nelson, on
+what this says about libdragon: the grown-up version would have every
+allocation come from arenas, freed in the order they're made, and
+running one out a panic. With the forks folded into this repo in the
+end, memory is where almost anything goes, so long as we still
+understand why it works.
+
 ## 2026-12-26, evening: the bench, retired
 
 Step 5's second item (TITLE.md, "Step 5"). The plan was to move the cost

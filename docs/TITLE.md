@@ -938,6 +938,12 @@ In parts, each proven and merged on Nelson's word:
 2. **Each screen owns its display,** in the player, with the old title
    still in place, so one thing changes at a time. Proven: the same
    pictures, and the heap the same over rounds.
+   *Built 2026-12-27:* first it ran the Vines out of memory, from blocks
+   libdragon and newlib keep after first use; those are given back now,
+   and the front door test checks that nothing a screen makes outlives
+   it (NOTES, "What the screens left behind"). The heap is the same to
+   the byte every time the title comes up; the Vines' frame hash the
+   same. The cart's screens, by Nelson's eyes.
 3. **The player builds the title in:** its sources, Tiny3D (started when
    the title opens, stopped when it closes, so it's never beside the video
    decoder), and the cart's scenes in its filesystem.
