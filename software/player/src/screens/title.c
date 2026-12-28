@@ -5,7 +5,7 @@
 #include "screens/screen.h"
 #include "screens/sound.h"
 #include "screens/input.h"
-#include "core/fade.h"
+#include "screens/fade.h"
 #include "title/title.h"
 
 // See title.h.
@@ -19,6 +19,12 @@
 // Nelson), and the title and the music fade out together; one last frame
 // of black, and everything closed: a screen returns on black, and only the
 // chime's tail carries over (VINES, "The front door: the shape").
+// Over each frame of the title, through its overlay: how much of it shows
+// (1 all of it, 0 black), as the fade in and out has it.
+static void draw_fade(void *ctx) {
+    fade_cover(*(float *)ctx);
+}
+
 // The title opens and closes its own display (title/title.c).
 title_choice_t title_play(void) {
     title_open();
@@ -36,7 +42,8 @@ title_choice_t title_play(void) {
             choice = TITLE_EGG;
             break;
         }
-        title_frame(screen_framebuffer(), fade_alpha(&in));
+        float alpha = fade_alpha(&in);
+        title_frame(screen_framebuffer(), draw_fade, &alpha);
     }
     if (choice == TITLE_START) {
         sound_chime();
@@ -45,9 +52,11 @@ title_choice_t title_play(void) {
     fade_t out = fade_out(TITLE_FADE_OUT_MS);
     sound_music_fade_out(TITLE_FADE_OUT_MS);
     while (!fade_done(&out)) {
-        title_frame(screen_framebuffer(), fade_alpha(&out));
+        float alpha = fade_alpha(&out);
+        title_frame(screen_framebuffer(), draw_fade, &alpha);
     }
-    title_frame(screen_framebuffer(), 0.0f);
+    float black = 0.0f;
+    title_frame(screen_framebuffer(), draw_fade, &black);
     title_close();
     sound_music_close();
     return choice;

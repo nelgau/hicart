@@ -3,7 +3,7 @@
 #include "screens/vines.h"
 #include "screens/screen.h"
 #include "screens/input.h"
-#include "core/fade.h"
+#include "screens/fade.h"
 #include "vines/media.h"
 #include "vines/order.h"
 #include "vines/player.h"

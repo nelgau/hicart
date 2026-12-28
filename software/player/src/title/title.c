@@ -3,7 +3,6 @@
 #include <libdragon.h>
 
 #include "title/lettering.h"
-#include "core/fade.h"
 #include "title/perf.h"
 #include "title/render.h"
 #include "title/scene.h"
@@ -438,7 +437,7 @@ void title_open(void)
     frame = 0;
 }
 
-static void draw_overlay(void)
+static void draw_lettering(void)
 {
     // Copied onto the frame as they are, their transparent texels left out.
     rdpq_set_mode_copy(true);
@@ -499,7 +498,7 @@ void title_skip(void)
     skip = true;
 }
 
-void title_frame(surface_t *screen, float alpha)
+void title_frame(surface_t *screen, title_overlay_t overlay, void *ctx)
 {
     frame++;
 
@@ -589,8 +588,9 @@ void title_frame(surface_t *screen, float alpha)
     hunt_cracks(screen, scene_ms);
 #endif
 
-    draw_overlay();
-    fade_cover(alpha);
+    draw_lettering();
+    if (overlay != NULL)
+        overlay(ctx);
 
     rdpq_detach_show();
 #ifdef FRAME_HASH

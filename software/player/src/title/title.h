@@ -9,13 +9,18 @@
 
 void title_open(void);
 
+// Drawn over each frame the title draws, its lettering included, before it's
+// shown, in the framebuffer it's drawn in (rdpq attached): the caller's
+// fades, anything; the title doesn't know what. As the player's overlay
+// (vines/player.h), for the same reason: both show their own frames.
+typedef void (*title_overlay_t)(void *ctx);
+
 // One frame: move the scene on, and draw it into `screen`, a framebuffer
-// from the display that's open (16 bits, 320 by 240), with `alpha` of it
-// showing (the player's core/fade.h: 1 is all of it, 0 is black; the
-// player's title screen fades in and out with it), then show it. It shows
-// the frame itself, because it goes on working after: building the next
-// scene a little while the RDP draws this frame.
-void title_frame(surface_t *screen, float alpha);
+// from the display that's open (16 bits, 320 by 240), with `overlay` over
+// it (NULL: nothing), then show it. It shows the frame itself, because it
+// goes on working after: building the next scene a little while the RDP
+// draws this frame.
+void title_frame(surface_t *screen, title_overlay_t overlay, void *ctx);
 
 // From now on PRESS START stays lit, no longer blinking: the player's
 // title screen asks once START is pressed, so it can't blink off and on

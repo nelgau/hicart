@@ -3,7 +3,7 @@
 #include "screens/logo.h"
 #include "screens/screen.h"
 #include "screens/sound.h"
-#include "core/fade.h"
+#include "screens/fade.h"
 
 // See logo.h.
 
@@ -12,7 +12,7 @@
 #define LOGO_HOLD_MS    1000    // at alpha 1, in between
 #define LOGO_Y          124     // the mark's baseline: the middle of 240 lines
 
-// One frame of the logo, with this alpha (core/fade.h).
+// One frame of the logo, with this alpha (screens/fade.h).
 static void draw_logo(float alpha) {
     surface_t *fb = screen_framebuffer();
     rdpq_attach_clear(fb, NULL);

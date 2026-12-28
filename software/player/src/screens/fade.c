@@ -1,6 +1,6 @@
 #include <libdragon.h>
 
-#include "core/fade.h"
+#include "screens/fade.h"
 
 // See fade.h.
 

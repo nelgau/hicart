@@ -9,13 +9,14 @@ LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 
 # The code, by what it's for (each module's .h beside its .c):
-#   src/core/     what the whole program shares: boot, newlib's pool, the
-#                 fade (src/core/main.c is the product's main)
+#   src/core/     what the whole program shares: boot, newlib's pool
+#                 (src/core/main.c is the product's main)
 #   src/vines/    what plays the Vines: the player, a Vine's decoder and its
 #                 sync, the renderer, the speaker, the feed, the lap's order
 #   src/title/    the 3D title: its scenes, their changes, the lettering
 #   src/screens/  the cartridge's screens, in the order main calls them: the
-#                 logo, the title, the Vines, the egg (the product's ROMs only)
+#                 logo, the title, the Vines, the egg, and what they share
+#                 (the fade, the sounds, the joypad; the product's ROMs only)
 #   src/stream/   streams of a file's bytes, and readers over them
 #   src/io/       the I/O layer: transfers from the card, lowest key first
 #   src/fat/      the walker: where a file is on a FAT32 card
@@ -293,7 +294,7 @@ TITLE_TAG ?= cart
 TA_DIR = $(BUILD_DIR)/title-alone/$(TITLE_TAG)
 TA_ROM = $(ROM_DIR)/hicart-title-alone-$(TITLE_TAG).z64
 TA_OBJS = $(addprefix $(TA_DIR)/,title_alone.o perf.o render.o rom_file.o scene_file.o scene_order.o title.o \
-            fade.o lettering.o newlib_pool.o)
+            lettering.o newlib_pool.o)
 TA_CFLAGS = $(TITLE_CFLAGS) $(TITLE_CFLAGS_EXTRA)
 define ta_object
 $(TA_DIR)/$(1).o: $(2)
@@ -304,7 +305,6 @@ endef
 $(eval $(call ta_object,title_alone,tests/title_alone.c))
 $(foreach f,perf render scene_file scene_order title,$(eval $(call ta_object,$(f),src/title/$(f).c)))
 $(eval $(call ta_object,rom_file,src/io/rom_file.c))
-$(eval $(call ta_object,fade,src/core/fade.c))
 $(eval $(call ta_object,lettering,build/lettering.c))
 $(eval $(call ta_object,newlib_pool,src/core/newlib_pool.c))
 

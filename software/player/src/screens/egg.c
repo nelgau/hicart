@@ -7,7 +7,7 @@
 #include "screens/input.h"
 #include "screens/screen.h"
 #include "screens/sound.h"
-#include "core/fade.h"
+#include "screens/fade.h"
 
 // See egg.h. The page (alexferko.github.io/404.html, 2018) drew four copies
 // of one GIF over a dark gradient: one in the middle, three that wait for

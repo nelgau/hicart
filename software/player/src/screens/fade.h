@@ -6,9 +6,12 @@
 
 // Fades (VINES, "The front door", step 2): a picture's alpha over time,
 // from 0 (black) to 1 (all of it), and the black drawn over a frame to give
-// it that alpha. The screens fade this way: over their own frames, and the
+// it that alpha. The screens fade this way: over their own frames; the
 // Vines screen over the Vines', in the overlay the player calls (VINES,
-// "The screen directs, the player plays").
+// "The screen directs, the player plays"); and the title screen over the
+// title's, in the overlay title_frame calls (title/title.h). Neither world
+// knows what a fade is: it's the screens' (until 12-28 in core/, as the
+// title drew it itself).
 
 typedef struct {
     uint64_t started_ms;    // get_ticks_ms when the fade began

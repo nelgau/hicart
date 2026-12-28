@@ -33,7 +33,7 @@ int main(void) {
     title_open();
     for (int frame = 0; frame < FRAMES; frame++) {
         title_skip();
-        title_frame(display_get(), 1.0f);
+        title_frame(display_get(), NULL, NULL);
     }
     title_close();
     int left = leftovers_end("the title");
