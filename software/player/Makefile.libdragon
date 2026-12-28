@@ -94,6 +94,57 @@ $(BUILD_DIR)/art/%.png:
 DFS_FILES = $(SOUNDS) $(SPRITES)
 $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 
+# --- The title ----------------------------------------------------------------
+#
+# The 3D title (TITLE.md, "Step 6: into the player"), from software/title/,
+# where it is until step 6's last part: its code (all but that program's
+# main) and its lettering, written as C by the Makefile there; and Tiny3D,
+# which it draws with (software/tiny3d), whose headers want C23. Compiled
+# with the player's flags plus those, into build/title/. Only the ROMs that
+# show it link it and Tiny3D (for now, the title test), so every other ROM
+# is as it was.
+TITLE_DIR  = ../title
+TINY3D_DIR = ../tiny3d
+TINY3D_LIB = $(TINY3D_DIR)/build/libt3d.a
+TITLE_SRCS = $(filter-out $(TITLE_DIR)/src/main.c,$(wildcard $(TITLE_DIR)/src/*.c))
+TITLE_OBJS = $(patsubst $(TITLE_DIR)/src/%.c,$(BUILD_DIR)/title/%.o,$(TITLE_SRCS)) $(BUILD_DIR)/title/lettering.o
+TITLE_CFLAGS = -std=gnu2x -I$(TITLE_DIR)/src -I$(TINY3D_DIR)/src
+
+$(BUILD_DIR)/title/%.o: $(TITLE_DIR)/src/%.c
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $<"
+	$(CC) -c $(CFLAGS) $(TITLE_CFLAGS) -o $@ $<
+$(BUILD_DIR)/title/lettering.o: $(TITLE_DIR)/build/lettering.c
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $<"
+	$(CC) -c $(CFLAGS) $(TITLE_CFLAGS) -o $@ $<
+$(TITLE_DIR)/build/lettering.c:
+	@echo "no $@: make it with \`make title-inputs\` (the Makefile does, before a ROM with the title)" >&2; exit 1
+$(TINY3D_LIB):
+	$(MAKE) -C $(TINY3D_DIR)
+
+# The title's filesystem: the cart's scenes (software/title/scenes.mk), each
+# written by the title's Makefile into its build/scenes/ and copied in here
+# under its name (gallery/006c: gallery-006c.scene), and scenes.list, their
+# names in the order the title shows them. Its own filesystem, so the other
+# ROMs' (build/hicart.dfs) is as it was.
+include $(TITLE_DIR)/scenes.mk
+TITLE_FILESYSTEM = $(BUILD_DIR)/title-filesystem
+TITLE_SCENE_FILES = $(foreach s,$(CART_SCENES),$(TITLE_FILESYSTEM)/$(subst /,-,$(s)).scene)
+define title_scene_into_filesystem
+$(TITLE_FILESYSTEM)/$(subst /,-,$(1)).scene: $(TITLE_DIR)/build/scenes/$(1)/scene.scene
+	@mkdir -p $$(dir $$@)
+	cp $$< $$@
+endef
+$(foreach s,$(CART_SCENES),$(eval $(call title_scene_into_filesystem,$(s))))
+$(TITLE_DIR)/build/scenes/%/scene.scene:
+	@echo "no $@: make it with \`make title-inputs\` (the Makefile does, before a ROM with the title)" >&2; exit 1
+$(TITLE_FILESYSTEM)/scenes.list: $(TITLE_DIR)/scenes.mk
+	@mkdir -p $(dir $@)
+	printf '%s\n' $(subst /,-,$(CART_SCENES)) > $@
+$(BUILD_DIR)/title.dfs: N64_MKDFS_ROOT = $(TITLE_FILESYSTEM)
+$(BUILD_DIR)/title.dfs: $(TITLE_FILESYSTEM)/scenes.list $(TITLE_SCENE_FILES)
+
 # The ROMs live in build/. n64.mk links the ROM at <path>.z64 from
 # build/<path>.elf, so the ELFs of ROMs in build/ are in build/build/, with
 # their symbols; the link maps are build/*.map.
@@ -132,6 +183,10 @@ $(SD_IMAGE) $(DEV_IMAGE) $(FULL_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
 #   hicart-front-door.z64     the screens in main's order, pressed through
 #                             by a script (tests/front_door.c)
 #   hicart-sync-test.z64      the sync's arithmetic (no card, no boot)
+#   hicart-title-in-player.z64  the 3D title, inside the player: opened,
+#                             run through its scenes' changes, closed, and
+#                             everything it made given back
+#                             (tests/title_in_player.c)
 #
 # Each: its title, its card image if it runs in ares, and its objects (a main
 # plus parts).
@@ -207,11 +262,17 @@ $(ROM_DIR)/hicart-front-door.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-front-door.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
 $(ELF_DIR)/hicart-front-door.elf: $(call objs,tests/front_door.c tests/front_door_input.c tests/leftovers.c $(SCREENS_SCRIPTED) $(PARTS) $(FAKE_CARD))
 
+$(ROM_DIR)/hicart-title-in-player.z64: N64_ROM_TITLE="Home Invader 64 TP"
+$(ROM_DIR)/hicart-title-in-player.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
+$(ROM_DIR)/hicart-title-in-player.z64: N64_LDFLAGS := $(TINY3D_LIB) $(N64_LDFLAGS)
+$(ROM_DIR)/hicart-title-in-player.z64: $(BUILD_DIR)/title.dfs $(SD_IMAGE)
+$(ELF_DIR)/hicart-title-in-player.elf: $(call objs,tests/title_in_player.c tests/leftovers.c $(PARTS) $(FAKE_CARD)) $(TITLE_OBJS) | $(TINY3D_LIB)
+
 $(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
 $(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c src/core/newlib_pool.c)
 
 # A target per ROM, by its name without hicart- (all: the cart's product).
-.PHONY: all fake dev full playback playback-cart stream-test two-decoders rewind reopen flip front-door sync-test roms
+.PHONY: all fake dev full playback playback-cart stream-test two-decoders rewind reopen flip front-door sync-test title-in-player roms
 all:           $(ROM_DIR)/hicart.z64
 fake:          $(ROM_DIR)/hicart-fake.z64
 dev:           $(ROM_DIR)/hicart-dev.z64
@@ -225,7 +286,8 @@ reopen:        $(ROM_DIR)/hicart-reopen.z64
 flip:          $(ROM_DIR)/hicart-flip.z64
 front-door:    $(ROM_DIR)/hicart-front-door.z64
 sync-test:     $(ROM_DIR)/hicart-sync-test.z64
-roms: all fake playback playback-cart stream-test two-decoders rewind reopen flip front-door sync-test
+title-in-player: $(ROM_DIR)/hicart-title-in-player.z64
+roms: all fake playback playback-cart stream-test two-decoders rewind reopen flip front-door sync-test title-in-player
 
 # *.z64: ROMs from before they moved into build/.
 .PHONY: clean
@@ -279,6 +341,7 @@ $(call objs,src/logging/frame_hash.c src/core/vine.c src/core/renderer.c src/cor
 
 # The dependency files n64.mk's -MMD writes beside each object.
 -include $(wildcard $(patsubst %.o,%.d,$(call objs,$(wildcard src/*/*.c tests/*.c))))
+-include $(wildcard $(BUILD_DIR)/title/*.d)
 
 # HI_PAD_TEXT, HI_PAD_TEXT_END, HI_PAD_DATA: bytes of layout padding in the
 # playback and rewind tests (tests/layout_pad.c), for measuring how

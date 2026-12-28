@@ -94,7 +94,7 @@ $(ART)/%.png:
 	@echo "no art/build/$*.png: draw it first (at the top: make art)" >&2; exit 1
 
 .PHONY: test-inputs
-test-inputs: build/test.img build/stream-test.img build/two-decoders.img $(ART_INPUTS)
+test-inputs: build/test.img build/stream-test.img build/two-decoders.img $(ART_INPUTS) title-inputs
 
 .PHONY: clean
 clean:
@@ -240,6 +240,25 @@ build-front-door: build/test.img $(ART_INPUTS)
 .PHONY: ares-test-front-door
 ares-test-front-door: build-front-door
 	ARES="$(ARES)" scripts/ares-test.sh $(OUT_FRONT_DOOR_Z64)
+
+# The 3D title inside the player (TITLE.md, "Step 6", part 3): software/
+# title's code and the cart's scenes built into a player ROM, the title
+# opened, run through its scenes' changes and closed, giving back everything
+# it made. The title's scenes and lettering are made by its Makefile, outside
+# the toolchain's container (title-inputs). Prints TITLE IN PLAYER lines,
+# then TITLE IN PLAYER TEST PASSED/FAILED.
+TITLE_DIR = ../title
+.PHONY: title-inputs
+title-inputs:
+	$(MAKE) --no-print-directory -C $(TITLE_DIR) inputs
+
+.PHONY: build-title-in-player
+build-title-in-player: build/test.img title-inputs
+	$(LIBDRAGON_MAKE) title-in-player
+
+.PHONY: ares-test-title-in-player
+ares-test-title-in-player: build-title-in-player
+	ARES="$(ARES)" scripts/ares-test.sh build/hicart-title-in-player.z64
 
 # Sync test: the Vine's sync, which picks the frame on screen
 # (src/core/vine_sync.c), through made-up timings (tests/sync_test.c). Prints SYNC

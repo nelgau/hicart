@@ -30,7 +30,7 @@ SCENES_DIR = ../../art/scenes
 # working on one, SCENE=house/003b, so the cart flashes quickly; a few,
 # shown in their order, SCENES="house/003b horse/002b". The title shows
 # the first, and C-right steps on.
-CART_SCENES = gallery/006c house/003b horse/002b jacket/002c mask/002b chair/002b type/002b
+include scenes.mk
 SCENES ?= $(if $(SCENE),$(SCENE),cart)
 SCENE_LIST = $(if $(filter cart,$(SCENES)),$(CART_SCENES),$(SCENES))
 SCENE_FILES = $(SCENE_LIST:%=build/scenes/%/scene.scene)
@@ -49,11 +49,16 @@ LETTERING_SRC = build/lettering.c
 $(LETTERING_SRC): assets/title.png assets/press-start.png scripts/png2c.py scripts/glb2scene.py
 	$(PYTHON) scripts/png2c.py $@ lettering_title=assets/title.png lettering_press_start=assets/press-start.png
 
-.PHONY: build
-# Before the ROM: an order of its scenes in which every change works, or the
-# build stops, saying why (scripts/scene_order.py; docs/TITLE.md, "Step 4c").
-build: $(SCENE_FILES) $(LETTERING_SRC)
+# What the toolchain needs, made outside its container: the scenes' files,
+# checked for an order in which every change works, or the build stops,
+# saying why (scripts/scene_order.py; docs/TITLE.md, "Step 4c"); and the
+# lettering as C. The player's Makefile asks for them too.
+.PHONY: inputs
+inputs: $(SCENE_FILES) $(LETTERING_SRC)
 	$(PYTHON) scripts/scene_order.py $(SCENE_FILES)
+
+.PHONY: build
+build: inputs
 	$(LIBDRAGON_MAKE) all SCENE_LIST="$(SCENE_LIST)" ROM_TAG=$(ROM_TAG) $(if $(CFLAGS_EXTRA),CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
 
 # Our choices for a scene, beside it (shot.json, if it has one: its
