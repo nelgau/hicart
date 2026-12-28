@@ -8,7 +8,7 @@ cart).
 
 - The umbrella is the scene's own (TITLE.md, "Step 1: the umbrella"):
   `canopy-spin` where the umbrella's node was, spinning once in 2 s;
-  under it `canopy`, lit, its positions, normals and colours the same
+  under it `canopy`, lit, its positions, normals and colors the same
   bytes as `umbrella.glb`; the light in the scene's extras; `focus` where
   the umbrella was, for the drift. No node is named `umbrella`.
 - The cloth is the cool one Nelson chose (cool shade, warm sun), from

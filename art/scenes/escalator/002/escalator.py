@@ -528,7 +528,7 @@ def setup_scene():
     steps = bpy.data.objects.new("steps", None)
     steps.location = (0.0, 0.0, 0.0)
     steps.rotation_euler = (0.0, -SLOPE, 0.0)
-    steps["slide_metres"] = PITCH
+    steps["slide_meters"] = PITCH
     steps["slide_seconds"] = STEP_SECONDS
     scene.collection.objects.link(steps)
     return scene, steps

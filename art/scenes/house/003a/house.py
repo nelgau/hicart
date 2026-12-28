@@ -1426,7 +1426,7 @@ def build_sea():
         for xa, xb in zip(stops, stops[1:]):
             c = lambda x, z, v, rgb: (np.array([x, 0.0, z]), rgb, ((x - middle) / SEA_REPEAT, v - 5))
             m.quad(c(xa, zb, vb, cb), c(xb, zb, vb, cb), c(xb, za, va, ca), c(xa, za, va, ca))
-    return Node("sea", [m], origin, None, {"slide_metres": SEA_REPEAT, "slide_seconds": 22.0})
+    return Node("sea", [m], origin, None, {"slide_meters": SEA_REPEAT, "slide_seconds": 22.0})
 
 
 # ---------------------------------------------------------------------------

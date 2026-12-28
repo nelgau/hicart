@@ -8,8 +8,8 @@ from the gallery-4 package. In its own words: `MESSAGE.md` and
   different), its set grown past the frame every way, no triangle past the
   guard band; the walls and the hall's floor background: 12.8 ms, from
   17.8.
-- A choice for Nelson, not yet made: the cloth in two colours (cool shade,
-  warm sun), the two-colour textures it wished for last time.
+- A choice for Nelson, not yet made: the cloth in two colors (cool shade,
+  warm sun), the two-color textures it wished for last time.
   `cloth-comparison.png` has both; the cool one, `gallery-cool-cloth.glb`,
   is in its zip (gallery-5.zip, on Nelson's Mac). This is the cloth he
   loves, as it was.

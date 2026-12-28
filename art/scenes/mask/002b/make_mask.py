@@ -928,7 +928,7 @@ def mesh_wall():
     return dict(p=np.column_stack([x0 + u * (x1 - x0), y1 - v * (y1 - y0), np.full(len(u), WALL_Z)]),
                 c=colour + DUSK, a=np.ones(len(u)), t=t,
                 uv=np.column_stack([(0.5 + u * 63) / 64, (0.5 + v * 63) / 64]), image=Image.fromarray(grey.reshape(64, 64)),
-                shade_colour="".join(f"{int(round(v * 255)):02x}" for v in DUSK))
+                shade_color="".join(f"{int(round(v * 255)):02x}" for v in DUSK))
 
 
 # ---------------------------------------------------------------------------
@@ -969,7 +969,7 @@ class Glb:
         self.j["accessors"].append(a)
         return len(self.j["accessors"]) - 1
 
-    def material(self, name, glass=False, image=None, shade_colour=None):
+    def material(self, name, glass=False, image=None, shade_color=None):
         pbr = {"baseColorFactor": [1.0, 1.0, 1.0, 0.996 if glass else 1.0], "metallicFactor": 0.0, "roughnessFactor": 1.0}
         if image is not None:
             f = io.BytesIO()
@@ -984,8 +984,8 @@ class Glb:
         m = {"name": name, "pbrMetallicRoughness": pbr, "doubleSided": True, "extensions": {"KHR_materials_unlit": {}}}
         if glass:
             m["alphaMode"] = "BLEND"
-        if shade_colour:
-            m["extras"] = {"shade_colour": shade_colour}
+        if shade_color:
+            m["extras"] = {"shade_color": shade_color}
         self.j["materials"].append(m)
         return len(self.j["materials"]) - 1
 
@@ -996,7 +996,7 @@ class Glb:
             attributes["TEXCOORD_0"] = self.accessor(m["uv"], "VEC2")
         self.j["meshes"].append({"name": name, "primitives": [{
             "attributes": attributes, "indices": self.accessor(np.asarray(m["t"], np.uint32).ravel(), "SCALAR"),
-            "material": self.material(name, glass, m.get("image"), m.get("shade_colour")), "mode": 4}]})
+            "material": self.material(name, glass, m.get("image"), m.get("shade_color")), "mode": 4}]})
         return len(self.j["meshes"]) - 1
 
     def node(self, parent=None, matrix=None, **fields):

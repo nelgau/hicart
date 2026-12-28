@@ -543,7 +543,7 @@ def setup_scene():
     scene.render.resolution_x, scene.render.resolution_y = 320, 240
     scene["fog_near"] = FOG_NEAR
     scene["fog_far"] = FOG_FAR
-    scene["fog_colour"] = FOG_COLOUR
+    scene["fog_color"] = FOG_COLOUR
     scene["background"] = FOG_COLOUR
 
     world = bpy.data.worlds.new("world")
@@ -579,7 +579,7 @@ def setup_scene():
     tide = bpy.data.objects.new("tide", None)
     tide.location = (0.0, 0.0, 0.0)
     tide.rotation_euler = (0.0, 0.0, -math.pi / 2)
-    tide["slide_metres"] = SEA_TILE
+    tide["slide_meters"] = SEA_TILE
     tide["slide_seconds"] = SEA_SECONDS
     scene.collection.objects.link(tide)
     return scene, tide

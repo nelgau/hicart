@@ -825,7 +825,7 @@ def setup_scene():
     # The fog, and the background (the fog's grey), for the title.
     scene["fog_near"] = FOG_NEAR
     scene["fog_far"] = FOG_FAR
-    scene["fog_colour"] = FOG_COLOUR
+    scene["fog_color"] = FOG_COLOUR
     scene["background"] = FOG_COLOUR
 
     eye = (CAMERA_XY[0], CAMERA_XY[1], ground_height(*CAMERA_XY) + CAMERA_HEIGHT)

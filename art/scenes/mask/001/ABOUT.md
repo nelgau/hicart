@@ -15,7 +15,7 @@ scenes/mask/001/mask.py` writes `scene.glb`).
   paint's outlines as edges (the lash lines, lids and brows as bands
   between curves of one parameter, so they share their edges exactly),
   and each triangle is paint or glass. Nothing lies on anything.
-- The glass's alpha is per vertex (glb2c takes the vertex colour's alpha
+- The glass's alpha is per vertex (glb2c takes the vertex color's alpha
   times the material's): clearer where the plastic faces the camera,
   whiter where it turns away or catches the lamp, pink at the blush. The
   paint is glossy where the lamp shows in it.

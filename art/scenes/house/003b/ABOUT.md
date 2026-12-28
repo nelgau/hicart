@@ -18,7 +18,7 @@ the cart (ares) it first crashed: our renderer sized every mover's buffer
 for the whole scene, and its six waves ran the cart out of memory (fixed
 in render_t3d.c). It runs now, but draws wrong: the lowest four sky tiles
 and the clothesline wire (`lines`) aren't drawn, and the background
-colour shows there. Not the background flags, the waves, the far shore,
+color shows there. Not the background flags, the waves, the far shore,
 depth, coordinates, texture coordinates or facing. Being looked into,
 and to be seen on the real cart.
 

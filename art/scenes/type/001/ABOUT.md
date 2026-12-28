@@ -16,7 +16,7 @@ Modelled and baked in Blender: `type.py`
   upright and slanted 12 degrees into Alex's italic; the thinnest strokes
   0.85 mm, about four pixels here.
 - The photo's look (shadows lifted toward purple-maroon, highlights to
-  cream, darker corners) is a grade on the baked vertex colours.
+  cream, darker corners) is a grade on the baked vertex colors.
 - No T-junctions: the desk is triangulated round the feet of the sorts,
   the dish and the book, and its points kept off their edges.
 - 870 triangles: the dish's 40 sides are 280 of them.

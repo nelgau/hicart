@@ -11,7 +11,7 @@ pictures of 002a. In its own words: `MESSAGE.md`. `make_mask.py` writes
   smoother, and cheaper: 15.1 ms, from 17.1; 1,235 triangles, from 1,512;
   39 textures.
 - Its wall grown, so the set fills the frame with room to reframe every
-  way; the wall is background, with shade_colour.
+  way; the wall is background, with shade_color.
 - The mask its own node (`mask`), its origin at the neck, about 4 cm
   behind the rim, turning and nodding 15 degrees each way without an
   edge opening.

@@ -64,7 +64,7 @@ UMBRELLA_SIZE = 1.1                 # the canopy is one unit across
 UMBRELLA_SPIN_SECONDS = 2.0
 # It's lit as it turns, not baked: each colour times the ambient, plus the
 # light's as much as it faces it. The light's direction is the way to it.
-UMBRELLA_LIGHT = {"light_direction": [0.4, 1.0, 0.7], "light_colour": "5e5e5e", "ambient": "cccccc"}
+UMBRELLA_LIGHT = {"light_direction": [0.4, 1.0, 0.7], "light_color": "5e5e5e", "ambient": "cccccc"}
 
 CAMERA = (0.34, 1.5, 2.42)
 CAMERA_YAW, CAMERA_PITCH = 8.0, 2.2         # degrees: to the left, and down
@@ -1340,7 +1340,7 @@ def make_parts(surfaces, cut, light):
 
     parts = []
     # The sunlight on the walls: what's on the far wall, and what's nearer.
-    sunlight = {name: {"name": name, "positions": [], "colours": [], "uv": None, "texture": None, "shade_colour": None,
+    sunlight = {name: {"name": name, "positions": [], "colours": [], "uv": None, "texture": None, "shade_color": None,
                        "triangles": []} for name in ("sunlight-far", "sunlight-near")}
     for surface, (points, pieces) in zip(surfaces, cut):
         for part, triangles in pieces.items():
@@ -1353,7 +1353,7 @@ def make_parts(surfaces, cut, light):
                 edge = np.minimum(distance_to(surface.outline + surface.outline[:1], a, b)[0],
                                   distance_to(PLINTH_FOOT + PLINTH_FOOT[:1], a, b)[0]) < 1e-6
                 positions[edge, 1] = 0.0
-            uv = texture = shade_colour = None
+            uv = texture = shade_color = None
             if part in tiles:
                 tile = tiles[part]
                 high = top[part.split("-")[0] + surface.name]
@@ -1365,10 +1365,10 @@ def make_parts(surfaces, cut, light):
                     hue = np.tile(FLOOR_TINTS[part.split("-")[0]], (len(a), 1))
                 colours = hue / hue.max(-1, keepdims=True) * high
                 if part.startswith("cloth"):
-                    shade_colour = CLOTH_SHADE_COLOUR
+                    shade_color = CLOTH_SHADE_COLOUR
                     colours = np.tile(np.array(CLOTH_SUN_COLOUR) * high, (len(a), 1))
                     wanted = shown[part].max(-1) * brightness(np.array(FLOOR_TINTS["cloth"]))
-                    dark, light_end = brightness(np.array(shade_colour)), brightness(colours[0])
+                    dark, light_end = brightness(np.array(shade_color)), brightness(colours[0])
                     blend = np.clip((wanted - dark) / (light_end - dark), 0, 1)
                     texture = np.round(blend * 255).astype(np.uint8)
                 uv = np.stack(tile.uv(a, b), -1)
@@ -1396,7 +1396,7 @@ def make_parts(surfaces, cut, light):
                 patch["triangles"] += [tuple(k + offset for k in t) for t in made]
                 continue
             parts.append({"name": part, "positions": positions, "colours": colours, "uv": uv,
-                          "texture": texture, "shade_colour": shade_colour, "triangles": made})
+                          "texture": texture, "shade_color": shade_color, "triangles": made})
     parts += sunlight.values()
     behind = {p["name"]: p for p in parts if p["name"] in BACKGROUND}
     return [behind[name] for name in BACKGROUND], [p for p in parts if p["name"] not in BACKGROUND]
@@ -1480,9 +1480,9 @@ def write_glb(background, parts, canopy, path):
             gltf["textures"].append({"source": len(gltf["images"]) - 1, "sampler": 0})
             gltf["materials"].append({"name": part["name"], "pbrMetallicRoughness": {
                 "baseColorTexture": {"index": len(gltf["textures"]) - 1}, "metallicFactor": 0, "roughnessFactor": 1}})
-            if part["shade_colour"] is not None:
-                shade = "".join(f"{round(c * 255):02x}" for c in part["shade_colour"])
-                gltf["materials"][-1]["extras"] = {"shade_colour": shade}
+            if part["shade_color"] is not None:
+                shade = "".join(f"{round(c * 255):02x}" for c in part["shade_color"])
+                gltf["materials"][-1]["extras"] = {"shade_color": shade}
             material = len(gltf["materials"]) - 1
         else:
             if plain is None:

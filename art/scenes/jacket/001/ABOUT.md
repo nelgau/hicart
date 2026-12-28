@@ -16,7 +16,7 @@ proportions, not his photo. Modelled and baked in Blender: `jacket.py`
 - The head is a shell like the mask's: one surface, the eyes and brows
   cut into it, built only where the V shows it (and 3.5 cm under the
   panels' edges, so the tilt never shows an edge).
-- The print: a 32 by 32 colour texture, a check of navy diamonds on
+- The print: a 32 by 32 color texture, a check of navy diamonds on
   off-white with a few red, each diamond 8 texels (2.3 cm) corner to
   corner: about 8 pixels, a texel about 1, where the camera sees it. Is
   it fine enough, and does it hold still as the camera drifts? For

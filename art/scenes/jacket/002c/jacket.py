@@ -1401,7 +1401,7 @@ def make_wall():
 
 
 def backdrop_nodes(glb, him):
-    material = glb.material("wall", (paint_wall_light(him), CLAMP, CLAMP), {"shade_colour": WALL_DARK})
+    material = glb.material("wall", (paint_wall_light(him), CLAMP, CLAMP), {"shade_color": WALL_DARK})
     mesh = glb.mesh("wall", [make_wall()], {"wall": material}, np.zeros(3))
     return [glb.put("nodes", {"name": "wall", "mesh": mesh, "extras": {"background": True}})]
 

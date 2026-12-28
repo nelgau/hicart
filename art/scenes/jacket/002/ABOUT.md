@@ -10,12 +10,12 @@ scenes/jacket/002/convert.py` writes `scene.glb` from the page).
 
 - A wide-eyed bald head inside the checked hood, both hands pulling it
   open, the zipper's slider and its red cord below. 1,619 triangles, light
-  in the vertex colours (the viewer's TV glow), four small textures, seen
+  in the vertex colors (the viewer's TV glow), four small textures, seen
   as the viewer opens (34 degrees, turned 0.35 radians).
 - Its textures go in byte for byte. Three are PNGs with palettes, the skin
-  among them (64 by 64 in 15 colours), and the cart draws them as palette
-  textures. (Until 2026-12-24 the skin went in as grey with its hue in the
-  vertex colours, before the cart had palettes; that lost the brown at the
+  among them (64 by 64 in 15 colors), and the cart draws them as palette
+  textures. (Until 2026-12-24 the skin went in as gray with its hue in the
+  vertex colors, before the cart had palettes; that lost the brown at the
   brows.) What the cart couldn't take as it was: no mipmaps on the checks
   (the viewer has three levels), and the eyes don't follow anything.
 - Its hood rises into the logo's band (rows 16 to 60). Left as it is: this
@@ -24,6 +24,6 @@ scenes/jacket/002/convert.py` writes `scene.glb` from the page).
   the zipper's top at the slider.
 
 For its maker, coming back to it under Crown (2026-12-24): `nodes.png`
-is the scene with each node in its own colour and named, from its own
+is the scene with each node in its own color and named, from its own
 camera, so the page's parts can be found in `scene.glb`; `preview-crown.png`
 is `glb2c.py --preview` with our framing (`framing.json`) and the title.

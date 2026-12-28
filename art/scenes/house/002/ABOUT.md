@@ -8,9 +8,9 @@ writes `scene.glb`).
 
 - The first scene with fog, the N64's: Tiny3D puts each vertex's
   distance in its alpha, from 0 to 30 m, and the RDP's blender fades the
-  pixel to the fog's grey by it, in one pass (one cycle a pixel). The fog
-  and the background, which is the same grey, are the Blender scene's
-  properties (`fog_near`, `fog_far`, `fog_colour`, `background`); glb2c
+  pixel to the fog's gray by it, in one pass (one cycle a pixel). The fog
+  and the background, which is the same gray, are the Blender scene's
+  properties (`fog_near`, `fog_far`, `fog_color`, `background`); glb2c
   writes them into the scene. No sky is drawn: the background is the sky.
 - Seen from up on the rocks, further back than 001, the house at the
   left edge; a thin post braced both ways in front, as in the Vine (001's

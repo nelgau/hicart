@@ -9,10 +9,14 @@ firm; past them, what things cost is here so you can spend as you choose.
 The title screen runs on a real Nintendo 64, from a cartridge. It draws a
 small 3D room behind the title, FERKOVIAN BRAINWORMS, and the words PRESS
 START, at 320×240,
-with 16 bits of colour a pixel, at 30 frames a second. The camera drifts
+with 16 bits of color a pixel, at 30 frames a second. The camera drifts
 slowly, so the room is seen from slightly different places from moment to
 moment. There are no mipmaps and no smoothed edges: each texel and each
 triangle's edge lands on the screen as it is.
+
+Everything is spelled the US way, the names in your file included
+(`shade_color`, `fog_color`, `meters`): the converter stops on the British
+spellings older scenes used (`shade_colour`), saying the new name.
 
 You make the room as one `.glb` file. A converter turns it into the
 cartridge's code exactly as it is: what's in the file is what the N64 draws.
@@ -33,7 +37,7 @@ one of those held your work back, say so (see "What to send back").
 
 **The file.** glTF 2.0, binary (`.glb`), everything embedded in it.
 
-**Units and axes.** Metres, +Y up.
+**Units and axes.** Meters, +Y up.
 
 **The camera.** One perspective camera, on a node named `camera`, with an
 `aspectRatio` of 1.3333 (the screen is 320×240).
@@ -43,8 +47,8 @@ heart of what the scene shows: the camera sways slowly round it, a few
 degrees side to side and up and down, so the scene is never still.
 Without one, it drifts round the world's origin.
 
-**The title.** It sits centred at the top, on two lines, in the box from
-(63, 27) to (261, 77) of the 320×240 screen; PRESS START is centred
+**The title.** It sits centered at the top, on two lines, in the box from
+(63, 27) to (261, 77) of the 320×240 screen; PRESS START is centered
 below, rows 202 to 212. The preview draws both, as the cart does. What's
 behind them stays calm enough that the words read; a subject reaching
 up a little into the title is welcome (a slight overlap reads as
@@ -60,20 +64,20 @@ where it is; if you think it should move, say so, and we'll fold it into
 the framing.
 
 **The set reaches past the frame (ours).** Nowhere in the frame, at any
-moment of the drift, does the background colour show where the set has
+moment of the drift, does the background color show where the set has
 run out: the preview marks any in magenta, and warns. And there's room
 to reframe it: the set still fills the frame with the framing moved 24
 screen pixels each way, and the camera 10% further back, so it can be
 framed again later without being remade. The preview checks this too
 ("room to reframe"), and draws any move that runs out, the bare set in
-magenta, beside its pictures (`NAME-room.png`). If the background colour
+magenta, beside its pictures (`NAME-room.png`). If the background color
 is meant to show (a figure on plain black), say so: it goes in the
 framing (`"backdrop": true`).
 
 **What moves, or could (ours).** Anything that moves, or that could
 (later, the controller's stick may push what swings, turn eyes or a
 head), is its own node, named for what it is, with its origin where it
-turns: an eye at its centre, a head at its neck, a rocker on the floor
+turns: an eye at its center, a head at its neck, a rocker on the floor
 where it rocks. Built so it can turn a little (15 degrees or so) without
 showing an edge: an eye a whole ball behind its lids, not a cap.
 
@@ -86,17 +90,17 @@ estimate comes from costs measured on the cart, and is good to about 8%.)
 **Geometry.** Indexed `TRIANGLES`. No skins, morph targets or animation
 (for what can move, see below).
 
-**Shading.** All of it in vertex colours, as `COLOR_0` on every primitive,
+**Shading.** All of it in vertex colors, as `COLOR_0` on every primitive,
 baked. They are linear, as glTF says, so convert if you think in sRGB.
 
-**Textures.** Optional, and multiplied by the vertex colours. Each fits
-the N64's 4 KB of texture memory (the cart's limit): grey at 8 bits a texel (up to 64×64);
-colour at 16 bits a texel (up to 2,048 texels: 64×32, 32×64, 32×32); or
-colour from a palette, at 4 bits a texel for up to 16 colours (up to
+**Textures.** Optional, and multiplied by the vertex colors. Each fits
+the N64's 4 KB of texture memory (the cart's limit): gray at 8 bits a texel (up to 64×64);
+color at 16 bits a texel (up to 2,048 texels: 64×32, 32×64, 32×32); or
+color from a palette, at 4 bits a texel for up to 16 colors (up to
 64×64), or 8 bits for up to 256 (up to 2,048 texels). Sides are powers of
-two, at most 64. 8-bit PNG, grey, RGB or with a palette, with alpha if you
+two, at most 64. 8-bit PNG, gray, RGB or with a palette, with alpha if you
 like, not interlaced. Texels with alpha under a half are cut out: holes
-you see through (a texture with holes is kept in colour). At most 64
+you see through (a texture with holes is kept in color). At most 64
 textures (ours: each costs a load every frame, which the time estimate
 counts), and one per surface (the cart's: two at once would halve how fast
 it fills pixels).
@@ -106,7 +110,7 @@ are used, and one extra (below). A `baseColorFactor` alpha under 1 makes
 the material glass (see below).
 
 **No surface passes through or lies on another.** The N64's depth buffer
-can't reliably tell apart two surfaces a few millimetres apart, and with
+can't reliably tell apart two surfaces a few millimeters apart, and with
 the camera moving, they flicker. Surfaces meet along shared edges. A mark
 on a surface (a seam, a strip of light, a piece of tape) is cut into that
 surface's own mesh, not laid on top of it. A surface hidden under another
@@ -122,10 +126,10 @@ as the camera moves. The converter warns of them.
   last, blended with what's behind it, that alpha times each vertex's own
   (so it can be clearer in places), and times its texture's, if it has
   one. It writes no depth. Glass's texture keeps its alpha smooth: saved
-  as grey with alpha, it goes onto the cart at 16 bits a texel (64×32 at
-  most), or, bigger, at 8 (64×64, its alpha in 16 steps); in colour with
-  alpha, at 32 bits, 32×32 at most. A grey one, tinted by the vertex
-  colours, paints where the glass shows (a reflection, a blush, a smudge)
+  as gray with alpha, it goes onto the cart at 16 bits a texel (64×32 at
+  most), or, bigger, at 8 (64×64, its alpha in 16 steps); in color with
+  alpha, at 32 bits, 32×32 at most. A gray one, tinted by the vertex
+  colors, paints where the glass shows (a reflection, a blush, a smudge)
   at the texture's detail, on a few triangles.
 - **Things that move**, up to 8. A node that moves has a list of
   behaviors in its extras, `behaviors`, each a `kind` with its own
@@ -158,7 +162,7 @@ as the camera moves. The converter warns of them.
   The converter refuses an unknown kind or number, a number missing, and
   a wave anywhere but first, saying why.
 - **Cloth that waves.** A `wave` pushes each vertex under its node along
-  the node's Z, by a ripple travelling along its X, `length` long, once
+  the node's Z, by a ripple traveling along its X, `length` long, once
   every `seconds`. At the node's X axis, where the cloth hangs, it doesn't
   move; it grows to `meters` at the cloth's lowest point. `shade` (0 to 1;
   0.4 is a start) lights its folds: brighter on one side of each ripple,
@@ -166,10 +170,10 @@ as the camera moves. The converter warns of them.
   several across each wavelength. It moves the cloth itself, not its
   node, so it comes first in the list; a swing after it sways the waving
   cloth. It can't be glass.
-- **Two colours in a texture.** A textured material with `shade_colour`
-  (hex, sRGB) in its extras blends from that colour where its texels are
-  dark to the vertex colours where they're light, instead of from black.
-  With a grey lightmap, the shade can be cool while the light is warm,
+- **Two colors in a texture.** A textured material with `shade_color`
+  (hex, sRGB) in its extras blends from that color where its texels are
+  dark to the vertex colors where they're light, instead of from black.
+  With a gray lightmap, the shade can be cool while the light is warm,
   across any surface, with no triangles cut along the light's edge. It
   costs nothing more than the plain multiply.
 - **Background, drawn first without depth.** A node with `background:
@@ -183,17 +187,17 @@ as the camera moves. The converter warns of them.
   be glass. The preview warns if any of it lands in front of what's drawn
   after it.
 - **Lit, for the umbrella only (ours, for now).** Everything else keeps
-  its light in its colours; only what we ask for is lit as it's drawn.
+  its light in its colors; only what we ask for is lit as it's drawn.
   A node with `lit: true` in its extras has its mesh lit by the scene's
   light, from the mesh's normals (which it must have), as it turns: its
-  vertex colours times `ambient`, plus `light_colour` as much as it faces
-  `light_direction`. Vertex colours only: not textured, glass or
+  vertex colors times `ambient`, plus `light_color` as much as it faces
+  `light_direction`. Vertex colors only: not textured, glass or
   background. The light is in the scene's extras: `light_direction`
   (three numbers, towards the light, in the world, +Y up), and
-  `light_colour` and `ambient` as hex.
-- **Fog**, in the scene's extras: `fog_near` and `fog_far` in metres,
-  `fog_colour` as hex. Fog and glass can't share a scene.
-- **A background colour**, in the scene's extras: `background` as hex.
+  `light_color` and `ambient` as hex.
+- **Fog**, in the scene's extras: `fog_near` and `fog_far` in meters,
+  `fog_color` as hex. Fog and glass can't share a scene.
+- **A background color**, in the scene's extras: `background` as hex.
 
 ## What things cost
 
@@ -238,24 +242,24 @@ What we've learned so far; ways of working, not rules.
 - **Put vertices where the light changes.** Shading lives at the vertices
   and is blended across each triangle. Place vertices in corners, at the
   feet of walls, and along folds, and use few where the light is even.
-- **A hard line needs an edge.** A crease or a sharp change of colour reads
+- **A hard line needs an edge.** A crease or a sharp change of color reads
   only where triangle edges run along it, with its vertices split if the
-  colour jumps.
+  color jumps.
 - **Nothing finer than a pixel or two on screen.** A thin line (a window's
   trim, a wire) needs to be two pixels or more, or it breaks up as the
   camera drifts. A pattern reads when its marks are a few pixels across;
   grooves a pixel apart turned to moire.
 - **Soft light on a big surface can be a texture.** A grid of vertices for
   a soft shadow spends rows fast (one backdrop's took 966 triangles); a
-  grey texture over a few big triangles costs one load, and texturing a
+  gray texture over a few big triangles costs one load, and texturing a
   pixel costs nothing more. A surface's pattern and
   its light then share its one texture.
-- **Few colours, a palette.** A texture saved as a PNG with a palette goes
-  onto the cart as one: up to 16 colours take a quarter of the memory of
-  16-bit colour, so 64×64 fits where colour stops at 32×32, and up to 256
-  take half. The palette's colours are kept as they are, at the same 16
-  bits as colour texels, so nothing is lost. Nothing is turned into a
-  palette for you: a PNG saved as RGB stays 16-bit colour.
+- **Few colors, a palette.** A texture saved as a PNG with a palette goes
+  onto the cart as one: up to 16 colors take a quarter of the memory of
+  16-bit color, so 64×64 fits where color stops at 32×32, and up to 256
+  take half. The palette's colors are kept as they are, at the same 16
+  bits as color texels, so nothing is lost. Nothing is turned into a
+  palette for you: a PNG saved as RGB stays 16-bit color.
 - **Glass small and local.** One clear object is fine; glass across the
   screen costs too much.
 - **Go easy on strong reds.** Saturated reds smear the most on a TV over

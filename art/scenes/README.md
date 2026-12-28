@@ -31,7 +31,7 @@ too), each change its own commit saying what moved and why:
 `pan` moves the whole scene that many pixels right (negative, left),
 `tilt` that many down (negative, up), by turning the camera; `dolly` moves
 the camera that many times as far from the point it drifts round (1.1,
-further away: smaller). `"backdrop": true` says the background colour is
+further away: smaller). `"backdrop": true` says the background color is
 the scene's backdrop by design (the jacket's black), so the preview
 doesn't warn that the set runs out. `glb2scene.py --preview` draws the scene
 framed, under the title, with what a TV cropping 5% would show outlined

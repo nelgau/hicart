@@ -9,7 +9,7 @@ Modelled and baked in Blender: `horse.py`
 - The first scene with cut-out textures (the mane, the flowers: three
   cards each, square to each other, so they're round from anywhere) and
   with something that moves: everything on the horse is under the empty
-  `rocker`, at the centre of its bows' curve, which swings 4° each way
+  `rocker`, at the center of its bows' curve, which swings 4° each way
   every 2.8 s and rolls as it turns, so the bows stay on the carpet.
 - The light baked into the vertices, and into a texture for the carpet,
   where the sun from the window falls (its edge is sharper than vertices

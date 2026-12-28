@@ -7,9 +7,9 @@ buffer, and a texture load at about 50 µs). `gallery.py`
 (`cd art && uv run --group render scenes/gallery/004/gallery.py` writes
 `scene.glb`).
 
-- The walls are big quads (2 triangles each), each with a 64x64 grey
+- The walls are big quads (2 triangles each), each with a 64x64 gray
   texture of its own holding the light baked onto it, with 001's paint
-  mottle; one colour each.
+  mottle; one color each.
 - The sheet is a coarser version of 001's (122 triangles, against 322),
   with 001's repeating plastic; its light, in its vertices, is read from
   an image baked from 001's fine sheet. (A baked texture of its own, at

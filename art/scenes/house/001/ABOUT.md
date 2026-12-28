@@ -6,12 +6,12 @@ kept here). Modelled and baked in Blender: `house.py`
 (`cd art && uv run --group render scenes/house/001/house.py` writes
 `scene.glb`).
 
-- The first scene with textures in colour: the grass, the sky, and the
+- The first scene with textures in color: the grass, the sky, and the
   window and door (16 bits a texel); the siding, the roof and the rocks
-  are grey, multiplied by their colours. Six textures.
+  are gray, multiplied by their colors. Six textures.
 - No umbrella: the camera drifts round the empty `focus`, at the house.
 - It reaches 445 m (the sea, the far shore, the sky behind), so Tiny3D
-  draws it in units of about a centimetre, not a millimetre.
+  draws it in units of about a centimeter, not a millimeter.
 - No T-junctions: every wall is triangulated with its trim and openings
   as edges, the roof with the walls' tops, the ground round every foot.
 - The laundry on the line isn't there yet.

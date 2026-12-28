@@ -8,7 +8,7 @@ none of the requirements). In its own words: `MESSAGE.md` and `NOTE.md`.
 by part, before changing anything).
 
 - Him as in 002, with eyes that are whole balls (`eye_left`,
-  `eye_right`, origins at their centres, 20 degrees each way), the head
+  `eye_right`, origins at their centers, 20 degrees each way), the head
   its own node (origin between the ears), the drawstring swaying again,
   both T-junctions gone, and what's never seen left out: 13.3 ms.
 - A wall behind him in the dark plum of Nelson's photo, lit by the red

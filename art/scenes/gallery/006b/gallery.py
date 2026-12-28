@@ -1332,7 +1332,7 @@ def make_parts(surfaces, cut, light, cool_cloth=False):
 
     parts = []
     # The sunlight on the walls: what's on the far wall, and what's nearer.
-    sunlight = {name: {"name": name, "positions": [], "colours": [], "uv": None, "texture": None, "shade_colour": None,
+    sunlight = {name: {"name": name, "positions": [], "colours": [], "uv": None, "texture": None, "shade_color": None,
                        "triangles": []} for name in ("sunlight-far", "sunlight-near")}
     for surface, (points, pieces) in zip(surfaces, cut):
         for part, triangles in pieces.items():
@@ -1345,7 +1345,7 @@ def make_parts(surfaces, cut, light, cool_cloth=False):
                 edge = np.minimum(distance_to(surface.outline + surface.outline[:1], a, b)[0],
                                   distance_to(PLINTH_FOOT + PLINTH_FOOT[:1], a, b)[0]) < 1e-6
                 positions[edge, 1] = 0.0
-            uv = texture = shade_colour = None
+            uv = texture = shade_color = None
             if part in tiles:
                 tile = tiles[part]
                 high = top[part.split("-")[0] + surface.name]
@@ -1358,10 +1358,10 @@ def make_parts(surfaces, cut, light, cool_cloth=False):
                 colours = hue / hue.max(-1, keepdims=True) * high
                 if cool_cloth and part.startswith("cloth"):
                     # As light and dark as with the one tint; only the colours differ.
-                    shade_colour = COOL_CLOTH_SHADE
+                    shade_color = COOL_CLOTH_SHADE
                     colours = np.tile(np.array(COOL_CLOTH_SUN) * high, (len(a), 1))
                     wanted = shown[part].max(-1) * brightness(np.array(FLOOR_TINTS["cloth"]))
-                    dark, light_end = brightness(np.array(shade_colour)), brightness(colours[0])
+                    dark, light_end = brightness(np.array(shade_color)), brightness(colours[0])
                     blend = np.clip((wanted - dark) / (light_end - dark), 0, 1)
                     texture = np.round(blend * 255).astype(np.uint8)
                 uv = np.stack(tile.uv(a, b), -1)
@@ -1389,7 +1389,7 @@ def make_parts(surfaces, cut, light, cool_cloth=False):
                 patch["triangles"] += [tuple(k + offset for k in t) for t in made]
                 continue
             parts.append({"name": part, "positions": positions, "colours": colours, "uv": uv,
-                          "texture": texture, "shade_colour": shade_colour, "triangles": made})
+                          "texture": texture, "shade_color": shade_color, "triangles": made})
     parts += sunlight.values()
     behind = {p["name"]: p for p in parts if p["name"] in BACKGROUND}
     return [behind[name] for name in BACKGROUND], [p for p in parts if p["name"] not in BACKGROUND]
@@ -1458,9 +1458,9 @@ def write_glb(background, parts, path):
             gltf["textures"].append({"source": len(gltf["images"]) - 1, "sampler": 0})
             gltf["materials"].append({"name": part["name"], "pbrMetallicRoughness": {
                 "baseColorTexture": {"index": len(gltf["textures"]) - 1}, "metallicFactor": 0, "roughnessFactor": 1}})
-            if part["shade_colour"] is not None:
-                shade = "".join(f"{round(c * 255):02x}" for c in part["shade_colour"])
-                gltf["materials"][-1]["extras"] = {"shade_colour": shade}
+            if part["shade_color"] is not None:
+                shade = "".join(f"{round(c * 255):02x}" for c in part["shade_color"])
+                gltf["materials"][-1]["extras"] = {"shade_color": shade}
             material = len(gltf["materials"]) - 1
         else:
             if plain is None:

@@ -15,10 +15,10 @@ likeness. Modelled and baked in Blender: `chair.py`
   shirt, dark vest) under it to the floor, arms out on the floor in front,
   palms up, a watch on one wrist; one leg out to the left, the other
   hooked over the backrest, its boot kicking 7 degrees every 1.3 s (the
-  empty `knee`). Big black boots: grey soles, red laces, dark socks.
+  empty `knee`). Big black boots: gray soles, red laces, dark socks.
 - The backdrop: one seamless sweep, floor curving up into the wall,
   painted pink with green at its top and bottom and under the figure (a
-  64 by 32 colour texture over the whole sweep); its grid finer where the
+  64 by 32 color texture over the whole sweep); its grid finer where the
   chair's shadow falls. The scene's background is the pink.
 - 1,374 triangles; the crack hunt found none in 300 frames. glb2c warns of
   4 T-junctions: tube ends touching the seat's underside, where nothing
