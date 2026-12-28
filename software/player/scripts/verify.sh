@@ -187,6 +187,11 @@ host_tests() {
 checkout_side() {   # side dir
     if [ "$1" = base ]; then
         git worktree add --detach -f "$2" "$BASE" > /dev/null 2>&1
+        # Not its own libdragon project: without software/.libdragon the
+        # libdragon CLI looks up from the side's folder and finds this
+        # tree's, and builds in its container (with one, it would make a new
+        # container, with no libdragon in it).
+        rm -rf "${2:?}/software/.libdragon"
         # Tiny3D, a submodule, comes empty in a worktree: this tree's, copied,
         # when BASE has the same commit of it; else checked out.
         local repo; repo="$(git rev-parse --show-toplevel)"
@@ -201,11 +206,12 @@ checkout_side() {   # side dir
     else
         # The whole repo, as BASE's checkout is, since the player builds from
         # beyond its folder (software/tiny3d, and the title's inputs); all
-        # but the submodules it doesn't read (libdragon is the toolchain's).
+        # but the submodules it doesn't read (libdragon is the toolchain's),
+        # and software/.libdragon, as BASE's side above.
         local top; top="$(git rev-parse --show-toplevel)"
         mkdir -p "$2"
         git -C "$top" ls-files -z -co --exclude-standard \
-            | grep -zvE '^(software/libdragon|hardware/lib/nelgau-kicad-lib)$' \
+            | grep -zvE '^(software/libdragon|hardware/lib/nelgau-kicad-lib|software/\.libdragon(/.*)?)$' \
             | tar -C "$top" --null -T - -cf - | tar -xf - -C "$2"
     fi
 }

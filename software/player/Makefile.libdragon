@@ -108,24 +108,27 @@ $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 # lettering, written as C by software/title's Makefile, where the rest of it
 # is until step 6's last part; and Tiny3D, which it draws with
 # (software/tiny3d), whose headers want C23. Compiled with the player's flags
-# plus those, into build/title/, in the order they were linked when the code
-# was in software/title. Only the ROMs that show it link it and Tiny3D
+# plus those, into build/src/title/ (and build/src/io/), in the order they
+# were linked when the code was in software/title. (Until 12-28 into
+# build/title/, from software/title/src: a new folder, so a build from
+# before the move, its dependency files naming the old sources, carries on.) Only the ROMs that show it link it and Tiny3D
 # (TITLE_ROMS, below: those with the screens, and the title test).
 TITLE_DIR  = ../title
 TINY3D_DIR = ../tiny3d
 TINY3D_LIB = $(TINY3D_DIR)/build/libt3d.a
-TITLE_OBJS = $(addprefix $(BUILD_DIR)/title/,perf.o render.o rom_file.o scene_file.o scene_order.o title.o lettering.o)
+TITLE_OBJS = $(addprefix $(BUILD_DIR)/src/title/,perf.o render.o) $(BUILD_DIR)/src/io/rom_file.o \
+             $(addprefix $(BUILD_DIR)/src/title/,scene_file.o scene_order.o title.o lettering.o)
 TITLE_CFLAGS = -std=gnu2x -I$(TINY3D_DIR)/src
 
-$(BUILD_DIR)/title/%.o: src/title/%.c
+$(BUILD_DIR)/src/title/%.o: src/title/%.c
 	@mkdir -p $(dir $@)
 	@echo "    [CC] $<"
 	$(CC) -c $(CFLAGS) $(TITLE_CFLAGS) -o $@ $<
-$(BUILD_DIR)/title/rom_file.o: src/io/rom_file.c
+$(BUILD_DIR)/src/io/rom_file.o: src/io/rom_file.c
 	@mkdir -p $(dir $@)
 	@echo "    [CC] $<"
 	$(CC) -c $(CFLAGS) $(TITLE_CFLAGS) -o $@ $<
-$(BUILD_DIR)/title/lettering.o: $(TITLE_DIR)/build/lettering.c
+$(BUILD_DIR)/src/title/lettering.o: $(TITLE_DIR)/build/lettering.c
 	@mkdir -p $(dir $@)
 	@echo "    [CC] $<"
 	$(CC) -c $(CFLAGS) $(TITLE_CFLAGS) -o $@ $<
@@ -337,7 +340,7 @@ $(call objs,src/logging/frame_hash.c src/core/vine.c src/core/renderer.c src/cor
 
 # The dependency files n64.mk's -MMD writes beside each object.
 -include $(wildcard $(patsubst %.o,%.d,$(call objs,$(wildcard src/*/*.c tests/*.c))))
--include $(wildcard $(BUILD_DIR)/title/*.d)
+-include $(wildcard $(BUILD_DIR)/src/title/lettering.d)
 
 # HI_PAD_TEXT, HI_PAD_TEXT_END, HI_PAD_DATA: bytes of layout padding in the
 # playback and rewind tests (tests/layout_pad.c), for measuring how
