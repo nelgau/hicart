@@ -117,11 +117,14 @@ FULL_RUNS=(
 # Building with __LINE__ and __FILE__ neutralized, for comparing bytes: an
 # assert names its file and line, so without this a comment above it, or a
 # moved file, would change the code's bytes. (__func__ stands in for the
-# file: it's a string wherever an assert can be.)
+# file: it's a string wherever an assert can be.) And it names its function:
+# a renamed function would change the bytes too, so __func__ is made the
+# empty string (since 12-28, the title's render rename; macro-defining
+# __func__ works, GCC's being an identifier, not a keyword).
 # Given to make as arguments, not through the environment: the libdragon
 # CLI's container doesn't see this shell's environment (n64.mk only adds to
 # CFLAGS, so these stay). One word each, as LIBDRAGON_MAKE is split.
-NEUTRAL_CFLAGS="--eval=CFLAGS+=-Wno-builtin-macro-redefined --eval=CFLAGS+=-D__LINE__=0 --eval=CFLAGS+=-D__FILE__=__func__"
+NEUTRAL_CFLAGS="--eval=CFLAGS+=-Wno-builtin-macro-redefined --eval=CFLAGS+=-D__LINE__=0 --eval=CFLAGS+=-D__FILE__=__func__ --eval=CFLAGS+=-D__func__=\\\"\\\""
 
 # --- Printing ----------------------------------------------------------------
 
