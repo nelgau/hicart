@@ -947,6 +947,17 @@ In parts, each proven and merged on Nelson's word:
 3. **The player builds the title in:** its sources, Tiny3D (started when
    the title opens, stopped when it closes, so it's never beside the video
    decoder), and the cart's scenes in its filesystem.
+   *Built 2026-12-28:* the title's code compiles from `software/title/src/`
+   in the player's build, with the player's flags plus C23 and Tiny3D's
+   headers, which only its files get; Tiny3D is linked only into ROMs that
+   show the title. The cart's scenes are one list both Makefiles read
+   (`software/title/scenes.mk`), packed into a filesystem of the title's
+   own (`build/title.dfs`, 862 KB for the seven). Only a new test ROM
+   links it yet (`tests/title_in_player.c`, in the full checks): the title
+   opened on its 16-bit display, run through two rounds of its scenes'
+   changes, closed, giving back everything it made, Tiny3D's memory
+   included; the heap the same before and after (771,144 bytes). Every
+   other ROM, the cart's included, byte for byte as before.
 4. **The new title screen:** 16 bits, fading in and out through black, A
    or START into the Vines, L and R to the egg, the music.
 5. **Memory, proven:** title, Vines, title, egg, many rounds, the heap

@@ -78,6 +78,7 @@ BUILDS=(
     "flip       flip"
     "front-door front-door"
     "sync       sync-test"
+    "title      title-in-player"
 )
 
 # A run: a name (its baseline is tests/baselines/<name>.txt), what kind of
@@ -109,6 +110,7 @@ FULL_RUNS=(
     "reopen-ntsc            reopen          reopen   NTSC  300"
     "flip-ntsc              flip            flip     NTSC  300"
     "front-door-ntsc        front-door      front-door NTSC 300"
+    "title-in-player-ntsc   title-in-player title    NTSC  400"
     "sync-test              sync            sync     NTSC  300"
 )
 

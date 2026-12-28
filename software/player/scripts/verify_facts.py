@@ -5,7 +5,7 @@
     verify_facts.py compare BASELINE FACTS    one line: PASS, FAIL or TIMING, and why
 
 KIND is what the ROM is: playback, playback-short, rewind, sync, stream,
-two-decoders, reopen, flip or front-door. Facts are
+two-decoders, reopen, flip, front-door or title-in-player. Facts are
 "key: value" lines, the same format as the baselines in tests/baselines/, so
 a baseline can be read as a list of what a run promises.
 
@@ -152,6 +152,15 @@ def front_door_facts(log):
     return facts
 
 
+def title_in_player_facts(log):
+    """The 3D title inside the player (tests/title_in_player.c): its TITLE
+    IN PLAYER lines, exactly (its "title in player:" lines are the numbers
+    behind them), and how many rounds of the scenes it ran."""
+    facts = [finished(log)] + lines_starting(log, ("TITLE IN PLAYER",))
+    facts.append("rounds of the scenes: %d" % len(re.findall(r"^round \d+ of \d+ scenes: ", log, re.M)))
+    return facts
+
+
 def playback_short_facts(log):
     return playback_facts(log, with_p95=False)
 
@@ -180,12 +189,13 @@ KINDS = {
     "reopen": reopen_facts,
     "flip": flip_facts,
     "front-door": front_door_facts,
+    "title-in-player": title_in_player_facts,
 }
 
 
 # --- Comparing -----------------------------------------------------------------
 
-TEST_LINE = ("SYNC", "STREAM", "TD", "TWO", "REOPEN", "FLIP", "FRONT DOOR", "fake SD")
+TEST_LINE = ("SYNC", "STREAM", "TD", "TWO", "REOPEN", "FLIP", "FRONT DOOR", "TITLE IN PLAYER", "fake SD")
 
 
 def parse(path):
