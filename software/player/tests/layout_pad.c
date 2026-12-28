@@ -85,8 +85,8 @@ __asm__(
 #if HI_PAD_TRACE
 // The heap, for naming what's where (scripts/dcache-conflicts.py): with
 // HI_PAD_TRACE=1 the build records every block the heap hands out and
-// takes back, from boot on (core/newlib_pool.h: heap_asked,
-// heap_given_back), and prints them after the play, in order, as "alloc:
+// takes back, from boot on (core/newlib_pool.h: newlib_pool_heap_asked,
+// newlib_pool_heap_given_back), and prints them after the play, in order, as "alloc:
 // ADDR SIZE align A from CALLER" and "free: ADDR from CALLER". CALLER is
 // the first function on the stack that isn't the allocator's own (the
 // newlib pool's wrappers, and newlib's malloc and the rest).
@@ -107,12 +107,12 @@ static void record(void *p, uint32_t size, uint32_t align)
     }
 }
 
-void heap_asked(void *p, size_t size, size_t align)
+void newlib_pool_heap_asked(void *p, size_t size, size_t align)
 {
     record(p, size, align);
 }
 
-void heap_given_back(void *p)
+void newlib_pool_heap_given_back(void *p)
 {
     record(p, 0, 0);
 }
@@ -120,7 +120,7 @@ void heap_given_back(void *p)
 // The first caller that isn't the allocator's own.
 static void first_caller(void *arg, backtrace_frame_t *frame)
 {
-    static const char *const own[] = { "record", "heap_asked", "heap_given_back",
+    static const char *const own[] = { "record", "newlib_pool_heap_asked", "newlib_pool_heap_given_back",
         "malloc", "calloc", "realloc", "memalign", "free" };
     uint32_t *caller = arg;
     if (*caller != 0 || strncmp(frame->func, "__wrap_", 7) == 0) {

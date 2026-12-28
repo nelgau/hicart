@@ -98,8 +98,8 @@ int main(void)
     int start = media_feed_find(HI_CLIP);
     assertf(start >= 0, "rewind: %s isn't in the feed", HI_CLIP);
     player_parms_t parms = {
-        .clips = hi_media_feed,
-        .count = hi_media_feed_count,
+        .clips = media_feed,
+        .count = media_feed_count,
         .start = start,
         .callback = three_runs,
         .ctx = &test,

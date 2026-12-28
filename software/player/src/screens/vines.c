@@ -125,13 +125,13 @@ static void draw_fades(void *ctx)
 // The lap's table is the screen's, given back when the Vines are left.
 void vines_play(void) {
     uint32_t seed = (uint32_t)get_ticks();
-    int lap = order_lap(hi_media_feed_ratings, hi_media_feed_count, hi_media_weights);
+    int lap = order_lap(media_feed_ratings, media_feed_count, media_weights);
     const char **clips = malloc(lap * sizeof(clips[0]));
     uint16_t *order = malloc(lap * sizeof(order[0]));
     assertf(clips && order, "the Vines: no memory for a lap of %d", lap);
-    order_make(hi_media_feed_ratings, hi_media_feed_count, hi_media_weights, seed, order);
+    order_make(media_feed_ratings, media_feed_count, media_weights, seed, order);
     for (int p = 0; p < lap; p++) {
-        clips[p] = hi_media_feed[order[p]];
+        clips[p] = media_feed[order[p]];
     }
     free(order);
     debugf("vines: a lap of %d, seed %08lx, from %s\n", lap, (unsigned long)seed, clips[0]);

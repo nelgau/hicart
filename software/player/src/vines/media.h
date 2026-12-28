@@ -12,15 +12,15 @@
 // its MCU (src/sd/sd_cart.c), the emulator builds through a simulated card
 // (src/sd/sd_fake.c), both mounted as card:/ (src/io/card_disk.h). rom:/ is
 // for the player's own assets.
-#define HI_MEDIA_PREFIX CARD_DISK_PREFIX
+#define MEDIA_PREFIX CARD_DISK_PREFIX
 
 // What every Vine's video is (cards/scripts/encode-media.sh): 224x224, MPEG-1,
 // which libdragon decodes as BT.601 with TV levels. The renderer is opened
 // for these, and a Vine asserts that its clip is these when it opens
 // (vine.c).
-#define HI_MEDIA_WIDTH          224
-#define HI_MEDIA_HEIGHT         224
-#define HI_MEDIA_COLORSPACE     YUV_BT601_TV
+#define MEDIA_WIDTH          224
+#define MEDIA_HEIGHT         224
+#define MEDIA_COLORSPACE     YUV_BT601_TV
 
 // Where the Vines are on the card (VINES, "The feed: a list on the card";
 // 11-02, NOTES, "The cards from the masters"): the list, card:/vines/feed.txt,
@@ -28,7 +28,7 @@
 // region, card:/vines/pal/ (25 fps) or card:/vines/ntsc/ (30 fps), the same
 // names in each. The folder is the console's, at boot: get_tv_type(), PAL to
 // pal/, NTSC and MPAL (60 Hz, like NTSC) to ntsc/.
-#define HI_MEDIA_VINES HI_MEDIA_PREFIX "vines/"
+#define MEDIA_VINES MEDIA_PREFIX "vines/"
 
 // The folder of the console's region's Vines: "card:/vines/pal/" or
 // "card:/vines/ntsc/".
@@ -49,15 +49,15 @@ const char *media_region_dir(void);
 // and the weights, how many times a lap a Vine of each rating comes up
 // (VINES, "Ratings, and the order"; vines/order.h). Filled once, at boot,
 // by media_feed_load, and kept as long as the cart runs.
-extern const char *const *hi_media_feed;
-extern const uint8_t *hi_media_feed_ratings;
-extern int hi_media_feed_count;
-extern int hi_media_weights[5];
+extern const char *const *media_feed;
+extern const uint8_t *media_feed_ratings;
+extern int media_feed_count;
+extern int media_weights[5];
 
 // The card's list: "weights" and the five weights on its first line, then a
 // line a Vine, its name (its files' name without the extension) and its
 // rating, written by the cards step (cards/scripts/card-feed.py).
-#define HI_MEDIA_FEED_LIST HI_MEDIA_VINES "feed.txt"
+#define MEDIA_FEED_LIST MEDIA_VINES "feed.txt"
 
 // Where in the feed the clip with this name is (its files' name without the
 // extension, as the list has it), or -1 if the feed hasn't it.

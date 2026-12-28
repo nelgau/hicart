@@ -58,11 +58,11 @@ static void forget(void *p) {
 }
 
 // The heap's events (core/newlib_pool.h).
-void heap_asked(void *p, size_t size, size_t align) {
+void newlib_pool_heap_asked(void *p, size_t size, size_t align) {
     record(p, size);
 }
 
-void heap_given_back(void *p) {
+void newlib_pool_heap_given_back(void *p) {
     forget(p);
 }
 
@@ -72,7 +72,7 @@ void leftovers_begin(void) {
 
 // The allocator's own frames: the pool file's, and newlib's front doors.
 static bool allocators(const char *func) {
-    static const char *const own[] = { "record", "heap_asked", "malloc", "calloc", "realloc", "memalign" };
+    static const char *const own[] = { "record", "newlib_pool_heap_asked", "malloc", "calloc", "realloc", "memalign" };
     if (strncmp(func, "__wrap_", 7) == 0) {
         return true;
     }

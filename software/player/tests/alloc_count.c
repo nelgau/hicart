@@ -67,11 +67,11 @@ static void given_back(void *p) {
 
 // The heap's events (core/newlib_pool.h): every block it hands out and
 // takes back, the program's and libdragon's.
-void heap_asked(void *p, size_t size, size_t align) {
+void newlib_pool_heap_asked(void *p, size_t size, size_t align) {
     asked(p, size, align);
 }
 
-void heap_given_back(void *p) {
+void newlib_pool_heap_given_back(void *p) {
     given_back(p);
 }
 

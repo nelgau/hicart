@@ -98,7 +98,7 @@ static void dec_open(dec_t *d, const char *clip, uint32_t *hashes, bool record) 
     d->stream = hi_stream_open(path,
         &(hi_stream_parms_t){ .slots = d->slots, .num_slots = TD_VIDEO_SLOTS,
                               .byte_rate = TD_VIDEO_BYTE_RATE });
-    video_reader_t r = hi_stream_video_reader(d->stream);
+    video_reader_t r = readers_video(d->stream);
     d->video = video_open_reader(&mpeg1_codec, &r,
         &(video_parms_t){ .buffered_pics = TD_BUFFERED_PICS });
     video_set_loop(d->video, true);

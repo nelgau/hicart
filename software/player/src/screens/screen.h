@@ -18,7 +18,7 @@ extern const rdpq_textparms_t screen_centered;
 
 // Register the screens' font, and load their sounds (screens/sound.h), kept
 // for good. Once, after boot.
-void screens_init(void);
+void screen_init(void);
 
 // Each screen owns its display (TITLE.md, "Step 6: into the player"): it
 // opens the display it needs as it starts, and closes it as it ends, on

@@ -16,6 +16,6 @@ void mem_probe_print(void);
 // Whether two heap snapshots (sys_get_heap_stats) are the same: used, free
 // and the fragmented part alike. The tests' "the heap is the same" (VINES,
 // rule 5: enter, leave, enter).
-bool mem_heap_same(const heap_stats_t *a, const heap_stats_t *b);
+bool mem_probe_heap_same(const heap_stats_t *a, const heap_stats_t *b);
 
 #endif

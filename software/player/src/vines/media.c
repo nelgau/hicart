@@ -8,19 +8,19 @@
 
 // See media.h.
 
-const char *const *hi_media_feed;
-const uint8_t *hi_media_feed_ratings;
-int hi_media_feed_count;
-int hi_media_weights[ORDER_RATINGS];
+const char *const *media_feed;
+const uint8_t *media_feed_ratings;
+int media_feed_count;
+int media_weights[ORDER_RATINGS];
 
 const char *media_region_dir(void) {
-    return get_tv_type() == TV_PAL ? HI_MEDIA_VINES "pal/" : HI_MEDIA_VINES "ntsc/";
+    return get_tv_type() == TV_PAL ? MEDIA_VINES "pal/" : MEDIA_VINES "ntsc/";
 }
 
 // The list, read whole, with a '\0' after it. Its size in *size.
 static char *read_list(long *size) {
-    FILE *f = fopen(HI_MEDIA_FEED_LIST, "rb");
-    assertf(f, "the feed: no list on the card (%s)", HI_MEDIA_FEED_LIST);
+    FILE *f = fopen(MEDIA_FEED_LIST, "rb");
+    assertf(f, "the feed: no list on the card (%s)", MEDIA_FEED_LIST);
     fseek(f, 0, SEEK_END);
     *size = ftell(f);
     fseek(f, 0, SEEK_SET);
@@ -61,7 +61,7 @@ static void read_weights(const char *line) {
             w = digits(&at);
         }
         assertf(w >= 1, "the feed: five weights, each 1 or more; got \"%.40s\"", line);
-        hi_media_weights[r] = w;
+        media_weights[r] = w;
     }
     assertf(*at == '\0', "the feed: five weights, each 1 or more; got \"%.40s\"", line);
 }
@@ -122,18 +122,18 @@ void media_feed_load(void) {
     }
     free(list);
 
-    hi_media_feed = paths;
-    hi_media_feed_ratings = ratings;
-    hi_media_feed_count = count;
-    int lap = order_lap(ratings, count, hi_media_weights);
+    media_feed = paths;
+    media_feed_ratings = ratings;
+    media_feed_count = count;
+    int lap = order_lap(ratings, count, media_weights);
     assertf((uint32_t)lap < ORDER_LIMIT / ORDER_U, "the feed: a lap of %d flips, too long for the order", lap);
 }
 
 int media_feed_find(const char *name) {
     char path[128];
     snprintf(path, sizeof(path), "%s%s.m1v", media_region_dir(), name);
-    for (int i = 0; i < hi_media_feed_count; i++) {
-        if (strcmp(hi_media_feed[i], path) == 0) {
+    for (int i = 0; i < media_feed_count; i++) {
+        if (strcmp(media_feed[i], path) == 0) {
             return i;
         }
     }

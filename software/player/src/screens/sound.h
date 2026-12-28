@@ -16,7 +16,7 @@
 #define SOUND_MUSIC_CH      2
 #define SOUND_EGG_CH        4   // and 5: stereo VADPCM plays on two channels
 
-// Load the effects, once (screens_init): whole and decoded in memory, so
+// Load the effects, once (screen_init): whole and decoded in memory, so
 // nothing reads the ROM while they play on into the Vines (the card's
 // reads are the PI's). And reserve the music's and the egg's mixer
 // channels: their buffers made now, for good (VINES, rule 5), not the

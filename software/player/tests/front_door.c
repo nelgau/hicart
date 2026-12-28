@@ -48,7 +48,7 @@
 int main(void)
 {
     boot();
-    screens_init();
+    screen_init();
 
     // The bytes each screen left behind, all of them.
     int left = 0;
@@ -124,7 +124,7 @@ int main(void)
     int moves = 0;
     int moved_by = 0;           // bytes used, the last move
     for (int i = SETTLED + 1; i <= TRIPS; i++) {
-        if (!mem_heap_same(&at_title[i], &at_title[i - 1])) {
+        if (!mem_probe_heap_same(&at_title[i], &at_title[i - 1])) {
             moves++;
             moved_by = at_title[i].used - at_title[i - 1].used;
             printf("front door: memory moved between the title's coming up %d and %d: %+d bytes used\n",

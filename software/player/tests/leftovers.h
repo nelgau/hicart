@@ -4,7 +4,7 @@
 // What a screen leaves behind: the blocks it asked of the heap and didn't
 // give back. A test's helper, never in the cart's ROM. The front door test
 // links it, and it hears every block the heap hands out and takes back
-// (core/newlib_pool.h: heap_asked, heap_given_back): each is kept in a
+// (core/newlib_pool.h: newlib_pool_heap_asked, newlib_pool_heap_given_back): each is kept in a
 // table, with who asked for it, until it's freed. Only the heap's blocks:
 // newlib's own come from its pool (core/newlib_pool.c), where they can't
 // strand the heap.

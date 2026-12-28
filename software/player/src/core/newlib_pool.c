@@ -144,8 +144,8 @@ int newlib_pool_size(void) {
 }
 
 // No one's watching the heap, unless a test defines its own.
-__attribute__((weak)) void heap_asked(void *p, size_t size, size_t align) {}
-__attribute__((weak)) void heap_given_back(void *p) {}
+__attribute__((weak)) void newlib_pool_heap_asked(void *p, size_t size, size_t align) {}
+__attribute__((weak)) void newlib_pool_heap_given_back(void *p) {}
 
 // --- The front doors -----------------------------------------------------------
 
@@ -218,7 +218,7 @@ void *__wrap__malloc_r(struct _reent *r, size_t size) {
     void *p = __real__malloc_r(r, size);
     underneath--;
     if (p != NULL) {
-        heap_asked(p, size, 0);
+        newlib_pool_heap_asked(p, size, 0);
     }
     return p;
 }
@@ -236,7 +236,7 @@ void *__wrap__calloc_r(struct _reent *r, size_t n, size_t size) {
     void *p = __real__calloc_r(r, n, size);
     underneath--;
     if (p != NULL) {
-        heap_asked(p, n * size, 0);
+        newlib_pool_heap_asked(p, n * size, 0);
     }
     return p;
 }
@@ -254,10 +254,10 @@ void *__wrap__realloc_r(struct _reent *r, void *old, size_t size) {
     underneath--;
     if (p != NULL || size == 0) {
         if (old != NULL) {
-            heap_given_back(old);
+            newlib_pool_heap_given_back(old);
         }
         if (p != NULL) {
-            heap_asked(p, size, 0);
+            newlib_pool_heap_asked(p, size, 0);
         }
     }
     return p;
@@ -275,7 +275,7 @@ void *__wrap__memalign_r(struct _reent *r, size_t align, size_t size) {
     void *p = __real__memalign_r(r, align, size);
     underneath--;
     if (p != NULL) {
-        heap_asked(p, size, align);
+        newlib_pool_heap_asked(p, size, align);
     }
     return p;
 }
@@ -292,7 +292,7 @@ void __wrap__free_r(struct _reent *r, void *p) {
         pool_give_back(p);
         return;
     }
-    heap_given_back(p);
+    newlib_pool_heap_given_back(p);
     underneath++;
     __real__free_r(r, p);
     underneath--;

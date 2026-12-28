@@ -72,7 +72,7 @@ static int sv_rewind(void *ctx) {
     return 0;
 }
 
-video_reader_t hi_stream_video_reader(hi_stream_t *s) {
+video_reader_t readers_video(hi_stream_t *s) {
     return (video_reader_t){
         .ctx = sr_new(s),
         .read = sv_read,
@@ -99,7 +99,7 @@ static int sa_read(void *ctx, void *dst, int len) {
     return n;
 }
 
-wav64_reader_t hi_stream_wav64_reader(hi_stream_t *s) {
+wav64_reader_t readers_wav64(hi_stream_t *s) {
     return (wav64_reader_t){
         .ctx = sr_new(s),
         .seek = sa_seek,

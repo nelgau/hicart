@@ -18,7 +18,7 @@ int newlib_pool_size(void);
 // called for every block the heap hands out and takes back, the program's
 // and libdragon's (never newlib's, which come from the pool). The pool
 // file has empty ones; a test that defines its own replaces them.
-void heap_asked(void *p, size_t size, size_t align);
-void heap_given_back(void *p);
+void newlib_pool_heap_asked(void *p, size_t size, size_t align);
+void newlib_pool_heap_given_back(void *p);
 
 #endif

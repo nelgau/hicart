@@ -70,7 +70,7 @@ void vine_deck_alloc(vine_deck_t *deck) {
     // Pictures for every Vine's video (media.h), decoding as far ahead as
     // a Vine does: the one place that says how far.
     deck->picture_pool = video_picture_pool_alloc(&mpeg1_codec,
-        HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT, VINE_BUFFERED_FRAMES);
+        MEDIA_WIDTH, MEDIA_HEIGHT, VINE_BUFFERED_FRAMES);
 }
 
 void vine_deck_free(vine_deck_t *deck) {
@@ -125,20 +125,20 @@ static void open_codecs(vine_t *v) {
     // The decoder loops by itself (video_set_loop): it never reaches the
     // end, it keeps decoding ahead across the loop, and each frame says
     // where it is in the clip (video_frame_t::index).
-    video_reader_t video_reader = hi_stream_video_reader(v->video_stream);
+    video_reader_t video_reader = readers_video(v->video_stream);
     v->video = video_open_reader(&mpeg1_codec, &video_reader,
         &(video_parms_t){ .picture_pool = v->deck->picture_pool });
     video_set_loop(v->video, true);
     // Its frames are drawn as every Vine's video is (media.h): checked here,
     // once a clip, where its header is first known.
     video_info_t info = video_get_info(v->video);
-    assertf(info.width == HI_MEDIA_WIDTH && info.height == HI_MEDIA_HEIGHT,
+    assertf(info.width == MEDIA_WIDTH && info.height == MEDIA_HEIGHT,
         "vine: %s is %dx%d; every Vine's video is %dx%d",
-        hi_stream_name(v->video_stream), info.width, info.height, HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT);
-    assertf(memcmp(&info.colorspace, &HI_MEDIA_COLORSPACE, sizeof(info.colorspace)) == 0,
+        hi_stream_name(v->video_stream), info.width, info.height, MEDIA_WIDTH, MEDIA_HEIGHT);
+    assertf(memcmp(&info.colorspace, &MEDIA_COLORSPACE, sizeof(info.colorspace)) == 0,
         "vine: %s isn't in every Vine's video's colorspace", hi_stream_name(v->video_stream));
 
-    wav64_reader_t audio_reader = hi_stream_wav64_reader(v->audio_stream);
+    wav64_reader_t audio_reader = readers_wav64(v->audio_stream);
     v->audio = wav64_load_reader(&audio_reader, hi_stream_name(v->audio_stream), NULL);
     // The audio loops by itself, the whole file: it's the clock, and it
     // only stops when the Vine does (NOTES, "the clock, measured and read",

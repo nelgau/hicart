@@ -184,7 +184,7 @@ void player_play(const player_parms_t *parms)
     // The renderer, for every clip's frames, and the A/V log, watching the
     // speaker's channel. They're the player's, not a clip's: the frame log's
     // clock for the clip's open starts after them.
-    renderer_open(HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT, &HI_MEDIA_COLORSPACE);
+    renderer_open(MEDIA_WIDTH, MEDIA_HEIGHT, &MEDIA_COLORSPACE);
     av_log_init(SPEAKER_MIXER_CH);
 
     frame_log_opening();

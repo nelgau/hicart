@@ -6,8 +6,8 @@
 
 // What the program has asked of the heap and not yet given back: a test's
 // helper, never in the cart's ROM. A test that links it hears every block
-// the heap hands out and takes back (core/newlib_pool.h: heap_asked,
-// heap_given_back), and keeps each in a table until it's freed.
+// the heap hands out and takes back (core/newlib_pool.h: newlib_pool_heap_asked,
+// newlib_pool_heap_given_back), and keeps each in a table until it's freed.
 //
 // Why not the allocator's own totals (sys_get_heap_stats)? They count where
 // the allocator put things, not what was asked: the same blocks at other

@@ -55,7 +55,7 @@ static int failures;
 static const char *clip(const char *name) {
     int i = media_feed_find(name);
     assertf(i >= 0, "reopen: %s isn't in the feed", name);
-    return hi_media_feed[i];
+    return media_feed[i];
 }
 
 static void fail(const char *what) {
@@ -80,7 +80,7 @@ static uint32_t y_hash(const video_frame_t *f) {
 static void print_heap(const char *when, const heap_stats_t *s, const heap_stats_t *before) {
     debugf("reopen: memory %s: used %d, free %d, fragmented %d bytes (before: %d, %d, %d)\n",
         when, s->used, s->free, s->fragmented, before->used, before->free, before->fragmented);
-    debugf("REOPEN memory %s: %s\n", when, mem_heap_same(s, before) ? "the same" : "DIFFERENT");
+    debugf("REOPEN memory %s: %s\n", when, mem_probe_heap_same(s, before) ? "the same" : "DIFFERENT");
 }
 
 // --------------------------------------------------------------------------
@@ -241,7 +241,7 @@ static void cut_to_hard(vine_t *v, vine_deck_t *deck, int run, heap_stats_t *fir
 int main(void)
 {
     boot();
-    renderer_open(HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT, &HI_MEDIA_COLORSPACE);
+    renderer_open(MEDIA_WIDTH, MEDIA_HEIGHT, &MEDIA_COLORSPACE);
 
     vine_deck_t deck;
     vine_deck_alloc(&deck);
@@ -268,8 +268,8 @@ int main(void)
     print_heap("at run 3's first frame, against run 2's", &first_frame[2], &first_frame[1]);
     print_heap("after run 2, against run 1", &after[1], &after[0]);
     print_heap("after run 3, against run 2", &after[2], &after[1]);
-    if (!mem_heap_same(&first_frame[2], &first_frame[1]) || !mem_heap_same(&after[1], &after[0]) ||
-        !mem_heap_same(&after[2], &after[1])) {
+    if (!mem_probe_heap_same(&first_frame[2], &first_frame[1]) || !mem_probe_heap_same(&after[1], &after[0]) ||
+        !mem_probe_heap_same(&after[2], &after[1])) {
         fail("the heap isn't the same");
     }
     debugf("REOPEN TEST %s\n", failures ? "FAILED" : "PASSED");

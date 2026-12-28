@@ -22,7 +22,7 @@
 // - wav64: read waits for whatever is missing. Audio must never starve; if
 //   the reads keep up, it never has to wait.
 
-video_reader_t hi_stream_video_reader(hi_stream_t *s);
-wav64_reader_t hi_stream_wav64_reader(hi_stream_t *s);
+video_reader_t readers_video(hi_stream_t *s);
+wav64_reader_t readers_wav64(hi_stream_t *s);
 
 #endif

@@ -75,7 +75,7 @@ static player_next_t press(flip_test_t *t, player_next_t answer, int from) {
         t->superseded[i - 1] = true;
     }
     t->from[i] = from;
-    int n = hi_media_feed_count;
+    int n = media_feed_count;
     t->to[i] = ((answer == PLAYER_FLIP_NEXT ? from + 1 : from - 1) + n) % n;     // the feed wraps
     t->pressed_at[i] = TICKS_READ();
     sys_get_heap_stats(&t->memory[i]);
@@ -124,8 +124,8 @@ int main(void)
 
     flip_test_t test = {0};
     player_parms_t parms = {
-        .clips = hi_media_feed,
-        .count = hi_media_feed_count,
+        .clips = media_feed,
+        .count = media_feed_count,
         .start = 0,
         .callback = follow_script,
         .ctx = &test,
