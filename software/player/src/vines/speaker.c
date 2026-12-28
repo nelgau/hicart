@@ -1,7 +1,7 @@
 #include <libdragon.h>
 #include <mixer.h>
 
-#include "core/speaker.h"
+#include "vines/speaker.h"
 #include "logging/av_log.h"
 
 // See speaker.h. Every mixer call that can move the channel's position is

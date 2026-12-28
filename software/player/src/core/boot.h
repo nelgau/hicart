@@ -7,7 +7,7 @@
 //   boot()           the debug output (ares's log, the cart's USB), the ROM's
 //                    own filesystem, the SD card (up, and its volume mounted,
 //                    as card:/ and for the walker; without it, an assert),
-//                    the feed from the card's list (core/media.h), the RDP,
+//                    the feed from the card's list (vines/media.h), the RDP,
 //                    the joypad, audio and the mixer, the video codecs, and
 //                    a line saying which console this is (Alex's is PAL)
 //

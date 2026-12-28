@@ -3,8 +3,8 @@
 #include <libdragon.h>
 
 #include "core/boot.h"
-#include "core/media.h"
-#include "core/player.h"
+#include "vines/media.h"
+#include "vines/player.h"
 #include "stream/hi_stream.h"
 #include "io/io.h"
 #include "sd/sd_card.h"

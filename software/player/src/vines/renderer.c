@@ -4,7 +4,7 @@
 #include <rdpq.h>
 #include <rdpq_attach.h>
 
-#include "core/renderer.h"
+#include "vines/renderer.h"
 #include "logging/av_log.h"
 #include "logging/frame_hash.h"
 

@@ -12,7 +12,7 @@ import pytest
 from mastering import order
 
 JS = Path(__file__).resolve().parents[1] / "mastering" / "order.js"
-SOFTWARE = Path(__file__).resolve().parents[2] / "software" / "player"    # the cart's: src/core/order.c
+SOFTWARE = Path(__file__).resolve().parents[2] / "software" / "player"    # the cart's: src/vines/order.c
 LINEAR = [1, 2, 3, 4, 5]
 
 
@@ -114,7 +114,7 @@ def test_javascript_gives_the_same_order():
 DRIVER = r"""
 #include <stdio.h>
 #include <stdlib.h>
-#include "core/order.h"
+#include "vines/order.h"
 int main(void) {
     int count, w[5];
     unsigned seed;
@@ -140,7 +140,7 @@ def test_the_carts_c_gives_the_same_order(tmp_path):
     driver.write_text(DRIVER)
     exe = tmp_path / "order"
     subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Werror", f"-I{SOFTWARE / 'src'}", "-o", str(exe),
-                    str(driver), str(SOFTWARE / "src" / "core" / "order.c")], check=True)
+                    str(driver), str(SOFTWARE / "src" / "vines" / "order.c")], check=True)
     r = random.Random(7)
     cases = [(ratings(266, s), w, seed) for s, w, seed in
              [(1, LINEAR, 0), (2, LINEAR, 1), (3, [1, 2, 4, 8, 16], 0xDEADBEEF), (4, [3, 3, 3, 3, 9], 2**32 - 1),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The card's feed, card:/vines/feed.txt: cards/scripts/card-feed.py test|dev|full.
 
-What the cart reads at boot (src/core/media.c), to know the card's Vines
+What the cart reads at boot (src/vines/media.c), to know the card's Vines
 and how often each comes up (VINES, "Ratings, and the order"): the
 weights, then each Vine's name and rating, in name order.
 

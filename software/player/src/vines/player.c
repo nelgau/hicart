@@ -1,10 +1,10 @@
 #include <libdragon.h>
 
-#include "core/player.h"
-#include "core/vine.h"
-#include "core/renderer.h"
-#include "core/speaker.h"
-#include "core/media.h"
+#include "vines/player.h"
+#include "vines/vine.h"
+#include "vines/renderer.h"
+#include "vines/speaker.h"
+#include "vines/media.h"
 #include "stream/hi_stream.h"
 #include "io/io.h"
 

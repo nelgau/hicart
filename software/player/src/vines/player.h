@@ -8,7 +8,7 @@
 // as the clock, until whoever called it says to stop. Its neighbors in the
 // feed get themselves ready meanwhile. The feed wraps around: after its
 // last Vine comes its first, and before its first, its last. Expects the display, audio, mixer, RDPQ and
-// the video codecs to be up (boot.h). src/core/player.c tells the story.
+// the video codecs to be up (boot.h). src/vines/player.c tells the story.
 //
 // The player asks one question, what should it do next, once every turn of
 // its loop, at the turn's end, telling whether a new frame of the current

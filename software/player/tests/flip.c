@@ -2,8 +2,8 @@
 #include <libdragon.h>
 
 #include "core/boot.h"
-#include "core/media.h"
-#include "core/player.h"
+#include "vines/media.h"
+#include "vines/player.h"
 #include "logging/frame_log.h"
 #include "logging/av_log.h"
 #include "logging/mem_probe.h"

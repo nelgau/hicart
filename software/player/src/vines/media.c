@@ -3,8 +3,8 @@
 #include <string.h>
 #include <libdragon.h>
 
-#include "core/media.h"
-#include "core/order.h"
+#include "vines/media.h"
+#include "vines/order.h"
 
 // See media.h.
 

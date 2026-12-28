@@ -3,7 +3,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "core/vine_sync.h"
+#include "vines/vine_sync.h"
 #include "tests/sync_test.h"
 
 // The sync's tests (make sync-test-host, make sync-test): made-up timings,
@@ -12,7 +12,7 @@
 // moment and loops every `loop` seconds, a mixer that keeps the audio
 // written some way ahead of what's heard, and frames 0..frames-1 that loop
 // too, each available (decoded) from some moment on. At every vblank the
-// frame on screen is decided exactly as the Vine decides it (src/core/vine.c,
+// frame on screen is decided exactly as the Vine decides it (src/vines/vine.c,
 // vine_advance): the audio reached where the mixer has written it; while
 // the next frame is due when obtained now (it appears `queue` vblanks
 // later), the video reaches it; the newest one wins, the ones passed over

@@ -26,7 +26,7 @@ void screens_init(void);
 // needs it, and the framebuffers are only there while a screen is. Each
 // is opened beside what draws on it: the logo's and the egg's in their
 // files, the title's by the title (title/title.c), the Vines' by their
-// renderer (core/renderer.c).
+// renderer (vines/renderer.c).
 
 // A free framebuffer, the mixer fed first, and kept fed while it waits:
 // every frame of every screen feeds the mixer, as every turn of the

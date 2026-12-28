@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdlib.h>
 
-#include "core/order.h"
+#include "vines/order.h"
 
 // See order.h. The steps are mastering/mastering/order.py's, in its order,
 // with its names: read the two side by side.

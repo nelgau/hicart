@@ -3,7 +3,7 @@
 
 // The screens' sounds (VINES, "The front door", step 3): two effects on
 // one mixer channel, the title's music on another, the egg's song on a pair
-// of its own. The Vines keep channel 0 (core/speaker.h). A sound keeps
+// of its own. The Vines keep channel 0 (vines/speaker.h). A sound keeps
 // playing after the screen that played it returns: every screen's loop
 // keeps the mixer fed (screens/screen.h), so its tail plays out under
 // whichever screen is running.
@@ -41,7 +41,7 @@ void sound_music_close(void);
 
 // A length in milliseconds as a number of the mixer's output samples, which
 // is what its volume ramps count in: the music's fades, and the egg's song's.
-// (The Vines' speaker has its own, core/speaker.c: the screens use the
+// (The Vines' speaker has its own, vines/speaker.c: the screens use the
 // Vines' machinery, never the other way round.)
 int sound_output_samples(int ms);
 

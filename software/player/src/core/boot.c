@@ -7,8 +7,8 @@
 #include <rdpq.h>
 
 #include "core/boot.h"
-#include "core/media.h"
-#include "core/speaker.h"
+#include "vines/media.h"
+#include "vines/speaker.h"
 #include "io/card_disk.h"
 #include "logging/mem_probe.h"
 

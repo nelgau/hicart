@@ -4,9 +4,9 @@
 #include "screens/screen.h"
 #include "screens/input.h"
 #include "core/fade.h"
-#include "core/media.h"
-#include "core/order.h"
-#include "core/player.h"
+#include "vines/media.h"
+#include "vines/order.h"
+#include "vines/player.h"
 
 // See vines.h. The screen directs, the player plays (VINES, "The screen
 // directs, the player plays"): the fades and the leaving are the screen's,

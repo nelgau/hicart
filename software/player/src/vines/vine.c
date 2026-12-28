@@ -2,8 +2,8 @@
 #include <malloc.h>
 #include <string.h>
 
-#include "core/media.h"
-#include "core/vine.h"
+#include "vines/media.h"
+#include "vines/vine.h"
 #include "logging/frame_log.h"
 #include "logging/frame_hash.h"
 #include "stream/hi_stream.h"

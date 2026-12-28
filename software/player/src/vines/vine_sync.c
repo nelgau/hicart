@@ -1,6 +1,6 @@
 #include <math.h>
 
-#include "core/vine_sync.h"
+#include "vines/vine_sync.h"
 
 // See vine_sync.h.
 

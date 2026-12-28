@@ -316,7 +316,7 @@ ares-test-title-in-player: build-title-in-player
 	ARES="$(ARES)" scripts/ares-test.sh build/hicart-title-in-player.z64
 
 # Sync test: the Vine's sync, which picks the frame on screen
-# (src/core/vine_sync.c), through made-up timings (tests/sync_test.c). Prints SYNC
+# (src/vines/vine_sync.c), through made-up timings (tests/sync_test.c). Prints SYNC
 # lines, then SYNC TEST PASSED/FAILED. sync-test-host runs it on this
 # machine in milliseconds (plain C, no libdragon); the others on the
 # console's own C library, in ares.
@@ -324,7 +324,7 @@ ares-test-title-in-player: build-title-in-player
 sync-test-host:
 	mkdir -p build/host
 	$(HOST_CC) -std=gnu11 -O2 -Wall -Isrc -I. -o build/host/sync-test \
-		src/core/vine_sync.c tests/sync_test.c tests/sync_test_host.c -lm
+		src/vines/vine_sync.c tests/sync_test.c tests/sync_test_host.c -lm
 	build/host/sync-test
 
 # I/O test: the I/O layer (src/io/io.c) on this machine, against a fake card

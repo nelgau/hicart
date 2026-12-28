@@ -43,8 +43,8 @@
 #include <backtrace.h>
 #include <string.h>
 
-#include "core/player.h"
-#include "core/vine.h"
+#include "vines/player.h"
+#include "vines/vine.h"
 #include "core/newlib_pool.h"
 
 #ifndef HI_PAD_TEXT

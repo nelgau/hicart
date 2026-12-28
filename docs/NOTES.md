@@ -3,6 +3,40 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-28: the program's shape, and one display each
+
+A day of cleanup, after the title came into the player (TITLE.md, step 6,
+part 6, which has the title's side). Talked through first from a map of
+the program's pieces (who calls whom), then one thing at a time, each
+proven the same before it merged:
+- *Folders by what they're for.* `src/core/` is what the whole program
+  shares (boot, newlib's pool, the fade, main); `src/vines/` what plays
+  the Vines (moved out of core, where they were when the player was only
+  a player); `src/title/` the 3D title; `src/screens/` thin, each screen
+  only what the program decides (the music, START, what comes next), the
+  logo and the egg whole small screens of their own. Nelson asked whether
+  the screens should fold into their worlds; not now: the worlds are used
+  without them (the title alone, the tests), and they're the program's
+  flow, read in main. core/ and vines/ are still linked in their files'
+  names' order, so the move changed no ROM.
+- *Names.* A file's exported names begin with its file's name; inside a
+  folder the file's name can be short, the folder says whose it is (so
+  `title/render.c` exports `title_render_*`, beside the Vines'
+  `renderer_*`). Where the folder's prefix would only be repeated (the
+  title's `title_open`), it isn't added again.
+- *Each display beside what draws on it.* The title's settings were
+  written out three times, the Vines' twice, and had to agree with the
+  code drawing on them (Nelson: "these things are coupled anyways"):
+  `title_open`/`title_close` open and close the title's, `renderer_open`/
+  `renderer_close` the Vines', the logo and the egg each their own;
+  `screen_open`, `screen_close` and `boot_display` went.
+- *The title goes on round its scenes* from one visit to the next
+  (`position` kept; Nelson, on the bench: back from the Vines it was the
+  mask every time).
+- *The checks.* `verify BASE=` had been comparing 3 of 14 ROMs, and none
+  on the Mac; it compares all of them now, and neutralizes file names,
+  lines and function names, so moves and renames compare the same.
+
 ## 2026-12-27, night: newlib's own memory
 
 What newlib allocates for itself now comes from a pool of its own, and

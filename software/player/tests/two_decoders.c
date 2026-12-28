@@ -11,7 +11,7 @@
 #include "io/io.h"
 #include "sd/sd_card.h"
 #include "logging/mem_probe.h"
-#include "core/media.h"
+#include "vines/media.h"
 
 // The two-decoders test (build/hicart-two-decoders.z64, make
 // ares-test-two-decoders): two Vines' video decoders open at once, taking
@@ -35,7 +35,7 @@
 //    buffer is reused only once the reference is dropped. With every
 //    picture held, a take says it needs a picture (VIDEO_NEED_PICTURE).
 //
-// Same parameters as the player (src/core/player.c): 4 pictures decoded ahead,
+// Same parameters as the player (src/vines/player.c): 4 pictures decoded ahead,
 // a 24-slot (96 KB) video stream.
 
 #define TD_HARD             "2016-05-01.ixWOBgjwE76"   // the benchmark clip

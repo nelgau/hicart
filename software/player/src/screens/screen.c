@@ -2,7 +2,7 @@
 
 #include "screens/screen.h"
 #include "screens/sound.h"
-#include "core/speaker.h"
+#include "vines/speaker.h"
 
 // See screen.h.
 

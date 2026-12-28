@@ -1,10 +1,10 @@
 #include <libdragon.h>
 
 #include "core/boot.h"
-#include "core/media.h"
-#include "core/renderer.h"
-#include "core/speaker.h"
-#include "core/vine.h"
+#include "vines/media.h"
+#include "vines/renderer.h"
+#include "vines/speaker.h"
+#include "vines/vine.h"
 #include "io/io.h"
 #include "logging/mem_probe.h"
 
@@ -40,7 +40,7 @@
 // buffer when the channel first plays, during the first clip, and keeps it
 // (NOTES, 2026-10-20 late night, "the reopen test").
 //
-// The loop is the player's (src/core/player.c), without its logs: the
+// The loop is the player's (src/vines/player.c), without its logs: the
 // world, then the outputs, then spare time; here in pieces, so a run can
 // stop between them.
 

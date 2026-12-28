@@ -47,7 +47,7 @@ const char *media_region_dir(void);
 // The feed: the Vines the card's list names, in its order, each its .m1v's
 // path (VINES, "The feed: a list on the card"), and its rating, 1 to 5;
 // and the weights, how many times a lap a Vine of each rating comes up
-// (VINES, "Ratings, and the order"; core/order.h). Filled once, at boot,
+// (VINES, "Ratings, and the order"; vines/order.h). Filled once, at boot,
 // by media_feed_load, and kept as long as the cart runs.
 extern const char *const *hi_media_feed;
 extern const uint8_t *hi_media_feed_ratings;
