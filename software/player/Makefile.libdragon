@@ -50,6 +50,12 @@ objs = $(patsubst %.c,$(BUILD_DIR)/%.o,$(1))
 # "logging/av_log.h" (from src/), "tests/sync_test.h" (from the root).
 N64_C_AND_CXX_FLAGS += -Isrc -I.
 
+# newlib's own memory (src/core/newlib_pool.c): the allocator's front doors
+# and the functions underneath them, in every ROM, so what newlib allocates
+# for itself comes from a pool of its own and never touches the heap.
+LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign
+LDFLAGS += --wrap=_malloc_r --wrap=_calloc_r --wrap=_realloc_r --wrap=_memalign_r --wrap=_free_r
+
 # n64.mk writes dependency files with -MMD; -MP adds an empty rule for each
 # header, so removing a header doesn't break the next build ("No rule to
 # make target") while old .d files still mention it.
@@ -194,19 +200,15 @@ $(ROM_DIR)/hicart-flip.z64: N64_ROM_TITLE="Home Invader 64 FL"
 $(ROM_DIR)/hicart-flip.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-flip.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
 $(ELF_DIR)/hicart-flip.elf: $(call objs,tests/flip.c tests/alloc_count.c $(PARTS) $(FAKE_CARD))
-# The flip test counts what's asked of the heap (tests/alloc_count.h).
-$(ELF_DIR)/hicart-flip.elf: LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
 
 $(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
 $(ROM_DIR)/hicart-front-door.z64: N64_ROM_TITLE="Home Invader 64 FD"
 $(ROM_DIR)/hicart-front-door.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-front-door.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
 $(ELF_DIR)/hicart-front-door.elf: $(call objs,tests/front_door.c tests/front_door_input.c tests/leftovers.c $(SCREENS_SCRIPTED) $(PARTS) $(FAKE_CARD))
-# The front door test names what each screen leaves behind (tests/leftovers.h).
-$(ELF_DIR)/hicart-front-door.elf: LDFLAGS += --wrap=_malloc_r --wrap=_calloc_r --wrap=_realloc_r --wrap=_memalign_r --wrap=_free_r
 
 $(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
-$(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c)
+$(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c src/core/newlib_pool.c)
 
 # A target per ROM, by its name without hicart- (all: the cart's product).
 .PHONY: all fake dev full playback playback-cart stream-test two-decoders rewind reopen flip front-door sync-test roms
@@ -301,7 +303,6 @@ $(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TRACE_PREROLL=1
 endif
 ifneq ($(HI_PAD_TRACE),)
 $(call objs,tests/layout_pad.c): N64_C_AND_CXX_FLAGS += -DHI_PAD_TRACE=1
-$(PADDED_ELFS): LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
 endif
 endif
 PAD_STAMP = $(BUILD_DIR)/pad.stamp

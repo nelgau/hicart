@@ -40,9 +40,12 @@
 
 #include <libdragon.h>
 #include <emux.h>
+#include <backtrace.h>
+#include <string.h>
 
 #include "core/player.h"
 #include "core/vine.h"
+#include "core/newlib_pool.h"
 
 #ifndef HI_PAD_TEXT
 #define HI_PAD_TEXT 0
@@ -81,78 +84,66 @@ __asm__(
 
 #if HI_PAD_TRACE
 // The heap, for naming what's where (scripts/dcache-conflicts.py): with
-// HI_PAD_TRACE=1 the build also wraps malloc, calloc, realloc, memalign and
-// free (calloc too: the compiler turns a malloc and a memset of zero into
-// one), records every call from boot on, and prints them after the play, in
-// order, as "alloc: ADDR SIZE align A from CALLER" and "free: ADDR from
-// CALLER".
+// HI_PAD_TRACE=1 the build records every block the heap hands out and
+// takes back, from boot on (core/newlib_pool.h: heap_asked,
+// heap_given_back), and prints them after the play, in order, as "alloc:
+// ADDR SIZE align A from CALLER" and "free: ADDR from CALLER". CALLER is
+// the first function on the stack that isn't the allocator's own (the
+// newlib pool's wrappers, and newlib's malloc and the rest).
 
 #define MAX_HEAP_EVENTS 2048
+#define HEAP_CALLERS    6
 
-typedef struct { void *p; uint32_t size, align; void *caller; } heap_event_t;   // size 0: a free
+typedef struct { void *p; uint32_t size, align; void *callers[HEAP_CALLERS]; int callers_count; } heap_event_t;   // size 0: a free
 static heap_event_t heap_events[MAX_HEAP_EVENTS];
 static int num_heap_events;
 
-static void record(void *p, uint32_t size, uint32_t align, void *caller)
+static void record(void *p, uint32_t size, uint32_t align)
 {
     if (num_heap_events < MAX_HEAP_EVENTS) {
-        heap_events[num_heap_events++] = (heap_event_t){ p, size, align, caller };
+        heap_event_t *e = &heap_events[num_heap_events++];
+        *e = (heap_event_t){ .p = p, .size = size, .align = align ? align : 8 };
+        e->callers_count = backtrace(e->callers, HEAP_CALLERS);
     }
 }
 
-void *__real_malloc(size_t size);
-void *__real_calloc(size_t n, size_t size);
-void *__real_realloc(void *old, size_t size);
-void *__real_memalign(size_t align, size_t size);
-void __real_free(void *p);
-
-void *__wrap_malloc(size_t size)
+void heap_asked(void *p, size_t size, size_t align)
 {
-    void *p = __real_malloc(size);
-    record(p, size, 8, __builtin_return_address(0));
-    return p;
+    record(p, size, align);
 }
 
-void *__wrap_calloc(size_t n, size_t size)
+void heap_given_back(void *p)
 {
-    void *p = __real_calloc(n, size);
-    record(p, n * size, 8, __builtin_return_address(0));
-    return p;
+    record(p, 0, 0);
 }
 
-void *__wrap_realloc(void *old, size_t size)
+// The first caller that isn't the allocator's own.
+static void first_caller(void *arg, backtrace_frame_t *frame)
 {
-    void *p = __real_realloc(old, size);
-    if (old) {
-        record(old, 0, 0, __builtin_return_address(0));
+    static const char *const own[] = { "record", "heap_asked", "heap_given_back",
+        "malloc", "calloc", "realloc", "memalign", "free" };
+    uint32_t *caller = arg;
+    if (*caller != 0 || strncmp(frame->func, "__wrap_", 7) == 0) {
+        return;
     }
-    record(p, size, 8, __builtin_return_address(0));
-    return p;
-}
-
-void *__wrap_memalign(size_t align, size_t size)
-{
-    void *p = __real_memalign(align, size);
-    record(p, size, align, __builtin_return_address(0));
-    return p;
-}
-
-void __wrap_free(void *p)
-{
-    if (p) {
-        record(p, 0, 0, __builtin_return_address(0));
+    for (size_t i = 0; i < sizeof(own) / sizeof(own[0]); i++) {
+        if (strcmp(frame->func, own[i]) == 0) {
+            return;
+        }
     }
-    __real_free(p);
+    *caller = frame->addr;
 }
 
 static void print_heap_events(void)
 {
     for (int i = 0; i < num_heap_events; i++) {
         heap_event_t *e = &heap_events[i];
+        uint32_t caller = 0;
+        backtrace_symbols_cb(e->callers, e->callers_count, 0, first_caller, &caller);
         if (e->size) {
-            debugf("alloc: %p %lu align %lu from %p\n", e->p, e->size, e->align, e->caller);
+            debugf("alloc: %p %lu align %lu from %p\n", e->p, e->size, e->align, (void *)caller);
         } else {
-            debugf("free: %p from %p\n", e->p, e->caller);
+            debugf("free: %p from %p\n", e->p, (void *)caller);
         }
     }
     if (num_heap_events == MAX_HEAP_EVENTS) {

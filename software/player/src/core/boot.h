@@ -8,9 +8,8 @@
 //                    own filesystem, the SD card (up, and its volume mounted,
 //                    as card:/ and for the walker; without it, an assert),
 //                    the feed from the card's list (core/media.h), the RDP,
-//                    the joypad, audio and the mixer, the video codecs,
-//                    newlib's float printing, and a line saying which
-//                    console this is (Alex's is PAL)
+//                    the joypad, audio and the mixer, the video codecs, and
+//                    a line saying which console this is (Alex's is PAL)
 //   boot_display()   for the test ROMs that play Vines without the screens:
 //                    the display the Vines' screen opens, opened once. The
 //                    cartridge doesn't call it: each of its screens opens

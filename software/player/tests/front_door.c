@@ -10,6 +10,7 @@
 #include "logging/mem_probe.h"
 #include "tests/front_door_input.h"
 #include "tests/leftovers.h"
+#include "core/newlib_pool.h"
 
 // The front door test (build/hicart-front-door.z64, make
 // ares-test-front-door): the cartridge's screens in main's order (VINES,
@@ -138,6 +139,7 @@ int main(void)
     // What the screens left behind: the blocks are named above, in the log,
     // as each screen returned.
     printf("front door: the screens left %d bytes behind\n", left);
+    printf("front door: newlib's pool: at most %d of %d bytes used\n", newlib_pool_most_used(), newlib_pool_size());
     printf("FRONT DOOR every screen gave back everything it made: %s\n", left == 0 ? "yes" : "NO");
     failures += left != 0;
 

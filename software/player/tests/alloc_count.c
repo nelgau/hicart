@@ -2,14 +2,10 @@
 #include <libdragon.h>
 
 #include "alloc_count.h"
+#include "core/newlib_pool.h"
 
 // See alloc_count.h.
 
-void *__real_malloc(size_t size);
-void *__real_calloc(size_t n, size_t size);
-void *__real_realloc(void *old, size_t size);
-void *__real_memalign(size_t align, size_t size);
-void __real_free(void *p);
 
 // The blocks asked for, by address: open addressing, a block's slot found
 // from its address, the next free one on a clash. Far more slots than
@@ -48,8 +44,8 @@ static void asked(void *p, size_t size, size_t align) {
     bytes += size;
 }
 
-// A block given back. One the table never saw (asked for before the wrap
-// could see it, or by the C library's own calls) is let go.
+// A block given back. One the table never saw (asked for before the
+// table could see it) is let go.
 static void given_back(void *p) {
     if (p == NULL) {
         return;
@@ -69,36 +65,14 @@ static void given_back(void *p) {
     }
 }
 
-void *__wrap_malloc(size_t size) {
-    void *p = __real_malloc(size);
-    asked(p, size, 0);
-    return p;
-}
-
-void *__wrap_calloc(size_t n, size_t size) {
-    void *p = __real_calloc(n, size);
-    asked(p, n * size, 0);
-    return p;
-}
-
-void *__wrap_realloc(void *old, size_t size) {
-    void *p = __real_realloc(old, size);
-    if (p != NULL || size == 0) {
-        given_back(old);
-        asked(p, size, 0);
-    }
-    return p;
-}
-
-void *__wrap_memalign(size_t align, size_t size) {
-    void *p = __real_memalign(align, size);
+// The heap's events (core/newlib_pool.h): every block it hands out and
+// takes back, the program's and libdragon's.
+void heap_asked(void *p, size_t size, size_t align) {
     asked(p, size, align);
-    return p;
 }
 
-void __wrap_free(void *p) {
+void heap_given_back(void *p) {
     given_back(p);
-    __real_free(p);
 }
 
 // A block's size and alignment, mixed, so the sum over the blocks is the
