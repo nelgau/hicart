@@ -7,12 +7,12 @@
 #include "title/perf.h"
 #include "title/render.h"
 
-const char *const RENDER_NAME = "Tiny3D";
+const char *const TITLE_RENDER_NAME = "Tiny3D";
 
 // Tiny3D's positions are 16-bit whole numbers, so the world here is in
 // millimetres, the scene's metres times 1000, unless the scene reaches
 // further than 32 m, or less than a metre: then in units as large, or as
-// small, as it needs (render_load). Each scene has its own.
+// small, as it needs (title_render_load). Each scene has its own.
 #define MM 1000.0f
 #define REACH 32000.0f          // the largest coordinate, in units
 
@@ -115,7 +115,7 @@ static void pieces_run_in(const pieces_t *pieces, bool background, span_t *span)
 #define RDPQ_COMBINER_LERP RDPQ_COMBINER1((SHADE, ENV, TEX0, ENV), (TEX0, 0, SHADE, 0))
 
 // What moves (scene.h): each mover's meshes, in its own frame, and its
-// matrix for each frame in flight (render_scene).
+// matrix for each frame in flight (title_render_scene).
 #define MAX_MOVERS 8
 
 // A mover with a wave (scene.h, scene_mover_t): its cloth's vertices move, not
@@ -148,7 +148,7 @@ typedef struct {
 enum { PASS_BACKGROUND, PASS_REST, PASS_GLASS, PASSES };
 
 typedef struct {
-    render_scene_t *rs;
+    title_render_scene_t *rs;
     int mover;
     room_t room;
     int capacity;               // vertices the room has room for
@@ -161,7 +161,7 @@ typedef struct {
 } builder_t;
 
 // A scene, as the renderer holds it (render.h): everything that's its own.
-struct render_scene {
+struct title_render_scene {
     const scene_t *scene;
     float units;                // in a metre
     T3DViewport viewport;       // its lens
@@ -177,7 +177,7 @@ struct render_scene {
     // spread over frames depends on it.
     uint32_t slowest_us;
     int slowest_mesh;
-    // Its loading, over frames (render_load_poll): the draw lists it needs,
+    // Its loading, over frames (title_render_load_poll): the draw lists it needs,
     // in order (the room, then each mover's, and each wave's copies), which
     // is being built, and how.
     struct {
@@ -193,7 +193,7 @@ struct render_scene {
     int polls;                  // calls it took, for the log
 };
 
-// The renderer's own, for its whole life (render_open): the still, for the
+// The renderer's own, for its whole life (title_render_open): the still, for the
 // dissolve between scenes (TITLE.md, "Step 4b"): the next scene's first
 // frame, drawn into it a run of pieces a frame while the old scene plays,
 // then blended in over the old one; its depth buffer, which keeps its depth
@@ -429,7 +429,7 @@ static void set_texture(const scene_texture_t *texture, surface_t *surface)
 }
 
 // How many meshes a piece holds: one. A scene comes in the same pieces
-// every time, whatever the timing (render_load_poll's budget says only how
+// every time, whatever the timing (title_render_load_poll's budget says only how
 // many are built in a call), so its memory is the same every time too, and
 // the title's heap check can be exact. (Pieces sized by time, as many
 // meshes as fit in the budget, came out a few more or fewer as frames ran
@@ -450,7 +450,7 @@ static pieces_t *pass_pieces(room_t *room, int pass)
     return pass == PASS_BACKGROUND ? &room->background : pass == PASS_REST ? &room->block : &room->glass;
 }
 
-static void builder_begin(builder_t *b, render_scene_t *rs, int mover)
+static void builder_begin(builder_t *b, title_render_scene_t *rs, int mover)
 {
     const scene_mesh_t *meshes = rs->scene->meshes;
     int mesh_count = rs->scene->mesh_count;
@@ -518,7 +518,7 @@ static void build_mesh(builder_t *b, int m, bool *tlut)
         b->loads++;
         t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | T3D_FLAG_DEPTH | T3D_FLAG_NO_LIGHT);
     } else if (mesh->normals) {
-        // Lit, by the scene's light (render_frame sets it).
+        // Lit, by the scene's light (title_render_frame sets it).
         rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
         t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_DEPTH);
     } else {
@@ -704,8 +704,8 @@ static uint32_t brighter(uint32_t rgba, int32_t times)
     return out;
 }
 
-// A wave's rest, once its copies are built (render_load_poll).
-static void wave_finish(render_scene_t *rs, int m)
+// A wave's rest, once its copies are built (title_render_load_poll).
+static void wave_finish(title_render_scene_t *rs, int m)
 {
     const scene_behavior_t *w = scene_mover_wave(&rs->scene->movers[m]);
     wave_t *wave = &rs->waves[m];
@@ -765,7 +765,7 @@ static void wave_move(const scene_behavior_t *w, wave_t *wave, T3DVertPacked *ve
 // The renderer, for the title's whole life (TITLE.md, "Step 4": its two jobs
 // apart): Tiny3D, the identity matrix, the still.
 
-void render_open(void)
+void title_render_open(void)
 {
     t3d_init((T3DInitParams){});
 
@@ -779,7 +779,7 @@ void render_open(void)
     assertf(still.buffer != NULL && still_depth.buffer != NULL, "render: no memory for the still");
 }
 
-void render_close(void)
+void title_render_close(void)
 {
     // The RSP and the RDP may still be drawing the last frames (up to
     // FRAMES_IN_FLIGHT of them), with Tiny3D about to go: wait for them.
@@ -795,14 +795,14 @@ void render_close(void)
 // ---------------------------------------------------------------------------
 // The dissolve's still (TITLE.md, "Step 4b"), blended over what's drawn.
 
-void render_still_show(void)
+void title_render_still_show(void)
 {
     rdpq_set_mode_copy(false);
     rdpq_tex_blit(&still, 0, 0, NULL);
     rdpq_set_mode_standard();
 }
 
-void render_still_over(float amount)
+void title_render_still_over(float amount)
 {
     if (amount <= 0.0f)
         return;
@@ -821,9 +821,9 @@ void render_still_over(float amount)
 // A scene, as it comes and goes: its units and lens, its textures, its draw
 // lists, all in its handle.
 
-render_scene_t *render_load_begin(const scene_t *scene)
+title_render_scene_t *title_render_load_begin(const scene_t *scene)
 {
-    render_scene_t *rs = calloc(1, sizeof(render_scene_t));
+    title_render_scene_t *rs = calloc(1, sizeof(title_render_scene_t));
     assertf(rs != NULL, "render: no memory for a scene");
     rs->scene = scene;
 
@@ -900,7 +900,7 @@ render_scene_t *render_load_begin(const scene_t *scene)
     return rs;
 }
 
-bool render_load_poll(render_scene_t *rs, uint32_t budget_us)
+bool title_render_load_poll(title_render_scene_t *rs, uint32_t budget_us)
 {
     uint64_t deadline = budget_us ? get_ticks() + TICKS_FROM_US(budget_us) : 0;
     rs->polls++;
@@ -932,15 +932,15 @@ bool render_load_poll(render_scene_t *rs, uint32_t budget_us)
     return true;
 }
 
-render_scene_t *render_load(const scene_t *scene)
+title_render_scene_t *title_render_load(const scene_t *scene)
 {
-    render_scene_t *rs = render_load_begin(scene);
-    render_load_poll(rs, 0);
+    title_render_scene_t *rs = title_render_load_begin(scene);
+    title_render_load_poll(rs, 0);
     return rs;
 }
 
 // The frame, or a band of it, rows `top` to `bottom` (the whole: 0 to 240).
-static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, span_t *span)
+static void draw(title_render_scene_t *rs, float sway, float bob, uint32_t now_ms, span_t *span)
 {
     const scene_t *scene = rs->scene;
     float units = rs->units;
@@ -987,8 +987,8 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
 
     color_t background = scene->has_background
         ? RGBA32(scene->background[0], scene->background[1], scene->background[2], 0xFF)
-        : RGBA32((uint8_t)(RENDER_BACKGROUND[0] * 255), (uint8_t)(RENDER_BACKGROUND[1] * 255),
-                 (uint8_t)(RENDER_BACKGROUND[2] * 255), 0xFF);
+        : RGBA32((uint8_t)(TITLE_RENDER_BACKGROUND[0] * 255), (uint8_t)(TITLE_RENDER_BACKGROUND[1] * 255),
+                 (uint8_t)(TITLE_RENDER_BACKGROUND[2] * 255), 0xFF);
     if (span == NULL || span->first == 0) {
         t3d_screen_clear_color(background);
         t3d_screen_clear_depth();
@@ -1058,7 +1058,7 @@ static void draw(render_scene_t *rs, float sway, float bob, uint32_t now_ms, spa
     rdpq_set_mode_standard();
 }
 
-void render_frame(render_scene_t *rs, float sway, float bob, uint32_t now_ms)
+void title_render_frame(title_render_scene_t *rs, float sway, float bob, uint32_t now_ms)
 {
     draw(rs, sway, bob, now_ms, NULL);
 }
@@ -1069,7 +1069,7 @@ void render_frame(render_scene_t *rs, float sway, float bob, uint32_t now_ms)
 // time); in strips instead, each strip all the scene's triangles again,
 // they cost about 5 ms each, however thin (TITLE.md, "Step 4b", part 4,
 // the cart's numbers).
-static int frame_pieces(const render_scene_t *rs)
+static int frame_pieces(const title_render_scene_t *rs)
 {
     int count = rs->room.background.count + rs->room.block.count + rs->room.glass.count;
     for (int m = 0; m < rs->scene->mover_count; m++)
@@ -1077,7 +1077,7 @@ static int frame_pieces(const render_scene_t *rs)
     return count;
 }
 
-void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_ms, int part, int parts)
+void title_render_still_part(title_render_scene_t *rs, float sway, float bob, uint32_t now_ms, int part, int parts)
 {
     int count = frame_pieces(rs);
     span_t span = { count * part / parts, count * (part + 1) / parts, 0 };
@@ -1086,7 +1086,7 @@ void render_still_part(render_scene_t *rs, float sway, float bob, uint32_t now_m
     rdpq_detach();
 }
 
-void render_unload(render_scene_t *rs)
+void title_render_unload(title_render_scene_t *rs)
 {
     // The RSP and the RDP may still be drawing the last frames (up to
     // FRAMES_IN_FLIGHT of them) from the blocks and vertices about to be

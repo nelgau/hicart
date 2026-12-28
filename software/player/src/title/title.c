@@ -52,7 +52,7 @@ static bool old_keeps_life(scene_edge_t old_end, scene_edge_t next_start)
     return next_start == SCENE_STILL && old_end != SCENE_STILL;
 }
 static const scene_t *scene;            // opened
-static render_scene_t *rendered;        // and loaded into the renderer (NULL: not)
+static title_render_scene_t *rendered;        // and loaded into the renderer (NULL: not)
 
 // Each scene has its own clock (scene_clock), from the title's (title_frame's
 // now_ms), so a scene can wait at the moment its still shows and start from
@@ -98,7 +98,7 @@ static void set_clock(clock_way_t way, uint32_t base, uint32_t now_ms)
 #define BUILD_US 8000
 static int next_shown;
 static const scene_t *next_scene;
-static render_scene_t *next_rendered;
+static title_render_scene_t *next_rendered;
 static bool next_ready;
 static uint32_t next_read, next_built;  // in us, for the log
 
@@ -191,7 +191,7 @@ static void show(int which)
     uint32_t start = get_ticks_us();
     scene = scene_open(scene_list_path(shown));
     uint32_t read = get_ticks_us();
-    rendered = render_load(scene);
+    rendered = title_render_load(scene);
     arrived(position, false, start, read, get_ticks_us());
 }
 
@@ -204,10 +204,10 @@ static void hide(void)
         loading = NULL;
     }
     if (next_scene != NULL && next_rendered == NULL)
-        next_rendered = render_load_begin(next_scene);
+        next_rendered = title_render_load_begin(next_scene);
     if (next_rendered != NULL) {
-        render_load_poll(next_rendered, 0);
-        render_unload(next_rendered);
+        title_render_load_poll(next_rendered, 0);
+        title_render_unload(next_rendered);
         scene_close(next_scene);
     }
     next_rendered = NULL;
@@ -215,7 +215,7 @@ static void hide(void)
     next_ready = false;
 
     if (rendered != NULL)
-        render_unload(rendered);
+        title_render_unload(rendered);
     rendered = NULL;
     if (scene != NULL)
         scene_close(scene);
@@ -275,7 +275,7 @@ static void keep_loading(uint32_t now_ms, uint32_t clock_ms)
             return;
         loading = NULL;
         next_read = get_ticks_us();
-        next_rendered = render_load_begin(next_scene);
+        next_rendered = title_render_load_begin(next_scene);
         return;
     }
     if (!next_ready)
@@ -299,7 +299,7 @@ static void keep_loading(uint32_t now_ms, uint32_t clock_ms)
 // The next shown: the old scene gone, its clock and its place handed on.
 static void hand_on(clock_way_t way, uint32_t base, uint32_t now_ms)
 {
-    render_unload(rendered);
+    title_render_unload(rendered);
     scene_close(scene);
     scene = next_scene;
     rendered = next_rendered;
@@ -387,7 +387,7 @@ void title_open(void)
     press_start_steady = false;
 
     sys_get_heap_stats(&heap_before_open);
-    render_open();
+    title_render_open();
     scene_count = scene_list_open();
     assertf(scene_count <= MAX_SCENES, "title: %d scenes, more than %d", scene_count, MAX_SCENES);
     for (int i = 0; i < scene_count; i++)
@@ -404,7 +404,7 @@ void title_open(void)
     rounds = 0;
     change = SHOWING;
     change_since = get_ticks_ms();
-    debugf("drawn with %s\n", RENDER_NAME);
+    debugf("drawn with %s\n", TITLE_RENDER_NAME);
 
     frame = 0;
 }
@@ -541,20 +541,20 @@ void title_frame(surface_t *screen, float alpha)
         if (old_stays_live) {
             float next_sway, next_bob;
             drift(next_ms, &next_sway, &next_bob);
-            render_still_part(next_rendered, next_sway, next_bob, next_ms, still_part, STILL_FRAMES);
+            title_render_still_part(next_rendered, next_sway, next_bob, next_ms, still_part, STILL_FRAMES);
         } else {
-            render_still_part(rendered, sway, bob, scene_ms, still_part, STILL_FRAMES);
+            title_render_still_part(rendered, sway, bob, scene_ms, still_part, STILL_FRAMES);
         }
     }
     rdpq_attach(screen, display_get_zbuf());
 
-    render_frame(rendered, sway, bob, scene_ms);
-    render_still_over(still);
+    title_render_frame(rendered, sway, bob, scene_ms);
+    title_render_still_over(still);
 #ifdef SHOW_STILL
     // For checking a still (scripts/prove-frames.sh --still): through the
     // dissolve, the still alone, exactly as it is, in place of the blend.
     if (change == DISSOLVING)
-        render_still_show();
+        title_render_still_show();
 #endif
 #ifdef CRACK_HUNT
     hunt_cracks(screen, scene_ms);
@@ -610,7 +610,7 @@ void title_frame(surface_t *screen, float alpha)
 
     // The next scene's building, a little, while this frame is drawn.
     if (change == LOADING && next_rendered != NULL && !next_ready) {
-        next_ready = render_load_poll(next_rendered, BUILD_US);
+        next_ready = title_render_load_poll(next_rendered, BUILD_US);
         if (next_ready)
             next_built = get_ticks_us();
     }
@@ -620,5 +620,5 @@ void title_close(void)
 {
     hide();
     scene_list_close();
-    render_close();
+    title_render_close();
 }
