@@ -34,6 +34,13 @@ static int shown;                       // which of them, in the list
 static int order[MAX_SCENES];
 static int position;
 static int next_position;
+// Where the next visit to the title starts (Nelson, 2026-12-28: coming back
+// from the Vines, it showed the mask every time): kept from one visit to
+// the next, so each return goes on round the order, from the scene after
+// the one showing when the title closed. The first visit after power-on
+// starts at the order's start. A number, not memory: nothing a screen made
+// outlives it (VINES, rule 5).
+static int resume_at;
 static scene_edge_t starts[MAX_SCENES], ends[MAX_SCENES];  // each scene's, by list number
 
 // Which way round a change goes (TITLE.md, "Step 4c"): which scene keeps the
@@ -416,8 +423,9 @@ void title_open(void)
     for (int i = 0; i < scene_count; i++)
         debugf(" %s", scene_list_path(order[i]));
     debugf("\n");
-    position = 0;
-    show(order[0]);
+    position = resume_at < scene_count ? resume_at : 0;
+    debugf("the title starts at %s, %d in the order\n", scene_list_path(order[position]), position);
+    show(order[position]);
     set_clock(CLOCK_RUNS, 0, 0);
     rounds = 0;
     change = SHOWING;
@@ -636,6 +644,7 @@ void title_frame(surface_t *screen, float alpha)
 
 void title_close(void)
 {
+    resume_at = (position + 1) % scene_count;
     hide();
     scene_list_close();
     title_render_close();   // waits for the RSP and the RDP
