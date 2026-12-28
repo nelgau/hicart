@@ -417,7 +417,7 @@ void title_open(void)
     for (int i = 0; i < scene_count; i++)
         scene_edges(scene_list_path(i), &starts[i], &ends[i]);
     bool ordered = scene_order_find(starts, ends, scene_count, SCENE_ORDER_SEED, order);
-    assertf(ordered, "title: no order of the scenes works (the build checks this: scripts/scene_order.py)");
+    assertf(ordered, "title: no order of the scenes works (the build checks this: scripts/title/scene_order.py)");
     debugf("the order (seed %d):", SCENE_ORDER_SEED);
     for (int i = 0; i < scene_count; i++)
         debugf(" %s", scene_list_path(order[i]));
