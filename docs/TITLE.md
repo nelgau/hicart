@@ -914,8 +914,10 @@ Decided (Nelson, 2026-12-27):
   screen, so the heap is proven to come back the same, round after round.
 - **The title and the Vines meet through black,** a fade, never a
   dissolve; dissolves are only between scenes inside the title.
-- **A does what START does** on the title. Skipping a scene (C-right) is
-  for working on the title only.
+- **START alone starts,** as the title says (Nelson, 2026-12-28, after
+  seeing it on the cart; A was going to do the same, but one button is
+  the promise PRESS START makes). Skipping a scene (C-right) is for
+  working on the title only.
 - **One program ships: the player.** The title program stays as a tool
   while it's useful (the frame proofs run it in ares; a one-scene build
   flashes in seconds); once the player can do its jobs (a development
@@ -958,8 +960,8 @@ In parts, each proven and merged on Nelson's word:
    changes, closed, giving back everything it made, Tiny3D's memory
    included; the heap the same before and after (771,144 bytes). Every
    other ROM, the cart's included, byte for byte as before.
-4. **The new title screen:** 16 bits, fading in and out through black, A
-   or START into the Vines, L and R to the egg, the music.
+4. **The new title screen:** 16 bits, fading in and out through black,
+   START into the Vines, L and R to the egg, the music.
    *Built 2026-12-28.* Nelson left the factoring to Claude for now, to
    explore together once step 6 is done ("I'm not sure I fully understand
    the responsibilities of each part yet"). As built: the 3D title
@@ -982,7 +984,8 @@ In parts, each proven and merged on Nelson's word:
    up (186,480 bytes used, 78 KB less, without the old pictures), nothing
    left behind. The flip test's held bytes rose 96: libdragon's ROM
    filesystem keeps a lookup table from boot, 16 bytes a file, and there
-   are six more.
+   are six more. On the cart (Nelson, 2026-12-28): "everything appears to
+   be working"; A taken out after.
 5. **Memory, proven:** title, Vines, title, egg, many rounds, the heap
    holding (the player's own heap line, each time the title comes up).
 6. **The title project, dismantled** (Nelson, 2026-12-28: "we're not

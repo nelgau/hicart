@@ -25,7 +25,7 @@ static void title_display_open(void) {
     display_get_zbuf();
 }
 
-// Fades in with its music, then waits for START or A, or L and R held
+// Fades in with its music, then waits for START, or L and R held
 // together on a card with the egg; then, for START, the chime; PRESS START
 // stays lit (blinking, it could flash off and on again as it faded:
 // Nelson), and the title and the music fade out together; one last frame
@@ -40,7 +40,7 @@ title_choice_t title_play(void) {
     for (;;) {
         joypad_buttons_t pressed = input_pressed();
         joypad_buttons_t held = input_held();
-        if (pressed.start || pressed.a) {
+        if (pressed.start) {
             choice = TITLE_START;
             break;
         }

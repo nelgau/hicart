@@ -7,7 +7,7 @@
 // is made, and returns it; main decides what follows.
 
 typedef enum {
-    TITLE_START,        // START or A: into the Vines
+    TITLE_START,        // START: into the Vines
     TITLE_EGG,          // L and R held together, on a card with the egg (screens/egg.h)
 } title_choice_t;
 
