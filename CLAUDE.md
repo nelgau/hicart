@@ -48,7 +48,7 @@ map):
   cards and the player. Code comments cite it by name and
   section ("VINES.md, 'The crash cut'"): look there.
 - `docs/TITLE.md`: the title screen's scenes and what draws them, cited
-  the same way ("TITLE.md, 'The behaviours'").
+  the same way ("TITLE.md, 'The behaviors'").
 - `docs/GIFT-BOARD.md`: the board Alex gets.
 
 When this file, NOTES or a comment says "NOTES", "VINES" or "TITLE", it means

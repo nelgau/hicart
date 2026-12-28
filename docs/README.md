@@ -13,7 +13,7 @@ here, then read the top of NOTES.md.
   file was DESIGN.md until 2026-12-25). Code comments cite it by name and section
   ("VINES.md, 'The crash cut'").
 - **TITLE.md**: the title screen's scenes and what draws them: their
-  rules, the behaviours (everything that moves), and the plan for making
+  rules, the behaviors (everything that moves), and the plan for making
   it one experience. The screen around it (fades, START) is VINES'.
 - **GIFT-BOARD.md**: the board Alex gets: what's kept, removed and added
   from v1, and why.

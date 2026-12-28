@@ -231,7 +231,7 @@ scene contains (TITLE.md, "Step 1: the umbrella", how it went).
 
 - New, for any scene: lit meshes (offered in REQUIREMENTS for the
   umbrella only, for now: Nelson), the scene's light, and the spins
-  behaviour. `focus` is now the drift's centre in every scene; six had
+  behavior. `focus` is now the drift's center in every scene; six had
   one already.
 - Gallery 006c (the chat "gallery 006-A", its third pass) also took the
   cool cloth Nelson chose: cool in the shade, warm in the sun, "the way
@@ -282,7 +282,7 @@ Three things found on the cart (ares, and Nelson's cart):
   memory at start. Now sized for the mover's own meshes, with an assert.
 - **Depth past 32767 units overflows.** Tiny3D keeps depth in front of
   the camera in fixed point in our units; the house's sky, 131 m out, was
-  about 38,000 deep at 291 units a metre, and flickered away triangle by
+  about 38,000 deep at 291 units a meter, and flickered away triangle by
   triangle on the cart (Nelson's capture), more or less as the near plane
   moved. The units now hold the far plane too; scenes past it (the houses,
   the new jackets, the stage, the type scenes) draw at a little coarser
@@ -290,7 +290,7 @@ Three things found on the cart (ares, and Nelson's cart):
   Nelson's cart.
 
 Open, for later:
-- Nelson's choices: the gallery's cooler two-colour cloth (in its zip,
+- Nelson's choices: the gallery's cooler two-color cloth (in its zip,
   gallery-5.zip, on his Mac); the jacket's shadow (maybe a touch
   cartoony: to judge on the cart beside the others).
 - One movement can't ride on another (a node gets only its innermost
@@ -337,9 +337,9 @@ How the title sits over the scenes, asked of two Claudes with the same
 package (art/composition: compose.py draws the scenes as the cart does,
 and the title in fixed lettering, so every mockup differs only in where
 things are; our own mockups left out). Opus 5.6 (001a) picked a low-left
-block, Fable (001b) top-left on two lines; both also drew centred at the
-top. Nelson chose that one, Fable's Crown: the title centred, two lines,
-size 26, PRESS START centred below.
+block, Fable (001b) top-left on two lines; both also drew centered at the
+top. Nelson chose that one, Fable's Crown: the title centered, two lines,
+size 26, PRESS START centered below.
 
 Why: it fits the scenes as built. Both Claudes found, separately, that
 the sets end just past what each camera sees: a pan or a pull-back of
@@ -360,7 +360,7 @@ Learned, for what comes next:
 - Build the set past the frame, so a scene can be reframed: the sets end
   at the cameras' edges now. Fable's edges.py finds where.
 - PRESS START needs a dark outline: on the pale floors (horse, gallery)
-  its white letters vanish. Bottom centre is the darkest place in most
+  its white letters vanish. Bottom center is the darkest place in most
   scenes.
 - The type scene is weakest under Crown: the title's gold lies on its
   brass, over the sorts, one cluster of lettering. It needs something
@@ -391,11 +391,11 @@ Mask 002-A's Claude named it the limit that held it back most: its
 glass took its alpha only from its vertices, so every soft edge on the
 plastic cost triangles (6.3 ms of them). The cart's glass already
 multiplied the texture's alpha by the vertices' (TEX0 x SHADE, for
-alpha as for colour); missing was a texture keeping smooth alpha. A
-texture glass uses, with any alpha under 255, is kept that way: grey in
+alpha as for color); missing was a texture keeping smooth alpha. A
+texture glass uses, with any alpha under 255, is kept that way: gray in
 IA16 (8 bits of brightness, 8 of alpha; 64x32 at most), or IA8 (4 and 4)
-if too big for that; in colour, RGBA32, 32x32 at most. Grey suits glass
-tinted by its vertex colours, the texture painting where it shows. Only
+if too big for that; in color, RGBA32, 32x32 at most. Gray suits glass
+tinted by its vertex colors, the texture painting where it shows. Only
 glass's: a cut-out's soft antialiased edges stay a cut-out, and a
 texture can't be both. The preview multiplies glass's alpha by the
 texel's, as the cart does; a panel in each format draws in ares as the
@@ -408,9 +408,9 @@ the same C, and mask 002a (textured glass, opaque texels) draws the same.
 
 ## 2026-12-24, afternoon: waves through cloth
 
-Nelson wanted cloth that ripples. A mover can carry a wave (wave_metres,
+Nelson wanted cloth that ripples. A mover can carry a wave (wave_meters,
 wave_seconds, wave_length in its node's extras): each vertex of its cloth
-is pushed along the node's Z by a sine travelling along its X, growing
+is pushed along the node's Z by a sine traveling along its X, growing
 from nothing at the line it hangs from (its X axis) to all of it at its
 lowest point. The CPU moves the vertices each frame into one of three
 copies of its draw list, so the RSP only reads a copy written a few
@@ -419,7 +419,7 @@ so each vertex keeps its two, worked out once: a frame costs two sines in
 all (a sine a vertex was 5.5 us a vertex, in ares).
 
 With the light baked, a waving cloth read as a moving pattern, not cloth.
-wave_shade lights its folds: each vertex's colour times 1 + wave_shade x
+wave_shade lights its folds: each vertex's color times 1 + wave_shade x
 how far it hangs x the wave's slope, from the cosine it already keeps.
 
 Measured on the cart (cost/runs/2026-12-24-d), a cloth of 1,040 vertices:
@@ -434,15 +434,15 @@ test sheet and on house 003a with its towels, small wash and sheet
 waving (not committed; Nelson: "it adds a lot of life to the scene").
 Scenes without waves convert to the same C.
 
-## 2026-12-24, afternoon: two colours in a texture
+## 2026-12-24, afternoon: two colors in a texture
 
 Gallery 006's idea, measured as free: a textured material with
-shade_colour in its extras is drawn with the combiner (SHADE - ENV) x TEX0
-+ ENV, the shade colour in ENV (set for each mesh), so a grey lightmap
-blends from the shade colour to the vertex colours, not from black: warm
+shade_color in its extras is drawn with the combiner (SHADE - ENV) x TEX0
++ ENV, the shade color in ENV (set for each mesh), so a gray lightmap
+blends from the shade color to the vertex colors, not from black: warm
 light, cool shade, across folds, without cutting triangles along the
 light's edge. The preview blends the same way; a test of a plain and a
-two-colour panel draws in ares as in the preview. Scenes without it
+two-color panel draws in ares as in the preview. Scenes without it
 convert and draw the same.
 
 ## 2026-12-24, afternoon: background, drawn first without depth
@@ -470,7 +470,7 @@ use background and can be fitted.
 
 The cost bench's second run (cost/runs/2026-12-24-b): every scene measured
 again, now also without the depth buffer, with its textures blending two
-colours, and with a crossfade's snapshot over it.
+colors, and with a crossfade's snapshot over it.
 
 - Without depth, a triangle's row costs 0.17 µs, not 1.09, and a pixel
   drawn 20 ns, not 51. The rows that are most of every scene's time are
@@ -479,7 +479,7 @@ colours, and with a crossfade's snapshot over it.
   so the room can't simply go without: but a scene's background, behind
   everything else, needs no depth test, and nothing in front needs its
   depth. Drawing it first, without depth, is the next thing to build.)
-- Two-colour lightmaps (a texture blending shade to light, the combiner
+- Two-color lightmaps (a texture blending shade to light, the combiner
   (SHADE - ENV) x TEX0 + ENV): the same time as multiplying, to the
   hundredth of a millisecond, in every scene. Free.
 - A crossfade's snapshot, 320 by 240, blended half over the frame: 4.6 ms
@@ -500,9 +500,9 @@ phases, and three mover scenes draw the same before and after.
 
 ## 2026-12-24, afternoon: a small scene's units, held to what the projection takes
 
-mask/002 (a mask close up, under a metre across) crashed the title in
+mask/002 (a mask close up, under a meter across) crashed the title in
 t3d_viewport_attach: a float to fixed-point overflow. A scene smaller than
-a metre gets finer units than millimetres (REACH / reach: 47,059 a metre
+a meter gets finer units than millimeters (REACH / reach: 47,059 a meter
 here), and the projection's depth term, 2 far near / (far - near), went
 over what 16.16 fixed point holds (49,061 units). render_t3d.c now holds
 the units down to keep that term within REACH. No other scene came near
@@ -595,11 +595,11 @@ What it suggests, for the requirements (to decide with Nelson):
   into moire at 240 lines; checks a few pixels across held. Mipmaps and
   edge antialiasing would help, and cost RDP time.
 - **A character of about 1,600 triangles fits**, with room.
-- **Colour textures at most 4 KB** (32 by 64, or 64 by 32): Opus 5.6's
-  skin was 64 by 64 in colour, and had to become grey.
+- **Color textures at most 4 KB** (32 by 64, or 64 by 32): Opus 5.6's
+  skin was 64 by 64 in color, and had to become gray.
 - Not decided: whether soft light on big surfaces goes in textures rather
   than vertex grids (the mask's wall, 1,072 triangles; the chair's sweep,
-  966). Not decided either: how saturated colours may be, until a
+  966). Not decided either: how saturated colors may be, until a
   composite TV can judge the reds.
 
 ## 2026-12-23, evening: glass in front of what moves
@@ -663,7 +663,7 @@ written from, does the same.
   `hicart` branch (upstream's `main` and this one commit, 3d63901); the
   submodule follows it. Worth offering upstream, and to libdragon
   (`rsp_rdpq_tri.inc` sends XL the same way).
-- **What's left is modelling:** gaps that stay put, frame to frame
+- **What's left is modeling:** gaps that stay put, frame to frame
   (gallery 004's right wall base; the escalator's truss foot, and its
   T-junctions). glb2c warns of T-junctions; a gap it can't see, the
   magenta hunt does.
@@ -2360,7 +2360,7 @@ flashes or fast cuts; two each):
 |---|---|---|---|
 | fast pan | 2014-05-11.Mgd9t9xadxV | a hand petting a cat on a plaid blanket | **RIFE.** All EMA soft on the pillow's crosshatch (out 118); one way too |
 | fast pan | 2014-02-07.MaxBYmxxnIr | a glass head sculpture lit at night | **RIFE** over EMA (EMA blurry where the frames are sharp); but stop-motion-ish: nearest, in the treatment pass |
-| slow pan | 2015-11-23.izrBBVvWQb5 | waves at night, grey | tie; large and small alike |
+| slow pan | 2015-11-23.izrBBVvWQb5 | waves at night, gray | tie; large and small alike |
 | slow pan | 2015-11-12.elLK0JWYqUB | a dog playing with a toy in a kitchen | tie, leaning RIFE: EMA loses detail when the camera's bumped |
 | fast local motion | 2014-05-17.MXQz2IK7Wrt | wavy orange striped light over hands | tie |
 | fast local motion | 2013-05-16.bEg9nFjOzqg | a rainbow umbrella spinning | **EMA small** (large the same): the background stays whole at the umbrella's edge, where RIFE tears. Seen playing only knowing where to look |
@@ -2874,7 +2874,7 @@ frames):
   2013-07-24.hKTgguxLPmA, 2013-12-06.hx03j5HwAtQ, 2014-04-26.MvOEbmHMZ6i,
   2014-05-09.MgAb7hiH1BA, 2014-05-10.MgJh3b1M9Fx, 2014-07-15.MxVJWjMvDML,
   2016-05-01.ixWOBgjwE76, 2016-09-19.5nnax6zLBMA. Checked by eye: flares,
-  white flashes, colour cycling, glitch noise, the strobing hearts.
+  white flashes, color cycling, glitch noise, the strobing hearts.
 - *Motion that can't be followed* (forward and backward optical flow
   disagreeing on 15% of the frame or more): 13: TV static, fire, flipping
   pages, a propeller bent by the camera's rolling shutter, the hard clip.
@@ -4012,7 +4012,7 @@ host tests pass).
 | playback hard NTSC: card reads = copies | | 940 = 940 |
 
 Read from the code (`hi_stream.c`): a waiting read is re-keyed
-(`update_read`, `io_set_key`) but never resized; it's cancelled by a seek
+(`update_read`, `io_set_key`) but never resized; it's canceled by a seek
 (`move_reader`), by a blocked reader (`hurry_read` replaces a waiting
 prefetch with a key-0 read of what it needs), or by close. Prefetches are
 one unit (`PREFETCH_UNITS 1`, chosen 10-16 while the loader was
@@ -4039,7 +4039,7 @@ transfer" appears. Paused.
 DESIGN, "Step 1, and what follows", item 4. FatFs's disk read submits each
 chunk with key 0 and polls until it's in; its status answers ready once
 initialized, with no card command; the stream's open no longer waits for an
-idle card; `io_move_admitted` goes (the stream test watches a cancelled read
+idle card; `io_move_admitted` goes (the stream test watches a canceled read
 end with `io_poll`, which does one thing per call).
 
 - **Which reads FatFs makes** (a probe, not committed): in the stream and
@@ -4067,7 +4067,7 @@ end with `io_poll`, which does one thing per call).
 
 Nelson: make verify trustworthy, a failure should mean something's wrong;
 keep the measurement to a minimum, and know what the check costs. DESIGN,
-"A failure that moves with layout is labelled, not counted", has the rule.
+"A failure that moves with layout is labeled, not counted", has the rule.
 
 **Verify full: PASS (2 layout) in 442 s** (the machine faster than last
 night's 621 s: two-decoders 342 s beside another ares, under its new 900):
@@ -4408,8 +4408,8 @@ run (939 reads, 938 copies, against 939 and 939).
 
 Branch `io-layer`, built in pieces Nelson watched from his laptop: `io.h`
 alone; `io.c`; host tests; `io_move_admitted`; the streams. Nelson's moves
-along the way: the cancelled state (and new: submitted once, done and
-cancelled final), the I/O layer's fields grouped as `t->io`, reserving on
+along the way: the canceled state (and new: submitted once, done and
+canceled final), the I/O layer's fields grouped as `t->io`, reserving on
 submit. Claude's: the admitted transfer's card read and copy in the I/O
 layer's own slot (so cancel lets go of the owner at once), `io_poll` one
 thing per call as today (going round is DESIGN step 5), compound literals
@@ -4438,7 +4438,7 @@ facts:
 
 **Re-recorded: `stream-test`, the three "back" lines** (and the card's
 totals, up by exactly 3 × 16 reads). Case 4 is the reader going back past
-what a read's reservation dropped: now a seek (the read cancelled, the
+what a read's reservation dropped: now a seek (the read canceled, the
 run refilled from the start: 16 more transfers), where the old loader
 dropped the arriving units and kept the start. DESIGN, "Reserved slots".
 
@@ -4961,22 +4961,22 @@ the story, "I/O: the story"; this is where it came from.
   two classes) and to keep FatFs's lookups as blocking reads until our own
   walker agrees with it.
 - **Nelson's review notes, the same afternoon** (folded into the story):
-  cancelled means never told, so cancel returns only once the requester's
+  canceled means never told, so cancel returns only once the requester's
   memory is safe (it waits out a DMA already running, the one bounded block
-  in cancel). He turned down an asynchronous "cancelled" completion (every
+  in cancel). He turned down an asynchronous "canceled" completion (every
   layer would have to know about cancellation, and object lifetimes would
-  suffer) and a cancelled DMA left to finish with the I/O layer guarding
+  suffer) and a canceled DMA left to finish with the I/O layer guarding
   overlapping destinations ("memory written for some indeterminate time
   after cancel makes me very uncomfortable"); "every time we introduce
   blocking, our opponent scores a point", so the wait is counted from the
-  start, and the contract can grow a "cancelled" completion later. Also
+  start, and the contract can grow a "canceled" completion later. Also
   his: completions of other transfers arrive during a blocking wait (two
   rules make it safe), and one I/O call does everything that's ready,
   until a pass changes nothing.
 - **Nelson's review, about 4 pm:** a blocking read inside a completion would
   need the I/O layer to be reentrant, his reason for forbidding it. He
   wanted completions to be able to cancel ("if you can start a transfer
-  from a completion, I really want to allow cancelling from one"): a pass
+  from a completion, I really want to allow canceling from one"): a pass
   delivers, then starts, so while a completion runs the DMA engine is idle
   and its cancel never waits. If delivery timing ever changes, that cancel
   would wait for one DMA, "a small price, but a real one"; two asserts

@@ -1,6 +1,6 @@
 # composition
 
-The title's layout over the scenes: centred, left-justified, or something
+The title's layout over the scenes: centered, left-justified, or something
 else. A package for other Claudes, asking for a fresh eye's ideas, as
 mockups (Nelson's, 2026-12-24).
 
@@ -19,8 +19,8 @@ each named by its subject alone: chair (chair/002a), gallery
 left out, so as not to steer them. What came back is in 001a (Opus 5.6)
 and 001b (Fable).
 
-**Decided (Nelson, 2026-12-24): Crown**, from 001b: the title centred at
+**Decided (Nelson, 2026-12-24): Crown**, from 001b: the title centered at
 the top, on two lines, size 26, its box (63, 27) to (261, 77); PRESS START
-centred, at row 203. Fable's had them at rows 24 and 206, flush with the
+centered, at row 203. Fable's had them at rows 24 and 206, flush with the
 title-safe area; each moved 3 pixels in, for a TV that crops more than
 most. NOTES, "the title's layout: Crown", has why.

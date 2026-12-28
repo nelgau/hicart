@@ -117,7 +117,7 @@ moves near-ties by a vblank and A/V by a millisecond or two
 only with `make player-verify-baseline TIER=smoke|full`, after a change of
 behavior Nelson approved.
 
-**A failure that moves with layout is labelled, not counted** (2026-10-20,
+**A failure that moves with layout is labeled, not counted** (2026-10-20,
 for review). Where code and data sit in memory moves timing on this
 console (direct-mapped caches: NOTES 10-19 and 10-20), sometimes past a
 tolerance, and a change anywhere can move it. A check that's red for that
@@ -133,9 +133,9 @@ stops meaning anything. So:
   run is **LAYOUT**, printed with what failed and what each padded run
   did, and not counted as a failure. If both fail too, it's **FAIL**.
 - An **exact** fact (whether the run finished, the frame hash, the passes,
-  the tests' own lines) is never labelled: layout can't change it.
+  the tests' own lines) is never labeled: layout can't change it.
 - It costs nothing when every run passes, and about one more run's time
-  for each labelled one, printed on its line.
+  for each labeled one, printed on its line.
 - The blind spot: a real regression small enough to also move with layout
   shows as LAYOUT, not FAIL. It's still printed. As the layout's causes get
   fixed, the labels stop showing on their own.
@@ -1228,7 +1228,7 @@ A request comes with a **handle**. While the request is pending, the handle
 moves its key. Any time, it can cancel it. Once a transfer is admitted to
 the card its key no longer decides anything.
 
-**Cancelled means never told.** The contract is one sentence: **when cancel
+**Canceled means never told.** The contract is one sentence: **when cancel
 returns, your memory is yours, and you'll never hear about that transfer
 again.** It can be that simple because the requester's memory is written in
 one stage only: the data goes card → the cart's SD buffer → PI DMA → RDRAM,
@@ -1250,22 +1250,22 @@ target is always pending or on the card.
 
 Considered and not chosen:
 
-- *A "cancelled" completion, later.* Cancel would never block, but every
+- *A "canceled" completion, later.* Cancel would never block, but every
   layer would have to know about cancellation: a read couldn't go away until
   its transfer's cancellation arrived, nor a stream until its read's. That's
   a pending intention spread through every layer, the same bookkeeping
   refused for "close waits for its frames" (decks owning the memory, below).
-- *Letting a cancelled DMA finish writing while the I/O layer refuses to
+- *Letting a canceled DMA finish writing while the I/O layer refuses to
   start any transfer over memory still being written.* Cancel would never
   block either, but memory would go on being written for a while after
   cancel returned, and the I/O layer would track overlapping destinations
   (Nelson: uncomfortable, both).
 - *Relying on the pipeline's order* (a later transfer into the same memory
-  lands after the cancelled one's DMA). Correct, but an invisible rule to
+  lands after the canceled one's DMA). Correct, but an invisible rule to
   remember.
 
 If the wait ever matters, the contract can grow: a completion that says
-"cancelled" can be added later without touching the requesters that don't
+"canceled" can be added later without touching the requesters that don't
 want it.
 
 **Keys don't go stale.** An amount of runway would: it shrinks every frame
@@ -1366,8 +1366,8 @@ idle while completions run, below); tell its owner, which follows the same
 rules.
 It **may not**: decode, draw, mix, poll the video, wait for anything (a
 blocking read included), touch the RSP or RDP, or loop over an amount of
-data that isn't fixed. A completion never hears about a cancelled transfer:
-cancelling ends it silently (above). Who tells
+data that isn't fixed. A completion never hears about a canceled transfer:
+canceling ends it silently (above). Who tells
 whom is short and fixed: transfer → read → stream, and it stops there (a
 stream still never wakes its consumer: the decoder's next cheap poll finds
 the data, as under "Still open", item 7). A completion can submit the
@@ -1454,7 +1454,7 @@ says where its sectors go from the start, so the I/O layer needs one
 callback (done) and no other. If reserving pushes old units out of the
 run's front, they're gone then, and the stream never offers them to a
 reader again; a reader that wants them is outside the run, which is a
-seek, and a seek cancels. So a transfer copies unless it's cancelled:
+seek, and a seek cancels. So a transfer copies unless it's canceled:
 there's no question to ask between the card read and the copy, no shorter
 copy, and no "dropped" case. (Today's loader makes room when the copy
 starts instead; since a reader only moves back in a seek, even wav64's
@@ -1462,8 +1462,8 @@ VADPCM re-reads starting at or after the last read's start, the two choose
 the same.)
 
 **A transfer's life** (`src/io/io.h`): new (filled in by its owner),
-waiting, admitted, then done or cancelled. It's submitted once; done and
-cancelled are final, and transferring again means filling in a new one
+waiting, admitted, then done or canceled. It's submitted once; done and
+canceled are final, and transferring again means filling in a new one
 (Nelson). The same memory can be reused at once: an admitted transfer's
 card read and copy live in the I/O layer's own slot, so cancel lets go of
 the owner immediately.
@@ -1481,7 +1481,7 @@ behavior first ("Refactors don't change behavior", rule list):
    is a must with key 0 and today's loop. Cancel keeps today's abandon (a
    copy under way finishes into reserved slots no run includes and is
    forgotten; safe while there's one transfer at a time).
-2. **Cancel waits** for a DMA under way, as its contract says ("Cancelled
+2. **Cancel waits** for a DMA under way, as its contract says ("Canceled
    means never told"). As soon as step 1 verifies (Nelson). Built right
    after (branch `cancel-waits`): close becomes a cancel, and the waits are
    counted (`io_stats`, printed by the playback and two-decoders tests).
@@ -1509,7 +1509,7 @@ behavior first ("Refactors don't change behavior", rule list):
    117.8 ms), 2014 NTSC two more frames held 3 (7 against 5), and the
    stream test's card read 972 more times for the same bytes copied. The
    idle turn was doing work: a read that waits can still be re-keyed,
-   replaced or cancelled for free, and the stream leans on that (one-unit
+   replaced or canceled for free, and the stream leans on that (one-unit
    prefetches, chosen 10-16 while the loader was synchronous, which a
    blocking read replaces while they wait); and blocking opens stayed in
    one piece (with rounds, the video stream's prefetches run back to back
@@ -1929,7 +1929,7 @@ pieces; neighbors, decks, the crash cut; musts below a low-water mark.
    cached_ahead).
 3. **A host test for the layer**, like the I/O layer's: `card_file.c` with
    `io.c`, the walker, and a fake card serving the walker's images. Each
-   operation's life: a find going asynchronous, cancelled mid-find,
+   operation's life: a find going asynchronous, canceled mid-find,
    re-keyed mid-find, a key-0 find going ahead of another; reads against
    FatFs's bytes.
 4. **Step 5 on this branch,** its own commit on top of the finds, checked
@@ -2984,7 +2984,7 @@ from the fork later.
 All 266 measured by ffmpeg's EBU R128 meter (`ebur128`: loudness as it's
 heard, in LUFS, not just the size of the wave): median −21.3 LUFS, the
 middle 80% from −41 to −12, the quietest −62, the loudest −8.9. Between
-two neighbours in the feed, a jump of 30 dB or more is ordinary: the
+two neighbors in the feed, a jump of 30 dB or more is ordinary: the
 phones' recording, not Alex's choice. Ten Vines across the range, 4 s
 each with a flip's gap, quiet and loud alternating, rendered as they are
 and each moved toward their median loudness (at most +12 dB, peaks no
@@ -3278,7 +3278,7 @@ Instead:
     the frame; `o` the original, at the same moment, by its own
     timestamps. Frame steps, half speed, PAL and NTSC (`r`). Under the
     picture, the tick and the source frames it's made of, big, for the
-    tile shown, and a timeline: each tick shown as it is (grey) or made
+    tile shown, and a timeline: each tick shown as it is (gray) or made
     (blue RIFE, amber blend), each cut a red line; a click seeks.
   - *Deciding:* `Accept` writes `by: nelson` for the entry, both regions
     (it means "looked at, and right", so a tile picked isn't accepted by

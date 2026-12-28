@@ -13,15 +13,15 @@ the player.
 
 1. **No scene names in the code** (Nelson, 2026-12-25). Nothing in the
    converter or the renderer asks which scene it is. When a scene needs
-   something special, it becomes a behaviour (below): named, described
+   something special, it becomes a behavior (below): named, described
    here, asked for by the scene in its own data, and usable by any scene.
-   We have only so much room for mess; a behaviour gives each piece of it
+   We have only so much room for mess; a behavior gives each piece of it
    a name and a place, so it can be counted.
 2. **A scene is complete in itself** (Nelson, 2026-12-25). Everything it
    draws is in its own `.glb`: no built-in objects, and no parts brought
    in from elsewhere when it's built. What a scene needs that it doesn't
    have, we ask its maker for.
-3. **Each behaviour stands alone.** Its own few numbers, and its own small
+3. **Each behavior stands alone.** Its own few numbers, and its own small
    piece of code; adding one doesn't change the others. (Today's mover is
    one struct with every motion's fields, most of them 0: "What's there
    today".)
@@ -39,20 +39,20 @@ the player.
    by the frame comparison (`FREEZE_MS`), unless the change is meant to
    be seen.
 
-## The behaviours
+## The behaviors
 
 The list of everything that moves, and so the measure of the mess (rule
-1). A behaviour is turned on node by node, by the node itself being marked
+1). A behavior is turned on node by node, by the node itself being marked
 with it, in its own frame; never by which scene it's in (Nelson,
-2026-12-25). A behaviour made for one scene's need is still a behaviour
+2026-12-25). A behavior made for one scene's need is still a behavior
 any node could be marked with.
 
-The pattern: a node names its behaviour and gives its numbers, in its
-data; the code keeps one table of behaviours, each a name, the numbers it
-reads, and how it poses a node at a moment. Adding a behaviour is adding
+The pattern: a node names its behavior and gives its numbers, in its
+data; the code keeps one table of behaviors, each a name, the numbers it
+reads, and how it poses a node at a moment. Adding a behavior is adding
 an entry; the renderer only asks each marked node for its pose.
 
-| Behaviour | What it does | Used by (2026-12-25) |
+| Behavior | What it does | Used by (2026-12-25) |
 |---|---|---|
 | rocks | turns back and forth about its X axis | jacket, mask, chair, horse, house, type |
 | rolls | while rocking, rolls along its Z axis, as a curve on the floor | horse |
@@ -65,16 +65,16 @@ Planned, not built: the stick's pull on things that hang (NOTES, "an
 idea for later: the stick moves the scenes"), and movers carried by
 movers, which it needs.
 
-**Open: what the stick needs** (2026-12-25). Every behaviour today is a
+**Open: what the stick needs** (2026-12-25). Every behavior today is a
 clock: its pose is worked out from the time alone, so it's exact, the
 same every time, and `FREEZE_MS` can stop it for the frame comparison. A
-behaviour the stick pushes would be the first with a memory: a pendulum
+behavior the stick pushes would be the first with a memory: a pendulum
 pushed keeps swinging, its pose from its last pose and the push. That's
 state kept from frame to frame, and tested by a recorded stick rather
 than a time. Clocks and these side by side is the one decision waiting;
 what swings, and how hard, is detail for then.
 
-**Open: trying a behaviour** (Nelson, 2026-12-25). How we try one on a
+**Open: trying a behavior** (Nelson, 2026-12-25). How we try one on a
 node before its maker has marked it is for the first time we want to.
 What we keep, the scene's maker applies for good.
 
@@ -107,7 +107,7 @@ merged on Nelson's word.
    order of scenes chosen so every change works. Built 2026-12-26, to see
    on the cart.
 5. **Cleaning up,** step by step, each proven (below): the proof tool in
-   the repo, measuring moved out (rule 6), the behaviours split apart
+   the repo, measuring moved out (rule 6), the behaviors split apart
    (rule 3), and the smaller things.
 6. **Into the player,** through a small door: open a scene, draw a frame,
    close it.
@@ -117,13 +117,13 @@ merged on Nelson's word.
 **Why.** It's the one thing the title draws that no scene contains. Its
 shape is made in code (`umbrella.c`), the scene only marks where it goes
 (a node named `umbrella`, or `no_umbrella` when there's none), and the
-renderer has its own code for it. It's also the drift's centre in the
+renderer has its own code for it. It's also the drift's center in the
 gallery. After this step, nothing is built in (rule 2).
 
 **What it has that a scene's objects don't:**
 
 - *It's lit live.* The rest of a scene has its light baked into its
-  colours. The umbrella carries normals, and the RSP lights it each frame
+  colors. The umbrella carries normals, and the RSP lights it each frame
   from a light fixed in the world (above, in front, to the right), so as
   it spins each panel brightens towards the light and darkens away from
   it. Only the dark lines at its ribs are baked.
@@ -139,20 +139,20 @@ gallery. After this step, nothing is built in (rule 2).
   the umbrella, for now (Nelson, 2026-12-25): everything else keeps its
   light baked, so a maker reaches for it only when we ask. How a scene
   marks its lit mesh and says what its light is gets written there first.
-- *Spins,* a behaviour (above).
-- *The drift's centre* is the scene's `focus` (or the world's origin);
+- *Spins,* a behavior (above).
+- *The drift's center* is the scene's `focus` (or the world's origin);
   the umbrella's node stops meaning anything.
 
 **Proving it.** A test, not a scene: gallery 006b with today's umbrella
 added to it as an ordinary object, lit and spinning, written out by us
-from `umbrella.c`'s own shape, colours and normals. It must draw the same
+from `umbrella.c`'s own shape, colors and normals. It must draw the same
 frame as gallery 006b with the built-in umbrella (or differ only where we
-can say why: the built-in one is in millimetres, scaled).
+can say why: the built-in one is in millimeters, scaled).
 
 **Then the gallery's Claude.** A package: the umbrella as a `.glb`
 (exactly the shape the cart draws), REQUIREMENTS' new lines (lit, spins,
 the light), and the ask: put it at your umbrella's place, and add a
-`focus` at its centre. Its scene comes back as gallery 006c.
+`focus` at its center. Its scene comes back as gallery 006c.
 
 **Then deleting.** `umbrella.c`, `umbrella_t3d.c`, the scene's `umbrella`
 and `no_umbrella`, the renderer's umbrella code, and the converter's copy
@@ -187,7 +187,7 @@ a time (186 KB at most today), and gives it back when it's done (rule 4).
 
 **The file.** `glb2scene.py` writes the scene as a file as well as C, from the
 same reading of the `.glb`: a small header, then the scene's arrays
-(positions, colours, indices, normals, texels, palettes), each aligned for
+(positions, colors, indices, normals, texels, palettes), each aligned for
 the RDP, in the cart's byte order. Where the C has pointers, the file has
 offsets from its start. Loaded, the arrays are used where they lie: one
 block of memory for the whole scene, nothing copied, and turning offsets
@@ -375,12 +375,12 @@ in three phases: showing, loading behind the still, dissolving. In ares:
 the heap the same round after round and, closed, as before opening (150
 KB more while open: the still); a dissolve held halfway
 (`-DDISSOLVE_HOLD=50`) within 2.5 levels of the two scenes' average
-(median; 10 at worst: 16-bit colour's rounding); the frames between
+(median; 10 at worst: 16-bit color's rounding); the frames between
 dissolves the same as before, pixel for pixel. On the cart: still to see.
 
 **On the cart** (Nelson, 2026-12-25 night): it works, and ran a long
 time. One thing jars: the old scene freezes the moment its still is
-taken, and the gallery's umbrella stopping dead mid-spin, its colours
+taken, and the gallery's umbrella stopping dead mid-spin, its colors
 loud, is very visible. For the others it hardly matters (Nelson: the
 jacket, the mask, the type, the chair, the horse could stop, slow, or
 start late, and no one would know). Slowing the umbrella to a stop would
@@ -430,7 +430,7 @@ missed.
 
 1. *The cost experiments' copies out of the renderer* (rule 6, the
    cleanup): it builds each scene five times (the room, and its copies
-   with no textures, split triangles, textures reloaded, two colours),
+   with no textures, split triangles, textures reloaded, two colors),
    about half its memory and most of its building time. Two scenes in
    memory at once needs them gone; then measure the real peak.
 2. *The renderer holding scenes by handle,* so two can be loaded at once
@@ -445,15 +445,15 @@ missed.
   split in four* (`room_split`) and *textures loaded for every batch*
   (`room_reload`) are drawn only by the bench on the cart (L), whose
   questions were answered days ago (the cost model, and NOTES). *Two
-  colours* (`room_lerp`, built with `building_lerp`) is drawn only by the
-  cost bench's "room in two colours", answered too: blending two colours
+  colors* (`room_lerp`, built with `building_lerp`) is drawn only by the
+  cost bench's "room in two colors", answered too: blending two colors
   costs nothing.
 - The cost bench's model is fitted on "clear only", "room" and "both",
   which need no copy: the scene as it is, its parts switched off or on.
   "Room without depth" needs none either. "Both dissolving" draws a test
   picture of its own over the scene; the real still can stand in for it
   now. `cost/fit.py` reads a run's second-run lines only where they were
-  measured, so a run without "room in two colours" still fits.
+  measured, so a run without "room in two colors" still fits.
 - So: the four copies go, with `split_meshes` and `building_lerp`; the
   bench's experiments that draw them go (its others stay, until the bench
   moves out of the title, a later part of the cleanup); "both dissolving"
@@ -463,7 +463,7 @@ missed.
 
 **Part 1, built** (2026-12-25 night, before 10): the copies and the code
 that built them are gone, 156 lines; the bench's experiments that drew
-them too, and "room in two colours" from the cost bench. "Both
+them too, and "room in two colors" from the cost bench. "Both
 dissolving" blends the real still. In ares: the frames the same as
 master's, pixel for pixel (gallery, house, horse, jacket, frozen); every
 round's heap the same as the last, and closed, as before the title
@@ -730,7 +730,7 @@ In this order, each proven unchanged (rule 7), each its own branch:
    gallery then jacket's the jacket, both exact; and a sway changed by a
    tenth of a degree, DIFFERENT. Master as the base works once this is
    merged (master before it has no FRAME_HASH).
-   *Added 2026-12-27, for the behaviours split:* `--moving`. A frozen
+   *Added 2026-12-27, for the behaviors split:* `--moving`. A frozen
    frame can't show that a swing's timing changed, so the clock can run
    from the frame count instead (`FRAME_CLOCK_MS`, 250 ms a frame: a frame
    is always the same moment) and several frames are hashed
@@ -758,27 +758,27 @@ In this order, each proven unchanged (rule 7), each its own branch:
    software/title/src/bench.c software/title/src/bench.h`, and then
    `render_frame`'s parts and tiny arguments back, since the bench drew
    through them.
-3. **The behaviours split apart (rule 3).** Today a mover is one struct
+3. **The behaviors split apart (rule 3).** Today a mover is one struct
    with every motion's numbers, most of them 0. Instead (Nelson and
    Claude, 2026-12-26):
-   - *A behaviour is a kind and its own small record of numbers.* The
-     file holds each as its kind, its size and its bytes, so behaviours
+   - *A behavior is a kind and its own small record of numbers.* The
+     file holds each as its kind, its size and its bytes, so behaviors
      can have as many numbers as they need, different for each.
-   - *One function per behaviour,* chosen by its kind: adding one is a
+   - *One function per behavior,* chosen by its kind: adding one is a
      record, a function and a case, touching nothing else. "The mess is
-     contained in one function per behaviour" (Nelson).
+     contained in one function per behavior" (Nelson).
    - *An escape hatch, on purpose:* special cases, like Doom's linedef
      specials, each doing one specific thing. A special case can call the
-     shared behaviours and layer its own on top (a swing that the stick
+     shared behaviors and layer its own on top (a swing that the stick
      leans, or pushes to one side; Nelson). Named by what it does, not by
      the scene it's for (rule 1), asked for in the scene's data, and
-     counted in the behaviours table: the room for mess, named.
-   - *The stick, later:* today every behaviour is a pure function of the
+     counted in the behaviors table: the room for mess, named.
+   - *The stick, later:* today every behavior is a pure function of the
      clock. One that answers the stick needs state of its own, updated
      each frame with the stick. The split leaves room for that (a
-     behaviour may keep state, and be handed the stick); what the state
+     behavior may keep state, and be handed the stick); what the state
      and the hand-off are, the first real one decides. The stick
-     behaviours Nelson has in mind, to talk through first.
+     behaviors Nelson has in mind, to talk through first.
    - The file's version changes; proven by frames, frozen and at a few
      moments, so the motion is shown unchanged.
    - *The shape, decided* (Nelson, 2026-12-26 evening; his reasons:
@@ -788,12 +788,12 @@ In this order, each proven unchanged (rule 7), each its own branch:
        sit inside the nodes they sit inside in the art (the eyes inside
        the head), so a mesh moves with everything above it.
      - For now the scenes keep their flat extras, and the converter reads
-       them into lists. A `behaviours` list in a node's extras, each
+       them into lists. A `behaviors` list in a node's extras, each
        entry a kind and its own numbers, comes when the scenes are
        remade.
      - How it's laid out in bytes, the converter's code and the proofs
        are worked out when it's built, and shown to Nelson then. Names
-       for behaviours and how special cases are written come later, with
+       for behaviors and how special cases are written come later, with
        the eyes and the stick, by the same rule.
    - *Built in two parts* (2026-12-27). In the seven scenes, one mover sits
      inside another: the mask's gleam, inside the mask. Keeping the tree
@@ -801,12 +801,12 @@ In this order, each proven unchanged (rule 7), each its own branch:
      come first, proven unchanged everywhere, and the tree second, with the
      gleam the one change, for Nelson's eyes.
    - *Part 2a, the lists: built.* Scene file version 4: a mover is its
-     frame and up to four behaviours (`SCENE_MAX_BEHAVIOURS`), each its
-     kind, its numbers' size and its numbers (`scene_behaviour_t`, scene.h;
-     glb2scene's `BEHAVIOURS` gives each kind's numbers and defaults). One
-     case per kind in render.c's `behaviour_move`, applied outermost first;
+     frame and up to four behaviors (`SCENE_MAX_BEHAVIORS`), each its
+     kind, its numbers' size and its numbers (`scene_behavior_t`, scene.h;
+     glb2scene's `BEHAVIORS` gives each kind's numbers and defaults). One
+     case per kind in render.c's `behavior_move`, applied outermost first;
      a wave moves its cloth's vertices (`wave_move`), so it can only come
-     first. The converter reads a node's `behaviours` list, or the flat
+     first. The converter reads a node's `behaviors` list, or the flat
      keys the scenes use today into the same list, in the order the cart
      always applied them: wave, spin, swing or rock, slide. It refuses an
      unknown kind or number, a missing one, a wave not first, and both
@@ -821,10 +821,10 @@ In this order, each proven unchanged (rule 7), each its own branch:
      in code). The new list format was renamed before anything used it:
      the extras key is `behaviors`, a wave's and a slide's distance is
      `meters`, and the code says `scene_behavior_t` and `behavior_move`. A
-     list written with `metres` is refused, naming the right word. The
-     scenes' flat keys (`wave_metres` and so on) stay as they are in the
+     list written with `meters` is refused, naming the right word. The
+     scenes' flat keys (`wave_meters` and so on) stay as they are in the
      glbs, read as before. The rest of the project's British spellings
-     (colour, metres, behaviour in these notes) go in one rename pass
+     (color, meters, behavior in these notes) go in one rename pass
      later, proven by the same bytes; new work is in US spelling. Proven:
      the converter writes the same scene files (house, horse, gallery,
      mask), and all seven scenes draw master's frames.
@@ -876,7 +876,7 @@ In this order, each proven unchanged (rule 7), each its own branch:
    movement riding on another: the eyes sit under the `head` node, and
    today a mesh gets only its innermost mover, so they won't follow the
    head (NOTES, 2026-12-24 evening; the jacket's Claude flagged it too).
-   The other special cases, and the stick's behaviours, come after the
+   The other special cases, and the stick's behaviors, come after the
    player is in. Easy to lose between the split and step 6, which is why
    it's written here.
 4. **The smaller things:**
@@ -1014,7 +1014,7 @@ In parts, each proven and merged on Nelson's word:
    beside `renderer_*`), the player's own names that don't begin with
    their file's (`hi_media_*` in `media.c`, the `hi_stream_*` readers in
    `readers.c`, `heap_asked`, `screens_init`), the title's British
-   spellings (`colour`, `grey`, `metres`, `centre`; US everywhere, Nelson),
+   spellings (`color`, `gray`, `meters`, `center`; US everywhere, Nelson),
    and the two timers (`perf.c`, `logging/frame_budget.c`).
 
    *Moved 2026-12-28:* the code is in `software/player/src/title/`,
