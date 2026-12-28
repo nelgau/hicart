@@ -9,6 +9,7 @@
 #include "screens/vines.h"
 #include "logging/mem_probe.h"
 #include "tests/front_door_input.h"
+#include "tests/leftovers.h"
 
 // The front door test (build/hicart-front-door.z64, make
 // ares-test-front-door): the cartridge's screens in main's order (VINES,
@@ -31,6 +32,9 @@
 // three trips (a long soak would). Not before the third: the first trip
 // leaves the mixer's channel buffers, made when each channel first plays,
 // and kept (NOTES, 2026-10-20, "the reopen test").
+// And every screen gives back everything it made, the first time too: what
+// a screen asked of the heap and still holds when it returns is printed,
+// with who asked for it (tests/leftovers.h; VINES, rule 5).
 // The "front door:" lines are the timings behind them,
 // not facts: how long each screen took, and from each press to its
 // screen's return (the fade out).
@@ -46,8 +50,13 @@ int main(void)
     boot_display();
     screens_init();
 
+    // The bytes each screen left behind, all of them.
+    int left = 0;
+
     uint64_t logo_from = get_ticks_ms();
+    leftovers_begin();
     logo_play();
+    left += leftovers_end("the logo");
     uint64_t logo_ms = get_ticks_ms() - logo_from;
 
     // The heap each time the title comes up (the last: after the last
@@ -59,12 +68,16 @@ int main(void)
     uint64_t vines_returned_at[TRIPS];
     for (int i = 0; i < TRIPS; i++) {
         sys_get_heap_stats(&at_title[i]);
+        leftovers_begin();
         title_choice_t choice = title_play();
+        left += leftovers_end("the title");
         assertf(choice == TITLE_START, "front door: the title chose %d", choice);
         title_returned_at[i] = get_ticks_ms();
         presses_at_title_return[i] = front_door_presses_made();
 
+        leftovers_begin();
         vines_play();
+        left += leftovers_end("the Vines");
         vines_returned_at[i] = get_ticks_ms();
         presses_at_vines_return[i] = front_door_presses_made();
     }
@@ -123,6 +136,12 @@ int main(void)
     printf("FRONT DOOR memory each time the title came up, from the third time on: %s\n",
         settled ? "settled" : "NOT SETTLED");
     failures += !settled;
+
+    // What the screens left behind: the blocks are named above, in the log,
+    // as each screen returned.
+    printf("front door: the screens left %d bytes behind\n", left);
+    printf("FRONT DOOR every screen gave back everything it made: %s\n", left == 0 ? "yes" : "NO");
+    failures += left != 0;
 
     printf("FRONT DOOR TEST %s\n", failures ? "FAILED" : "PASSED");
     printf("DONE\n");
