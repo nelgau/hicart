@@ -1,7 +1,6 @@
 #include <libdragon.h>
 
 #include <video.h>
-#include <yuv.h>
 #include <display.h>
 #include <vi.h>
 #include <mixer.h>
@@ -41,7 +40,9 @@ void boot(void) {
     media_feed_load();
 
     rdpq_init();
-    yuv_init();
+    // Not YUV: the renderer opens it and closes it with the Vines
+    // (renderer_open), so its buffer goes with them (NOTES, 2026-12-27,
+    // "What the screens left behind").
     joypad_init();
 
     audio_init(AUDIO_HZ, AUDIO_INIT_LATENCY_MS(AUDIO_QUEUE_MS));
