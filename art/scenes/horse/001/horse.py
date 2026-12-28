@@ -9,7 +9,7 @@ build/scenes/horse-001/ to look at.
 
 The first scene with cut-out textures (the mane, the flowers) and with
 something that moves: the horse is under an empty named rocker, at the
-centre of its bows' curve, whose extras give its swing (title/src/scene.h).
+centre of its bows' curve, whose extras give its swing (software/player/src/title/scene.h).
 
 Blender's axes: the horse faces +Y, its right is +X, Z up, its bows' lowest
 point on the floor at the origin. The wall is to its left (-X), the camera

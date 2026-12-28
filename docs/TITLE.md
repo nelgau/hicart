@@ -999,6 +999,33 @@ In parts, each proven and merged on Nelson's word:
    `software/title/scripts/prove-frames.sh`, run on the title program in
    ares), and `software/title/` goes. Step 6 is done then.
 
+   *Decided 2026-12-28,* talking through a map of the program's pieces
+   with Nelson. The shape to aim for: the program-wide pieces in `core/`
+   (boot, the newlib pool, the fade, main), the Vines' machinery in a
+   folder of its own, the title's in `title/`, and `screens/` thin, each
+   screen asking its world to do the work. The scenes stay in the ROM for
+   now: on the card they'd keep the program smaller, but the card can't
+   be changed without taking it out of the cart; that they could move by
+   changing only the door is worth keeping. So `rom_file` stays, beside
+   its twin in `io/` (whether it should go through `io`'s queue, as
+   `card_file` does, is for later). The move first, nothing else changed;
+   then one thing at a time, each proven the same: the names that clash
+   or confuse (two `title.h`, `title_play` beside `title_open`, `render_*`
+   beside `renderer_*`), the player's own names that don't begin with
+   their file's (`hi_media_*` in `media.c`, the `hi_stream_*` readers in
+   `readers.c`, `heap_asked`, `screens_init`), the title's British
+   spellings (`colour`, `grey`, `metres`, `centre`; US everywhere, Nelson),
+   and the two timers (`perf.c`, `logging/frame_budget.c`).
+
+   *Moved 2026-12-28:* the code is in `software/player/src/title/`,
+   `rom_file` in `src/io/`; includes name the folder (`"title/render.h"`),
+   as the player's do. Only paths and includes changed: every player ROM's
+   code and the title program's the same bytes as master's (`__FILE__` and
+   `__LINE__` made neutral, as `verify.sh` does), and the seven scenes' frames
+   the same (`prove-frames.sh`). The title program (its main, scripts,
+   assets, `scenes.mk` and Makefile) stays in `software/title/` until the
+   player takes over its jobs, building from the moved code meanwhile.
+
 ## What's there today (2026-12-25)
 
 - `scene.h`: a scene is a file in the ROM's filesystem; a build carries
