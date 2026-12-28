@@ -77,10 +77,6 @@ bool egg_here(void) {
     return here;
 }
 
-static int output_samples(int ms) {
-    return ms * audio_get_frequency() / 1000;
-}
-
 // The song's own clock: how far into it the mixer has played, in seconds.
 // It loops by itself; the motion only needs its first 4 s.
 static float song_seconds(void) {
@@ -237,7 +233,7 @@ void egg_play(void) {
 
         if (!leaving && input_pressed().b) {
             out = fade_out(EGG_FADE_OUT_MS);
-            mixer_ch_set_vol_ramp(SOUND_EGG_CH, 0.0f, 0.0f, output_samples(EGG_FADE_OUT_MS));
+            mixer_ch_set_vol_ramp(SOUND_EGG_CH, 0.0f, 0.0f, sound_output_samples(EGG_FADE_OUT_MS));
             leaving = true;
         }
         if (leaving && fade_done(&out)) {

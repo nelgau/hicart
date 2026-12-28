@@ -39,4 +39,10 @@ void sound_music_fade_out(int fade_out_ms);
 // Stop the music and close it: its memory back, before the Vines open.
 void sound_music_close(void);
 
+// A length in milliseconds as a number of the mixer's output samples, which
+// is what its volume ramps count in: the music's fades, and the egg's song's.
+// (The Vines' speaker has its own, core/speaker.c: the screens use the
+// Vines' machinery, never the other way round.)
+int sound_output_samples(int ms);
+
 #endif
