@@ -118,7 +118,10 @@ FULL_RUNS=(
 # assert names its file and line, so without this a comment above it, or a
 # moved file, would change the code's bytes. (__func__ stands in for the
 # file: it's a string wherever an assert can be.)
-NEUTRAL_CFLAGS="-Wno-builtin-macro-redefined -D__LINE__=0 -D__FILE__=__func__"
+# Given to make as arguments, not through the environment: the libdragon
+# CLI's container doesn't see this shell's environment (n64.mk only adds to
+# CFLAGS, so these stay). One word each, as LIBDRAGON_MAKE is split.
+NEUTRAL_CFLAGS="--eval=CFLAGS+=-Wno-builtin-macro-redefined --eval=CFLAGS+=-D__LINE__=0 --eval=CFLAGS+=-D__FILE__=__func__"
 
 # --- Printing ----------------------------------------------------------------
 
@@ -241,12 +244,17 @@ build_side() {      # dir out
     # The side's ROMs, all of them: if `roms` fails, the side is marked
     # (a .failed file), and same_bytes fails rather than compare fewer.
     rm -f "$2.failed"
-    (cd "$dir" && { CFLAGS="$NEUTRAL_CFLAGS" $LIBDRAGON_MAKE roms \
-        || { touch "$2.failed"; CFLAGS="$NEUTRAL_CFLAGS" $LIBDRAGON_MAKE -k all fake stream-test two-decoders sync-test; }; } \
+    (cd "$dir" && { $LIBDRAGON_MAKE $NEUTRAL_CFLAGS roms \
+        || { touch "$2.failed"; $LIBDRAGON_MAKE $NEUTRAL_CFLAGS -k all fake stream-test two-decoders sync-test; }; } \
         > "$2.build.txt" 2>&1)
+    # Each ROM's code, from inside the side's folder, by relative paths (the
+    # container's objcopy sees only the project), then brought out.
     mkdir -p "$2"
-    find "$dir/build" -name 'hicart*.elf' | while read -r elf; do
-        "$OBJCOPY" -O binary "$elf" "$2/$(basename "$elf" .elf).bin"
+    (cd "$dir" && find build -name 'hicart*.elf' | while read -r elf; do
+        $OBJCOPY -O binary "$elf" "${elf%.elf}.code" < /dev/null >> "$2.build.txt" 2>&1
+    done)
+    find "$dir/build" -name 'hicart*.code' | while read -r code; do
+        mv "$code" "$2/$(basename "$code" .code).bin"
     done
 }
 

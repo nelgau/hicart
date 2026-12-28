@@ -13,10 +13,14 @@ NPX ?= npx
 LIBDRAGON_CLI = $(NPX) --yes libdragon@$(LIBDRAGON_CLI_VER)
 # The toolchain runs in the libdragon CLI's container, or, where it's
 # installed locally (N64_INST set), directly.
+# objcopy too, for verify's same-bytes check (in the container, it takes
+# paths relative to where it's run).
 ifeq ($(N64_INST),)
 LIBDRAGON_MAKE = $(LIBDRAGON_CLI) make -f $(LIBDRAGON_MAKEFILE)
+OBJCOPY = $(LIBDRAGON_CLI) exec mips64-elf-objcopy
 else
 LIBDRAGON_MAKE = $(MAKE) --no-print-directory -f $(LIBDRAGON_MAKEFILE)
+OBJCOPY = $(N64_INST)/bin/mips64-elf-objcopy
 endif
 
 # The ROMs, all in build/ (Makefile.libdragon lists what each one is);
@@ -333,7 +337,7 @@ ares-test-sync: build-sync-test
 #   make verify-baseline TIER=smoke|full
 #                             record tests/baselines/ (after an approved change
 #                             of behavior)
-VERIFY = LIBDRAGON_MAKE="$(LIBDRAGON_MAKE)" ARES="$(ARES)" HOST_CC="$(HOST_CC)" \
+VERIFY = LIBDRAGON_MAKE="$(LIBDRAGON_MAKE)" OBJCOPY="$(OBJCOPY)" ARES="$(ARES)" HOST_CC="$(HOST_CC)" \
 	BASE="$(BASE)" scripts/verify.sh
 
 .PHONY: verify verify-smoke verify-full verify-baseline
