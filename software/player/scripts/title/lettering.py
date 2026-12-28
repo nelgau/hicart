@@ -23,7 +23,7 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASSETS = os.path.join(HERE, "..", "assets")
+ASSETS = os.path.join(HERE, "..", "..", "assets", "title")
 FONT = os.path.join(HERE, "..", "..", "..", "art", "fonts", "Bungee-Regular.ttf")
 W, H = 320, 240
 

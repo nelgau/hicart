@@ -86,13 +86,39 @@ build/stream-test.img: build/test.img scripts/make-stream-test-image.sh | $(TOOL
 build/two-decoders.img: build/test.img scripts/make-two-decoders-image.sh | $(TOOLS_READY)
 	$(TOOLS) scripts/make-two-decoders-image.sh build/test.img $@
 
-# The title (TITLE.md, "Step 6: into the player"): its scenes and its
-# lettering, made by software/title's Makefile, outside the toolchain's
-# container. Every ROM's filesystem carries the scenes (Makefile.libdragon).
-TITLE_DIR = ../title
+# The title (TITLE.md, "Step 6: into the player"): what it's built from,
+# made here, outside the toolchain's container. Every ROM's filesystem
+# carries the cart's scenes (Makefile.libdragon).
+#
+# The scenes, from art/scenes/ (REQUIREMENTS.md there has the rules): an
+# attempt at a subject, as subject/number, its file scene.glb, turned into
+# the file the title loads (TITLE.md, "Step 2: a scene is a file") in
+# build/scenes/. Our choices for a scene, beside it (shot.json, if it has
+# one: its framing), are part of its file: a change to them builds it again.
+# Then the cart's scenes are checked for an order in which every change
+# works, or the build stops, saying why (scripts/title/scene_order.py;
+# TITLE.md, "Step 4c").
+include scenes.mk
+PYTHON ?= python3
+SCENES_DIR = ../../art/scenes
+CART_SCENE_FILES = $(CART_SCENES:%=build/scenes/%/scene.scene)
+define scene_from_glb
+build/scenes/$(1)/scene.scene: $(SCENES_DIR)/$(1)/scene.glb scripts/title/glb2scene.py $(wildcard $(SCENES_DIR)/$(1)/shot.json)
+	@mkdir -p $$(dir $$@)
+	$(PYTHON) scripts/title/glb2scene.py $$< $$@
+endef
+$(foreach s,$(CART_SCENES),$(eval $(call scene_from_glb,$(s))))
+
+# The title's lettering, drawn once (scripts/title/lettering.py, with
+# Pillow) into assets/title/, which is committed; here only turned into C,
+# needing no Pillow.
+build/lettering.c: assets/title/title.png assets/title/press-start.png scripts/title/png2c.py scripts/title/glb2scene.py
+	@mkdir -p $(dir $@)
+	$(PYTHON) scripts/title/png2c.py $@ lettering_title=assets/title/title.png lettering_press_start=assets/title/press-start.png
+
 .PHONY: title-inputs
-title-inputs:
-	$(MAKE) --no-print-directory -C $(TITLE_DIR) inputs
+title-inputs: $(CART_SCENE_FILES) build/lettering.c
+	$(PYTHON) scripts/title/scene_order.py $(CART_SCENE_FILES)
 
 .PHONY: test-inputs
 test-inputs: build/test.img build/stream-test.img build/two-decoders.img title-inputs

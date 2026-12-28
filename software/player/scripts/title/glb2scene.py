@@ -1623,7 +1623,7 @@ def lettering():
     here = os.path.dirname(os.path.abspath(__file__))
     pictures = []
     for name in LETTERING:
-        for folder in (here, os.path.join(here, "..", "assets")):
+        for folder in (here, os.path.join(here, "..", "..", "assets", "title")):
             path = os.path.join(folder, name)
             if os.path.exists(path):
                 rgba = np.asarray(Image.open(path).convert("RGBA")).copy()
