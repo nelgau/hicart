@@ -3,9 +3,9 @@
 
 // What a screen leaves behind: the blocks it asked of the heap and didn't
 // give back. A test's helper, never in the cart's ROM. The front door test
-// links it (Makefile.libdragon: --wrap=malloc, calloc, realloc, memalign,
-// free), and every block asked for is kept in a table, with who asked for
-// it, until it's freed.
+// links it (Makefile.libdragon: --wrap=_malloc_r, _calloc_r, _realloc_r,
+// _memalign_r, _free_r), and every block asked for is kept in a table, with who asked for
+// it, until it's freed: newlib's own blocks too (tests/leftovers.c).
 //
 // The rule it checks (VINES, rule 5; TITLE.md, "Step 6: into the player"):
 // a screen gives back everything it made, so the heap is as it was after

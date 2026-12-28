@@ -6,11 +6,16 @@
 
 // See leftovers.h.
 
-void *__real_malloc(size_t size);
-void *__real_calloc(size_t n, size_t size);
-void *__real_realloc(void *old, size_t size);
-void *__real_memalign(size_t align, size_t size);
-void __real_free(void *p);
+// newlib's own functions, beneath malloc, calloc, realloc, memalign and
+// free: wrapped here, rather than those, because newlib calls them itself
+// too (printf's float formatting keeps blocks it makes with _calloc_r), and
+// a block made there is as much a screen's as one it asked for.
+struct _reent;
+void *__real__malloc_r(struct _reent *r, size_t size);
+void *__real__calloc_r(struct _reent *r, size_t n, size_t size);
+void *__real__realloc_r(struct _reent *r, void *old, size_t size);
+void *__real__memalign_r(struct _reent *r, size_t align, size_t size);
+void __real__free_r(struct _reent *r, void *p);
 
 // The blocks held, in no order; a freed block's place is taken by the last.
 // More places than the blocks ever held at once (a few hundred, in the
@@ -33,6 +38,11 @@ typedef struct {
 
 static block_t blocks[BLOCKS_MAX];
 static int held;
+// How deep in the wrapped functions we are: newlib's calloc and memalign
+// call its malloc, and its realloc and memalign its free. Only the
+// outermost call is the block asked for; the ones inside it aren't counted
+// again.
+static int depth;
 static uint32_t asked;          // blocks asked for, ever
 static uint32_t begun_at;       // asked, at leftovers_begin
 
@@ -60,36 +70,50 @@ static void forget(void *p) {
     }
 }
 
-void *__wrap_malloc(size_t size) {
-    void *p = __real_malloc(size);
-    record(p, size);
+void *__wrap__malloc_r(struct _reent *r, size_t size) {
+    depth++;
+    void *p = __real__malloc_r(r, size);
+    if (--depth == 0) {
+        record(p, size);
+    }
     return p;
 }
 
-void *__wrap_calloc(size_t n, size_t size) {
-    void *p = __real_calloc(n, size);
-    record(p, n * size);
+void *__wrap__calloc_r(struct _reent *r, size_t n, size_t size) {
+    depth++;
+    void *p = __real__calloc_r(r, n, size);
+    if (--depth == 0) {
+        record(p, n * size);
+    }
     return p;
 }
 
-void *__wrap_realloc(void *old, size_t size) {
-    void *p = __real_realloc(old, size);
-    if (p != NULL || size == 0) {
+void *__wrap__realloc_r(struct _reent *r, void *old, size_t size) {
+    depth++;
+    void *p = __real__realloc_r(r, old, size);
+    if (--depth == 0 && (p != NULL || size == 0)) {
         forget(old);
         record(p, size);
     }
     return p;
 }
 
-void *__wrap_memalign(size_t align, size_t size) {
-    void *p = __real_memalign(align, size);
-    record(p, size);
+void *__wrap__memalign_r(struct _reent *r, size_t align, size_t size) {
+    depth++;
+    void *p = __real__memalign_r(r, align, size);
+    if (--depth == 0) {
+        record(p, size);
+    }
     return p;
 }
 
-void __wrap_free(void *p) {
-    forget(p);
-    __real_free(p);
+void __wrap__free_r(struct _reent *r, void *p) {
+    depth++;
+    if (depth == 1) {
+        forget(p);
+    }
+    __real__free_r(r, p);
+    depth--;
 }
 
 void leftovers_begin(void) {

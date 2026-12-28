@@ -203,7 +203,7 @@ $(ROM_DIR)/hicart-front-door.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-front-door.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
 $(ELF_DIR)/hicart-front-door.elf: $(call objs,tests/front_door.c tests/front_door_input.c tests/leftovers.c $(SCREENS_SCRIPTED) $(PARTS) $(FAKE_CARD))
 # The front door test names what each screen leaves behind (tests/leftovers.h).
-$(ELF_DIR)/hicart-front-door.elf: LDFLAGS += --wrap=malloc --wrap=calloc --wrap=realloc --wrap=memalign --wrap=free
+$(ELF_DIR)/hicart-front-door.elf: LDFLAGS += --wrap=_malloc_r --wrap=_calloc_r --wrap=_realloc_r --wrap=_memalign_r --wrap=_free_r
 
 $(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
 $(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c)
