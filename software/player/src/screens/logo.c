@@ -29,6 +29,7 @@ static void draw_logo(float alpha) {
 // never runs out of sound there (NOTES, 2026-10-23, "The blip's
 // crackle"); the real console will say whether it needs the beat.
 void logo_play(void) {
+    screen_open();
     uint64_t black_since = get_ticks_ms();
     while (get_ticks_ms() - black_since < LOGO_BLACK_MS) {
         draw_logo(0.0f);
@@ -47,4 +48,5 @@ void logo_play(void) {
         draw_logo(fade_alpha(&out));
     }
     draw_logo(0.0f);
+    screen_close();
 }

@@ -33,7 +33,6 @@ static void heap_line(const char *from)
 int main(void)
 {
     boot();
-    boot_display();
     screens_init();
     logo_play();
     const char *from = "the logo";

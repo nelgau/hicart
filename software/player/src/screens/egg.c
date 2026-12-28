@@ -200,8 +200,10 @@ static void egg_close(void) {
 
 // The song from its start and the picture fading in; the copies wait for
 // the song to pass EGG_WAITS_S, then move. B: the picture and the song fade
-// out together, one last frame of black, everything closed.
+// out together, one last frame of black, everything closed: the display
+// first, since closing it waits for the RDP to finish with the pictures.
 void egg_play(void) {
+    screen_open();
     egg_open();
     mixer_ch_set_vol(SOUND_EGG_CH, 1.0f, 1.0f);
     wav64_play(song, SOUND_EGG_CH);
@@ -231,5 +233,6 @@ void egg_play(void) {
         draw_egg(frame, t, beats, fade_alpha(&in) * fade_alpha(&out));
     }
     draw_egg(frames[0], 0.0f, 0.0f, 0.0f);
+    screen_close();
     egg_close();
 }

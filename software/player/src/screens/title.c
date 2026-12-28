@@ -75,6 +75,7 @@ static void draw_title(const title_art_t *art, float alpha, bool lit) {
 // black, and only the chime's tail carries over (VINES, "The front door:
 // the shape").
 title_choice_t title_play(void) {
+    screen_open();
     uint64_t came_up_at = get_ticks_ms();
     fade_t in = fade_in(TITLE_FADE_IN_MS);
     sound_music_fade_in(TITLE_FADE_IN_MS);
@@ -103,6 +104,7 @@ title_choice_t title_play(void) {
         draw_title(&art, fade_alpha(&out), true);
     }
     draw_title(&art, 0.0f, false);
+    screen_close();
     sound_music_close();
     return choice;
 }

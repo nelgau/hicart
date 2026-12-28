@@ -18,6 +18,15 @@ void screens_init(void) {
     title_init();
 }
 
+void screen_open(void) {
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+}
+
+void screen_close(void) {
+    rspq_wait();
+    display_close();
+}
+
 surface_t *screen_framebuffer(void) {
     surface_t *fb;
     do {

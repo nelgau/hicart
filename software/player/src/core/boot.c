@@ -111,14 +111,16 @@ void boot(void) {
     video_register_codec(&h264_codec);
     make_float_printing();
     mem_probe("subsystems");
-}
-
-void boot_display(void) {
-    // Two framebuffers: the renderer asserts it (renderer_open).
-    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
-    mem_probe("display");
 
     tv_type_t tv = get_tv_type();
     debugf("TV: %s, %.3f Hz\n", tv == TV_PAL ? "PAL" : tv == TV_MPAL ? "MPAL" : "NTSC",
         vi_get_refresh_rate());
+}
+
+void boot_display(void) {
+    // The same display the Vines' screen opens (screens/screen.c,
+    // screen_open). Two framebuffers: the renderer asserts it
+    // (renderer_open).
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    mem_probe("display");
 }

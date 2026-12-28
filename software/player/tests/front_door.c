@@ -47,7 +47,6 @@
 int main(void)
 {
     boot();
-    boot_display();
     screens_init();
 
     // The bytes each screen left behind, all of them.
@@ -83,7 +82,6 @@ int main(void)
     }
     sys_get_heap_stats(&at_title[TRIPS]);
 
-    display_close();
     console_init();
 
     int failures = 0;
