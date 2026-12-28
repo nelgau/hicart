@@ -4,6 +4,8 @@ build/
 *.z64
 /software/player/filesystem/*.wav64
 /software/player/filesystem/*.sprite
+/software/player/filesystem/*.scene
+/software/player/filesystem/scenes.list
 __pycache__/
 
 # Python environments made by uv (mastering/.venv)

@@ -16,9 +16,8 @@
 // Text centered across the screen's width.
 extern const rdpq_textparms_t screen_centered;
 
-// Register the screens' font, and load their sounds (screens/sound.h) and the
-// title's pictures (screens/title.h), kept for good.
-// Once, after boot.
+// Register the screens' font, and load their sounds (screens/sound.h), kept
+// for good. Once, after boot.
 void screens_init(void);
 
 // Each screen owns its display (TITLE.md, "Step 6: into the player"): it
@@ -26,9 +25,10 @@ void screens_init(void);
 // black. So no screen depends on another having left the display as it
 // needs it, and the framebuffers are only there while a screen is.
 //
-// screen_open: the display the logo, the title, the Vines and the egg draw
-// on, for now: 320 by 240, 32 bits, two framebuffers (the Vines' renderer
-// asserts the bits and the two, renderer_open).
+// screen_open: the display the logo, the Vines and the egg draw on: 320 by
+// 240, 32 bits, two framebuffers (the Vines' renderer asserts the bits and
+// the two, renderer_open). The title opens its own, at 16 bits
+// (screens/title.c); screen_close closes either.
 void screen_open(void);
 
 // Close the display, once the last frame is drawn: the RDP done with it,

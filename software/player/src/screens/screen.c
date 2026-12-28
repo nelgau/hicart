@@ -2,7 +2,6 @@
 
 #include "screens/screen.h"
 #include "screens/sound.h"
-#include "screens/title.h"
 #include "core/speaker.h"
 
 // See screen.h.
@@ -15,7 +14,6 @@ const rdpq_textparms_t screen_centered = {
 void screens_init(void) {
     rdpq_text_register_font(SCREEN_FONT, rdpq_font_load_builtin(FONT_BUILTIN_DEBUG_MONO));
     sound_init();
-    title_init();
 }
 
 void screen_open(void) {
