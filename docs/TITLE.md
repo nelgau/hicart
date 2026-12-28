@@ -951,6 +951,16 @@ In parts, each proven and merged on Nelson's word:
    or START into the Vines, L and R to the egg, the music.
 5. **Memory, proven:** title, Vines, title, egg, many rounds, the heap
    holding (the player's own heap line, each time the title comes up).
+6. **The title project, dismantled** (Nelson, 2026-12-28: "we're not
+   done until we've dismantled the title project"). Until now the player
+   builds the title's code from `software/title/`, where it is: where
+   the files sit matters less than the build, and the Makefiles say
+   that. Last, the code moves into the player's folder (where, decided
+   with the rest of its organization, `core/` included), the player
+   takes over the title program's two jobs (a development build straight
+   to the title, with chosen scenes; the frame proofs, today
+   `software/title/scripts/prove-frames.sh`, run on the title program in
+   ares), and `software/title/` goes. Step 6 is done then.
 
 ## What's there today (2026-12-25)
 
