@@ -27,6 +27,51 @@
 // Mixer channels; the player uses one (speaker.h).
 #define MIXER_CHANNELS 8
 
+// newlib's float printing (printf's %f), made now. newlib works in big
+// numbers of its own ("Bigints") and keeps two things for good, made the
+// first time a float needs them: a free list of Bigints, one list per
+// size, and a chain of powers of five, which grows as bigger ones are
+// needed. So the first time a log line needs more than any line before
+// it, newlib makes it then, wherever the heap has room, and never gives
+// it back. The Vines' logs print floats of every size, and a run's
+// timings decided which line first needed more: a block kept for good,
+// made inside a screen (VINES, rule 5; NOTES, 2026-12-27, "What the
+// screens left behind").
+//
+// So both are made now. Printing the largest double and the smallest, to
+// three places, grows the chain of powers of five as far as any double
+// can need. Then the lists are filled through newlib's own functions for
+// them: FLOAT_EACH of every size up to FLOAT_SIZES, made and handed
+// straight back, since one float can need several at once. Tested by
+// printing 20,000 random floats, 0.0001 to 100 billion, in the player's
+// formats (%.0f to %.3f, %+.1f), right after boot: nothing was made. Either
+// half alone wasn't enough.
+struct _reent;
+struct _Bigint;
+struct _Bigint *_Balloc(struct _reent *r, int k);       // a Bigint of 2^k words
+void _Bfree(struct _reent *r, struct _Bigint *v);       // back onto its list
+
+#define FLOAT_SIZES 5       // k from 0 to 4: up to 16 words, 512 bits
+#define FLOAT_EACH  8
+
+static void make_float_printing(void) {
+    char text[400];
+    snprintf(text, sizeof text, "%.3f %.3f", 1.7976931348623157e308, 2.2250738585072014e-308);
+
+    struct _Bigint *made[FLOAT_SIZES][FLOAT_EACH];
+    for (int k = 0; k < FLOAT_SIZES; k++) {
+        for (int i = 0; i < FLOAT_EACH; i++) {
+            made[k][i] = _Balloc(_REENT, k);
+            assertf(made[k][i], "boot: no memory for newlib's float printing");
+        }
+    }
+    for (int k = 0; k < FLOAT_SIZES; k++) {
+        for (int i = 0; i < FLOAT_EACH; i++) {
+            _Bfree(_REENT, made[k][i]);
+        }
+    }
+}
+
 void boot(void) {
     debug_init_emulog();
     debug_init_usblog();
@@ -64,6 +109,7 @@ void boot(void) {
 
     video_register_codec(&mpeg1_codec);
     video_register_codec(&h264_codec);
+    make_float_printing();
     mem_probe("subsystems");
 }
 
