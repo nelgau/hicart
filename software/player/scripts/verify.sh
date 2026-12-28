@@ -187,10 +187,39 @@ host_tests() {
 checkout_side() {   # side dir
     if [ "$1" = base ]; then
         git worktree add --detach -f "$2" "$BASE" > /dev/null 2>&1
+        # Tiny3D, a submodule, comes empty in a worktree: this tree's, copied,
+        # when BASE has the same commit of it; else checked out.
+        local repo; repo="$(git rev-parse --show-toplevel)"
+        if [ -d "$2/software/tiny3d" ]; then
+            if [ "$(git rev-parse "$BASE:software/tiny3d" 2>/dev/null)" = \
+                 "$(git -C "$repo/software/tiny3d" rev-parse HEAD 2>/dev/null)" ]; then
+                rmdir "$2/software/tiny3d" && cp -a "$repo/software/tiny3d" "$2/software/tiny3d"
+            else
+                git -C "$2" submodule update --init -q software/tiny3d
+            fi
+        fi
     else
+        # The whole repo, as BASE's checkout is, since the player builds from
+        # beyond its folder (software/tiny3d, and the title's inputs); all
+        # but the submodules it doesn't read (libdragon is the toolchain's).
+        local top; top="$(git rev-parse --show-toplevel)"
         mkdir -p "$2"
-        git ls-files -z -co --exclude-standard | grep -zv '^libdragon$' \
-            | tar --null -T - -cf - | tar -xf - -C "$2"
+        git -C "$top" ls-files -z -co --exclude-standard \
+            | grep -zvE '^(software/libdragon|hardware/lib/nelgau-kicad-lib)$' \
+            | tar -C "$top" --null -T - -cf - | tar -xf - -C "$2"
+    fi
+}
+
+# What a side's ROMs are built from that isn't in git: the card images,
+# this tree's (made before the checks: the Makefile's test-inputs), since
+# only the ROMs' code is compared, not their cards; and, from 12-28 on,
+# the title's scenes and lettering, made by the side's own Makefile, since
+# the lettering is compiled in. Without them most ROMs don't build.
+give_inputs() {     # side's player dir
+    mkdir -p "$1/build"
+    cp build/*.img "$1/build/" 2>/dev/null
+    if make --no-print-directory -C "$1" -n title-inputs > /dev/null 2>&1; then
+        make --no-print-directory -C "$1" title-inputs > "$1/build/title-inputs.txt" 2>&1
     fi
 }
 
@@ -202,8 +231,12 @@ build_side() {      # dir out
     local dir="$1"
     [ -d "$1/software/src" ] && dir="$1/software"
     [ -d "$1/software/player/src" ] && dir="$1/software/player"
+    give_inputs "$dir"
+    # The side's ROMs, all of them: if `roms` fails, the side is marked
+    # (a .failed file), and same_bytes fails rather than compare fewer.
+    rm -f "$2.failed"
     (cd "$dir" && { CFLAGS="$NEUTRAL_CFLAGS" $LIBDRAGON_MAKE roms \
-        || CFLAGS="$NEUTRAL_CFLAGS" $LIBDRAGON_MAKE -k all fake stream-test two-decoders sync-test; } \
+        || { touch "$2.failed"; CFLAGS="$NEUTRAL_CFLAGS" $LIBDRAGON_MAKE -k all fake stream-test two-decoders sync-test; }; } \
         > "$2.build.txt" 2>&1)
     mkdir -p "$2"
     find "$dir/build" -name 'hicart*.elf' | while read -r elf; do
@@ -237,15 +270,26 @@ same_bytes() {
         [ -f "$dir/head-code/$(basename "$f")" ] || only_base+=("$(basename "$f" .bin)")
     done
 
+    # The same means every ROM on both sides, each built: a ROM on one side
+    # only, or a side whose ROMs didn't all build, is a failure, as a ROM
+    # that differs is (until 12-28 a side's failed ROMs were left out
+    # quietly, and the check passed on 3 of 14).
     local note="$same the same"
-    [ ${#only_head[@]} -gt 0 ] && note+="; new: ${only_head[*]}"
-    [ ${#only_base[@]} -gt 0 ] && note+="; gone: ${only_base[*]}"
-    if [ ${#differ[@]} -eq 0 ] && [ "$same" -gt 0 ]; then
+    [ ${#only_head[@]} -gt 0 ] && note+="; only in this tree: ${only_head[*]}"
+    [ ${#only_base[@]} -gt 0 ] && note+="; only in $BASE: ${only_base[*]}"
+    local unbuilt=()
+    [ -f "$dir/base-code.failed" ] && unbuilt+=("$BASE's (see $dir/base-code.build.txt)")
+    [ -f "$dir/head-code.failed" ] && unbuilt+=("this tree's (see $dir/head-code.build.txt)")
+    if [ ${#differ[@]} -eq 0 ] && [ "$same" -gt 0 ] && [ ${#only_head[@]} -eq 0 ] \
+        && [ ${#only_base[@]} -eq 0 ] && [ ${#unbuilt[@]} -eq 0 ]; then
         report "same bytes as $BASE" PASS "$note, $((SECONDS - t)) s"
     else
         report "same bytes as $BASE" FAIL "$note"
         for d in "${differ[@]}"; do
             echo "    differs: $d"
+        done
+        for u in ${unbuilt[@]+"${unbuilt[@]}"}; do
+            echo "    not every ROM built: $u"
         done
     fi
 }
