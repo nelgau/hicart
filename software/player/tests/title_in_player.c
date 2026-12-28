@@ -23,15 +23,9 @@
 int main(void) {
     boot();
 
-    // The title's display, as the title alone opens it (tests/
-    // title_alone.c): 16 bits, three framebuffers, and every frame on screen for two
-    // of the TV's fields. The depth buffer now, with the display: libdragon
-    // makes it the first time it's asked for, and keeps it until the display
-    // closes.
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
-    display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
-    display_get_zbuf();
-
+    // The title opens and closes its own display (title_open, title_close),
+    // so what's watched here, from before it opens to after it closes,
+    // includes the display: its framebuffers and depth buffer given back too.
     heap_stats_t before, after;
     sys_get_heap_stats(&before);
 
@@ -46,7 +40,6 @@ int main(void) {
 
     sys_get_heap_stats(&after);
 
-    display_close();
     console_init();
 
     int failures = 0;

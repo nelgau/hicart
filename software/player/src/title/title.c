@@ -380,8 +380,26 @@ static surface_t lettering_surface(const lettering_t *lettering)
                         lettering->width * 2);
 }
 
+// The title's display (TITLE.md, "Step 6": each screen owns its display;
+// here, with the code that draws on it, so the settings and the drawing
+// can't disagree, and the title alone, its test and its screen share them):
+// 16 bits, what the title is built and measured for (32 would about double
+// its drawing); three framebuffers; every frame on screen for two of the
+// TV's fields, evenly, 30 a second on NTSC and 25 on PAL (unlimited, the
+// motion juddered); and the depth buffer, made now, with the display:
+// libdragon makes it the first time it's asked for, which would be the
+// title's first frame, and keeps it until the display closes. The next
+// display_init lifts the limit.
+static void display_open(void)
+{
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
+    display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
+    display_get_zbuf();
+}
+
 void title_open(void)
 {
+    display_open();
     title_surface = lettering_surface(&lettering_title);
     press_start_surface = lettering_surface(&lettering_press_start);
     press_start_steady = false;
@@ -620,5 +638,6 @@ void title_close(void)
 {
     hide();
     scene_list_close();
-    title_render_close();
+    title_render_close();   // waits for the RSP and the RDP
+    display_close();
 }

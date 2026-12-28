@@ -30,26 +30,9 @@ int main(void)
     debug_init_isviewer();
     debug_init_usblog();
 
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE,
-                 FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
-
-    // Every frame on screen for two of the TV's fields, evenly: on the cart
-    // the galleries draw at 35 to 40 frames a second, so unlimited, some
-    // frames stayed up for one field and some for two, and the motion
-    // juddered. Half the TV's rate: 30 on NTSC, 25 on PAL.
-    display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
-    // A float printed once, now: the first time newlib prints one, it makes
-    // the buffers its conversion needs and keeps them for good (200 bytes),
-    // and the first is the frame-rate report, inside the title's memory
-    // (VINES, rule 5; TITLE.md, "Step 3").
-    char warm[16];
-    snprintf(warm, sizeof warm, "%.1f", 30.5);
-
-    // The depth buffer, now, with the display: libdragon makes it the first
-    // time it's asked for, which would be the title's first frame, inside
-    // the title's memory, and never given back (VINES, rule 5: lazy
-    // allocations land inside a screen's memory; TITLE.md, "Step 3").
-    display_get_zbuf();
+    // The title opens and closes its own display (title_open, title_close).
+    // newlib's own buffers, the first float it prints among them, come from
+    // its pool (src/core/newlib_pool.c), so nothing is warmed up here.
     rdpq_init();
 #ifdef RDP_LOG_FRAME
     rdpq_debug_start();
