@@ -56,15 +56,28 @@ mkdir -p "$WORK"
 hash_of() {
     local tree=$1 name=$2 n=$3; shift 3
     local out="$WORK/$name"
-    rm -rf "$out"; mkdir -p "$out"
-    make -C "$tree/software/title" clean >/dev/null 2>&1
+    rm -rf "${out:?}"; mkdir -p "$out"
+    # A tree from before 12-28's dismantling has the title program, in
+    # software/title; one from after, the player's title alone. Either is
+    # built by the top's `make title`, which takes the same SCENE, SCENES
+    # and CFLAGS_EXTRA; they differ in how they're cleaned and where the ROM
+    # goes.
+    local roms
+    if [ -f "$tree/software/title/Makefile" ]; then
+        make -C "$tree/software/title" clean >/dev/null 2>&1
+        roms="$tree/software/title/title-*.z64"
+    else
+        make -C "$tree/software/player" title-clean >/dev/null 2>&1
+        roms="$tree/software/player/build/hicart-title-alone-*.z64"
+    fi
     local last=$((n + (COUNT - 1) * EVERY))
     if ! make -C "$tree" title "$@" \
         CFLAGS_EXTRA="$FLAGS -DFRAME_HASH=$n -DFRAME_HASH_COUNT=$COUNT -DFRAME_HASH_EVERY=$EVERY" > "$out/build.log" 2>&1; then
         echo "BUILD FAILED (see $out/build.log)"; return
     fi
     local rom
-    rom=$(ls -t "$tree"/software/title/title-*.z64 | head -1)
+    # shellcheck disable=SC2086 # the glob, on purpose
+    rom=$(ls -t $roms | head -1)
     cp "$rom" "$out/rom.z64"
     for at in 12 30 60 120; do
         "$SHOT" "$out/rom.z64" "$out/run" --at "$at" >/dev/null 2>&1

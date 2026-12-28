@@ -107,7 +107,21 @@ build/scenes/$(1)/scene.scene: $(SCENES_DIR)/$(1)/scene.glb scripts/title/glb2sc
 	@mkdir -p $$(dir $$@)
 	$(PYTHON) scripts/title/glb2scene.py $$< $$@
 endef
-$(foreach s,$(CART_SCENES),$(eval $(call scene_from_glb,$(s))))
+
+# The scenes the title alone carries (Makefile.libdragon, "The title alone";
+# TITLE.md, "Step 3"). By default the cart's: what Alex gets is what's
+# built, unless we say otherwise (Nelson). While working on one,
+# SCENE=house/003b, so the cart flashes quickly; a few, shown in their
+# order, SCENES="house/003b horse/002b". The title shows the first, and
+# C-right steps on. Each choice its own ROM, named for it:
+# build/hicart-title-alone-cart.z64, -house-003b, -house-003b-and-more.
+SCENES ?= $(if $(SCENE),$(SCENE),cart)
+TITLE_SCENE_LIST = $(if $(filter cart,$(SCENES)),$(CART_SCENES),$(SCENES))
+TITLE_TAG = $(if $(filter cart,$(SCENES)),cart,$(subst /,-,$(firstword $(TITLE_SCENE_LIST)))$(if $(word 2,$(TITLE_SCENE_LIST)),-and-more))
+TITLE_SCENE_FILES = $(TITLE_SCENE_LIST:%=build/scenes/%/scene.scene)
+TITLE_ALONE_Z64 = build/hicart-title-alone-$(TITLE_TAG).z64
+
+$(foreach s,$(sort $(CART_SCENES) $(TITLE_SCENE_LIST)),$(eval $(call scene_from_glb,$(s))))
 
 # The title's lettering, drawn once (scripts/title/lettering.py, with
 # Pillow) into assets/title/, which is committed; here only turned into C,
@@ -119,6 +133,25 @@ build/lettering.c: assets/title/title.png assets/title/press-start.png scripts/t
 .PHONY: title-inputs
 title-inputs: $(CART_SCENE_FILES) build/lettering.c
 	$(PYTHON) scripts/title/scene_order.py $(CART_SCENE_FILES)
+
+# The title alone, with the scenes named (above): built, checked for an
+# order, in ares (title-emulate), pictures of it running where there's no
+# screen (title-shots, AT=2,5: in build/title-shots/, the VI's 640x480 on
+# NTSC, as a TV gets the 320x240 frame). CFLAGS_EXTRA, the debugging
+# switches, for the title's code (TITLE.md; "make title-clean" first when
+# they change: they aren't tracked).
+.PHONY: title title-emulate title-shots title-clean
+title: build/lettering.c $(TITLE_SCENE_FILES)
+	$(PYTHON) scripts/title/scene_order.py $(TITLE_SCENE_FILES)
+	$(LIBDRAGON_MAKE) title TITLE_SCENE_LIST="$(TITLE_SCENE_LIST)" TITLE_TAG=$(TITLE_TAG) \
+		$(if $(CFLAGS_EXTRA),TITLE_CFLAGS_EXTRA="$(CFLAGS_EXTRA)")
+title-emulate: title
+	$(call ares_open,$(TITLE_ALONE_Z64))
+AT ?= 2,5
+title-shots: title
+	../scripts/ares-shot.sh $(TITLE_ALONE_Z64) build/title-shots --at $(AT) --size 640x480
+title-clean:
+	$(LIBDRAGON_MAKE) title-clean
 
 .PHONY: test-inputs
 test-inputs: build/test.img build/stream-test.img build/two-decoders.img title-inputs

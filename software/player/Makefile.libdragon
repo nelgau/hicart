@@ -85,7 +85,7 @@ $(FILESYSTEM_DIR)/%.wav64: assets/sounds/%.wav
 # gallery-006c.scene), and scenes.list, their names in the order the title
 # shows them. 862 KB for the seven (2026-12-28).
 include scenes.mk
-SCENES = $(foreach s,$(CART_SCENES),$(FILESYSTEM_DIR)/$(subst /,-,$(s)).scene)
+CART_SCENE_FS = $(foreach s,$(CART_SCENES),$(FILESYSTEM_DIR)/$(subst /,-,$(s)).scene)
 define scene_into_filesystem
 $(FILESYSTEM_DIR)/$(subst /,-,$(1)).scene: build/scenes/$(1)/scene.scene
 	@mkdir -p $$(dir $$@)
@@ -98,7 +98,7 @@ $(FILESYSTEM_DIR)/scenes.list: scenes.mk
 	@mkdir -p $(dir $@)
 	printf '%s\n' $(subst /,-,$(CART_SCENES)) > $@
 
-DFS_FILES = $(SOUNDS) $(SCENES) $(FILESYSTEM_DIR)/scenes.list
+DFS_FILES = $(SOUNDS) $(CART_SCENE_FS) $(FILESYSTEM_DIR)/scenes.list
 $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 
 # --- The title ----------------------------------------------------------------
@@ -267,6 +267,62 @@ TITLE_ROMS = $(ROM_DIR)/hicart.z64 $(ROM_DIR)/hicart-fake.z64 $(ROM_DIR)/hicart-
 $(TITLE_ROMS): N64_LDFLAGS := $(TINY3D_LIB) $(N64_LDFLAGS)
 $(patsubst $(ROM_DIR)/%.z64,$(ELF_DIR)/%.elf,$(TITLE_ROMS)): $(TITLE_OBJS) | $(TINY3D_LIB)
 
+# --- The title alone ---------------------------------------------------------
+#
+# hicart-title-alone-<tag> (tests/title_alone.c; TITLE.md, "Step 6", part 6): straight
+# to the title, with the scenes the Makefile names (TITLE_SCENE_LIST, by
+# default the cart's; TITLE_TAG names the build), for working on scenes and
+# for the frame proofs. Not one of `roms`: what it is depends on the build.
+#
+# Each choice of scenes has its own folder, as the title program had, and
+# its own copy of the title's code, compiled with TITLE_CFLAGS_EXTRA (the
+# debugging switches: FREEZE_MS, FRAME_HASH, CRACK_HUNT...), so a proof's
+# build never leaves its switches in the product's objects. The switches
+# aren't tracked: a build with other ones starts from `make title-clean`, as
+# the frame proofs do. Its filesystem holds only its scenes and their list.
+TITLE_SCENE_LIST ?= $(CART_SCENES)
+TITLE_TAG ?= cart
+TA_DIR = $(BUILD_DIR)/title-alone/$(TITLE_TAG)
+TA_ROM = $(ROM_DIR)/hicart-title-alone-$(TITLE_TAG).z64
+TA_OBJS = $(addprefix $(TA_DIR)/,title_alone.o perf.o render.o rom_file.o scene_file.o scene_order.o title.o \
+            fade.o lettering.o newlib_pool.o)
+TA_CFLAGS = $(TITLE_CFLAGS) $(TITLE_CFLAGS_EXTRA)
+define ta_object
+$(TA_DIR)/$(1).o: $(2)
+	@mkdir -p $$(dir $$@)
+	@echo "    [CC] $$<"
+	$$(CC) -c $$(CFLAGS) $$(TA_CFLAGS) -o $$@ $$<
+endef
+$(eval $(call ta_object,title_alone,tests/title_alone.c))
+$(foreach f,perf render scene_file scene_order title,$(eval $(call ta_object,$(f),src/title/$(f).c)))
+$(eval $(call ta_object,rom_file,src/io/rom_file.c))
+$(eval $(call ta_object,fade,src/core/fade.c))
+$(eval $(call ta_object,lettering,build/lettering.c))
+$(eval $(call ta_object,newlib_pool,src/core/newlib_pool.c))
+
+define ta_scene
+$(TA_DIR)/filesystem/$(subst /,-,$(1)).scene: build/scenes/$(1)/scene.scene
+	@mkdir -p $$(dir $$@)
+	cp $$< $$@
+endef
+$(foreach s,$(TITLE_SCENE_LIST),$(eval $(call ta_scene,$(s))))
+$(TA_DIR)/filesystem/scenes.list: FORCE
+	@mkdir -p $(dir $@)
+	@printf '%s\n' $(subst /,-,$(TITLE_SCENE_LIST)) > $@.new
+	@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+$(TA_DIR)/title.dfs: N64_MKDFS_ROOT = $(TA_DIR)/filesystem
+$(TA_DIR)/title.dfs: $(TA_DIR)/filesystem/scenes.list $(foreach s,$(TITLE_SCENE_LIST),$(TA_DIR)/filesystem/$(subst /,-,$(s)).scene)
+$(TA_ROM): N64_ROM_TITLE="Home Invader 64 TS"
+$(TA_ROM): N64_LDFLAGS := $(TINY3D_LIB) $(N64_LDFLAGS)
+$(TA_ROM): $(TA_DIR)/title.dfs
+$(patsubst $(ROM_DIR)/%.z64,$(ELF_DIR)/%.elf,$(TA_ROM)): $(TA_OBJS) | $(TINY3D_LIB)
+-include $(wildcard $(TA_DIR)/*.d)
+
+.PHONY: title title-clean
+title: $(TA_ROM)
+title-clean:
+	rm -rf $(BUILD_DIR)/title-alone $(ROM_DIR)/hicart-title-alone-* $(ELF_DIR)/hicart-title-alone-*
+
 $(ROM_DIR)/hicart-sync-test.z64: $(BUILD_DIR)/hicart.dfs
 $(ELF_DIR)/hicart-sync-test.elf: $(call objs,tests/sync_test_rom.c tests/sync_test.c src/core/vine_sync.c src/core/newlib_pool.c)
 
@@ -291,7 +347,7 @@ roms: all fake playback playback-cart stream-test two-decoders rewind reopen fli
 # *.z64: ROMs from before they moved into build/.
 .PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR) $(SOUNDS) $(SCENES) $(FILESYSTEM_DIR)/scenes.list *.z64
+	rm -rf $(BUILD_DIR) $(SOUNDS) $(CART_SCENE_FS) $(FILESYSTEM_DIR)/scenes.list *.z64
 
 # --- Build options ----------------------------------------------------------
 #

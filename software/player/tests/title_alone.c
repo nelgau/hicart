@@ -6,8 +6,13 @@
 #include "title/perf.h"
 #include "title/title.h"
 
-// The title screen, on its own, so it can be made without the player's
-// constraints (memory first), and then moved into the player.
+// The title alone (hicart-title-alone, TITLE.md, "Step 6", part 6): straight to
+// the 3D title, with the scenes a build names (make title SCENE=house/003b),
+// C-right for the next; for working on scenes on the cart, and for the frame
+// proofs (scripts/prove-frames.sh), which need the title drawn at once, at
+// full strength, with nothing before it. Until 12-28 it was the title
+// program, software/title/src/main.c, where the title was made on its own
+// before it moved into the player.
 
 // What the heap holds, as the player reports it: in use, free but
 // stranded between blocks, and how far it reaches into RAM.
