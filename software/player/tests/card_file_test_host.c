@@ -306,8 +306,8 @@ static void test_find_missing(void) {
     finish();
 }
 
-static void test_find_cancelled(void) {
-    start("a find cancelled: waiting, on the card, between sectors");
+static void test_find_canceled(void) {
+    start("a find canceled: waiting, on the card, between sectors");
     card_file_t file;
     sector_t sector;
     heard_t h;
@@ -315,7 +315,7 @@ static void test_find_cancelled(void) {
     card_find_t a = make_find(DEEP_FILE, &file, &sector, &h);
     card_find_submit(&a, 5);
     card_find_cancel(&a);
-    check(card_find_state(&a) == CARD_CANCELLED, "waiting: cancelled");
+    check(card_find_state(&a) == CARD_CANCELLED, "waiting: canceled");
     poll_until_idle();
     check(h.told == 0 && card.reads == 0, "never told, nothing read");
 
@@ -326,7 +326,7 @@ static void test_find_cancelled(void) {
     check(card_find_state(&b) == CARD_UNDER_WAY, "its sector on the card");
     memset(sector.bytes, 0xA5, sizeof(sector.bytes));
     card_find_cancel(&b);
-    check(card_find_state(&b) == CARD_CANCELLED, "on the card: cancelled at once");
+    check(card_find_state(&b) == CARD_CANCELLED, "on the card: canceled at once");
     card.held = false;
     poll_until_idle();
     check(h.told == 0, "never told");
@@ -342,7 +342,7 @@ static void test_find_cancelled(void) {
         "a few sectors in, still walking");
     card_find_cancel(&c);
     poll_until_idle();
-    check(card_find_state(&c) == CARD_CANCELLED && h.told == 0, "between sectors: cancelled, never told");
+    check(card_find_state(&c) == CARD_CANCELLED && h.told == 0, "between sectors: canceled, never told");
     finish();
 }
 
@@ -449,8 +449,8 @@ static void test_reads(void) {
     finish();
 }
 
-static void test_read_cancelled(void) {
-    start("a read cancelled on the card: never told, its memory untouched");
+static void test_read_canceled(void) {
+    start("a read canceled on the card: never told, its memory untouched");
     card_file_t file;
     sector_t sector;
     heard_t h;
@@ -467,7 +467,7 @@ static void test_read_cancelled(void) {
     io_poll();
     check(card_read_state(&r) == CARD_UNDER_WAY, "on the card");
     card_read_cancel(&r);
-    check(card_read_state(&r) == CARD_CANCELLED, "cancelled at once");
+    check(card_read_state(&r) == CARD_CANCELLED, "canceled at once");
     card.held = false;
     poll_until_idle();
     check(h.told == 0 && got[0] == 0x5A && got[4095] == 0x5A, "never told, its memory untouched");
@@ -483,10 +483,10 @@ int main(int argc, char **argv) {
     card_file_mount();                  // the card's volume, at boot: in an MBR here
     test_find_life();
     test_find_missing();
-    test_find_cancelled();
+    test_find_canceled();
     test_finds_and_keys();
     test_reads();
-    test_read_cancelled();
+    test_read_canceled();
     printf(failures ? "CARD FILE TEST FAILED (%d)\n" : "CARD FILE TEST PASSED\n", failures);
     return failures ? 1 : 0;
 }

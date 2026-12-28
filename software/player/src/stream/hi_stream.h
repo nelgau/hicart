@@ -14,7 +14,7 @@
 // reader has passed. The read position is where the last read began, so a
 // reader may re-read some of what it just read (wav64's VADPCM does); a read
 // anywhere else (a seek) starts the run over there, at that read (and the
-// stream's read for the old run is cancelled). Reads are at an offset:
+// stream's read for the old run is canceled). Reads are at an offset:
 //
 //   hi_stream_try_read  copies what's cached from the offset on; 0 means
 //                       "not yet". Never touches the card.
@@ -91,7 +91,7 @@ uint32_t hi_stream_cached_ahead(hi_stream_t *s);
 
 // Move the read position to offset without reading anything, as a read
 // there would: if it's outside the run, the run starts over there (the
-// stream's read for the old run is cancelled), so what its next read brings
+// stream's read for the old run is canceled), so what its next read brings
 // is the data from offset on. Never touches the card.
 void hi_stream_seek(hi_stream_t *s, uint32_t offset);
 

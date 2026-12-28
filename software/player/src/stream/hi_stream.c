@@ -456,7 +456,7 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
     return s;
 }
 
-// The slots are the opener's again once this returns: cancelling the
+// The slots are the opener's again once this returns: canceling the
 // stream's find and its read makes it so (a cancel waits for a copy under way into them,
 // and discards data still on the card).
 void hi_stream_close(hi_stream_t *s) {
@@ -506,7 +506,7 @@ hi_stream_stats_t hi_stream_stats(hi_stream_t *s) {
 
 // The reader moves to offset: every read starts here. If that's outside the
 // run (neither in it nor right at its end: a seek), the run starts over,
-// empty, at the reader, and the read for the old run is cancelled. So the
+// empty, at the reader, and the read for the old run is canceled. So the
 // run always follows its reader, the moment it moves. Either way the runway
 // changed, and the read follows (update_read).
 static void move_reader(hi_stream_t *s, uint32_t offset) {

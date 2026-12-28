@@ -101,14 +101,14 @@ static float ease(float t, float start, float length) {
     return q * q * q + 3.0f * (1.0f - q) * q * q;
 }
 
-// The gradient, a line at a time: GRADIENT_TOP's grey at the top, black by
+// The gradient, a line at a time: GRADIENT_TOP's gray at the top, black by
 // GRADIENT_LINES, black below.
 static void draw_background(void) {
     rdpq_set_mode_fill(RGBA32(0, 0, 0, 255));
     rdpq_fill_rectangle(0, 0, 320, 240);
     for (int y = 0; y < GRADIENT_LINES; y++) {
-        uint8_t grey = GRADIENT_TOP * (GRADIENT_LINES - y) / GRADIENT_LINES;
-        rdpq_set_fill_color(RGBA32(grey, grey, grey, 255));
+        uint8_t gray = GRADIENT_TOP * (GRADIENT_LINES - y) / GRADIENT_LINES;
+        rdpq_set_fill_color(RGBA32(gray, gray, gray, 255));
         rdpq_fill_rectangle(0, y, 320, y + 1);
     }
 }

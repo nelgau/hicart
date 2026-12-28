@@ -103,7 +103,7 @@ void card_find_set_key(card_find_t *f, io_key_t key) {
     io_set_key(&f->card.transfer, key);
 }
 
-// The walk stops where it is: its sector's transfer is cancelled (io_cancel
+// The walk stops where it is: its sector's transfer is canceled (io_cancel
 // waits for a copy under way into the find's memory). A find that isn't
 // under way is left alone.
 void card_find_cancel(card_find_t *f) {

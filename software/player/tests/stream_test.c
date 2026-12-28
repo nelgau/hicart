@@ -163,7 +163,7 @@ static int test_file(const char *name) {
     //    run's end, reserving its slot by dropping the first unit; let the
     //    card start reading it; then move the reader back to the start. The
     //    start is no longer in the run, so that's a seek: the read is
-    //    cancelled (its units never land: the stream's transfers don't count
+    //    canceled (its units never land: the stream's transfers don't count
     //    it), the run starts over at the start, and it fills again from there.
     if (size > (BACK_TEST_SLOTS + 1) * HI_STREAM_UNIT) {
         hi_stream_t *s = hi_stream_open(name, &parms);
@@ -173,7 +173,7 @@ static int test_file(const char *name) {
         hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
         bool started = io_poll() && io_busy();                 // the card read starts
         int at_start = hi_stream_try_read(s, 0, buf, 1);        // the seek: the run starts over
-        // The first call that does anything: the cancelled read ends, its
+        // The first call that does anything: the canceled read ends, its
         // data discarded. Nothing of the new run's has landed yet.
         while (!io_poll()) {}
         uint32_t after_cancel = hi_stream_stats(s).transfers;
@@ -197,9 +197,9 @@ static int test_file(const char *name) {
     //    the start; move the reader on, so the stream submits a read for the
     //    run's end; then (6: after one more step, which starts the copy) seek
     //    to SEEK_TEST_UNIT. The run must start over there at once, the read
-    //    be cancelled (its units thrown away: the stream's transfers don't
+    //    be canceled (its units thrown away: the stream's transfers don't
     //    count it), and the new run fill correctly afterwards, including slot
-    //    0, where in 6 the cancelled copy was landing: the cancel waits for
+    //    0, where in 6 the canceled copy was landing: the cancel waits for
     //    it, so nothing lands there after.
     if (size > (SEEK_TEST_UNIT + 1) * HI_STREAM_UNIT) {
         for (int copying = 0; copying <= 1 && !fails; copying++) {
@@ -216,7 +216,7 @@ static int test_file(const char *name) {
             }
             uint32_t seek = SEEK_TEST_UNIT * HI_STREAM_UNIT;
             int at_seek = hi_stream_try_read(s, seek, buf, 1);  // the seek: the run starts over
-            // The first call that does anything: while reading, the cancelled
+            // The first call that does anything: while reading, the canceled
             // read ends; while copying, the cancel already waited for the
             // copy, and this admits the new run's read. Either way nothing of
             // the new run's has landed yet.

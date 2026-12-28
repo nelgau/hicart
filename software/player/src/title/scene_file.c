@@ -26,11 +26,11 @@
 #define TEXTURE_FLAGS_MIRROR_S 4
 #define TEXTURE_FLAGS_MIRROR_T 8
 #define TEXTURE_FLAGS_NEAREST 16
-#define TEXTURE_FLAGS_COLOUR 32
+#define TEXTURE_FLAGS_COLOR 32
 #define TEXTURE_FLAGS_CUTOUT 64
 #define MESH_FLAGS_GLASS 1
 #define MESH_FLAGS_BACKGROUND 2
-#define MESH_FLAGS_TWO_COLOUR 4
+#define MESH_FLAGS_TWO_COLOR 4
 
 // What scene_open took, kept beside the scene so scene_close finds it: the
 // file's bytes, and the scene's tables, in one block of their own.
@@ -321,12 +321,12 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
     floats(&c, s.focus, 3);
     s.fog_near = f32(&c);
     s.fog_far = f32(&c);
-    bytes3(&c, s.fog_colour);
+    bytes3(&c, s.fog_color);
     s.has_background = u8(&c);
     bytes3(&c, s.background);
     s.has_light = u8(&c);
     floats(&c, s.light_direction, 3);
-    bytes3(&c, s.light_colour);
+    bytes3(&c, s.light_color);
     bytes3(&c, s.light_ambient);
     assertf(c.at == EDGES_AT, "scene_file: the start and end aren't where scene_edges reads them");
     s.start = u8(&c);
@@ -360,15 +360,15 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
         texture->mirror_s = flags & TEXTURE_FLAGS_MIRROR_S;
         texture->mirror_t = flags & TEXTURE_FLAGS_MIRROR_T;
         texture->nearest = flags & TEXTURE_FLAGS_NEAREST;
-        texture->colour = flags & TEXTURE_FLAGS_COLOUR;
+        texture->color = flags & TEXTURE_FLAGS_COLOR;
         texture->cutout = flags & TEXTURE_FLAGS_CUTOUT;
         texture->soft_alpha = u8(&c);
         texture->index_bits = u8(&c);
-        texture->palette_colours = u16(&c);
+        texture->palette_colors = u16(&c);
         skip(&c, 2);
         uint32_t texels = u32(&c), texel_bytes = u32(&c), palette = u32(&c);
         texture->texels = array(&c, texels, texel_bytes, "a texture's texels");
-        texture->palette = array(&c, palette, 2 * (uint32_t)texture->palette_colours, "a palette");
+        texture->palette = array(&c, palette, 2 * (uint32_t)texture->palette_colors, "a palette");
     }
 
     c.at = mesh_at;
@@ -382,11 +382,11 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size)
         uint8_t flags = u8(&c);
         mesh->glass = flags & MESH_FLAGS_GLASS;
         mesh->background = flags & MESH_FLAGS_BACKGROUND;
-        mesh->two_colour = flags & MESH_FLAGS_TWO_COLOUR;
-        bytes3(&c, mesh->shade_colour);
+        mesh->two_color = flags & MESH_FLAGS_TWO_COLOR;
+        bytes3(&c, mesh->shade_color);
         uint32_t v = (uint32_t)mesh->vertex_count;
         mesh->positions = array(&c, u32(&c), 12 * v, "a mesh's positions");
-        mesh->colours = array(&c, u32(&c), 4 * v, "a mesh's colours");
+        mesh->colors = array(&c, u32(&c), 4 * v, "a mesh's colors");
         mesh->texcoords = array(&c, u32(&c), 8 * v, "a mesh's texture coordinates");
         mesh->indices = array(&c, u32(&c), 2 * (uint32_t)mesh->index_count, "a mesh's indices");
         mesh->normals = array(&c, u32(&c), 12 * v, "a mesh's normals");

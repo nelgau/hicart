@@ -10,8 +10,8 @@
 const char *const TITLE_RENDER_NAME = "Tiny3D";
 
 // Tiny3D's positions are 16-bit whole numbers, so the world here is in
-// millimetres, the scene's metres times 1000, unless the scene reaches
-// further than 32 m, or less than a metre: then in units as large, or as
+// millimeters, the scene's meters times 1000, unless the scene reaches
+// further than 32 m, or less than a meter: then in units as large, or as
 // small, as it needs (title_render_load). Each scene has its own.
 #define MM 1000.0f
 #define REACH 32000.0f          // the largest coordinate, in units
@@ -108,9 +108,9 @@ static void pieces_run_in(const pieces_t *pieces, bool background, span_t *span)
     }
 }
 
-// Two colours (a mesh's two_colour): its texture blends from its shade
-// colour, in the environment colour, where texels are dark, to the vertex
-// colour where they're light: (SHADE - ENV) x TEX0 + ENV. One cycle a pixel,
+// Two colors (a mesh's two_color): its texture blends from its shade
+// color, in the environment color, where texels are dark, to the vertex
+// color where they're light: (SHADE - ENV) x TEX0 + ENV. One cycle a pixel,
 // like the multiply, and measured as free (NOTES).
 #define RDPQ_COMBINER_LERP RDPQ_COMBINER1((SHADE, ENV, TEX0, ENV), (TEX0, 0, SHADE, 0))
 
@@ -134,7 +134,7 @@ typedef struct {
     int16_t *rest_z;            // where each rests, along Z
     float *along_sin;           // its h sin(kx)
     float *along_cos;           // its h cos(kx)
-    // When its folds catch the light (wave_shade): each vertex's colour at
+    // When its folds catch the light (wave_shade): each vertex's color at
     // rest, and what turns h cos(kx - phase) into how much brighter it is,
     // in 256ths.
     uint32_t *rest_rgba;
@@ -163,7 +163,7 @@ typedef struct {
 // A scene, as the renderer holds it (render.h): everything that's its own.
 struct title_render_scene {
     const scene_t *scene;
-    float units;                // in a metre
+    float units;                // in a meter
     T3DViewport viewport;       // its lens
     surface_t texture_surfaces[MAX_TEXTURES];
     room_t room;
@@ -212,7 +212,7 @@ static T3DMat4 from_gl(const float m[16], float units)
     for (int c = 0; c < 4; c++)
         for (int r = 0; r < 4; r++)
             out.m[c][r] = m[c * 4 + r];
-    // metres to millimetres: the translation, which carries the units
+    // meters to millimeters: the translation, which carries the units
     for (int r = 0; r < 3; r++)
         out.m[3][r] *= units;
     return out;
@@ -360,14 +360,14 @@ static void behavior_move(const scene_behavior_t *b, uint32_t now_ms, float unit
 // The room, once: its triangles in batches the RSP can hold, each with the
 // vertices it needs, packed; and the loads and draws in a display list.
 
-static int16_t to_mm(float metres, float units)
+static int16_t to_mm(float meters, float units)
 {
-    return (int16_t)roundf(metres * units);
+    return (int16_t)roundf(meters * units);
 }
 
 static uint32_t mesh_rgba(const scene_mesh_t *mesh, int i)
 {
-    const uint8_t *c = &mesh->colours[i * 4];
+    const uint8_t *c = &mesh->colors[i * 4];
     return ((uint32_t)c[0] << 24) | ((uint32_t)c[1] << 16) | ((uint32_t)c[2] << 8) | c[3];
 }
 
@@ -418,7 +418,7 @@ static void set_palette_mode(bool *tlut, bool wanted)
 static void set_texture(const scene_texture_t *texture, surface_t *surface)
 {
     if (texture->palette != NULL)
-        rdpq_tex_upload_tlut((uint16_t *)texture->palette, 0, texture->palette_colours);
+        rdpq_tex_upload_tlut((uint16_t *)texture->palette, 0, texture->palette_colors);
     rdpq_texparms_t parms = { 0 };
     parms.s.repeats = texture->repeat_s ? REPEAT_INFINITE : 1;
     parms.t.repeats = texture->repeat_t ? REPEAT_INFINITE : 1;
@@ -504,14 +504,14 @@ static void build_mesh(builder_t *b, int m, bool *tlut)
     // Cut out: where the texture isn't there, nothing is drawn.
     rdpq_mode_alphacompare(texture != NULL && texture->cutout ? 128 : 0);
 
-    // The room's light is in its colours: nothing is lit here.
-    bool two_colour = texture != NULL && mesh->two_colour;
-    if (two_colour) {
+    // The room's light is in its colors: nothing is lit here.
+    bool two_color = texture != NULL && mesh->two_color;
+    if (two_color) {
         rdpq_mode_combiner(RDPQ_COMBINER_LERP);
-        rdpq_set_env_color(RGBA32(mesh->shade_colour[0], mesh->shade_colour[1], mesh->shade_colour[2], 0xFF));
+        rdpq_set_env_color(RGBA32(mesh->shade_color[0], mesh->shade_color[1], mesh->shade_color[2], 0xFF));
     }
     if (texture != NULL) {
-        if (!two_colour)
+        if (!two_color)
             rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
         set_palette_mode(tlut, texture->palette != NULL);
         set_texture(texture, &b->rs->texture_surfaces[mesh->texture]);
@@ -688,7 +688,7 @@ static int16_t *position_of(T3DVertPacked *vertices, int i)
     return (i & 1) ? vertices[i >> 1].posB : vertices[i >> 1].posA;
 }
 
-static uint32_t *colour_of(T3DVertPacked *vertices, int i)
+static uint32_t *color_of(T3DVertPacked *vertices, int i)
 {
     return (i & 1) ? &vertices[i >> 1].rgbaB : &vertices[i >> 1].rgbaA;
 }
@@ -728,7 +728,7 @@ static void wave_finish(title_render_scene_t *rs, int m)
     if (w->wave.shade > 0.0f) {
         wave->rest_rgba = malloc(sizeof(uint32_t) * wave->count);
         for (int i = 0; i < wave->count; i++)
-            wave->rest_rgba[i] = *colour_of(wave->rooms[0].vertices, i);
+            wave->rest_rgba[i] = *color_of(wave->rooms[0].vertices, i);
         wave->shade = 256.0f * w->wave.shade / (w->wave.meters * units);
     }
 }
@@ -755,7 +755,7 @@ static void wave_move(const scene_behavior_t *w, wave_t *wave, T3DVertPacked *ve
         if (wave->rest_rgba) {
             // The slope: h cos(kx - phase) = h cos(kx) cos(phase) + h sin(kx) sin(phase).
             float slope = wave->along_cos[i] * c + wave->along_sin[i] * s;
-            *colour_of(vertices, i) = brighter(wave->rest_rgba[i], (int32_t)(256.0f + wave->shade * slope));
+            *color_of(vertices, i) = brighter(wave->rest_rgba[i], (int32_t)(256.0f + wave->shade * slope));
         }
     }
     perf_wave(get_ticks() - start, wave->count);
@@ -806,7 +806,7 @@ void title_render_still_over(float amount)
 {
     if (amount <= 0.0f)
         return;
-    // The still's texels blended over what's drawn, by the fog colour's
+    // The still's texels blended over what's drawn, by the fog color's
     // alpha (measured on the cart: about 4.6 ms of the RDP's time).
     rdpq_set_mode_standard();
     rdpq_mode_combiner(RDPQ_COMBINER_TEX);
@@ -839,8 +839,8 @@ title_render_scene_t *title_render_load_begin(const scene_t *scene)
             mover_reach = fmaxf(mover_reach, fabsf(scene->movers[m].matrix[r]));
     reach += mover_reach;
     // A scene reaching further than 32 m gets larger units; one smaller
-    // than a metre (a desk top, close up), smaller ones, so its millimetres
-    // aren't its whole detail. Everything between stays in millimetres.
+    // than a meter (a desk top, close up), smaller ones, so its millimeters
+    // aren't its whole detail. Everything between stays in millimeters.
     // The camera too: the view's translation is in units, and must fit.
     // (The view is a rotation and a translation: the camera is at -R^T t.)
     const float *v = scene->view;
@@ -855,7 +855,7 @@ title_render_scene_t *title_render_load_begin(const scene_t *scene)
         units = MM;
     // The projection holds a depth term, 2 far near / (far - near), in
     // units, and goes to the RSP in fixed point too: a small scene's fine
-    // units can overflow it (a mask close up, its far plane a metre away),
+    // units can overflow it (a mask close up, its far plane a meter away),
     // so they're held to what it can take.
     float depth_term = 2.0f * scene->zfar * scene->znear / (scene->zfar - scene->znear);
     if (depth_term * units > REACH)
@@ -864,7 +864,7 @@ title_render_scene_t *title_render_load_begin(const scene_t *scene)
     // camera, depth (w, and z, both up to the far plane's distance) is in
     // units in fixed point too, and past 32767 it overflows, and triangles
     // vanish, more or fewer as the camera drifts. House 003b's sky, 131 m
-    // out at 291 units a metre, flickered away triangle by triangle on the
+    // out at 291 units a meter, flickered away triangle by triangle on the
     // cart; drawn at 200 or so, it holds.
     if (scene->zfar * units > REACH)
         units = REACH / scene->zfar;
@@ -877,10 +877,10 @@ title_render_scene_t *title_render_load_begin(const scene_t *scene)
     assertf(scene->texture_count <= MAX_TEXTURES, "%d textures, more than %d", scene->texture_count, MAX_TEXTURES);
     for (int t = 0; t < scene->texture_count; t++) {
         const scene_texture_t *texture = &scene->textures[t];
-        tex_format_t format = texture->soft_alpha ? (texture->colour ? FMT_RGBA32
+        tex_format_t format = texture->soft_alpha ? (texture->color ? FMT_RGBA32
                                                      : texture->soft_alpha == 8 ? FMT_IA16 : FMT_IA8)
                             : texture->palette != NULL ? (texture->index_bits == 4 ? FMT_CI4 : FMT_CI8)
-                            : texture->colour ? FMT_RGBA16 : FMT_I8;
+                            : texture->color ? FMT_RGBA16 : FMT_I8;
         rs->texture_surfaces[t] = surface_make((void *)texture->texels, format, texture->width, texture->height,
                                                TEX_FORMAT_PIX2BYTES(format, texture->width));
     }
@@ -950,13 +950,13 @@ static void draw(title_render_scene_t *rs, float sway, float bob, uint32_t now_m
     // scene's focus.
     T3DMat4 view = from_gl(scene->view, units);
     float cx = scene->focus[0] * units, cy = scene->focus[1] * units, cz = scene->focus[2] * units;
-    T3DMat4 to_centre = translation(cx, cy, cz);
-    T3DMat4 from_centre = translation(-cx, -cy, -cz);
+    T3DMat4 to_center = translation(cx, cy, cz);
+    T3DMat4 from_center = translation(-cx, -cy, -cz);
     T3DMat4 turn_y = rotation(sway, 1);
     T3DMat4 turn_x = rotation(bob, 0);
-    T3DMat4 drift = times(&to_centre, &turn_y);
+    T3DMat4 drift = times(&to_center, &turn_y);
     drift = times(&drift, &turn_x);
-    drift = times(&drift, &from_centre);
+    drift = times(&drift, &from_center);
     view = times(&view, &drift);
     t3d_viewport_set_view_matrix(vp, &view);
 
@@ -967,22 +967,22 @@ static void draw(title_render_scene_t *rs, float sway, float bob, uint32_t now_m
     // The light on the scene's lit meshes, if it has any (scene.h).
     if (scene->has_light) {
         uint8_t ambient[4] = { scene->light_ambient[0], scene->light_ambient[1], scene->light_ambient[2], 0xFF };
-        uint8_t colour[4] = { scene->light_colour[0], scene->light_colour[1], scene->light_colour[2], 0xFF };
+        uint8_t color[4] = { scene->light_color[0], scene->light_color[1], scene->light_color[2], 0xFF };
         T3DVec3 direction = {{ scene->light_direction[0], scene->light_direction[1], scene->light_direction[2] }};
         t3d_vec3_norm(&direction);
         t3d_light_set_ambient(ambient);
-        t3d_light_set_directional(0, colour, &direction);
+        t3d_light_set_directional(0, color, &direction);
         t3d_light_set_count(1);
     }
 
     // Fog: Tiny3D puts each vertex's distance into its alpha, between the
     // scene's near and far, and the RDP's blender fades the pixel to the
-    // fog's colour by it (one pass, so still one cycle a pixel).
+    // fog's color by it (one pass, so still one cycle a pixel).
     if (scene->fog_far > 0.0f) {
         t3d_fog_set_range(scene->fog_near * units, scene->fog_far * units);
         t3d_fog_set_enabled(true);
         rdpq_mode_fog(RDPQ_FOG_STANDARD);
-        rdpq_set_fog_color(RGBA32(scene->fog_colour[0], scene->fog_colour[1], scene->fog_colour[2], 0xFF));
+        rdpq_set_fog_color(RGBA32(scene->fog_color[0], scene->fog_color[1], scene->fog_color[2], 0xFF));
     }
 
     color_t background = scene->has_background

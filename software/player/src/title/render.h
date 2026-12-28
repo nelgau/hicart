@@ -11,7 +11,7 @@
 
 
 // Behind everything, if the scene ever leaves a gap: the gallery's light
-// grey, from the 2013-05-16 Vine's walls.
+// gray, from the 2013-05-16 Vine's walls.
 #ifdef BACKGROUND_MAGENTA   // to find cracks: anything magenta is the background, showing through
 static const float TITLE_RENDER_BACKGROUND[4] = { 1.0f, 0.0f, 1.0f, 1.0f };
 #else

@@ -7,8 +7,8 @@ TITLE.md, "Step 2".)
 
 writes OUT.scene, which src/scene_file.c reads into a scene_t (src/scene.h):
 the scene's
-triangles in world space, with their colours and texture coordinates, its
-textures (grey, or in colour, or cut out), the camera, the point it
+triangles in world space, with their colors and texture coordinates, its
+textures (gray, or in color, or cut out), the camera, the point it
 drifts round (the scene's focus, or the world's origin), and the objects
 that move: a node with behaviors, each a kind and its own numbers
 (TITLE.md, "Step 5", the behaviors split; BEHAVIORS below): a swing
@@ -17,14 +17,14 @@ it along its own X axis and back to the start, a spin turns it about its Z,
 a wave runs through its cloth. Written as a list in its extras
 ("behaviors", innermost first) or, as the scenes so far are, flat
 (swing_degrees, swing_seconds and so on, read into the same list).
-Up to MAX_MOVERS of them. A textured material with shade_colour
-(hex) in its extras blends from it (dark texels) to the vertex colours
+Up to MAX_MOVERS of them. A textured material with shade_color
+(hex) in its extras blends from it (dark texels) to the vertex colors
 (light ones), not from black. A node with background in its extras is
 background, with everything under it: drawn first, in order, without the
 depth buffer (it must be behind everything else; it can't move or be
-glass). A material whose base colour's alpha is
+glass). A material whose base color's alpha is
 under 1 is glass: drawn last, blended with what's behind it, that alpha
-times each vertex colour's own. The rules a .glb
+times each vertex color's own. The rules a .glb
 must follow are in art/scenes/REQUIREMENTS.md.
 
 It also shows a scene as the cart will draw it, for whoever is making one:
@@ -39,13 +39,13 @@ moments of the camera's slow drift (as the file has it, swung right,
 dipped, swung left), at the cart's own size, with what moves moved. Drawn
 as the cart draws: no mipmaps and no smoothed edges, so a line finer than
 a pixel or two breaks up and a fine pattern turns to moire, here as on the
-TV; the shading only what's in the file; 16 bits of colour, dithered. The
-grey box is where the logo will go, and PRESS START is at the bottom.
+TV; the shading only what's in the file; 16 bits of color, dithered. The
+gray box is where the logo will go, and PRESS START is at the bottom.
 What's lit is lit as the cart lights it. It
 estimates the scene's time on the cart, from
 what each thing costs there (measured), against a scene's share of a
 frame, and says where the time goes. And it looks for holes: the
-background showing through a gap, where most of a pixel's neighbours are
+background showing through a gap, where most of a pixel's neighbors are
 drawn (a crack, a missing triangle, or a notch a pixel wide where an
 outline meets the background: the film marks where, to tell which).
 
@@ -133,7 +133,31 @@ def read_glb(path):
         offset += 8 + chunk_length
     if gltf is None:
         raise SceneError(f"{path}: no JSON chunk")
+    old = sorted(set(old_keys(gltf)))
+    if old:
+        raise SceneError(f"{path}: " + ", ".join(f"{k} is {OLD_KEYS[k]} now" for k in old)
+                         + " (US spelling, 2026-12-28: art/scenes/REQUIREMENTS.md)")
     return gltf, binary
+
+
+# The keys in a scene's extras spelled the British way until 2026-12-28,
+# when every scene's file was changed to the US spelling (Nelson: US
+# everywhere). A scene that still has one stops the build, naming the new
+# key, rather than losing what the key gave it.
+OLD_KEYS = {"shade_colour": "shade_color", "light_colour": "light_color", "fog_colour": "fog_color",
+            "slide_metres": "slide_meters", "wave_metres": "wave_meters"}
+
+
+def old_keys(value):
+    """Every old key in the glTF's JSON, anywhere in it."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k in OLD_KEYS:
+                yield k
+            yield from old_keys(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from old_keys(v)
 
 
 def buffer_view_bytes(gltf, binary, index):
@@ -251,13 +275,13 @@ BEHAVIORS = {                  # kind: its number in the file, its numbers
     "look": (6, (("across", None), ("up", None), ("seconds", 1.7), ("ease", 0.08), ("seed", 1.0))),
 }
 MAX_BEHAVIORS = 4              # a node's (src/scene.h, SCENE_MAX_BEHAVIORS)
-FLAT_KEYS = ("swing_degrees", "swing_seconds", "swing_phase", "roll_radius", "slide_metres", "slide_seconds",
-             "slide_phase", "wave_metres", "wave_seconds", "wave_length", "wave_shade", "spin_seconds")
+FLAT_KEYS = ("swing_degrees", "swing_seconds", "swing_phase", "roll_radius", "slide_meters", "slide_seconds",
+             "slide_phase", "wave_meters", "wave_seconds", "wave_length", "wave_shade", "spin_seconds")
 
 
 def is_mover(node):
     extras = node.get("extras", {})
-    return "behaviors" in extras or any(k in extras for k in ("swing_degrees", "slide_metres", "wave_metres",
+    return "behaviors" in extras or any(k in extras for k in ("swing_degrees", "slide_meters", "wave_meters",
                                                                  "spin_seconds"))
 
 
@@ -300,9 +324,9 @@ def behaviors_of(node):
             raise SceneError(f"{name}: a wave's depth is found from its cloth, not given")
     else:
         found = []
-        if float(extras.get("wave_metres", 0.0)) > 0.0:
+        if float(extras.get("wave_meters", 0.0)) > 0.0:
             found.append(behavior("wave", {
-                "meters": extras["wave_metres"], "seconds": extras.get("wave_seconds", 2.0),
+                "meters": extras["wave_meters"], "seconds": extras.get("wave_seconds", 2.0),
                 "length": extras.get("wave_length", 1.0), "shade": extras.get("wave_shade", 0.0)}, name))
         if float(extras.get("spin_seconds", 0.0)) > 0.0:
             found.append(behavior("spin", {"seconds": extras["spin_seconds"]}, name))
@@ -313,9 +337,9 @@ def behaviors_of(node):
                 found.append(behavior("rock", {**swing, "radius": extras["roll_radius"]}, name))
             else:
                 found.append(behavior("swing", swing, name))
-        if float(extras.get("slide_metres", 0.0)):
+        if float(extras.get("slide_meters", 0.0)):
             found.append(behavior("slide", {
-                "meters": extras["slide_metres"], "seconds": extras.get("slide_seconds", 1.0),
+                "meters": extras["slide_meters"], "seconds": extras.get("slide_seconds", 1.0),
                 "phase": extras.get("slide_phase", 0.0)}, name))
     if not found:
         raise SceneError(f"{name}: it moves, but has no behaviors")
@@ -360,19 +384,19 @@ def look_angles(b, now_ms):
 def flat_view(behaviors):
     """The behaviors as the preview reads them: the flat fields, each 0
     (or its default) where nothing gives it."""
-    m = {"swing_degrees": 0.0, "swing_seconds": 3.0, "roll_radius": 0.0, "slide_metres": 0.0,
-         "slide_seconds": 1.0, "swing_phase": 0.0, "slide_phase": 0.0, "wave_metres": 0.0,
+    m = {"swing_degrees": 0.0, "swing_seconds": 3.0, "roll_radius": 0.0, "slide_meters": 0.0,
+         "slide_seconds": 1.0, "swing_phase": 0.0, "slide_phase": 0.0, "wave_meters": 0.0,
          "wave_seconds": 2.0, "wave_length": 1.0, "wave_shade": 0.0, "wave_depth": 0.0, "spin_seconds": 0.0}
     for b in behaviors:
         if b["kind"] in ("swing", "rock"):
             m.update(swing_degrees=b["degrees"], swing_seconds=b["seconds"], swing_phase=b["phase"],
                      roll_radius=b.get("radius", 0.0))
         elif b["kind"] == "slide":
-            m.update(slide_metres=b["meters"], slide_seconds=b["seconds"], slide_phase=b["phase"])
+            m.update(slide_meters=b["meters"], slide_seconds=b["seconds"], slide_phase=b["phase"])
         elif b["kind"] == "spin":
             m.update(spin_seconds=b["seconds"])
         elif b["kind"] == "wave":
-            m.update(wave_metres=b["meters"], wave_seconds=b["seconds"], wave_length=b["length"],
+            m.update(wave_meters=b["meters"], wave_seconds=b["seconds"], wave_length=b["length"],
                      wave_shade=b["shade"], wave_depth=b["depth"])
     return m
 
@@ -418,11 +442,11 @@ def world_matrices(gltf):
 
 
 # ---------------------------------------------------------------------------
-# Colours
+# Colors
 
 
 def linear_to_srgb(v):
-    """glTF's vertex colours and factors are linear; the N64 shows what's in
+    """glTF's vertex colors and factors are linear; the N64 shows what's in
     its framebuffer, so it gets sRGB."""
     v = min(max(v, 0.0), 1.0)
     if v <= 0.0031308:
@@ -435,8 +459,8 @@ def to_byte(v):
 
 
 # ---------------------------------------------------------------------------
-# Textures: PNG, decoded here (8 bits a channel). A grey one is kept as
-# grey, 8 bits a texel (I8); one in colour, as 16 bits a texel (RGBA16:
+# Textures: PNG, decoded here (8 bits a channel). A gray one is kept as
+# gray, 8 bits a texel (I8); one in color, as 16 bits a texel (RGBA16:
 # 5 bits of each of red, green and blue), so half as many fit.
 
 
@@ -453,7 +477,7 @@ def decode_png(data):
         length, kind = struct.unpack_from(">I4s", data, offset)
         body = data[offset + 8:offset + 8 + length]
         if kind == b"IHDR":
-            width, height, depth, colour_type, _, _, interlace = struct.unpack(">IIBBBBB", body)
+            width, height, depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", body)
         elif kind == b"IDAT":
             idat += body
         elif kind == b"PLTE":
@@ -463,7 +487,7 @@ def decode_png(data):
         offset += 12 + length
     if interlace != 0:
         raise SceneError("textures must be PNG, not interlaced")
-    if colour_type == 3:
+    if color_type == 3:
         # A palette: 1, 2, 4 or 8 bits an index, packed, high bits first.
         if depth not in (1, 2, 4, 8):
             raise SceneError(f"a palette PNG of {depth} bits a pixel")
@@ -472,9 +496,9 @@ def decode_png(data):
     else:
         if depth != 8:
             raise SceneError("textures must be 8-bit PNG (or with a palette)")
-        channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(colour_type)
+        channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(color_type)
         if channels is None:
-            raise SceneError("textures must be grey, RGB or palette PNG")
+            raise SceneError("textures must be gray, RGB or palette PNG")
         row_bytes = width * channels
     raw = zlib.decompress(idat)
     rows = []
@@ -501,7 +525,7 @@ def decode_png(data):
                 row[i] = (row[i] + predictor) & 0xFF
         rows.append(row)
         previous = row
-    if colour_type == 3:
+    if color_type == 3:
         palette = [(plte[3 * k], plte[3 * k + 1], plte[3 * k + 2], trns[k] if k < len(trns) else 255)
                    for k in range(len(plte) // 3)]
         indices = []
@@ -526,7 +550,7 @@ def decode_png(data):
 
 
 def rgba16(r, g, b, a=255):
-    """A colour as the N64 keeps it in 16 bits, high byte first: five bits
+    """A color as the N64 keeps it in 16 bits, high byte first: five bits
     each of red, green and blue, and one of alpha (there, or not)."""
     value = (round(r * 31 / 255) << 11) | (round(g * 31 / 255) << 6) | (round(b * 31 / 255) << 1) | (a >= 128)
     return [value >> 8, value & 0xFF]
@@ -552,12 +576,12 @@ def read_texture(gltf, binary, index, glass=False):
         return soft_texture(index, width, height, pixels, wrap)
     if palette is not None:
         # A palette, kept as it is: each texel an index (4 bits for up to 16
-        # colours, 8 for up to 256), the colours in 16 bits each, as the
+        # colors, 8 for up to 256), the colors in 16 bits each, as the
         # N64's palettes are. With a palette in use, the indices get half of
         # the texture memory; the palette has the other half.
         bits = 4 if len(palette) <= 16 else 8
         if len(palette) > 256:
-            raise SceneError(f"texture {index}: a palette of {len(palette)} colours, more than 256")
+            raise SceneError(f"texture {index}: a palette of {len(palette)} colors, more than 256")
         if width * height * bits // 8 > TMEM_BYTES // 2:
             raise SceneError(f"texture {index}: {width}x{height} at {bits} bits a texel doesn't fit the half "
                              f"of the texture memory a palette leaves ({TMEM_BYTES // 2} bytes)")
@@ -565,48 +589,48 @@ def read_texture(gltf, binary, index, glass=False):
             texels = [(indices[i] << 4) | indices[i + 1] for i in range(0, len(indices), 2)]
         else:
             texels = list(indices)
-        colours = [rgba16(*palette[k]) if k < len(palette) else [0, 0] for k in range(16 if bits == 4 else len(palette))]
+        colors = [rgba16(*palette[k]) if k < len(palette) else [0, 0] for k in range(16 if bits == 4 else len(palette))]
         used = set(indices)
-        return dict(wrap, width=width, height=height, texels=texels, colour=True,
+        return dict(wrap, width=width, height=height, texels=texels, color=True,
                     cutout=any(palette[k][3] < 128 for k in used),
-                    palette=[(hi << 8) | lo for hi, lo in colours], index_bits=bits)
+                    palette=[(hi << 8) | lo for hi, lo in colors], index_bits=bits)
     # Cut out: some texels not there (alpha under a half). Those are drawn
-    # in 16 bits, with one bit of alpha, grey or not, and the mesh with
+    # in 16 bits, with one bit of alpha, gray or not, and the mesh with
     # them is drawn with the alpha compared, so the gaps show what's behind.
     cutout = any(a < 128 for r, g, b, a in pixels)
-    colour = cutout or any(r != g or g != b for r, g, b, a in pixels)
-    if colour:
+    color = cutout or any(r != g or g != b for r, g, b, a in pixels)
+    if color:
         texels = [byte for r, g, b, a in pixels for byte in rgba16(r, g, b, a)]
     else:
         texels = [r for r, g, b, a in pixels]
     if len(texels) > TMEM_BYTES:
-        raise SceneError(f"texture {index}: {width}x{height}{' in colour' if colour else ''} "
+        raise SceneError(f"texture {index}: {width}x{height}{' in color' if color else ''} "
                          "doesn't fit the N64's 4 KB of texture memory")
-    return dict(wrap, width=width, height=height, texels=texels, colour=colour, cutout=cutout,
+    return dict(wrap, width=width, height=height, texels=texels, color=color, cutout=cutout,
                 palette=None, index_bits=0)
 
 
 def soft_texture(index, width, height, pixels, wrap):
     """Glass's texture, with its alpha kept, in steps: how much of the glass
-    shows, texel by texel, times its vertices' own. Grey (its brightness
-    times the vertex colours, which tint it) in 16 bits a texel, 8 of
+    shows, texel by texel, times its vertices' own. Gray (its brightness
+    times the vertex colors, which tint it) in 16 bits a texel, 8 of
     brightness and 8 of alpha (IA16), or, too big for that, 8 bits, 4 and 4
-    (IA8); in colour, 32 bits a texel (RGBA32), 32x32 at most."""
-    grey = all(r == g == b for r, g, b, a in pixels)
-    if grey and width * height * 2 <= TMEM_BYTES:
+    (IA8); in color, 32 bits a texel (RGBA32), 32x32 at most."""
+    gray = all(r == g == b for r, g, b, a in pixels)
+    if gray and width * height * 2 <= TMEM_BYTES:
         texels = [v for r, g, b, a in pixels for v in (r, a)]
         bits = 8
-    elif grey:
+    elif gray:
         texels = [(r >> 4) << 4 | a >> 4 for r, g, b, a in pixels]
         bits = 4
     else:
         if width * height * 4 > TMEM_BYTES:
-            raise SceneError(f"texture {index}: {width}x{height}, glass's in colour with its alpha, takes "
+            raise SceneError(f"texture {index}: {width}x{height}, glass's in color with its alpha, takes "
                              f"{width * height * 4} bytes, more than the N64's 4 KB of texture memory: 32x32 "
-                             "at most (in grey, it can be 64x64)")
+                             "at most (in gray, it can be 64x64)")
         texels = [v for p in pixels for v in p]
         bits = 8
-    return dict(wrap, width=width, height=height, texels=texels, colour=not grey, cutout=False,
+    return dict(wrap, width=width, height=height, texels=texels, color=not gray, cutout=False,
                 palette=None, index_bits=0, soft_alpha=bits)
 
 
@@ -670,26 +694,26 @@ def read_scene(path):
             material = gltf["materials"][primitive["material"]] if "material" in primitive else {}
             pbr = material.get("pbrMetallicRoughness", {})
             factor = pbr.get("baseColorFactor", (1.0, 1.0, 1.0, 1.0))
-            # Two colours: the texture blends from this (dark texels) to the
-            # vertex colours (light ones), instead of from black.
-            shade_colour = material.get("extras", {}).get("shade_colour")
-            if shade_colour is not None:
-                shade_colour = hex_colour(shade_colour)
+            # Two colors: the texture blends from this (dark texels) to the
+            # vertex colors (light ones), instead of from black.
+            shade_color = material.get("extras", {}).get("shade_color")
+            if shade_color is not None:
+                shade_color = hex_color(shade_color)
                 if "baseColorTexture" not in pbr:
-                    raise SceneError(f"mesh {mesh.get('name', node['mesh'])}: shade_colour needs a texture to blend by")
+                    raise SceneError(f"mesh {mesh.get('name', node['mesh'])}: shade_color needs a texture to blend by")
             glass_alpha = factor[3] if len(factor) > 3 and factor[3] < 1.0 else None
 
             if "COLOR_0" in attributes:
-                colours = read_accessor(gltf, binary, attributes["COLOR_0"])
+                colors = read_accessor(gltf, binary, attributes["COLOR_0"])
             else:
-                colours = [(1.0, 1.0, 1.0)] * count
+                colors = [(1.0, 1.0, 1.0)] * count
             # Glass takes its alpha from the material, times each vertex's own
             # (so it can be clearer in places, and less clear in others).
             alphas = None
             if glass_alpha is not None:
-                alphas = [to_byte(glass_alpha * (c[3] if len(c) > 3 else 1.0)) for c in colours]
-            colours = [
-                tuple(to_byte(linear_to_srgb(c[i] * factor[i])) for i in range(3)) for c in colours
+                alphas = [to_byte(glass_alpha * (c[3] if len(c) > 3 else 1.0)) for c in colors]
+            colors = [
+                tuple(to_byte(linear_to_srgb(c[i] * factor[i])) for i in range(3)) for c in colors
             ]
 
             texture = -1
@@ -717,7 +741,7 @@ def read_scene(path):
                 if "NORMAL" not in attributes:
                     raise SceneError(f"{name}: lit, but its mesh has no normals")
                 if texture >= 0 or glass_alpha is not None or node_index in backgrounds:
-                    raise SceneError(f"{name}: lit is for a mesh in vertex colours only "
+                    raise SceneError(f"{name}: lit is for a mesh in vertex colors only "
                                      "(not textured, glass or background)")
                 into_drawn = world if mover is None else multiply(rigid_inverse(mover_world[mover]), world)
                 turn = normal_matrix(into_drawn)
@@ -740,13 +764,13 @@ def read_scene(path):
                 "drawn_positions": drawn,
                 "mover": mover_slot,
                 "glass_alpha": glass_alpha,
-                "colours": colours,
+                "colors": colors,
                 "alphas": alphas,
                 "texcoords": texcoords,
                 "indices": indices,
                 "texture": texture,
                 "background": node_index in backgrounds,
-                "shade_colour": shade_colour,
+                "shade_color": shade_color,
                 "normals": normals,
             })
             name = node.get("name", node_index)
@@ -802,30 +826,30 @@ def read_scene(path):
             else identity(),
         })
     # The scene's own settings, from its extras (Blender's scene properties):
-    # fog_near and fog_far in metres, fog_colour and background as sRGB hex.
+    # fog_near and fog_far in meters, fog_color and background as sRGB hex.
     extras = gltf["scenes"][gltf.get("scene", 0)].get("extras", {})
     fog = None
     if float(extras.get("fog_far", 0.0)) > 0.0:
-        fog = (float(extras.get("fog_near", 0.0)), float(extras["fog_far"]), hex_colour(extras["fog_colour"]))
+        fog = (float(extras.get("fog_near", 0.0)), float(extras["fog_far"]), hex_color(extras["fog_color"]))
         if any(m["glass_alpha"] is not None for m in meshes):
             raise SceneError("fog and glass together: both are the vertices' alpha, so a scene has one or the other")
-    background = hex_colour(extras["background"]) if "background" in extras else None
+    background = hex_color(extras["background"]) if "background" in extras else None
     # The light on what's lit (TITLE.md, "Step 1: the umbrella"):
-    # light_direction towards it, in the world (+Y up); light_colour and
-    # ambient as sRGB hex. A lit colour is its own times ambient, plus
-    # light_colour as much as it faces the light.
+    # light_direction towards it, in the world (+Y up); light_color and
+    # ambient as sRGB hex. A lit color is its own times ambient, plus
+    # light_color as much as it faces the light.
     light = None
     if "light_direction" in extras:
         direction = [float(v) for v in extras["light_direction"]]
         if len(direction) != 3 or not any(direction):
             raise SceneError("light_direction: three numbers, not all 0")
-        light = (direction, hex_colour(extras.get("light_colour", "ffffff")),
-                 hex_colour(extras.get("ambient", "000000")))
+        light = (direction, hex_color(extras.get("light_color", "ffffff")),
+                 hex_color(extras.get("ambient", "000000")))
     if any(m["normals"] is not None for m in meshes) and light is None:
         raise SceneError("something is lit, but the scene gives no light_direction")
     # A wave grows to its full height at its cloth's lowest point.
     for slot, mover in enumerate(mover_list, 1):
-        if mover["wave_metres"]:
+        if mover["wave_meters"]:
             cloth = [m for m in meshes if m["mover"] == slot]
             if any(m["glass_alpha"] is not None for m in cloth):
                 raise SceneError("a wave can't move glass")
@@ -849,7 +873,7 @@ def read_scene(path):
 # that many pixels right (negative, left), tilt that many down (negative,
 # up), by turning the camera; dolly moves the camera that many times as far
 # from the point it drifts round (1.2, further away: smaller). backdrop:
-# true says the background colour is the scene's backdrop on purpose (the
+# true says the background color is the scene's backdrop on purpose (the
 # jacket's black), so the preview doesn't count it as the set run out.
 FRAMING_KEYS = {"pan": 0.0, "tilt": 0.0, "dolly": 1.0, "backdrop": False}
 
@@ -909,7 +933,7 @@ def reframe(camera, anchor, framing):
     camera["view"] = view
 
 
-def hex_colour(text):
+def hex_color(text):
     text = str(text).lstrip("#")
     return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
 
@@ -983,15 +1007,15 @@ SCENE_FILE_ALIGN = 8
 # The records, as struct packs them (big-endian, no padding of its own):
 SCENE_FILE_HEADER = ">4sII"               # magic, version, the file's size
 SCENE_FILE_SCENE = (">4f16f3f2f3sB3sB3f3s3sBB"  # yfov_degrees, aspect, znear, zfar; view; focus;
-                                                 # fog_near, fog_far; fog_colour; has_background;
+                                                 # fog_near, fog_far; fog_color; has_background;
                                                  # background; has_light; light_direction;
-                                                 # light_colour; light_ambient; start, end
+                                                 # light_color; light_ambient; start, end
                     "6I")                        # texture, mesh and mover counts, each with its
                                                  # records' offset
 SCENE_FILE_TEXTURE = ">HHHBBH2xIII"      # width, height, flags, soft_alpha, index_bits,
-                                         # palette_colours; texels and their bytes, palette
+                                         # palette_colors; texels and their bytes, palette
 SCENE_FILE_MESH = ">IIiiB3s5I"           # vertex_count, index_count, texture, mover, flags,
-                                         # shade_colour; positions, colours, texcoords,
+                                         # shade_color; positions, colors, texcoords,
                                          # indices, normals
 SCENE_FILE_MOVER = ">16f16fIII"         # its frame in the world; its frame in the mover
                                          # it sits inside (unused without one); that one's
@@ -1000,8 +1024,8 @@ SCENE_FILE_MOVER = ">16f16fIII"         # its frame in the world; its frame in t
 SCENE_FILE_BEHAVIOR = ">II"             # each behavior: its kind, its numbers' size in
                                          # bytes; then its numbers (floats, BEHAVIORS)
 # A texture's flags, and a mesh's, one bit each:
-TEXTURE_FLAGS = ("repeat_s", "repeat_t", "mirror_s", "mirror_t", "nearest", "colour", "cutout")
-MESH_FLAGS = ("glass", "background", "two_colour")
+TEXTURE_FLAGS = ("repeat_s", "repeat_t", "mirror_s", "mirror_t", "nearest", "color", "cutout")
+MESH_FLAGS = ("glass", "background", "two_color")
 
 
 def as_c(v):
@@ -1024,7 +1048,7 @@ def write_scene_file(scene, out):
         flags = {
             "repeat_s": texture["wrap_s"] != WRAP_CLAMP, "repeat_t": texture["wrap_t"] != WRAP_CLAMP,
             "mirror_s": texture["wrap_s"] == WRAP_MIRROR, "mirror_t": texture["wrap_t"] == WRAP_MIRROR,
-            "nearest": texture["nearest"], "colour": texture["colour"], "cutout": texture["cutout"],
+            "nearest": texture["nearest"], "color": texture["color"], "cutout": texture["cutout"],
         }
         texels = bytes(texture["texels"])
         palette = texture["palette"]
@@ -1038,15 +1062,15 @@ def write_scene_file(scene, out):
 
     meshes = []
     for mesh in scene["meshes"]:
-        alphas = mesh["alphas"] or [255] * len(mesh["colours"])
-        colours = bytes(v for c, a in zip(mesh["colours"], alphas) for v in (*c, a))
+        alphas = mesh["alphas"] or [255] * len(mesh["colors"])
+        colors = bytes(v for c, a in zip(mesh["colors"], alphas) for v in (*c, a))
         flags = {"glass": mesh["glass_alpha"] is not None, "background": mesh["background"],
-                 "two_colour": mesh.get("shade_colour") is not None}
+                 "two_color": mesh.get("shade_color") is not None}
         meshes.append((len(mesh["positions"]), len(mesh["indices"]), mesh["texture"], mesh["mover"],
                        sum(1 << i for i, k in enumerate(MESH_FLAGS) if flags[k]),
-                       bytes(mesh["shade_colour"]) if flags["two_colour"] else bytes(3),
+                       bytes(mesh["shade_color"]) if flags["two_color"] else bytes(3),
                        floats([c for p in mesh["drawn_positions"] for c in p]),
-                       array(colours),
+                       array(colors),
                        floats([c for t in mesh["texcoords"] for c in t]) if mesh["texcoords"] is not None else 0,
                        array(struct.pack(f">{len(mesh['indices'])}H", *mesh["indices"])),
                        floats([c for n in mesh["normals"] for c in n]) if mesh["normals"] is not None else 0))
@@ -1115,11 +1139,11 @@ def write_scene_file(scene, out):
 # A T-junction: a vertex partway along another triangle's edge, which that
 # triangle doesn't have. The two sides of the edge are drawn from
 # different vertices, so pixels can fall between them: a crack.
-# How near the edge: a thousandth of its length, at most half a millimetre
-# (a scene's size varies: a room's metres, a desk's millimetres).
+# How near the edge: a thousandth of its length, at most half a millimeter
+# (a scene's size varies: a room's meters, a desk's millimeters).
 T_JUNCTION_SHARE = 0.001
 T_JUNCTION_DISTANCE = 0.0005
-T_JUNCTION_CELL = 0.25          # metres: the grid that finds nearby vertices
+T_JUNCTION_CELL = 0.25          # meters: the grid that finds nearby vertices
 
 
 def t_junctions(meshes):
@@ -1180,11 +1204,11 @@ def t_junctions(meshes):
 # The preview: the scene as the cart draws it, near enough (--preview)
 #
 # The same drawing the cart does, in numpy: the scene as converted (its
-# colours in sRGB, its texels in the cart's 16 bits or palettes), every
-# triangle both sides, Gouraud shading (the vertex colours blended across
+# colors in sRGB, its texels in the cart's 16 bits or palettes), every
+# triangle both sides, Gouraud shading (the vertex colors blended across
 # each triangle in screen space), textures in perspective with no mipmaps,
 # a 16-bit depth buffer, cut-outs, glass drawn last, fog, and the frame in
-# 16 bits of colour, dithered. The camera drifts as the title's does
+# 16 bits of color, dithered. The camera drifts as the title's does
 # (title.c), and the things that move move (scene.h, scene_mover_pose).
 
 PREVIEW_W, PREVIEW_H = 320, 240
@@ -1291,7 +1315,7 @@ def texture_rgba(texture):
     w, h = texture["width"], texture["height"]
     texels = np.asarray(texture["texels"], np.uint8)
     if texture.get("soft_alpha"):
-        if texture["colour"]:
+        if texture["color"]:
             rgba = texels.reshape(-1, 4)
         elif texture["soft_alpha"] == 8:
             i, a = texels[0::2], texels[1::2]
@@ -1305,7 +1329,7 @@ def texture_rgba(texture):
         else:
             indices = texels
         rgba = from_rgba16(texture["palette"])[indices]
-    elif texture["colour"]:
+    elif texture["color"]:
         rgba = from_rgba16((texels[0::2].astype(np.uint32) << 8) | texels[1::2])
     else:
         rgba = np.stack([texels, texels, texels, np.full_like(texels, 255)], -1)
@@ -1340,11 +1364,11 @@ def sample(texture, rgba, u, v):
 
 
 class Frame:
-    """One frame being drawn: colour, depth (16 bits), and what it cost."""
+    """One frame being drawn: color, depth (16 bits), and what it cost."""
 
     def __init__(self, background):
-        self.colour = np.empty((PREVIEW_H, PREVIEW_W, 3), np.float32)
-        self.colour[:] = background
+        self.color = np.empty((PREVIEW_H, PREVIEW_W, 3), np.float32)
+        self.color[:] = background
         self.depth = np.full((PREVIEW_H, PREVIEW_W), 65536, np.int32)
         self.pixels = 0
         self.glass_pixels = 0
@@ -1364,11 +1388,11 @@ class Frame:
         self.in_front = 0           # pixels where the background is nearer than what's drawn over it
 
     background = False              # set while the background is drawn
-    shade_colour = None             # set while a two-colour mesh is drawn
+    shade_color = None             # set while a two-color mesh is drawn
 
-    def triangle(self, clip, carried, texture, rgba, glass, fog_colour):
+    def triangle(self, clip, carried, texture, rgba, glass, fog_color):
         """One triangle, in clip space, cut at the near plane first. `carried`
-        is what's blended across it, a row for each corner: colour, then
+        is what's blended across it, a row for each corner: color, then
         texture coordinates, glass's alpha and fog, where there are any."""
         # Past the cart's guard band (Tiny3D clips there, a screen's width
         # past each edge, and a triangle it clips has its texture and
@@ -1379,7 +1403,7 @@ class Frame:
                 and not ((x > 1).all() or (x < -1).all() or (y > 1).all() or (y < -1).all()):
             self.beyond_guard += 1
         if (clip[:, 2] + clip[:, 3] >= 0).all():
-            self.raster(clip, carried, texture, rgba, glass, fog_colour)
+            self.raster(clip, carried, texture, rgba, glass, fog_color)
             return
         # Sutherland-Hodgman against the near plane, z >= -w: everything
         # carried is linear in clip space, so it's cut there.
@@ -1395,17 +1419,17 @@ class Frame:
         for k in range(1, len(kept) - 1):
             fan = (kept[0], kept[k], kept[k + 1])
             self.raster(np.array([f[0] for f in fan]), np.array([f[1] for f in fan]),
-                        texture, rgba, glass, fog_colour)
+                        texture, rgba, glass, fog_color)
 
-    def raster(self, clip, carried, texture, rgba, glass, fog_colour):
-        colours = carried[:, 0:3]
+    def raster(self, clip, carried, texture, rgba, glass, fog_color):
+        colors = carried[:, 0:3]
         column = 3
         uvs = alphas = fogs = None
         if texture is not None:
             uvs, column = carried[:, column:column + 2], column + 2
         if glass:
             alphas, column = carried[:, column], column + 1
-        if fog_colour is not None:
+        if fog_color is not None:
             fogs = carried[:, column]
         w = clip[:, 3]
         if (w <= 1e-9).any():
@@ -1457,7 +1481,7 @@ class Frame:
         if not nearer.any():
             return
         rows, cols, l, depth = rows[nearer], cols[nearer], l[nearer], depth[nearer]
-        shade = l @ colours                                     # in screen space, as the RDP does
+        shade = l @ colors                                     # in screen space, as the RDP does
         if texture is not None:
             # In perspective: u/w and 1/w are what's linear on the screen.
             inverse = 1 / w
@@ -1466,8 +1490,8 @@ class Frame:
             if texture["cutout"]:
                 there = texel[:, 3] >= 128
                 rows, cols, l, depth, shade, texel = (a[there] for a in (rows, cols, l, depth, shade, texel))
-            if self.shade_colour is not None:
-                low = np.asarray(self.shade_colour, np.float32)
+            if self.shade_color is not None:
+                low = np.asarray(self.shade_color, np.float32)
                 rgb = low + (shade - low) * texel[:, :3] / 255
             else:
                 rgb = texel[:, :3] * shade / 255
@@ -1475,16 +1499,16 @@ class Frame:
             rgb = shade
         if fogs is not None:
             f = np.clip(l @ fogs, 0, 1)[:, None]
-            rgb = rgb * (1 - f) + np.asarray(fog_colour, np.float32) * f
+            rgb = rgb * (1 - f) + np.asarray(fog_color, np.float32) * f
         if glass:
             a = (l @ alphas / 255)[:, None]
             if texture is not None:
                 a = a * texel[:, 3:4] / 255             # times the texture's own
-            self.colour[rows, cols] = rgb * a + self.colour[rows, cols] * (1 - a)
+            self.color[rows, cols] = rgb * a + self.color[rows, cols] * (1 - a)
         elif self.background:
-            self.colour[rows, cols] = rgb
+            self.color[rows, cols] = rgb
         else:
-            self.colour[rows, cols] = rgb
+            self.color[rows, cols] = rgb
             self.depth[rows, cols] = depth
 
 
@@ -1494,9 +1518,9 @@ def draw_frame(scene, rgbas, now_ms):
     sway = SWAY_DEGREES * math.sin(2 * math.pi * (now_ms % SWAY_MS) / SWAY_MS)
     bob = BOB_DEGREES * math.sin(2 * math.pi * (now_ms % BOB_MS) / BOB_MS)
     anchor = np.array(scene["focus"], float)
-    centre = anchor[:3, 3]
-    drift = (translation_matrix(*centre) @ rotation_y(sway) @ rotation_x(bob)
-             @ translation_matrix(*(-centre)))
+    center = anchor[:3, 3]
+    drift = (translation_matrix(*center) @ rotation_y(sway) @ rotation_x(bob)
+             @ translation_matrix(*(-center)))
     view = np.array(camera["view"], float) @ drift
     projection = perspective(camera)
 
@@ -1514,7 +1538,7 @@ def draw_frame(scene, rgbas, now_ms):
         roll = mover["roll_radius"] * math.radians(degrees)
         slide_period = int(mover["slide_seconds"] * 1000)
         slide_ahead = int(mover["slide_phase"] * slide_period)
-        slide = mover["slide_metres"] * (((now_ms + slide_ahead) % slide_period) / slide_period if slide_period else 0.0)
+        slide = mover["slide_meters"] * (((now_ms + slide_ahead) % slide_period) / slide_period if slide_period else 0.0)
         spin_period = int(mover["spin_seconds"] * 1000)
         spin = 360 * (now_ms % spin_period) / spin_period if spin_period else 0.0
         frame = (models[mover["parent"]] @ np.array(mover["local"], float) if mover["parent"]
@@ -1528,33 +1552,33 @@ def draw_frame(scene, rgbas, now_ms):
         world_to_eye = view @ model
         local = np.array(mesh["drawn_positions"], float)
         mover = scene["movers"][mesh["mover"] - 1] if mesh["mover"] else None
-        if mover and mover["wave_metres"]:
+        if mover and mover["wave_meters"]:
             # As scene.h's scene_wave: along Z, growing as it hangs lower,
-            # a sine travelling along X.
+            # a sine traveling along X.
             period = int(mover["wave_seconds"] * 1000)
             phase = (now_ms % period) / period if period else 0.0
             hang = np.clip(-local[:, 1] / mover["wave_depth"], 0, 1)
             along = 2 * np.pi * (local[:, 0] / mover["wave_length"] - phase)
-            local[:, 2] += mover["wave_metres"] * hang * np.sin(along)
+            local[:, 2] += mover["wave_meters"] * hang * np.sin(along)
         eye = (world_to_eye @ np.c_[local, np.ones(len(local))].T).T
         clip = (projection @ eye.T).T
-        colours = np.array(mesh["colours"], np.float32)
+        colors = np.array(mesh["colors"], np.float32)
         if mesh.get("normals") is not None:
-            # Lit, as Tiny3D lights it: each colour times the ambient, plus
-            # the light's colour as much as it faces it, turned as it's drawn.
-            direction, light_colour, ambient = scene["light"]
+            # Lit, as Tiny3D lights it: each color times the ambient, plus
+            # the light's color as much as it faces it, turned as it's drawn.
+            direction, light_color, ambient = scene["light"]
             towards = np.array(direction, float) / np.linalg.norm(direction)
             facing = (np.array(mesh["normals"], float) @ model[:3, :3].T)
             facing /= np.linalg.norm(facing, axis=1)[:, None]
             amount = (np.array(ambient, float) / 255
-                      + np.outer(np.maximum(0.0, facing @ towards), np.array(light_colour, float) / 255))
-            colours = (colours * np.minimum(amount, 1.0)).astype(np.float32)
-        if mover and mover["wave_metres"] and mover["wave_shade"]:
+                      + np.outer(np.maximum(0.0, facing @ towards), np.array(light_color, float) / 255))
+            colors = (colors * np.minimum(amount, 1.0)).astype(np.float32)
+        if mover and mover["wave_meters"] and mover["wave_shade"]:
             # The folds catch the light: brighter on one side of each
             # ripple, darker on the other, as the cloth's slope (the sine's
             # cosine), up to wave_shade either way.
-            colours = colours * (1 + mover["wave_shade"] * hang * np.cos(along))[:, None]
-            colours = np.minimum(colours, 255.0)
+            colors = colors * (1 + mover["wave_shade"] * hang * np.cos(along))[:, None]
+            colors = np.minimum(colors, 255.0)
         texture = scene["textures"][mesh["texture"]] if mesh["texture"] >= 0 else None
         uvs = np.array(mesh["texcoords"], np.float32) if texture is not None else None
         alphas = np.array(mesh["alphas"], np.float32) if mesh["glass_alpha"] is not None else None
@@ -1562,9 +1586,9 @@ def draw_frame(scene, rgbas, now_ms):
         if fog is not None:
             fogs = np.clip((-eye[:, 2] - fog[0]) / max(1e-6, fog[1] - fog[0]), 0, 1).astype(np.float32)
         rgba = rgbas[mesh["texture"]] if texture is not None else None
-        carried = np.column_stack([a for a in (colours, uvs, alphas, fogs) if a is not None])
+        carried = np.column_stack([a for a in (colors, uvs, alphas, fogs) if a is not None])
         indices = mesh["indices"]
-        frame.shade_colour = mesh.get("shade_colour")
+        frame.shade_color = mesh.get("shade_color")
         for t in range(0, len(indices), 3):
             k = indices[t:t + 3]
             frame.triangle(clip[k], carried[k], texture, rgba, mesh["glass_alpha"] is not None,
@@ -1643,7 +1667,7 @@ def to_screen(frame, marks=True):
     from PIL import Image, ImageDraw
     bayer = (np.array(BAYER, np.float32) + 0.5) / 16
     dither = np.tile(bayer, (PREVIEW_H // 4, PREVIEW_W // 4))[:, :, None]
-    five = np.clip(np.floor(frame.colour * 31 / 255 + dither), 0, 31).astype(np.uint8)
+    five = np.clip(np.floor(frame.color * 31 / 255 + dither), 0, 31).astype(np.uint8)
     pixels = ((five << 3) | (five >> 2)).astype(np.uint8)
     if not marks:
         return Image.fromarray(pixels, "RGB")
@@ -1655,13 +1679,13 @@ def to_screen(frame, marks=True):
     x0, y0 = round(PREVIEW_W * TV_CROP), round(PREVIEW_H * TV_CROP)
     x1, y1 = PREVIEW_W - 1 - x0, PREVIEW_H - 1 - y0
     dash = (np.arange(max(PREVIEW_W, PREVIEW_H)) // 3) % 2 == 0
-    grey = np.array((0x90, 0x90, 0x90), np.uint8)
+    gray = np.array((0x90, 0x90, 0x90), np.uint8)
     for x in range(x0, x1 + 1):
         if dash[x]:
-            pixels[y0, x] = pixels[y1, x] = grey
+            pixels[y0, x] = pixels[y1, x] = gray
     for y in range(y0, y1 + 1):
         if dash[y]:
-            pixels[y, x0] = pixels[y, x1] = grey
+            pixels[y, x0] = pixels[y, x1] = gray
     image = Image.fromarray(pixels, "RGB")
     if pictures is None:
         ImageDraw.Draw(image).rectangle(TITLE_BOX[:2] + (TITLE_BOX[2] - 1, TITLE_BOX[3] - 1), outline=(0x90, 0x90, 0x90))
@@ -1670,7 +1694,7 @@ def to_screen(frame, marks=True):
 
 def holes(frame):
     """Where the background shows through a gap in the scene: a pixel left
-    undrawn with most of its eight neighbours drawn (a crack, a dropped
+    undrawn with most of its eight neighbors drawn (a crack, a dropped
     triangle, a seam that opens), not the background a scene shows on
     purpose, around it."""
     empty = (frame.depth == 65536) & (frame.bg_depth == 65536)     # nothing drawn, background included
@@ -1682,7 +1706,7 @@ def holes(frame):
 
 def bare_edge(scene, frame):
     """Where the set runs out: pixels with nothing drawn, only the
-    background colour (Fable's edges.py, composition 001b), anywhere in the
+    background color (Fable's edges.py, composition 001b), anywhere in the
     frame. Not only inside what a TV shows: an emulator, a capture, a TV
     that crops less, all show the whole of it (Nelson). None where the
     background is the scene's backdrop on purpose."""
@@ -1711,7 +1735,7 @@ def edges_report(scene, frames):
     worst = max(int(bare_edge(scene, f).sum()) for f in frames)
     if worst:
         lines.append(f"  WARNING: the set runs out in the frame: "
-                     f"{worst:,} pixels of nothing but the background colour, at worst, in magenta on the "
+                     f"{worst:,} pixels of nothing but the background color, at worst, in magenta on the "
                      f"pictures. Build the set further, or frame it closer (or, if the background is meant to "
                      f"show, shot.json: \"backdrop\": true)")
     else:
@@ -1889,7 +1913,7 @@ def wave_report(scene):
     """What the waves cost the CPU (not the RDP, so not in the time above)."""
     vertices = {"plain": 0, "lit": 0}
     for slot, mover in enumerate(scene["movers"], 1):
-        if mover["wave_metres"]:
+        if mover["wave_meters"]:
             count = sum(len(m["drawn_positions"]) for m in scene["meshes"] if m["mover"] == slot)
             vertices["lit" if mover["wave_shade"] else "plain"] += count
     if not any(vertices.values()):

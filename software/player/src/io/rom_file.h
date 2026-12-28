@@ -46,7 +46,7 @@ typedef enum {
     ROM_WAITING,        // waiting its turn: its key decides when
     ROM_UNDER_WAY,      // being copied
     ROM_DONE,           // its callback has run
-    ROM_CANCELLED,      // cancelled: never told
+    ROM_CANCELLED,      // canceled: never told
 } rom_state_t;
 
 // What every operation carries for the door, first in each.

@@ -294,7 +294,7 @@ static void test_cancel_waiting(void) {
     io_submit(&a, 1);
     io_submit(&b, 2);
     io_cancel(&b);
-    check(b.io.state == IO_CANCELLED, "cancelled");
+    check(b.io.state == IO_CANCELLED, "canceled");
     run_one();
     check(num_heard == 1 && heard[0] == &a, "only a told");
     check(card.reads == 1, "b never reached the card");
@@ -307,11 +307,11 @@ static void test_cancel_on_the_card(void) {
     io_submit(&a, 1);
     io_poll();
     io_cancel(&a);
-    check(a.io.state == IO_CANCELLED, "cancelled at once");
+    check(a.io.state == IO_CANCELLED, "canceled at once");
     a = make(2, 0);                                     // the same memory, a new transfer
     io_submit(&a, 1);
     check(a.io.state == IO_WAITING, "a new transfer in the same memory waits");
-    check(!io_poll(), "the cancelled card read isn't done: nothing to do");
+    check(!io_poll(), "the canceled card read isn't done: nothing to do");
     finish_read();
     check(io_poll(), "the card read done: its data is discarded...");
     check(card.copies == 0, "no copy");
@@ -333,7 +333,7 @@ static void test_cancel_copying(void) {
     io_poll();
     check(card.copying, "a's copy is under way");
     io_cancel(&a);
-    check(a.io.state == IO_CANCELLED, "cancelled");
+    check(a.io.state == IO_CANCELLED, "canceled");
     check(!card.copying && memory[0][0] == 1, "the copy ended inside the cancel");
     check(!io_busy(), "the slot is free when the cancel returns");
     check(io_stats().cancel_waits == before.cancel_waits + 1, "the wait is counted");
@@ -345,7 +345,7 @@ static void test_cancel_copying(void) {
 }
 
 static void test_submitted_once(void) {
-    start("submitted once; done and cancelled are final");
+    start("submitted once; done and canceled are final");
     io_transfer_t a = make(1, 0), b = make(2, 1);
     io_submit(&a, 1);
     EXPECT_ASSERT(io_submit(&a, 1), "submitting a waiting transfer");
@@ -353,7 +353,7 @@ static void test_submitted_once(void) {
     EXPECT_ASSERT(io_submit(&a, 1), "submitting a done transfer");
     io_submit(&b, 1);
     io_cancel(&b);
-    EXPECT_ASSERT(io_submit(&b, 1), "submitting a cancelled transfer");
+    EXPECT_ASSERT(io_submit(&b, 1), "submitting a canceled transfer");
     io_transfer_t none = make(3, 2), many = make(4, 3);
     none.num_sectors = 0;
     many.num_sectors = SD_BUFFER_SECTORS + 1;
@@ -363,7 +363,7 @@ static void test_submitted_once(void) {
 }
 
 static void test_cancel_leaves_finished_alone(void) {
-    start("cancel leaves new, done and cancelled transfers alone");
+    start("cancel leaves new, done and canceled transfers alone");
     io_transfer_t a = make(1, 0), b = make(2, 1);
     io_cancel(&a);
     check(a.io.state == IO_NEW, "new stays new");
@@ -374,7 +374,7 @@ static void test_cancel_leaves_finished_alone(void) {
     io_submit(&b, 1);
     io_cancel(&b);
     io_cancel(&b);
-    check(b.io.state == IO_CANCELLED, "cancelled stays cancelled");
+    check(b.io.state == IO_CANCELLED, "canceled stays canceled");
     finish();
 }
 

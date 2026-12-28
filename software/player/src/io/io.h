@@ -22,7 +22,7 @@
 //                  into its memory
 //   (done)         the copy is done: its callback runs (in io_poll)
 //
-// A transfer is submitted once. Done and cancelled are final: to transfer
+// A transfer is submitted once. Done and canceled are final: to transfer
 // again, fill in a new one. The same memory is fine, since by then the I/O
 // layer holds nothing of it (an admitted transfer's card read and copy are
 // the I/O layer's own, in its slot, not in the owner's transfer).
@@ -51,7 +51,7 @@ typedef void (*io_done_t)(void *ctx, io_transfer_t *t);
 //       .dst = slots, .done = on_done, .ctx = r };
 //
 // That zeroes the I/O layer's part, so the transfer is new. (Setting the
-// owner's fields one by one on a used transfer leaves it done or cancelled,
+// owner's fields one by one on a used transfer leaves it done or canceled,
 // and io_submit asserts.)
 struct io_transfer_s {
     // The owner's:
@@ -85,7 +85,7 @@ void io_submit(io_transfer_t *t, io_key_t key);
 void io_set_key(io_transfer_t *t, io_key_t key);
 
 // When this returns, your memory is yours, you'll never hear about t again,
-// and t is cancelled (VINES.md, "Cancelled means never told"):
+// and t is canceled (VINES.md, "Canceled means never told"):
 //   waiting:          it's gone, at once;
 //   on the card:      at once; the card finishes, its data is discarded, and
 //                     no copy is made;
@@ -93,7 +93,7 @@ void io_set_key(io_transfer_t *t, io_key_t key);
 //                     copy to end (counted: io_stats). It's the only wait
 //                     here, and a callback never meets it: callbacks run with
 //                     no copy under way.
-// A transfer that's new, done or already cancelled is left alone.
+// A transfer that's new, done or already canceled is left alone.
 void io_cancel(io_transfer_t *t);
 
 // Does everything that's ready: moves the admitted transfer along as far as

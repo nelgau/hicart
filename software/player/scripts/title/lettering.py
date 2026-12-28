@@ -6,7 +6,7 @@ the size of the screen, transparent where there's nothing.
                                       assets/press-start.png
 
 The layout is Crown (art/composition, NOTES "the title's layout: Crown"):
-the title centred at the top, two lines; PRESS START centred below. The
+the title centered at the top, two lines; PRESS START centered below. The
 lettering is the Home Invaders art's (art/home-invaders): Bungee, gold, its
 edge extruded in red, drawn without smoothing so every pixel is there or
 not; PRESS START in 5x7 pixel letters of our own, outlined in dark so it
@@ -44,7 +44,7 @@ SHADOW = (40, 16, 10)
 
 
 def title(image, x, y, size, lines=WORDS, gap=2):
-    """Centred on x, the first line's top at y."""
+    """Centered on x, the first line's top at y."""
     pen = ImageDraw.Draw(image)
     pen.fontmode = "1"
     font = ImageFont.truetype(FONT, size)
@@ -72,7 +72,7 @@ GLYPHS = {
 
 
 def press_start(image, y, text="PRESS START"):
-    """Centred, its letters' top at y: white, a dark outline all round, and
+    """Centered, its letters' top at y: white, a dark outline all round, and
     a shadow below and right."""
     w = len(text) * 6 - 1
     x0 = (W - w) // 2
@@ -85,21 +85,21 @@ def press_start(image, y, text="PRESS START"):
     outline = {(x + dx, y_ + dy) for x, y_ in lit for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - lit
     shadow = {(x + 1, y_ + 1) for x, y_ in lit | outline} - lit - outline
     px = image.load()
-    for points, colour in ((shadow, SHADOW), (outline, LINE), (lit, WHITE)):
+    for points, color in ((shadow, SHADOW), (outline, LINE), (lit, WHITE)):
         for u, v in points:
             if 0 <= u < W and 0 <= v < H:
-                px[u, v] = colour
+                px[u, v] = color
 
 
-# Drawn onto this, a colour none of the lettering uses, which is then cut
+# Drawn onto this, a color none of the lettering uses, which is then cut
 # out: drawn straight onto a transparent picture, Pillow blends the edges'
 # alpha, smoothing off or not, and the cart's letters are there or not.
 KEY = (255, 0, 255)
 
 
-# And each pixel snapped to the nearest of the lettering's own colours: its
+# And each pixel snapped to the nearest of the lettering's own colors: its
 # edges come out blended between them all the same.
-COLOURS = (GOLD, EDGE, EDGE_FAR, LINE, WHITE, SHADOW, KEY)
+COLORS = (GOLD, EDGE, EDGE_FAR, LINE, WHITE, SHADOW, KEY)
 
 
 def keyed(draw):
@@ -112,7 +112,7 @@ def keyed(draw):
         for x in range(W):
             p = pixels[x, y]
             if p not in nearest:
-                nearest[p] = min(COLOURS, key=lambda c: sum((a - b) ** 2 for a, b in zip(c, p)))
+                nearest[p] = min(COLORS, key=lambda c: sum((a - b) ** 2 for a, b in zip(c, p)))
             c = nearest[p]
             put[x, y] = (0, 0, 0, 0) if c == KEY else c + (255,)
     return out

@@ -1,8 +1,8 @@
 // A scene for the title screen: a room, made elsewhere as a .glb, turned
 // into a file by scripts/title/glb2scene.py and loaded by scene_file.c (the rules are
 // art/scenes/REQUIREMENTS.md). Its
-// triangles are already in world space, coloured with their shading baked
-// in; a few carry a grey texture, multiplied by those colours. The scene
+// triangles are already in world space, colored with their shading baked
+// in; a few carry a gray texture, multiplied by those colors. The scene
 // brings its camera, and the point the camera drifts round.
 #ifndef SCENE_H
 #define SCENE_H
@@ -14,23 +14,23 @@
 
 typedef struct {
     int width, height;
-    const uint8_t *texels;      // grey, 0 to 255, row by row (I8)
+    const uint8_t *texels;      // gray, 0 to 255, row by row (I8)
     bool repeat_s, repeat_t;
     bool mirror_s, mirror_t;
     bool nearest;               // nearest texel, not the N64's bilinear
-    bool colour;                // texels in colour, 16 bits each (RGBA16), not grey
-    bool cutout;                // in colour, some texels not there (alpha 0): drawn
+    bool color;                // texels in color, 16 bits each (RGBA16), not gray
+    bool cutout;                // in color, some texels not there (alpha 0): drawn
                                 // with the alpha compared, so they show what's behind
-    const uint16_t *palette;    // or, texels as indices into these colours (RGBA16),
-    int palette_colours;        // this many (16 for 4-bit indices, up to 256 for 8),
+    const uint16_t *palette;    // or, texels as indices into these colors (RGBA16),
+    int palette_colors;        // this many (16 for 4-bit indices, up to 256 for 8),
     int index_bits;             // 4 bits each (two to a byte, the first high) or 8
     int soft_alpha;             // or glass's, with its alpha kept: 0, or its alpha's bits,
-                                // 8 (colour: RGBA32; grey: IA16) or 4 (grey: IA8)
+                                // 8 (color: RGBA32; gray: IA16) or 4 (gray: IA8)
 } scene_texture_t;
 
 typedef struct {
-    const float *positions;     // x, y, z for each vertex, in metres
-    const uint8_t *colours;     // r, g, b, a for each vertex (sRGB)
+    const float *positions;     // x, y, z for each vertex, in meters
+    const uint8_t *colors;     // r, g, b, a for each vertex (sRGB)
     const float *texcoords;     // s, t for each vertex, or NULL
     const uint16_t *indices;    // three for each triangle
     int vertex_count;
@@ -38,12 +38,12 @@ typedef struct {
     int texture;                // in the scene's textures, or -1 for none
     int mover;                  // 0, still; or 1 + which of the scene's movers it's on,
                                 // its positions then in that mover's frame
-    bool glass;                 // see-through: its colours' alpha says how much of it shows;
+    bool glass;                 // see-through: its colors' alpha says how much of it shows;
                                 // drawn after the rest, blended, without writing depth
     bool background;            // behind everything else: drawn first, in order, without
                                 // the depth buffer (most of a pixel's and a row's cost)
-    bool two_colour;            // its texture blends from shade_colour (dark texels) to
-    uint8_t shade_colour[3];    // the vertex colours (light), not from black (sRGB)
+    bool two_color;            // its texture blends from shade_color (dark texels) to
+    uint8_t shade_color[3];    // the vertex colors (light), not from black (sRGB)
     const float *normals;       // lit (TITLE.md, "Step 1: the umbrella"): x, y, z for each
                                 // vertex, in its frame, and lit by the scene's light as
                                 // it's drawn, not baked; or NULL
@@ -64,8 +64,8 @@ typedef enum {
     SCENE_WAVE = 5,             // a wave through its cloth: each vertex pushed along Z by
                                 // `meters` x how far it hangs below the X axis (to `depth`,
                                 // the lowest, it grows from 0 to all of it) x a sine
-                                // travelling along X, `length` long, once every `seconds`;
-                                // its folds catch the light: each vertex's colour times
+                                // traveling along X, `length` long, once every `seconds`;
+                                // its folds catch the light: each vertex's color times
                                 // 1 + `shade` x how far it hangs x the wave's slope
     SCENE_LOOK = 6,             // looks around, as eyes do: every `seconds`, somewhere new,
                                 // up to `across` degrees each way about its own Y axis and
@@ -126,26 +126,26 @@ typedef struct {
     float znear, zfar;
     float view[16];
 
-    // The point the camera drifts round, in metres: the scene's focus
+    // The point the camera drifts round, in meters: the scene's focus
     // (art/scenes/REQUIREMENTS.md), or the world's origin.
     float focus[3];
 
     const scene_mover_t *movers;
     int mover_count;
 
-    // Fog, when fog_far is more than 0: from fog_near to fog_far metres
-    // from the camera, what's drawn fades to fog_colour (sRGB).
+    // Fog, when fog_far is more than 0: from fog_near to fog_far meters
+    // from the camera, what's drawn fades to fog_color (sRGB).
     float fog_near, fog_far;
-    uint8_t fog_colour[3];
+    uint8_t fog_color[3];
     // Behind everything (sRGB), when the scene says; otherwise render.h's.
     bool has_background;
     uint8_t background[3];
     // The light on its lit meshes (TITLE.md, "Step 1: the umbrella"): towards
-    // it, in its world (+Y up); a lit colour is its own times light_ambient,
-    // plus light_colour as much as it faces the light (sRGB).
+    // it, in its world (+Y up); a lit color is its own times light_ambient,
+    // plus light_color as much as it faces the light (sRGB).
     bool has_light;
     float light_direction[3];
-    uint8_t light_colour[3];
+    uint8_t light_color[3];
     uint8_t light_ambient[3];
 
     // How it can start and end.

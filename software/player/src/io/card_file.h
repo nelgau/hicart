@@ -42,7 +42,7 @@ typedef enum {
     CARD_WAITING,       // its transfer waits: its key decides when it goes
     CARD_UNDER_WAY,     // its transfer is on the card, or being copied
     CARD_DONE,          // its callback has run
-    CARD_CANCELLED,     // cancelled: never told
+    CARD_CANCELLED,     // canceled: never told
 } card_state_t;
 
 // Mounts the card's volume for the finds, waiting (a read or two, at boot,
