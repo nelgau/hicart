@@ -1,7 +1,7 @@
 #ifndef SCENE_FILE_H
 #define SCENE_FILE_H
 
-#include "scene.h"
+#include "title/scene.h"
 
 // A scene from its file in the ROM's filesystem (TITLE.md, "Step 2: a
 // scene is a file"), as glb2scene.py's write_scene_file writes it; the only way

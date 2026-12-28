@@ -3,8 +3,8 @@
 
 #include <libdragon.h>
 
-#include "rom_file.h"
-#include "scene_file.h"
+#include "io/rom_file.h"
+#include "title/scene_file.h"
 
 // The file's shape (glb2scene.py, write_scene_file, where it's written): in
 // the cart's byte order, so its numbers and arrays are read as they are.

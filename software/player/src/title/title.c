@@ -2,14 +2,14 @@
 
 #include <libdragon.h>
 
-#include "lettering.h"
+#include "title/lettering.h"
 #include "core/fade.h"
-#include "perf.h"
-#include "render.h"
-#include "scene.h"
-#include "scene_file.h"
-#include "scene_order.h"
-#include "title.h"
+#include "title/perf.h"
+#include "title/render.h"
+#include "title/scene.h"
+#include "title/scene_file.h"
+#include "title/scene_order.h"
+#include "title/title.h"
 
 // The title screen: a scene, and over it the title and PRESS START,
 // blinking. The title keeps its place whatever the scene, so scenes are

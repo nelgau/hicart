@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "scene.h"
+#include "title/scene.h"
 
 
 // Behind everything, if the scene ever leaves a gap: the gallery's light

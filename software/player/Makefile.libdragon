@@ -31,7 +31,9 @@ CART_CARD = src/sd/cmd.c src/sd/sd_cart.c
 FAKE_CARD = src/sd/sd_fake.c
 SD      = $(filter-out $(CART_CARD) $(FAKE_CARD),$(wildcard src/sd/*.c))
 STREAM  = $(wildcard src/stream/*.c)
-IO      = $(wildcard src/io/*.c)
+# (rom_file.c is the title's door to the ROM's files: built with the title,
+# below, into the ROMs that show it.)
+IO      = $(filter-out src/io/rom_file.c,$(wildcard src/io/*.c))
 FAT     = $(wildcard src/fat/*.c)
 PARTS   = $(CORE) $(STREAM) $(IO) $(FAT) $(SD) $(LOGGING)
 SCREENS = $(wildcard src/screens/*.c)
@@ -101,21 +103,25 @@ $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 
 # --- The title ----------------------------------------------------------------
 #
-# The 3D title (TITLE.md, "Step 6: into the player"), from software/title/,
-# where it is until step 6's last part: its code (all but that program's
-# main) and its lettering, written as C by the Makefile there; and Tiny3D,
-# which it draws with (software/tiny3d), whose headers want C23. Compiled
-# with the player's flags plus those, into build/title/. Only the ROMs that
-# show it link it and Tiny3D (TITLE_ROMS, below: those with the screens,
-# and the title test).
+# The 3D title (TITLE.md, "Step 6: into the player"): its code, in
+# src/title/, and its door to the ROM's files, src/io/rom_file.c; its
+# lettering, written as C by software/title's Makefile, where the rest of it
+# is until step 6's last part; and Tiny3D, which it draws with
+# (software/tiny3d), whose headers want C23. Compiled with the player's flags
+# plus those, into build/title/, in the order they were linked when the code
+# was in software/title. Only the ROMs that show it link it and Tiny3D
+# (TITLE_ROMS, below: those with the screens, and the title test).
 TITLE_DIR  = ../title
 TINY3D_DIR = ../tiny3d
 TINY3D_LIB = $(TINY3D_DIR)/build/libt3d.a
-TITLE_SRCS = $(filter-out $(TITLE_DIR)/src/main.c,$(wildcard $(TITLE_DIR)/src/*.c))
-TITLE_OBJS = $(patsubst $(TITLE_DIR)/src/%.c,$(BUILD_DIR)/title/%.o,$(TITLE_SRCS)) $(BUILD_DIR)/title/lettering.o
-TITLE_CFLAGS = -std=gnu2x -I$(TITLE_DIR)/src -I$(TINY3D_DIR)/src
+TITLE_OBJS = $(addprefix $(BUILD_DIR)/title/,perf.o render.o rom_file.o scene_file.o scene_order.o title.o lettering.o)
+TITLE_CFLAGS = -std=gnu2x -I$(TINY3D_DIR)/src
 
-$(BUILD_DIR)/title/%.o: $(TITLE_DIR)/src/%.c
+$(BUILD_DIR)/title/%.o: src/title/%.c
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $<"
+	$(CC) -c $(CFLAGS) $(TITLE_CFLAGS) -o $@ $<
+$(BUILD_DIR)/title/rom_file.o: src/io/rom_file.c
 	@mkdir -p $(dir $@)
 	@echo "    [CC] $<"
 	$(CC) -c $(CFLAGS) $(TITLE_CFLAGS) -o $@ $<

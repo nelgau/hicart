@@ -14,7 +14,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "scene.h"
+#include "title/scene.h"
 
 // The seed, until the EEPROM gives one (TITLE.md, "Later"): the build's too.
 #define SCENE_ORDER_SEED 1

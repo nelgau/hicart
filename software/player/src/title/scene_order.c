@@ -1,4 +1,4 @@
-#include "scene_order.h"
+#include "title/scene_order.h"
 
 // The search (scene_order.h), as scripts/scene_order.py does it.
 

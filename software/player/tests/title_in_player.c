@@ -4,7 +4,7 @@
 #include "core/boot.h"
 #include "core/newlib_pool.h"
 #include "tests/leftovers.h"
-#include "../title/src/title.h"
+#include "title/title.h"
 
 // The 3D title, inside the player (TITLE.md, "Step 6: into the player",
 // part 3): built from software/title/'s code into a player ROM, with the

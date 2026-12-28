@@ -49,7 +49,7 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__.split("\n\n")[1])
     out = ["// Written by scripts/png2c.py from the pictures in assets/: don't edit.",
-           '#include "lettering.h"', ""]
+           '#include "title/lettering.h"', ""]
     for arg in sys.argv[2:]:
         name, path = arg.split("=", 1)
         out.append(convert(name, path))

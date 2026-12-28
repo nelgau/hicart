@@ -4,8 +4,8 @@
 #include <t3d/t3d.h>
 #include <t3d/t3dmath.h>
 
-#include "perf.h"
-#include "render.h"
+#include "title/perf.h"
+#include "title/render.h"
 
 const char *const RENDER_NAME = "Tiny3D";
 

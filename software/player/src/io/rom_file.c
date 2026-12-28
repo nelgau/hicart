@@ -1,6 +1,6 @@
 #include <libdragon.h>
 
-#include "rom_file.h"
+#include "io/rom_file.h"
 
 // The door's state: what waits, and what's under way. One operation at a
 // time, as the card has one transfer at a time.

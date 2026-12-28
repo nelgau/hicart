@@ -6,7 +6,7 @@
 #include "screens/sound.h"
 #include "screens/input.h"
 #include "core/fade.h"
-#include "../title/src/title.h"
+#include "title/title.h"
 
 // See title.h.
 

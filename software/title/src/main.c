@@ -3,8 +3,8 @@
 
 #include <libdragon.h>
 
-#include "perf.h"
-#include "title.h"
+#include "title/perf.h"
+#include "title/title.h"
 
 // The title screen, on its own, so it can be made without the player's
 // constraints (memory first), and then moved into the player.

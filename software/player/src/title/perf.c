@@ -3,7 +3,7 @@
 #include <libdragon.h>
 #include <rdp.h>
 
-#include "perf.h"
+#include "title/perf.h"
 
 // The RDP's counters: DP_BUSY, the clocks it spent drawing, and DP_CLOCK,
 // all its clocks. They have 24 bits, so they wrap about every quarter
