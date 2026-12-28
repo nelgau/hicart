@@ -77,11 +77,12 @@ void renderer_release_drawn(void) {
 // Drawing
 
 void renderer_open(int width, int height, const yuv_colorspace_t *colorspace) {
-    // Two framebuffers, exactly: the blit's one U/V buffer (renderer_try_draw)
-    // counts on the next draw waiting for this one to be shown.
-    assertf(display_get_num_buffers() == 2,
-        "renderer: needs 2 framebuffers, the display has %lu (the blit's one U/V buffer counts on 2)",
-        display_get_num_buffers());
+    // The Vines' display, the renderer's own (TITLE.md, "Step 6": each screen
+    // owns its display; here, with the code that draws on it, so the two
+    // can't disagree): 320 by 240, 32 bits, and two framebuffers, exactly:
+    // the blit's one U/V buffer (renderer_try_draw) counts on the next draw
+    // waiting for this one to be shown. Closed in renderer_close.
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
     bool vi_16bpp = display_get_bitdepth() == 2;
 
     yuv_init();
@@ -113,6 +114,7 @@ void renderer_close(void) {
 
     yuv_blitter_free(&blitter);
     yuv_close();
+    display_close();    // the RDP is idle (above)
 }
 
 // Draw frame, and the overlay over it, into fb (renderer_try_draw).

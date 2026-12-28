@@ -62,7 +62,6 @@ static player_next_t play_the_passes(void *ctx, player_event_t event)
 int main(void)
 {
     boot();
-    boot_display();
     frame_log_init();
 
     playback_t playback = { .passes_begun = 0, .index_before = 0 };
@@ -79,7 +78,6 @@ int main(void)
     };
     player_play(&parms);
 
-    display_close();
     console_init();
 
     frame_log_print_summary();

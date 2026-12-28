@@ -23,18 +23,10 @@ void screens_init(void);
 // Each screen owns its display (TITLE.md, "Step 6: into the player"): it
 // opens the display it needs as it starts, and closes it as it ends, on
 // black. So no screen depends on another having left the display as it
-// needs it, and the framebuffers are only there while a screen is.
-//
-// screen_open: the display the logo, the Vines and the egg draw on: 320 by
-// 240, 32 bits, two framebuffers (the Vines' renderer asserts the bits and
-// the two, renderer_open). The title opens its own, at 16 bits
-// (screens/title.c); screen_close closes either.
-void screen_open(void);
-
-// Close the display, once the last frame is drawn: the RDP done with it,
-// so nothing is drawn into a framebuffer, or reads a picture, after it's
-// freed.
-void screen_close(void);
+// needs it, and the framebuffers are only there while a screen is. Each
+// is opened beside what draws on it: the logo's and the egg's in their
+// files, the title's by the title (title/title.c), the Vines' by their
+// renderer (core/renderer.c).
 
 // A free framebuffer, the mixer fed first, and kept fed while it waits:
 // every frame of every screen feeds the mixer, as every turn of the

@@ -10,17 +10,13 @@
 //                    the feed from the card's list (core/media.h), the RDP,
 //                    the joypad, audio and the mixer, the video codecs, and
 //                    a line saying which console this is (Alex's is PAL)
-//   boot_display()   for the test ROMs that play Vines without the screens:
-//                    the display the Vines' screen opens, opened once. The
-//                    cartridge doesn't call it: each of its screens opens
-//                    the display it needs, and closes it (screens/screen.h).
-//                    A test prints on the console (console_init), which
-//                    sets up a screen itself, so a test closes this first.
 //
-// The sync test needs neither: it tests arithmetic, so it only opens the
-// debug output and the console (tests/sync_test_rom.c).
+// No display: each screen opens the display it needs, and closes it
+// (screens/screen.h), and so does the Vines' renderer, for the test ROMs
+// that play Vines without the screens (until 12-28, boot_display opened
+// one for them). The sync test needs no boot: it tests arithmetic, so it
+// only opens the debug output and the console (tests/sync_test_rom.c).
 
 void boot(void);
-void boot_display(void);
 
 #endif

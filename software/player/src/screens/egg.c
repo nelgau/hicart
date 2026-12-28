@@ -198,12 +198,25 @@ static void egg_close(void) {
     }
 }
 
+// The egg's display (TITLE.md, "Step 6": each screen owns its display):
+// 320 by 240, 32 bits, two framebuffers. Closed once the last frame is
+// drawn, the RDP done with it, so nothing is drawn into a framebuffer, or
+// reads a picture, after it's freed.
+static void open_display(void) {
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+}
+
+static void close_display(void) {
+    rspq_wait();
+    display_close();
+}
+
 // The song from its start and the picture fading in; the copies wait for
 // the song to pass EGG_WAITS_S, then move. B: the picture and the song fade
 // out together, one last frame of black, everything closed: the display
 // first, since closing it waits for the RDP to finish with the pictures.
 void egg_play(void) {
-    screen_open();
+    open_display();
     egg_open();
     mixer_ch_set_vol(SOUND_EGG_CH, 1.0f, 1.0f);
     wav64_play(song, SOUND_EGG_CH);
@@ -233,6 +246,6 @@ void egg_play(void) {
         draw_egg(frame, t, beats, fade_alpha(&in) * fade_alpha(&out));
     }
     draw_egg(frames[0], 0.0f, 0.0f, 0.0f);
-    screen_close();
+    close_display();
     egg_close();
 }

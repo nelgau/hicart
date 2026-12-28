@@ -124,7 +124,6 @@ static void draw_fades(void *ctx)
 // Vine in it, round and round (it wraps: after the lap's last, its first).
 // The lap's table is the screen's, given back when the Vines are left.
 void vines_play(void) {
-    screen_open();
     uint32_t seed = (uint32_t)get_ticks();
     int lap = order_lap(hi_media_feed_ratings, hi_media_feed_count, hi_media_weights);
     const char **clips = malloc(lap * sizeof(clips[0]));
@@ -153,7 +152,6 @@ void vines_play(void) {
         .overlay = draw_fades,
         .ctx = &vines,
     };
-    player_play(&parms);
+    player_play(&parms);    // the renderer opens and closes the display
     free(clips);
-    screen_close();
 }

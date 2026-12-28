@@ -241,7 +241,6 @@ static void cut_to_hard(vine_t *v, vine_deck_t *deck, int run, heap_stats_t *fir
 int main(void)
 {
     boot();
-    boot_display();
     renderer_open(HI_MEDIA_WIDTH, HI_MEDIA_HEIGHT, &HI_MEDIA_COLORSPACE);
 
     vine_deck_t deck;

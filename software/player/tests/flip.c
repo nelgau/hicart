@@ -120,7 +120,6 @@ static player_next_t follow_script(void *ctx, player_event_t event)
 int main(void)
 {
     boot();
-    boot_display();
     frame_log_init();
 
     flip_test_t test = {0};
@@ -133,7 +132,6 @@ int main(void)
     };
     player_play(&parms);
 
-    display_close();
     console_init();
 
     frame_log_print_summary();

@@ -21,6 +21,19 @@ static void draw_logo(float alpha) {
     rdpq_detach_show();
 }
 
+// The logo's display (TITLE.md, "Step 6": each screen owns its display):
+// 320 by 240, 32 bits, two framebuffers. Closed once the last frame is
+// drawn, the RDP done with it, so nothing is drawn into a framebuffer, or
+// reads a picture, after it's freed.
+static void open_display(void) {
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+}
+
+static void close_display(void) {
+    rspq_wait();
+    display_close();
+}
+
 // A beat of black; the blip, as it starts fading in; then in, held, out,
 // and one last frame of black: a screen returns on black (VINES, "The
 // front door: the shape"). The beat because the blip played at the very
@@ -29,7 +42,7 @@ static void draw_logo(float alpha) {
 // never runs out of sound there (NOTES, 2026-10-23, "The blip's
 // crackle"); the real console will say whether it needs the beat.
 void logo_play(void) {
-    screen_open();
+    open_display();
     uint64_t black_since = get_ticks_ms();
     while (get_ticks_ms() - black_since < LOGO_BLACK_MS) {
         draw_logo(0.0f);
@@ -48,5 +61,5 @@ void logo_play(void) {
         draw_logo(fade_alpha(&out));
     }
     draw_logo(0.0f);
-    screen_close();
+    close_display();
 }

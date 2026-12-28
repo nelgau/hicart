@@ -9,7 +9,10 @@
 // At 25 fps on a 60 Hz display the ideal is every frame held 2 or 3 vblanks
 // (about 60% / 40%). A frame held 4+ is a visible stall.
 
-// Start counting vblanks. Call once, after display_init().
+// Start counting vblanks. Call once, before or after display_init: the
+// handler is kept either way (libdragon's vi_init leaves the vblank
+// handlers alone), and it counts while a display is open, the VI's
+// interrupt on (in the tests, while the Vines' renderer is open).
 void frame_log_init(void);
 
 // The player started opening a clip, and later finished its pre-roll. When

@@ -90,7 +90,6 @@ static player_next_t three_runs(void *ctx, player_event_t event)
 int main(void)
 {
     boot();
-    boot_display();
     frame_log_init();
 
     rewind_test_t test = { .run = 1 };
@@ -107,7 +106,6 @@ int main(void)
     };
     player_play(&parms);
 
-    display_close();
     console_init();
 
     frame_log_print_summary();
