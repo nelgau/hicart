@@ -24,6 +24,10 @@ void sound_init(void) {
 
     mixer_ch_reserve_vadpcm(SOUND_MUSIC_CH, 1);   // the title's music: mono
     mixer_ch_reserve_vadpcm(SOUND_EGG_CH, 2);     // the egg's song: stereo (and SOUND_EGG_CH + 1)
+    // The blip and the chime, held whole: only their decoder's state, made
+    // now rather than the first time each plays, in the middle of a screen
+    // (NOTES, 2026-12-27, "What the screens left behind").
+    mixer_ch_reserve_vadpcm_resident(SOUND_EFFECTS_CH);
 }
 
 void sound_blip(void) {
