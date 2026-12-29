@@ -50,14 +50,16 @@ CAMERA_FOV = 34.0                           # degrees, top to bottom
 SWAY_DEGREES, SWAY_SECONDS = 5.7, 3.3
 
 # Looking around, as the first viewer did (NOTE.md, "For when the eyes
-# move"; added by the title's Claude, 2026-12-27): somewhere new every 1.7 s,
+# move"; added by the title's Claude, 2026-12-27): somewhere new every 3.4 s
+# (1.7 until 2026-12-28: the speed of a look was right, but he looked
+# somewhere new too often, Nelson),
 # got to quickly (the viewer covered 35% of what was left each frame, at 30
 # a second: two thirds of the way in 0.08 s), then held; the eyes about 11
 # degrees from side to side and 9 up and down; the head the same way, about
 # 4, and slower, turning after them. The same seed, so they look together;
 # the eyes sit in the head, so they add to its turn.
-EYES_LOOK = {"kind": "look", "across": 11.0, "up": 9.0, "seconds": 1.7, "ease": 0.08, "seed": 1}
-HEAD_LOOK = {"kind": "look", "across": 4.0, "up": 3.0, "seconds": 1.7, "ease": 0.25, "seed": 1}
+EYES_LOOK = {"kind": "look", "across": 11.0, "up": 9.0, "seconds": 3.4, "ease": 0.08, "seed": 1}
+HEAD_LOOK = {"kind": "look", "across": 4.0, "up": 3.0, "seconds": 3.4, "ease": 0.25, "seed": 1}
 
 BACKGROUND = "0d0a0f"
 
