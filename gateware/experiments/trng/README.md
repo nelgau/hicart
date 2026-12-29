@@ -100,3 +100,24 @@ synthesized netlist and runs nextpnr on it, seconds a try:
 - So the whole ring, in one tile: inv0 `X20/Y20/SLICEA.K0`, inv1
   `X20/Y20/SLICEA.K1`, inv2 `X20/Y20/SLICEB.K0` with the flop at
   `X20/Y20/SLICEB.FF0`.
+
+## Pinned: ring7-w14-pinX20Y20, seeds 1-3 (2026-12-29)
+
+The same 7-stage ring pinned in tile X20/Y20 (`--pin X20/Y20`), built
+with nextpnr seeds 1, 2 and 3: the inverters land where pinned in all
+three, while what nextpnr places itself moves far (the counter near
+column 38, 60 and 25). About 12 s captured each:
+
+| build  | ring        | within a capture |
+|--------|-------------|------------------|
+| seed 1 | 247.451 MHz | std 0.044 MHz    |
+| seed 2 | 247.449 MHz | std 0.046 MHz    |
+| seed 3 | 247.479 MHz | std 0.042 MHz    |
+
+Unpinned, three builds spread over 25 MHz (218-243); pinned, 0.03 MHz,
+no more than the ring wanders within one capture: the placement is what
+set the speed. Packed in one tile, its wires as short as they come, it's
+faster than any unpinned build, past the 211-219 MHz nextpnr promises
+the counter here, so a real design shouldn't count at the ring's speed.
+The low bits stayed fair (each bit 1 between 0.494 and 0.514 of ~9,000
+windows; nothing carried from one window to the next).
