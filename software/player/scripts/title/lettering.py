@@ -7,7 +7,7 @@ the size of the screen, transparent where there's nothing.
 
 The layout is Crown (art/composition, NOTES "the title's layout: Crown"):
 the title centered at the top, two lines; PRESS START centered below. The
-lettering is the Home Invaders art's (art/home-invaders): Bungee, gold, its
+lettering is the first title's, Home Invaders' (docs/keepsakes/): Bungee, gold, its
 edge extruded in red, drawn without smoothing so every pixel is there or
 not; PRESS START in 5x7 pixel letters of our own, outlined in dark so it
 reads on a pale floor (both Claudes asked, composition 001a and 001b).

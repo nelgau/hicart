@@ -9,8 +9,8 @@
 #   mastering/   step 1: media → masters          (mastering/build/)
 #   cards/       step 2: masters → the SD cards   (cards/build/)
 #   software/    step 3: the N64 program          (software/player/build/)
-#   art/         the drawn things: the title screen the player shows (art/build/),
-#                and the 3D scenes being tried for it (art/scenes/)
+#   art/         the drawn things: the title's 3D scenes (art/scenes/), their
+#                lettering's font, and the title's layout (art/composition/)
 #
 #   make help                everything below, and the cart's commands; also what a
 #                            bare `make` does
@@ -20,8 +20,7 @@
 #                            and its images: no encoding
 #   make player              the player's ROM; make player-<target> runs any of the
 #                            player's own targets (player-verify, player-emulate, ...),
-#                            the test card and the title screen made first, since the
-#                            ROMs read them
+#                            the test card made first, since the ROMs read it
 #
 # The player's targets are listed in software/player/Makefile, the cards' in
 # cards/Makefile, mastering's in mastering/README.md.
@@ -98,7 +97,7 @@ help:
 	@echo "  make player-<target>    any of the player's own targets: player-verify,"
 	@echo "                          player-emulate, player-emulate-full, ..."
 	@echo ""
-	@echo "The Vines: make masters, card-test, card-dev, card-full, art (see the top of this file)."
+	@echo "The Vines: make masters, card-test, card-dev, card-full (see the top of this file)."
 
 # Inside the projects.
 
@@ -123,14 +122,13 @@ title:
 TITLE_GOALS = clean emulate shots
 $(TITLE_GOALS:%=title-%): title-%: FORCE
 	$(MAKE) -C software/player title-$*
-# The player's, after the test card and the title screen it reads.
+# The player's, after the test card it reads. (The title's scenes and
+# lettering the player's Makefile makes itself.)
 player:
 	$(MAKE) -C cards card-test
-	$(MAKE) art
 	$(MAKE) -C software/player build
 player-%: FORCE
 	$(MAKE) -C cards card-test
-	$(MAKE) art
 	$(MAKE) -C software/player $*
 
 # To the cart. Writing the flash leaves the FPGA blank (NOTES, "step
@@ -207,15 +205,6 @@ run-player run-bringup run-testrom: run-%:
 .PHONY: masters
 masters:
 	cd mastering && uv run master build
-
-# The title screen, drawn (art/home-invaders/title.py), again when what draws it
-# changes. The player reads it from art/build/.
-.PHONY: art
-art: art/build/.title
-ART_SOURCES = art/home-invaders/title.py art/fonts/Bungee-Regular.ttf art/pyproject.toml
-art/build/.title: $(ART_SOURCES)
-	cd art && uv run home-invaders/title.py
-	touch $@
 
 CARDS_TARGETS = card-test card-dev card-full card-test-encode card-test-feed card-dev-feed card-full-feed media-image
 .PHONY: $(CARDS_TARGETS)

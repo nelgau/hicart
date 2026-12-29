@@ -17,6 +17,8 @@ here, then read the top of NOTES.md.
   it one experience. The screen around it (fades, START) is VINES'.
 - **GIFT-BOARD.md**: the board Alex gets: what's kept, removed and added
   from v1, and why.
+- **keepsakes/**: things the cart grew out of, kept to look at: the first
+  title screen, Home Invaders.
 - **The reflow oven** has its own repo now:
   https://github.com/nelgau/reflow-t962a (its notes are in `docs/`).
 - **build-inventory-2026-12-07.md**: the build as it was before its
