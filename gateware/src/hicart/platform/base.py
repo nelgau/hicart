@@ -32,12 +32,23 @@ os.environ.setdefault("ECPPACK", "yowasp-ecppack")
 
 
 class HomeInvaderDomainGenerator(Elaboratable):
-    """The design's clocks, from the PLL. Their frequencies are set here
-    and nowhere else: the top reads them and hands each to what runs in
-    that clock."""
+    """The design's clocks: from the PLL, and `osc`, the ECP5's own
+    oscillator. Their frequencies are set here and nowhere else: the top
+    reads them and hands each to what runs in that clock."""
 
     HOST_FREQ = 80_000_000
     SYS_FREQ = 40_000_000
+
+    # OSCG, the ECP5's free-running oscillator: about 310 MHz, divided by
+    # OSC_DIV. Not locked to the crystal, and only roughly that fast (it
+    # varies from chip to chip, and with temperature and voltage; one
+    # dev board's ran at 155.5 MHz): OSC_FREQ is nominal, for timing
+    # analysis, and nothing may count on it as a time. It wanders, which
+    # is what the seed is drawn from (sys/entropy.py; gateware/experiments/
+    # trng/README.md). It runs whenever the FPGA does: OSCG can't be
+    # stopped.
+    OSC_DIV = 2
+    OSC_FREQ = 310_000_000 // OSC_DIV
 
     def elaborate(self, platform):
         m = Module()
@@ -49,6 +60,12 @@ class HomeInvaderDomainGenerator(Elaboratable):
         ]
 
         m.submodules.pll = ECP5PLL(configs)
+
+        # No reset: what runs in it starts from wherever it is.
+        m.domains.osc = ClockDomain("osc", reset_less=True)
+        m.submodules.oscg = Instance("OSCG",
+            p_DIV=self.OSC_DIV,
+            o_OSC=ClockSignal("osc"))
 
         return m
 

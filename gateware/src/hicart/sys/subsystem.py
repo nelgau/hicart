@@ -9,6 +9,7 @@ from hicart.sys.sd_buffer import SDBufferWriter
 from hicart.n64.cic import CIC
 from hicart.sys.console import ConsolePeripheral
 from hicart.sys.eeprom import EepromPeripheral
+from hicart.sys.entropy import EntropyPeripheral
 from hicart.sys.mcu import MCU
 
 
@@ -54,6 +55,12 @@ class SysSubsystem(wiring.Component):
 
         self.eeprom = EepromPeripheral(self.eeprom_backend)
 
+        # Entropy, for the seed: osc's wander, counted in windows of this
+        # clock. osc is the domain generator's (platform/base.py), and
+        # passes through the renamer that makes sync this subsystem's.
+
+        self.entropy = EntropyPeripheral()
+
         # MCU
 
         self.mcu = MCU(csr_buses={
@@ -63,6 +70,7 @@ class SysSubsystem(wiring.Component):
             "console":   self.console.csr_bus,
             "cic":       self.cic.csr_bus,
             "eeprom":    self.eeprom.csr_bus,
+            "entropy":   self.entropy.csr_bus,
         })
 
     def elaborate(self, platform):
@@ -96,6 +104,10 @@ class SysSubsystem(wiring.Component):
 
         if self.has_eeprom:
             wiring.connect(m, flipped(self.eeprom_bus), self.eeprom_backend.bus)
+
+        # Entropy
+
+        m.submodules.entropy = self.entropy
 
         # MCU
 

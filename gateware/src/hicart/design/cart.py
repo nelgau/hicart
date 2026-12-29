@@ -59,6 +59,8 @@ class Top(Elaboratable):
                                      clk_freq=cdg.SYS_FREQ)
 
         host_subsystem = DomainRenamer("host")(host_subsystem)
+        # Only sync is renamed: the sys subsystem's entropy also runs in
+        # osc, the domain generator's, which keeps its name.
         sys_subsystem = DomainRenamer("sys")(sys_subsystem)
 
         m.submodules.crossing = crossing

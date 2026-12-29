@@ -19,6 +19,7 @@ class MCU(Elaboratable):
         "console":   0xC000_0300,
         "cic":       0xC000_0400,
         "eeprom":    0xC000_0500,
+        "entropy":   0xC000_0600,
     }
 
     def __init__(self, *, csr_buses):
