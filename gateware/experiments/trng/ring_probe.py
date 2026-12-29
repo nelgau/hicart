@@ -1,0 +1,130 @@
+# An experiment, not part of the design: how much does a ring oscillator on
+# the ECP5 wander? (PLAN, "a source of the seed that needs no EEPROM";
+# experiments/trng/README.md.)
+#
+# A ring of inverters, one LUT4 each, oscillates at whatever speed its
+# gates and wires allow, and that speed wanders with noise in the silicon.
+# Count its cycles over a window timed by the board's crystal, and the count
+# comes out a little different each window. How different is the question:
+# whichever low bits of the count change at random are bits of entropy.
+#
+# Shown two ways, each window (2^22 ticks of 12 MHz, about 0.35 s):
+#   the LEDs     the count's difference from the last window, its low 8 bits
+#   the probes   C4: a strobe, toggling each window; C5, C6, C7, D4: the
+#                difference's low 4 bits; D5: the ring divided by 2^16, so
+#                its speed is (D5's frequency) x 65536
+# The probes are the six the EEPROM's adapter passes through, so it runs on
+# either dev board.
+#
+# Build, then send with the console off (nothing here answers the console):
+#   cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES]
+#   make send BITSTREAM=gateware/experiments/trng/build/ring_probe.bit
+# and afterwards `make send` puts the cart's own bitstream back.
+
+import sys
+
+from amaranth import *
+from amaranth.build import *
+from amaranth.lib.cdc import FFSynchronizer
+from amaranth.vendor import LatticeECP5Platform
+
+
+class ProbePlatform(LatticeECP5Platform):
+    """The dev board, just the pins this needs (dev_a's and dev_b's are the
+    same for these)."""
+
+    device      = "LFE5U-12F"
+    package     = "BG256"
+    speed       = "6"
+    default_clk = "clk12"
+    connectors  = []
+    resources   = [
+        Resource("clk12", 0, Pins("J16", dir="i"), Clock(12e6), Attrs(IO_TYPE="LVCMOS33")),
+        Resource("probes", 0, Pins("C4 C5 C6 C7 D4 D5", dir="o"), Attrs(IO_TYPE="LVCMOS33")),
+        Resource("leds", 0, Pins("C16 B16 C15 B15 E15 C14 D14 E14", dir="o"), Attrs(IO_TYPE="LVCMOS33")),
+    ]
+
+
+class Ring(Elaboratable):
+    """An odd number of inverters in a loop, each one LUT4 instanced by hand,
+    so synthesis can't fold the chain away. nextpnr won't time a loop
+    (--ignore-loops, below), and yosys names it: "Found an SCC: ring.inv..."."""
+
+    def __init__(self, stages):
+        assert stages % 2 == 1, "a ring needs an odd number of inverters"
+        self.stages = stages
+        self.out = Signal()
+
+    def elaborate(self, platform):
+        m = Module()
+        taps = [Signal(name=f"tap{i}", attrs={"keep": 1}) for i in range(self.stages)]
+        for i in range(self.stages):
+            # Z = not A: 1 wherever A, the LUT's lowest input, is 0. The table
+            # is indexed by DCBA, so that's every even entry: 0x5555.
+            m.submodules[f"inv{i}"] = Instance("LUT4",
+                a_keep=1,
+                p_INIT=C(0x5555, 16),
+                i_A=taps[i], i_B=C(0, 1), i_C=C(0, 1), i_D=C(0, 1),
+                o_Z=taps[(i + 1) % self.stages])
+        m.d.comb += self.out.eq(taps[0])
+        return m
+
+
+class RingProbe(Elaboratable):
+    WINDOW_BITS = 22        # 2^22 ticks of 12 MHz: about 0.35 s a window
+    COUNT_BITS = 32
+
+    def __init__(self, stages):
+        self.stages = stages
+
+    def elaborate(self, platform):
+        m = Module()
+        m.submodules.ring = ring = Ring(self.stages)
+
+        # The ring clocks a counter of its own cycles, kept in Gray code: one
+        # bit changes a cycle, so the crystal's side can sample it whenever,
+        # and get this count or the next, never a mix.
+        m.domains.ring = ClockDomain("ring", reset_less=True)
+        m.d.comb += ClockSignal("ring").eq(ring.out)
+        count = Signal(self.COUNT_BITS)
+        gray = Signal(self.COUNT_BITS)
+        m.d.ring += [count.eq(count + 1), gray.eq((count + 1) ^ ((count + 1) >> 1))]
+
+        # The crystal's side: the Gray count, synchronized, back to binary.
+        gray_sync = Signal(self.COUNT_BITS)
+        m.submodules.gray_cdc = FFSynchronizer(gray, gray_sync, o_domain="sync")
+        binary = Signal(self.COUNT_BITS)
+        for i in reversed(range(self.COUNT_BITS)):
+            higher = binary[i + 1] if i + 1 < self.COUNT_BITS else 0
+            m.d.comb += binary[i].eq(gray_sync[i] ^ higher)
+
+        # Each window: how many cycles since the last one.
+        window = Signal(self.WINDOW_BITS)
+        last = Signal(self.COUNT_BITS)
+        diff = Signal(self.COUNT_BITS)
+        strobe = Signal()
+        m.d.sync += window.eq(window + 1)
+        with m.If(window == 0):
+            m.d.sync += [
+                diff.eq(binary - last),
+                last.eq(binary),
+                strobe.eq(~strobe),
+            ]
+
+        probes = platform.request("probes", 0)
+        leds = platform.request("leds", 0)
+        m.d.comb += [
+            probes.o[0].eq(strobe),
+            probes.o[1:5].eq(diff[0:4]),
+            probes.o[5].eq(count[15]),      # the ring / 2^16 (its own domain)
+            leds.o.eq(diff[0:8]),
+        ]
+        return m
+
+
+if __name__ == "__main__":
+    stages = int(sys.argv[1]) if len(sys.argv) > 1 else 7
+    ProbePlatform().build(RingProbe(stages), name="ring_probe",
+        build_dir="experiments/trng/build", do_program=False,
+        # The loop can't be timed; everything else still is.
+        nextpnr_opts="--ignore-loops")
