@@ -3,6 +3,7 @@
 #include "cmd.h"
 #include "regs.h"
 #include "sd.h"
+#include "seed.h"
 
 #define HANDSHAKE_SUCCESS   (0x0)
 #define HANDSHAKE_PENDING   (0x1)
@@ -12,6 +13,7 @@
 #define CMD_SD_STATUS       (0x1)
 #define CMD_SD_INIT         (0x2)
 #define CMD_SD_READ         (0x3)
+#define CMD_SEED            (0x4)
 
 static inline uint32_t rotl(uint32_t x, unsigned n) {
     return (x << n) | (x >> (32 - n));
@@ -62,6 +64,11 @@ void cmd_process(void) {
         case CMD_SD_READ:
             result = sd_read(cmd.arg1, cmd.arg2);
             error = (result != 0);
+            break;
+        case CMD_SEED:
+            // The launch's number, and the next one kept (seed.h); an
+            // error when there's no EEPROM to keep it.
+            error = !seed_take(&result);
             break;
     }
 
