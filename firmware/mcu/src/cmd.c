@@ -66,8 +66,8 @@ void cmd_process(void) {
             error = (result != 0);
             break;
         case CMD_SEED:
-            // The launch's number, and the next one kept (seed.h); an
-            // error when there's no EEPROM to keep it.
+            // The launch's number, drawn fresh (seed.h); an error if no
+            // randomness came.
             error = !seed_take(&result);
             break;
         default:

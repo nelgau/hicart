@@ -51,6 +51,14 @@
 #define EEPROM_STATUS_BUSY          (1 << 0)
 #define EEPROM_STATUS_NACK          (1 << 1)    // nobody answered: no EEPROM
 
+#define REG_ENTROPY_BASE            0xC0000600
+#define REG_ENTROPY_CONTROL         (REG_ENTROPY_BASE + 0x00)
+#define REG_ENTROPY_DATA            (REG_ENTROPY_BASE + 0x04)
+
+#define ENTROPY_CONTROL_RUN         (1 << 0)    // count the oscillator's cycles, a window at a time
+#define ENTROPY_DATA_NIBBLE         0x0F        // the last window's 4 bits
+#define ENTROPY_DATA_FRESH          (1 << 7)    // a window brought them; reading takes them
+
 static inline uint32_t reg_read(uint32_t address) {
     return *(volatile uint32_t *)address;
 }

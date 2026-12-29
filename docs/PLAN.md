@@ -216,12 +216,13 @@ console.
       (core/seed.h), the title starting at that index round its one
       order, the Vines' lap from it; without one, as before. The console
       counts only on it being different each launch, so the source can
-      change. Left: the bench, with the EEPROM path
-- [ ] Later, maybe (12-29, Nelson: as much to learn the hardware and the
-      toolchain): a source of the seed that needs no EEPROM, so the dev
-      board has one too. A TRNG in the FPGA (ring oscillators of LUT4s
-      instanced in Amaranth, after neoTRNG), or the jitter in what the
-      MCU waits on (the SD card coming ready, say: measure it first)
+      change. Merged 12-29. The same day the source changed: OSCG, the
+      ECP5's own oscillator, drawn fresh each launch on every board, the
+      EEPROM count gone (NOTES, "the seed from the ECP5's own
+      oscillator"; branch trng). Left: the bench, a new seed each launch
+- [x] A source of the seed that needs no EEPROM, so the dev board has one
+      too (12-29): measured a ring oscillator, then OSCG, which needs no
+      loop of ours (gateware/experiments/trng/README.md)
 - [ ] To talk about (12-29, Nelson unsure): whether the title's order of
       scenes should change each launch too, not only where it starts.
       Today it's one order, found with SCENE_ORDER_SEED, which the build

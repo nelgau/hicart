@@ -3,6 +3,35 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-29: the seed from the ECP5's own oscillator
+
+The same afternoon, the seed's source changed: not a count in the EEPROM,
+but randomness drawn fresh each launch, on every board (Nelson, after the
+"million writes": "can we build a hardware random number generator inside
+the FPGA?"). Measured first, on the bench, in `gateware/experiments/trng/`
+(its README has every number):
+- *A ring oscillator* of hand-instanced LUT4 inverters works: the low bits
+  of its cycles counted over windows as short as 0.34 ms are fair coins.
+  But nextpnr won't time a loop: it needs `--ignore-loops`, a check off for
+  the whole design (Nelson: "I'm worried about ignore loops"), and Trellis
+  has no latch mode to break the loop the way neoTRNG does. On the way:
+  how to pin cells by hand (`BEL`), and that the ring's speed was its
+  placement's (218-243 MHz unpinned, within 0.03 MHz pinned).
+- *OSCG*, the ECP5's free-running oscillator, wanders more than the ring,
+  fast part included, and gives fair bits over 1.4 ms windows, with no
+  loop of ours, nothing pinned and every check left on. So it's the source.
+- *Where it lives:* the domain generator makes it a clock domain, `osc`
+  (Nelson: where the design's clocks are made, in case it's used for
+  something else), with a nominal OSC_FREQ, for timing analysis only. The
+  sys subsystem's renamer only renames `sync`, so `osc` passes through.
+- *The entropy peripheral* (sys/entropy.py) counts osc in 8 bits while the
+  MCU sets run, and hands it each window's low 4 bits, fresh until read;
+  the first window after run is thrown away. The MCU takes eight (about
+  15 ms) for the seed command's answer. The EEPROM keeps only the region.
+- yosys reports 15 loops in the cart's design, 14 on master: they run
+  through flops (abc9's view, with flops as boxes), which nextpnr times as
+  storage; the one more is the new block's own registers.
+
 ## 2026-12-29: the launch's seed
 
 The title and the Vines wanted a different start every launch, before

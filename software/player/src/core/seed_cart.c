@@ -1,6 +1,6 @@
 // The launch's number on the cart: the MCU's seed command (seed.h). It
-// answers an error with no EEPROM, and so does firmware too old to know
-// the command.
+// answers an error if no randomness came, and so does firmware too old to
+// know the command.
 
 #include <libdragon.h>
 

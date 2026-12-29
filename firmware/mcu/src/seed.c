@@ -1,46 +1,40 @@
 #include <stdbool.h>
 #include <stdint.h>
-#include "eeprom.h"
+#include "regs.h"
 #include "seed.h"
 
-// The count, four bytes, least significant first, in a page of its own
-// (the chip's pages are 8 bytes): the region's record is at 0x00, and a
-// write cut short by power-off can only touch the page it's in.
-//
-// No magic and no check, unlike the region's record: any four bytes are a
-// good seed. A blank chip reads FFFFFFFF, and its next is 0; a torn write
-// leaves some other number, which is as good.
-#define SEED_ADDRESS    0x08
-#define SEED_BYTES      4
+// From the entropy block (gateware: sys/entropy.py): the ECP5's own
+// oscillator, counted over windows of this clock, each window giving 4
+// bits as fair as coins, nothing carried from one to the next (gateware/
+// experiments/trng/README.md). Eight windows make the seed's 32 bits: a
+// window is 1.6 ms, and the first after run is thrown away, so about 15 ms.
+#define SEED_NIBBLES        8
+
+// A window is 65,536 of this clock's ticks, a poll a handful: this many
+// polls is several windows. If none comes in that time, the oscillator
+// isn't running, and there's no seed rather than a hang.
+#define POLLS_PER_NIBBLE    200000
 
 bool seed_take(uint32_t *seed)
 {
-    uint8_t bytes[SEED_BYTES];
-    for (int i = 0; i < SEED_BYTES; i++) {
-        if (!eeprom_read(SEED_ADDRESS + i, &bytes[i]))
+    reg_write(REG_ENTROPY_CONTROL, ENTROPY_CONTROL_RUN);
+
+    uint32_t value = 0;
+    for (int i = 0; i < SEED_NIBBLES; i++) {
+        uint32_t data = 0;
+        for (int polls = 0; polls < POLLS_PER_NIBBLE; polls++) {
+            data = reg_read(REG_ENTROPY_DATA);
+            if (data & ENTROPY_DATA_FRESH)
+                break;
+        }
+        if (!(data & ENTROPY_DATA_FRESH)) {
+            reg_write(REG_ENTROPY_CONTROL, 0);
             return false;
+        }
+        value = (value << 4) | (data & ENTROPY_DATA_NIBBLE);
     }
 
-    uint32_t count = 0;
-    for (int i = 0; i < SEED_BYTES; i++)
-        count |= (uint32_t)bytes[i] << (8 * i);
-
-    // The next launch's: only the bytes that change are written, so the
-    // low byte takes a write each launch and the others one every 256,
-    // 65,536 and so on: about one write a launch, of the million the chip
-    // is rated for.
-    // Low first: cut off between bytes, the count falls back by 256 at
-    // most, and goes on from there. If a write fails, this launch still
-    // has its number; the next may have it again.
-    uint32_t next = count + 1;
-    for (int i = 0; i < SEED_BYTES; i++) {
-        uint8_t byte = next >> (8 * i);
-        if (byte == bytes[i])
-            continue;
-        if (!eeprom_write(SEED_ADDRESS + i, byte))
-            break;
-    }
-
-    *seed = count;
+    reg_write(REG_ENTROPY_CONTROL, 0);
+    *seed = value;
     return true;
 }
