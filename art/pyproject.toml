@@ -1,7 +1,7 @@
 [project]
 name = "art"
 version = "0.1.0"
-description = "Home Invaders' drawn things: the title screen and the 3D scenes tried for it (and, later, the label)"
+description = "The drawn things the cart shows: the title's 3D scenes and its layout (and, later, the label)"
 requires-python = ">=3.13,<3.14"
 dependencies = ["pillow>=11"]
 

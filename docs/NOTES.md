@@ -36,6 +36,17 @@ proven the same before it merged:
 - *The checks.* `verify BASE=` had been comparing 3 of 14 ROMs, and none
   on the Mac; it compares all of them now, and neutralizes file names,
   lines and function names, so moves and renames compare the same.
+- *US spelling everywhere* (Nelson): the code, the notes, and the scenes'
+  files, whose keys were renamed in place (`shade_colour` is
+  `shade_color`), every scene converting to the same bytes as before; the
+  converter stops on an old key. Only the makers' own words stay theirs.
+- *The art, only what goes forward* (Nelson): the cart's seven scenes,
+  each with its brief, references and what its maker made; the earlier
+  attempts, the escalator, the stage and the ideas are in git's history
+  (3f3a217 the last to have them). The first title, Home Invaders, made
+  in Montreal and shown until the 3D title, is retired: `make art` no
+  longer draws it for every build, and its picture is a keepsake
+  (`docs/keepsakes/`).
 
 ## 2026-12-27, night: newlib's own memory
 

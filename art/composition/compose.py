@@ -23,14 +23,14 @@ The functions:
         `tilt` that many down (negative, up), by turning the camera; `dolly`
         moves the camera that many times as far from the middle of the scene
         (1.3 is further away, so it's smaller; 0.8 closer).
-    title(image, x, y, size, lines=("FERKOVIAN", "BRAINWORMS"), align="centre", gap=2)
+    title(image, x, y, size, lines=("FERKOVIAN", "BRAINWORMS"), align="center", gap=2)
         The title, in its lettering, `size` pixels (the font's size), each
         entry of `lines` on a line of its own ("FERKOVIAN BRAINWORMS" as one
-        entry is one line). `align`: "left" (x is the left edge), "centre"
+        entry is one line). `align`: "left" (x is the left edge), "center"
         (x is the middle), or "right" (x is the right edge); `y` is the top
         of the first line, `gap` pixels between lines. Returns its box,
         (x0, y0, x1, y1).
-    press_start(image, x, y, align="centre")
+    press_start(image, x, y, align="center")
         PRESS START, in the cart's small pixel letters (5 by 7, fixed size),
         x as for title(), y its top.
     safe_area(image)
@@ -110,12 +110,12 @@ def scene(name, ms=0, pan=0, tilt=0, dolly=1.0):
     sc = dict(sc, camera=cam)
     frame = glb2scene.draw_frame(sc, [glb2scene.texture_rgba(t) for t in sc["textures"]], ms)
     bayer = (np.array(glb2scene.BAYER, np.float32) + 0.5) / 16
-    five = np.clip(np.floor(frame.colour * 31 / 255 + np.tile(bayer, (H // 4, W // 4))[:, :, None]), 0, 31)
+    five = np.clip(np.floor(frame.color * 31 / 255 + np.tile(bayer, (H // 4, W // 4))[:, :, None]), 0, 31)
     five = five.astype(np.uint8)
     return Image.fromarray(((five << 3) | (five >> 2)).astype(np.uint8), "RGB")
 
 
-def title(image, x, y, size, lines=("FERKOVIAN", "BRAINWORMS"), align="centre", gap=2):
+def title(image, x, y, size, lines=("FERKOVIAN", "BRAINWORMS"), align="center", gap=2):
     pen = ImageDraw.Draw(image)
     pen.fontmode = "1"                                  # sharp pixels, as the cart would draw it
     font = ImageFont.truetype(FONT, size)
@@ -124,7 +124,7 @@ def title(image, x, y, size, lines=("FERKOVIAN", "BRAINWORMS"), align="centre", 
     top = y
     for text in lines:
         l, t, r, b = font.getbbox(text)
-        left = {"left": x, "centre": x - (r - l) / 2, "right": x - (r - l)}[align] - l
+        left = {"left": x, "center": x - (r - l) / 2, "right": x - (r - l)}[align] - l
         for k in range(depth, 0, -1):
             pen.text((left + k, top - t + k), text, font=font, fill=EDGE_FAR if k > depth / 2 else EDGE,
                      stroke_width=1, stroke_fill=LINE)
@@ -146,19 +146,19 @@ GLYPHS = {
 }
 
 
-def press_start(image, x, y, align="centre"):
+def press_start(image, x, y, align="center"):
     text = "PRESS START"
     w = len(text) * 6 - 1
-    x0 = {"left": x, "centre": x - w // 2, "right": x - w}[align]
+    x0 = {"left": x, "center": x - w // 2, "right": x - w}[align]
     px = image.load()
     for n, ch in enumerate(text):
         for j, row in enumerate(GLYPHS[ch]):
             for i, c in enumerate(row):
                 if c == "X":
-                    for dx, dy, colour in ((1, 1, SHADOW), (0, 0, WHITE)):
+                    for dx, dy, color in ((1, 1, SHADOW), (0, 0, WHITE)):
                         u, v = x0 + n * 6 + i + dx, y + j + dy
                         if 0 <= u < W and 0 <= v < H:
-                            px[u, v] = colour
+                            px[u, v] = color
     return (x0, y, x0 + w + 1, y + 8)
 
 
@@ -189,7 +189,7 @@ def main():
                 im.resize((W * 2, H * 2), Image.NEAREST).save(os.path.join(out, f"{name}-{ms}-2x.png"))
             print(f"compose.py: {name}")
     else:
-        # A worked example: two lines, centred at the top; the first scene
+        # A worked example: two lines, centered at the top; the first scene
         # framed a little further away, and checked at each moment.
         name = scenes()[0]
         images = []

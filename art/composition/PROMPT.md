@@ -3,7 +3,7 @@
 The title screen of an N64 cart draws one of seven small 3D scenes,
 crossfading from one to the next, with the title over them: FERKOVIAN
 BRAINWORMS, and PRESS START. We're deciding how the title sits over the
-scenes: centred, left-justified, or something else. We'd like a fresh
+scenes: centered, left-justified, or something else. We'd like a fresh
 eye's ideas for how the elements could be placed.
 
 `compose.py` draws each scene as the cart does, framed as you choose, with
