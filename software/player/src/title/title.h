@@ -9,6 +9,12 @@
 
 void title_open(void);
 
+// Where the title starts this power-on, round its order: `seed` mod the
+// number of scenes, at the next title_open (the player's title screen gives
+// it the launch's seed, core/seed.h). Without it, the order's start. After,
+// each visit goes on round the order from there.
+void title_start_from(uint32_t seed);
+
 // Drawn over each frame the title draws, its lettering included, before it's
 // shown, in the framebuffer it's drawn in (rdpq attached): the caller's
 // fades, anything; the title doesn't know what. As the player's overlay

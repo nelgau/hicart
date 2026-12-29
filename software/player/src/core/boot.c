@@ -7,6 +7,7 @@
 #include <rdpq.h>
 
 #include "core/boot.h"
+#include "core/seed.h"
 #include "vines/media.h"
 #include "vines/speaker.h"
 #include "io/card_disk.h"
@@ -38,6 +39,8 @@ void boot(void) {
     assertf(card_up, "boot: the SD card didn't come up");
     // The feed, from the card's list (VINES, "The feed: a list on the card").
     media_feed_load();
+    // The launch's seed, from the cart's MCU, once (core/seed.h).
+    seed_ask();
 
     rdpq_init();
     // Not YUV: the renderer opens it and closes it with the Vines

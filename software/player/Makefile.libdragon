@@ -28,16 +28,17 @@ include $(N64_INST)/include/n64.mk
 # Every source is compiled once, into build/ (build/src/vines/vine.o), with
 # the same flags for every ROM. A ROM is a program's main plus the parts it
 # links, and what it talks to is picked at link time: the cart's MCU, through
-# its mailbox (CART_PARTS: the card, src/sd/sd_cart.c), or stand-ins for ares
-# (FAKE_PARTS: the simulated card, src/sd/sd_fake.c).
-CORE    = $(filter-out src/core/main.c,$(wildcard src/core/*.c))
+# its mailbox (CART_PARTS: the card, src/sd/sd_cart.c, and the launch's seed,
+# src/core/seed_cart.c), or stand-ins for ares (FAKE_PARTS: the simulated
+# card, src/sd/sd_fake.c, and no seed, src/core/seed_fake.c).
+CORE    = $(filter-out src/core/main.c $(CART_PARTS) $(FAKE_PARTS),$(wildcard src/core/*.c))
 VINES   = $(wildcard src/vines/*.c)
 # core/ and vines/ were one folder until 12-28, linked in the order of their
 # files' names; they still are, so moving them changed nothing in a ROM.
 CORE_AND_VINES = $(foreach n,$(sort $(notdir $(CORE) $(VINES))),$(filter %/$(n),$(CORE) $(VINES)))
 LOGGING = $(wildcard src/logging/*.c)
-CART_PARTS = src/sd/cmd.c src/sd/sd_cart.c
-FAKE_PARTS = src/sd/sd_fake.c
+CART_PARTS = src/sd/cmd.c src/sd/sd_cart.c src/core/seed_cart.c
+FAKE_PARTS = src/sd/sd_fake.c src/core/seed_fake.c
 SD      = $(filter-out $(CART_PARTS) $(FAKE_PARTS),$(wildcard src/sd/*.c))
 STREAM  = $(wildcard src/stream/*.c)
 # (rom_file.c is the title's door to the ROM's files: built with the title,

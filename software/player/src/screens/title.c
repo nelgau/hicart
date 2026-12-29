@@ -6,6 +6,7 @@
 #include "screens/sound.h"
 #include "screens/input.h"
 #include "screens/fade.h"
+#include "core/seed.h"
 #include "title/title.h"
 
 // See title.h.
@@ -25,8 +26,16 @@ static void draw_fade(void *ctx) {
     fade_cover(*(float *)ctx);
 }
 
+// The title starts this power-on where the launch's seed says (core/seed.h),
+// a different scene each launch; then goes on round from there (title.h).
+static bool title_started;
+
 // The title opens and closes its own display (title/title.c).
 title_choice_t title_play(void) {
+    uint32_t seed;
+    if (!title_started && seed_get(&seed))
+        title_start_from(seed);
+    title_started = true;
     title_open();
     fade_t in = fade_in(TITLE_FADE_IN_MS);
     sound_music_fade_in(TITLE_FADE_IN_MS);

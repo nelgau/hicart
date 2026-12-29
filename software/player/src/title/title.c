@@ -34,12 +34,15 @@ static int shown;                       // which of them, in the list
 // back from the Vines, it showed the mask every time): the title opens
 // where it is, and closing moves it on one, so while it's closed it's where
 // the next visit starts, and each return goes on round the order. From
-// power-on, the order's start. A number, not memory: nothing a screen made
-// outlives it (VINES, rule 5).
+// power-on, where title_start_from says (the launch's seed), or the order's
+// start. A number, not memory: nothing a screen made outlives it (VINES,
+// rule 5).
 #define MAX_SCENES 32
 static int order[MAX_SCENES];
 static int position;
 static int next_position;
+static bool start_given;                // title_start_from's, till title_open
+static uint32_t start_seed;
 static scene_edge_t starts[MAX_SCENES], ends[MAX_SCENES];  // each scene's, by list number
 
 // Which way round a change goes (TITLE.md, "Step 4c"): which scene keeps the
@@ -422,6 +425,10 @@ void title_open(void)
     for (int i = 0; i < scene_count; i++)
         debugf(" %s", scene_list_path(order[i]));
     debugf("\n");
+    if (start_given) {
+        position = start_seed % scene_count;
+        start_given = false;
+    }
     // Past the end only if the list had shrunk, which it can't (it's the
     // ROM's); but order[] is read at position, so make sure.
     if (position >= scene_count)
@@ -643,6 +650,12 @@ void title_frame(surface_t *screen, title_overlay_t overlay, void *ctx)
         if (next_ready)
             next_built = get_ticks_us();
     }
+}
+
+void title_start_from(uint32_t seed)
+{
+    start_seed = seed;
+    start_given = true;
 }
 
 void title_close(void)

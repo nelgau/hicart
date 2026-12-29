@@ -8,6 +8,7 @@
 #define CMD_SD_STATUS       (0x1)
 #define CMD_SD_INIT         (0x2)
 #define CMD_SD_READ         (0x3)
+#define CMD_SEED            (0x4)   // the launch's number (core/seed.h)
 
 // Mailbox to the cart's MCU. One command can be in flight at a time:
 //

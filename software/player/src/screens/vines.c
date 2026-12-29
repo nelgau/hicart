@@ -4,6 +4,7 @@
 #include "screens/screen.h"
 #include "screens/input.h"
 #include "screens/fade.h"
+#include "core/seed.h"
 #include "vines/media.h"
 #include "vines/order.h"
 #include "vines/player.h"
@@ -36,12 +37,11 @@ typedef struct {
 } vines_t;
 
 // The lap, kept from one visit to the next (Nelson, 2026-12-28: as the
-// title goes on round its scenes): its seed, drawn the first time the Vines
-// are opened after power-on, and where the next visit starts, the Vine
-// after the one playing when Alex left. Numbers, not memory: the lap's
-// table is made again from the seed each visit, the same lap, and given
-// back each time (VINES, rule 5). The MCU's seed, once there is one, takes
-// the first visit's place (PLAN, "A seed for each power-on").
+// title goes on round its scenes): its seed, the launch's (core/seed.h),
+// taken the first time the Vines are opened after power-on, and where the
+// next visit starts, the Vine after the one playing when Alex left.
+// Numbers, not memory: the lap's table is made again from the seed each
+// visit, the same lap, and given back each time (VINES, rule 5).
 static bool lap_seeded;
 static uint32_t lap_seed;
 static int lap_next;
@@ -129,17 +129,19 @@ static void draw_fades(void *ctx)
 }
 
 // One lap for the power-on (VINES, "Ratings, and the order"): the order
-// made from the feed's ratings and weights, seeded the first time from the
-// moment Alex pressed Start (near enough: the title has just faded out; it's
-// the console's count since boot, so a human hand's timing), its first Vine
-// one of the best rating. Each visit after goes on from the Vine after the
+// made from the feed's ratings and weights, seeded the first time by the
+// launch (core/seed.h), its first Vine one of the best rating. Without the
+// launch's seed (no EEPROM, or ares), by the moment Alex pressed Start
+// (near enough: the title has just faded out; it's the console's count
+// since boot, so a human hand's timing). Each visit after goes on from the Vine after the
 // one he left (lap_next, above). The player plays the lap as its feed, each
 // flip the next Vine in it, round and round (it wraps: after the lap's last,
 // its first). The lap's table is the screen's, given back when the Vines
 // are left.
 void vines_play(void) {
     if (!lap_seeded) {
-        lap_seed = (uint32_t)get_ticks();
+        if (!seed_get(&lap_seed))
+            lap_seed = (uint32_t)get_ticks();
         lap_seeded = true;
         lap_next = 0;
     }
