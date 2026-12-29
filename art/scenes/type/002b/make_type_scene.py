@@ -323,11 +323,10 @@ class Piece:
 A = Piece("A", 10.85, (0.09, 0.0), 0.0)      # a hair wider than it is, so no gap opens beside the F
 F = Piece("F", 10.45, (11.12, 5.26), -1.9)
 
-# How the F moves: it tips onto its right foot, away from the A, and settles
-# back flat, over and over. It's modelled leaning half way, and swings that
-# much either side.
-F_LEAN = 1.6            # degrees
-F_SECONDS = 14.0 / 3    # three times to the camera's once
+# The F stays still, flat on the book (Nelson, 2026-12-28). It used to tip
+# onto its right foot, away from the A, and settle back flat, over and
+# over: modelled leaning 1.6 degrees, swinging that much either side, three
+# times to the camera's once.
 
 # The brass disc: its axis, radius and height, the bevel at its rim and the
 # step in its top; and the chords it's drawn with. The photo's is bigger
@@ -1433,8 +1432,7 @@ def main():
     things = [Thing("table", table, extras=behind), Thing("book", book_meshes(points), extras=behind),
               Thing("brass", brass_meshes(points), extras=behind)]
     # The type. The nearer first: a pixel hidden behind what's drawn costs less than one drawn over.
-    things.append(type_thing(F, letter_meshes(F, [F_OUTLINE], f_face, f_shoulder) + body_meshes(F), 1, turned=F_LEAN,
-                             extras={"behaviors": [{"kind": "swing", "degrees": F_LEAN, "seconds": F_SECONDS}]}))
+    things.append(type_thing(F, letter_meshes(F, [F_OUTLINE], f_face, f_shoulder) + body_meshes(F), 1, turned=0.0))
     things.append(type_thing(A, letter_meshes(A, [A_OUTLINE, A_HOLE], a_face, a_shoulder) + body_meshes(A), -1))
     things.append(glare_thing())
     write_glb(things, OUT)
