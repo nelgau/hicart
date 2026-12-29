@@ -18,7 +18,7 @@
 # either dev board.
 #
 # Build, then send with the console off (nothing here answers the console):
-#   cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES [WINDOW_BITS]]
+#   cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES [WINDOW_BITS]] [--pin X20/Y20] [--seed N]
 #   make send-file FILE=gateware/experiments/trng/build/ring7-w22.bit
 # and afterwards `make send` puts the cart's own bitstream back.
 
@@ -58,9 +58,15 @@ class Ring(Elaboratable):
     so synthesis can't fold the chain away. nextpnr won't time a loop
     (--ignore-loops, below), and yosys names it: "Found an SCC: ring.inv..."."""
 
-    def __init__(self, stages):
+    # A tile's eight LUTs, in the order the ring takes them when pinned.
+    SLOTS = ["SLICEA.K0", "SLICEA.K1", "SLICEB.K0", "SLICEB.K1",
+             "SLICEC.K0", "SLICEC.K1", "SLICED.K0", "SLICED.K1"]
+
+    def __init__(self, stages, tile=None):
         assert stages % 2 == 1, "a ring needs an odd number of inverters"
+        assert tile is None or stages <= len(self.SLOTS), "a pinned ring fits in one tile"
         self.stages = stages
+        self.tile = tile            # "X20/Y20": every inverter pinned there
         self.out = Signal()
 
     def elaborate(self, platform):
@@ -69,8 +75,14 @@ class Ring(Elaboratable):
         for i in range(self.stages):
             # Z = not A: 1 wherever A, the LUT's lowest input, is 0. The table
             # is indexed by DCBA, so that's every even entry: 0x5555.
+            # Pinned, the ring's wires are the same in every build
+            # (README, "Placing the cells by hand"). No inverter feeds a
+            # flop's data here (the last drives the counter's clock), so
+            # none needs its flop pinned with it.
+            pin = {"a_BEL": f"{self.tile}/{self.SLOTS[i]}"} if self.tile else {}
             m.submodules[f"inv{i}"] = Instance("LUT4",
                 a_keep=1,
+                **pin,
                 p_INIT=C(0x5555, 16),
                 i_A=taps[i], i_B=C(0, 1), i_C=C(0, 1), i_D=C(0, 1),
                 o_Z=taps[(i + 1) % self.stages])
@@ -81,13 +93,14 @@ class Ring(Elaboratable):
 class RingProbe(Elaboratable):
     COUNT_BITS = 32
 
-    def __init__(self, stages, window_bits):
+    def __init__(self, stages, window_bits, tile=None):
         self.stages = stages
         self.window_bits = window_bits      # a window is 2^this ticks of 12 MHz
+        self.tile = tile
 
     def elaborate(self, platform):
         m = Module()
-        m.submodules.ring = ring = Ring(self.stages)
+        m.submodules.ring = ring = Ring(self.stages, self.tile)
 
         # The ring clocks a counter of its own cycles, kept in Gray code: one
         # bit changes a cycle, so the crystal's side can sample it whenever,
@@ -131,12 +144,28 @@ class RingProbe(Elaboratable):
 
 
 if __name__ == "__main__":
-    stages = int(sys.argv[1]) if len(sys.argv) > 1 else 7
-    window_bits = int(sys.argv[2]) if len(sys.argv) > 2 else 22
-    name = f"ring{stages}-w{window_bits}"
-    print(f"{name}: {stages} stages, windows of 2^{window_bits} ticks "
-          f"({(1 << window_bits) / 12e6 * 1e3:.3f} ms): experiments/trng/build/{name}.bit")
-    ProbePlatform().build(RingProbe(stages, window_bits), name=name,
-        build_dir="experiments/trng/build", do_program=False,
-        # The loop can't be timed; everything else still is.
-        nextpnr_opts="--ignore-loops")
+    import argparse
+    parser = argparse.ArgumentParser(description="A ring oscillator, measured (README.md).")
+    parser.add_argument("stages", nargs="?", type=int, default=7)
+    parser.add_argument("window_bits", nargs="?", type=int, default=22,
+        help="a window is 2^this ticks of the 12 MHz crystal")
+    parser.add_argument("--pin", metavar="X20/Y20",
+        help="pin every inverter in this tile")
+    parser.add_argument("--seed", type=int,
+        help="nextpnr's seed: what it places on its own lands elsewhere")
+    args = parser.parse_args()
+
+    name = f"ring{args.stages}-w{args.window_bits}"
+    if args.pin:
+        name += "-pin" + args.pin.replace("/", "")
+    if args.seed is not None:
+        name += f"-s{args.seed}"
+    print(f"{name}: {args.stages} stages, windows of 2^{args.window_bits} ticks "
+          f"({(1 << args.window_bits) / 12e6 * 1e3:.3f} ms)"
+          f"{', pinned at ' + args.pin if args.pin else ''}: experiments/trng/build/{name}.bit")
+    # The loop can't be timed; everything else still is.
+    nextpnr_opts = "--ignore-loops"
+    if args.seed is not None:
+        nextpnr_opts += f" --seed {args.seed}"
+    ProbePlatform().build(RingProbe(args.stages, args.window_bits, args.pin), name=name,
+        build_dir="experiments/trng/build", do_program=False, nextpnr_opts=nextpnr_opts)
