@@ -70,6 +70,11 @@ void cmd_process(void) {
             // error when there's no EEPROM to keep it.
             error = !seed_take(&result);
             break;
+        default:
+            // One this firmware doesn't know (a newer console's): it was
+            // not done, and the console must not take the 0 as an answer.
+            error = true;
+            break;
     }
 
     cmd_respond(result, error);
