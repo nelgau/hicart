@@ -7,8 +7,9 @@
 static bool seed_given;
 static uint32_t seed_value;
 
-// The MCU's number goes up by one a launch; this makes neighbors look
-// unrelated, so a lap or a start drawn from it is as good as random.
+// Whatever the MCU's number is (random today; a count, once), this makes
+// neighbors look unrelated, so a lap or a start drawn from it is as good
+// as random.
 // Chris Wellons' lowbias32 (from his hash prospector): every number to a
 // different one, so different launches still give different seeds.
 static uint32_t scramble(uint32_t x)
@@ -27,7 +28,7 @@ void seed_ask(void)
     seed_given = seed_dev_take(&number);
     if (seed_given) {
         seed_value = scramble(number);
-        debugf("seed: launch %lu, seed %08lx\n", (unsigned long)number, (unsigned long)seed_value);
+        debugf("seed: %08lx from the cart, %08lx scrambled\n", (unsigned long)number, (unsigned long)seed_value);
     } else {
         debugf("seed: none from the cart; the screens use the clock\n");
     }
