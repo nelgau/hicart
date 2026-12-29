@@ -21,7 +21,14 @@
 #   make send BITSTREAM=gateware/experiments/trng/build/ring_probe.bit
 # and afterwards `make send` puts the cart's own bitstream back.
 
+import os
 import sys
+
+# The toolchain is yowasp's, as for the cart's own build (src/hicart/
+# platform/base.py), so it runs anywhere uv does, nothing else installed.
+os.environ.setdefault("YOSYS", "yowasp-yosys")
+os.environ.setdefault("NEXTPNR_ECP5", "yowasp-nextpnr-ecp5")
+os.environ.setdefault("ECPPACK", "yowasp-ecppack")
 
 from amaranth import *
 from amaranth.build import *
