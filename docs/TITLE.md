@@ -1075,7 +1075,12 @@ In parts, each proven and merged on Nelson's word:
 
 - **Where each animation starts** (Nelson, 2026-12-26): tuning the phase
   each motion starts at (the swing's, say), as the scenes come in and out
-  of their stills.
+  of their stills. *Done 2026-12-28, for every swing and rock at once:*
+  each starts at the widest of its arc, still, as a pendulum let go from
+  the side (`cos`, not `sin`, in render.c's behavior_move and the
+  preview); from the middle, at its fastest, easing in from still felt
+  wrong (Nelson). A scene's own phases still offset its movers from each
+  other (the house's towels).
 
 - **A seed for the title** (Nelson, 2026-12-25): which scene comes first
   can't wait for START, the Vines' entropy. The EEPROM, read and

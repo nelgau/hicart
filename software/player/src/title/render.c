@@ -301,18 +301,22 @@ static void look_target(uint32_t slot, float seed, float *across, float *up)
 // scene.h, a case here, and its numbers in glb2scene.py (TITLE.md, "Step 5",
 // the behaviors split). A wave moves its cloth's vertices, not the frame
 // (wave_move).
+//
+// A swing or a rock starts at the widest of its arc, still, as a pendulum
+// let go from the side (cos, not sin: until 2026-12-28 it started at the
+// middle, moving its fastest, and easing in from still felt wrong: Nelson).
 static void behavior_move(const scene_behavior_t *b, uint32_t now_ms, float units, T3DMat4 *model)
 {
     switch (b->kind) {
     case SCENE_SWING: {
-        float degrees = b->swing.degrees * sinf(2.0f * (float)M_PI * cycle(now_ms, b->swing.seconds, b->swing.phase));
+        float degrees = b->swing.degrees * cosf(2.0f * (float)M_PI * cycle(now_ms, b->swing.seconds, b->swing.phase));
         T3DMat4 turned = rotation(degrees, 0);
         *model = times(model, &turned);
         break;
     }
     case SCENE_ROCK: {
         // Rolled as far along the floor as its curve has turned.
-        float degrees = b->rock.degrees * sinf(2.0f * (float)M_PI * cycle(now_ms, b->rock.seconds, b->rock.phase));
+        float degrees = b->rock.degrees * cosf(2.0f * (float)M_PI * cycle(now_ms, b->rock.seconds, b->rock.phase));
         float roll = b->rock.radius * degrees * (float)M_PI / 180.0f;
         T3DMat4 rolled = translation(0.0f, 0.0f, roll * units);
         T3DMat4 turned = rotation(degrees, 0);

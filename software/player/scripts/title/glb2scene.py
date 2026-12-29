@@ -1531,10 +1531,11 @@ def draw_frame(scene, rgbas, now_ms):
             if b["kind"] == "look":
                 across, up = look_angles(b, now_ms)
                 looked = looked @ rotation_y(across) @ rotation_x(up)
-        # As scene.h's scene_mover_pose: a phase starts the cycle that far in.
+        # As render.c's behavior_move: a phase starts the cycle that far in,
+        # and a swing or a rock starts at the widest of its arc (cos).
         period = int(mover["swing_seconds"] * 1000)
         ahead = int(mover["swing_phase"] * period)
-        degrees = mover["swing_degrees"] * math.sin(2 * math.pi * ((now_ms + ahead) % period) / period) if period else 0.0
+        degrees = mover["swing_degrees"] * math.cos(2 * math.pi * ((now_ms + ahead) % period) / period) if period else 0.0
         roll = mover["roll_radius"] * math.radians(degrees)
         slide_period = int(mover["slide_seconds"] * 1000)
         slide_ahead = int(mover["slide_phase"] * slide_period)
