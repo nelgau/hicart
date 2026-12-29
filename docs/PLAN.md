@@ -204,8 +204,8 @@ console.
 - [ ] The EEPROM path on the bench, once the breakout's parts arrive:
       a wrong start corrected, then remembered across `cold-boot`
       (12-28: the adapter's boards, the headers, the 10k and 100 nF are
-      here; the EEPROMs come Tuesday, 12-29, by UPS)
-- [ ] A seed for each power-on, from the MCU: a number kept in the
+      here; the EEPROMs came 12-29). The EEPROM holds only the region now
+- [x] A seed for each power-on, from the MCU: a number kept in the
       EEPROM, which the MCU hands the console when asked and then adds
       one to, so every launch gets a new one (Nelson). For the Vines'
       lap (today seeded by when START is pressed, screens/vines.c), and
@@ -219,7 +219,9 @@ console.
       change. Merged 12-29. The same day the source changed: OSCG, the
       ECP5's own oscillator, drawn fresh each launch on every board, the
       EEPROM count gone (NOTES, "the seed from the ECP5's own
-      oscillator"; branch trng). Left: the bench, a new seed each launch
+      oscillator"; branch trng). On the bench 12-29, the dev board with
+      no EEPROM: three launches, three different seeds, three different
+      starts (jacket, gallery, horse). Merged 12-29
 - [x] A source of the seed that needs no EEPROM, so the dev board has one
       too (12-29): measured a ring oscillator, then OSCG, which needs no
       loop of ours (NOTES, "the seed from the ECP5's own oscillator")
@@ -300,6 +302,16 @@ console.
       growing on Nelson, but other options are worth a look; likely
       decided together with the label, which shares it
 - [ ] The music
+- [ ] One path for the media (12-29, Nelson inclined to: "I am the kind
+      of person that wants to chase uniformity"): the title's scenes and
+      sounds on the SD card too, read through the I/O layer like the
+      Vines, so the ROM holds only the program. Today they're in `rom:/`,
+      read through DFS, which is safe: the fork's PI queue runs every DMA
+      in turn (NOTES, "The PI, both sides"); so this is for one mechanism,
+      not a fix. To talk through first: the music as one more stream
+      with a runway, a scene as a read ahead of its dissolve, the title
+      waiting for the card at boot, and a new scene then needing no
+      reflash
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
       cut-to-shape print services exist: to look into together)
