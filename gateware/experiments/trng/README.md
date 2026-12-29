@@ -121,3 +121,29 @@ faster than any unpinned build, past the 211-219 MHz nextpnr promises
 the counter here, so a real design shouldn't count at the ring's speed.
 The low bits stayed fair (each bit 1 between 0.494 and 0.514 of ~9,000
 windows; nothing carried from one window to the next).
+
+## The ECP5's own oscillator: oscg2-w14 (2026-12-29)
+
+A ring needs `--ignore-loops`, a check turned off for the whole design,
+which Nelson didn't want to rely on. The ECP5 has a free-running
+oscillator of its own, OSCG (about 310 MHz divided by DIV), not locked to
+the crystal, supported by yosys, Trellis and nextpnr. `--oscg 2` measures
+it the same way; its build keeps every check (yosys: 0 SCCs; nextpnr
+times the counter against OSCG's 155 MHz, and it makes 224).
+
+124 s at 250 MS/s:
+
+- *It runs at 155.51 MHz*, 310/2 as the datasheet says.
+- *It wanders more than the ring:* 186 ns over 65,536 cycles (the pinned
+  ring: 41-49 ns), about three times as much for its period. Most of it
+  slow (correlation 0.86 with the next period), but the fast part, by the
+  same estimate as the ring's, is about 70 ns, three times the ring's 23.
+- *The low four bits are fair* over 90,743 windows of 1.4 ms: each bit 1
+  between 0.499 and 0.502, the values even (chi-square 11.4), nothing
+  carried from one window to the next (+0.001).
+
+So the seed's source is OSCG: as much randomness as a ring, and more,
+with no loop of ours, nothing pinned and every check left on. There's
+only one on the chip, so no XOR of independent oscillators; for a seed
+that need only differ each launch, it isn't needed. The ring stays here
+as how we got there.
