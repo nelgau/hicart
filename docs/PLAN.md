@@ -203,6 +203,15 @@ console.
       (12-21)
 - [ ] The EEPROM path on the bench, once the breakout's parts arrive:
       a wrong start corrected, then remembered across `cold-boot`
+      (12-28: the adapter's boards, the headers, the 10k and 100 nF are
+      here; the EEPROMs come Wednesday, 12-30)
+- [ ] A seed for each power-on, from the MCU: a number kept in the
+      EEPROM, which the MCU hands the console when asked and then adds
+      one to, so every launch gets a new one (Nelson). For the Vines'
+      lap (today seeded by when START is pressed, screens/vines.c), and
+      for where the title starts round its scenes (today the order's
+      start at every power-on: the mask). A command in the MCU's
+      firmware, and the player asking for it at boot
 - [x] Test the PAL console itself (it boots, its games play, through the
       capture adapter) before its return window closes (1-13): it works
       (12-21)
@@ -259,16 +268,22 @@ console.
       rainbow umbrella, and other of Alex's images as very simple 3D
       (12-17 to 12-25: seven scenes made with other Claudes, the title's
       layout, Crown; art/scenes, and NOTES)
-- [ ] The title's own work, step by step: docs/TITLE.md's plan (12-25:
-      steps 1 to 4 done, the umbrella the gallery's own, scenes as files,
-      the cart's seven carried, the dissolve; 4b's first part done, its
-      others next; then the cleanup, then into the player)
-- [ ] Memory: the title and the Vines have to live together under 4 MB
-      without fragmenting; understand how each allocates, and check it on
-      the cart with the heap lines (12-25, the title's half: it gives
-      back everything it takes, checked on the cart each time round its
-      scenes and on closing; at most 1.4 MB with a scene up. Together,
-      at the merge: TITLE.md's step 6)
+- [x] The title's own work, step by step: docs/TITLE.md's plan, steps 1
+      to 6: the scenes as files, the cart's seven, the dissolve, into the
+      player, and the title project dismantled (12-28: the player's
+      title alone does its jobs; NOTES, 12-28)
+- [x] Memory: the title and the Vines live together under 4 MB without
+      fragmenting (12-28: the front door test, logo, title, Vines and
+      back five times, the heap settled and everything given back; on
+      the cart too, each screen with its own display, newlib's own
+      memory in a pool of its own)
+- [ ] The scenes' framing, a few small reframes: each its `shot.json`,
+      ours to change (art/scenes/README.md, "The shot is ours")
+- [ ] One more scene: another of Alex's images, the tissue paper and the
+      glasses, made by another model from a brief, as the seven were
+- [ ] The title's lettering: the stand-in (Bungee, gold, Crown) is
+      growing on Nelson, but other options are worth a look; likely
+      decided together with the label, which shares it
 - [ ] The music
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
