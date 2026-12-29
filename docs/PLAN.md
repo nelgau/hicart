@@ -222,7 +222,7 @@ console.
       oscillator"; branch trng). Left: the bench, a new seed each launch
 - [x] A source of the seed that needs no EEPROM, so the dev board has one
       too (12-29): measured a ring oscillator, then OSCG, which needs no
-      loop of ours (gateware/experiments/trng/README.md)
+      loop of ours (NOTES, "the seed from the ECP5's own oscillator")
 - [ ] To talk about (12-29, Nelson unsure): whether the title's order of
       scenes should change each launch too, not only where it starts.
       Today it's one order, found with SCENE_ORDER_SEED, which the build

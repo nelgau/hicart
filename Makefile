@@ -147,8 +147,8 @@ FLASH = scripts/flash-if-changed.sh
 .PHONY: send flash-gateware flash-player flash-bringup flash-testrom no-forced-region
 send: gateware
 	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
-# A bitstream file as it is, to the FPGA's RAM: an experiment's, say
-# (gateware/experiments/). Nothing is built first; `make send` puts the
+# A bitstream file as it is, to the FPGA's RAM: an experiment's, say.
+# Nothing is built first; `make send` puts the
 # cart's own back. Not BITSTREAM=, which make hands down to the gateware's
 # build too, where it names nothing, so the cart's is rebuilt for nothing.
 .PHONY: send-file

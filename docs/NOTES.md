@@ -8,8 +8,8 @@ Newest entries at the top.
 The same afternoon, the seed's source changed: not a count in the EEPROM,
 but randomness drawn fresh each launch, on every board (Nelson, after the
 "million writes": "can we build a hardware random number generator inside
-the FPGA?"). Measured first, on the bench, in `gateware/experiments/trng/`
-(its README has every number):
+the FPGA?"). Measured first, on the bench, with a probe of its own
+(below), then built:
 - *A ring oscillator* of hand-instanced LUT4 inverters works: the low bits
   of its cycles counted over windows as short as 0.34 ms are fair coins.
   But nextpnr won't time a loop: it needs `--ignore-loops`, a check off for
@@ -31,6 +31,91 @@ the FPGA?"). Measured first, on the bench, in `gateware/experiments/trng/`
 - yosys reports 15 loops in the cart's design, 14 on master: they run
   through flops (abc9's view, with flops as boxes), which nextpnr times as
   storage; the one more is the new block's own registers.
+
+*The probe*, `gateware/experiments/trng/`, built a bitstream of its own for
+the dev board: a counter clocked by a ring of inverters, one hand-instanced
+LUT4 each (or by OSCG, with `--oscg DIV`), showing on the probe pins how
+many cycles each window of the crystal saw; the low bits of that count
+that change at random are the entropy. `analyze_capture.py` and
+`analyze_wander.py` read Logic 2's captures; `pin_try.py` tried
+placements. Taken out once the seed was built: nothing in the cart uses
+it, and it would have had to keep up with the platform. It's all at
+9ced107 if it's ever wanted again (pinning cells, for a TDC, say):
+`git checkout 9ced107 -- gateware/experiments/trng` brings it back, README
+and all. On the bench: console off, `make send-file FILE=` its bitstream,
+and `make send` afterwards to put the cart's back.
+
+*What the tools did with a ring:*
+- yosys kept the loop: the LUT4s are instanced, and kept. Its own loop
+  check names it: `Found an SCC: ring.inv6 ... ring.inv0`.
+- nextpnr places and routes it, but stops at timing analysis by default
+  ("Timing analysis failed due to combinational loops"); with
+  `--ignore-loops` it builds, and still times everything else.
+- No latch to break the loop. neoTRNG puts a latch in each stage, which
+  also stops the ring when it's not wanted; yosys maps a latch on the ECP5
+  to a LUT feeding itself (`lattice/latches_map.v`), another loop, and
+  Project Trellis's database has no latch mode for a slice's flops, so
+  nextpnr can't make one. A ring in the cart would have meant
+  `--ignore-loops`, and our own check of yosys's loops in its place.
+- nextpnr put the ring's output on a global clock net, since it clocks
+  the counter.
+
+*What we measured*, on the dev board at room temperature: Logic 2 captures
+of the probe pins at 250 MS/s, in Nelson's `~/Claude/trng/` (not in git;
+ring7-1's alone is 50 MB).
+- *ring7-1:* seven stages, windows of 2^22 ticks (0.35 s), 242 s. The ring
+  ran at 229.3 MHz, past the 208 MHz nextpnr promised the counter (its
+  worst case: slow silicon, hot, low voltage), with no sign of lost counts.
+  The low four bits were as good as fair coins over 693 windows: each bit
+  0 or 1 about half the time, the 16 values even (chi-square 8.3, where 25
+  would be suspicious), no correlation from one window to the next
+  (-0.019). Most of the wander is slow: over 65,536 cycles (286 us) the
+  period varies by 41 ns, but neighboring periods move together
+  (correlation 0.69 at the next, 0.41 a hundred later), and the wander of
+  a run grows almost in proportion to its length, not its square root:
+  drift and flicker noise, mostly. No tones: no lines from USB or a
+  regulator. The fast, independent part, which is what a short collection
+  at boot counts on: roughly 23 ns per 65,536 cycles.
+- *Shorter windows,* 60 s each. The low four bits stay fair even in a
+  third of a millisecond:
+
+  | window  | ring      | windows | each bit 1 | what one window tells of the next |
+  |---------|-----------|---------|------------|-----------------------------------|
+  | 0.35 s  | 229.3 MHz | 693     | 0.49-0.51  | nothing measurable                |
+  | 1.4 ms  | 217.9 MHz | 45,469  | 0.50-0.51  | 0.003 bits (chance: 0.004)        |
+  | 0.34 ms | 243.1 MHz | 180,900 | 0.50       | 0.0009 bits (chance: 0.0009)      |
+
+  In 0.34 ms the ring makes about 82,950 cycles; without noise the count
+  would only ever be one of two neighbors, not all sixteen low values
+  evenly. The same design ran at 218, 229 and 243 MHz, placed three ways
+  by nextpnr: a ring's speed is its placement's, not its design's.
+- *Placing the cells by hand.* nextpnr takes a `BEL` attribute on a cell
+  (in Amaranth, `a_BEL=` on the `Instance`), in the form it reports
+  placements in: `X20/Y20/SLICEA.K0` for a LUT (column, row, slice A-D,
+  LUT 0 or 1), `.FF0`/`.FF1` for a flop. Any inverter pins anywhere except
+  the last: its output feeds the sampling flop, and nextpnr's packer welds
+  a LUT to the flop it feeds, into one slice, before placing. Pinning the
+  LUT alone crashes it (yowasp's WebAssembly nextpnr loses the message:
+  just "thrown Wasm exception"); pin both, in the same slice's matching
+  halves (K0 with FF0, K1 with FF1), and it places. The yowasp tools only
+  see the folder they run in, so run them from the build's.
+- *Pinned,* the ring in tile X20/Y20, nextpnr seeds 1, 2 and 3: the
+  inverters land where pinned in all three, while what nextpnr places
+  itself moves far (the counter near columns 38, 60 and 25). The ring ran
+  at 247.451, 247.449 and 247.479 MHz (within a capture, std 0.04 MHz):
+  unpinned, three builds spread over 25 MHz; pinned, 0.03 MHz. The low
+  bits stayed fair.
+- *OSCG, oscg2-w14:* DIV 2, windows of 1.4 ms, 124 s. Its build keeps
+  every check (yosys: 0 loops; nextpnr times the counter against OSCG's
+  155 MHz, and it makes 224). It ran at 155.51 MHz, 310/2 as the datasheet
+  says, and wanders more than the ring: 186 ns over 65,536 cycles (the
+  pinned ring: 41-49 ns), mostly slow (correlation 0.86 with the next
+  period), but the fast part is about 70 ns, three times the ring's 23. The
+  low four bits are fair over 90,743 windows: each bit 1 between 0.499 and
+  0.502, chi-square 11.4, nothing carried from one window to the next
+  (+0.001). There's only one OSCG on the chip, so no XOR of independent
+  oscillators; for a seed that need only differ each launch, it isn't
+  needed. Not a cryptographic generator, and not claimed to be.
 
 ## 2026-12-29: the launch's seed
 
