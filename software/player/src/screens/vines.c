@@ -32,7 +32,19 @@ typedef struct {
     fade_t fading_out;      // from B
     int way;                // the way held last asked: +1 up, -1 down, 0 neither
     uint64_t repeat_at_ms;  // when, still held, it flips again
+    int position;           // where the playing Vine is in the lap (the player's event)
 } vines_t;
+
+// The lap, kept from one visit to the next (Nelson, 2026-12-28: as the
+// title goes on round its scenes): its seed, drawn the first time the Vines
+// are opened after power-on, and where the next visit starts, the Vine
+// after the one playing when Alex left. Numbers, not memory: the lap's
+// table is made again from the seed each visit, the same lap, and given
+// back each time (VINES, rule 5). The MCU's seed, once there is one, takes
+// the first visit's place (PLAN, "A seed for each power-on").
+static bool lap_seeded;
+static uint32_t lap_seed;
+static int lap_next;
 
 // The way Alex is asking to flip: up (+1, the Vine before) or down (-1, the
 // next), on the d-pad, C or the stick, whichever he reaches for first
@@ -76,7 +88,7 @@ static int flip_asked(vines_t *vines)
 static player_next_t flip_or_leave(void *ctx, player_event_t event)
 {
     vines_t *vines = ctx;
-    (void)event;
+    vines->position = event.position;
     if (vines->leaving) {
         if (fade_done(&vines->fading_out)) {
             return PLAYER_STOP;
@@ -116,15 +128,22 @@ static void draw_fades(void *ctx)
     fade_cover(fade_alpha(&vines->fading_in) * fade_alpha(&vines->fading_out));
 }
 
-// A new lap each time (VINES, "Ratings, and the order"): the order made
-// from the feed's ratings and weights, seeded from the moment Alex pressed
-// Start (near enough: the title has just faded out; it's the console's
-// count since boot, so a human hand's timing), starting on a Vine of the
-// best rating. The player plays the lap as its feed, each flip the next
-// Vine in it, round and round (it wraps: after the lap's last, its first).
-// The lap's table is the screen's, given back when the Vines are left.
+// One lap for the power-on (VINES, "Ratings, and the order"): the order
+// made from the feed's ratings and weights, seeded the first time from the
+// moment Alex pressed Start (near enough: the title has just faded out; it's
+// the console's count since boot, so a human hand's timing), its first Vine
+// one of the best rating. Each visit after goes on from the Vine after the
+// one he left (lap_next, above). The player plays the lap as its feed, each
+// flip the next Vine in it, round and round (it wraps: after the lap's last,
+// its first). The lap's table is the screen's, given back when the Vines
+// are left.
 void vines_play(void) {
-    uint32_t seed = (uint32_t)get_ticks();
+    if (!lap_seeded) {
+        lap_seed = (uint32_t)get_ticks();
+        lap_seeded = true;
+        lap_next = 0;
+    }
+    uint32_t seed = lap_seed;
     int lap = order_lap(media_feed_ratings, media_feed_count, media_weights);
     const char **clips = malloc(lap * sizeof(clips[0]));
     uint16_t *order = malloc(lap * sizeof(order[0]));
@@ -134,7 +153,8 @@ void vines_play(void) {
         clips[p] = media_feed[order[p]];
     }
     free(order);
-    debugf("vines: a lap of %d, seed %08lx, from %s\n", lap, (unsigned long)seed, clips[0]);
+    int start = lap_next % lap;
+    debugf("vines: a lap of %d, seed %08lx, from %s, %d in the lap\n", lap, (unsigned long)seed, clips[start], start);
 
     vines_t vines = {
         .first_frame_drawn = false,
@@ -143,15 +163,17 @@ void vines_play(void) {
         .fading_out = fade_none(),
         .way = 0,
         .repeat_at_ms = 0,
+        .position = start,
     };
     player_parms_t parms = {
         .clips = clips,
         .count = lap,
-        .start = 0,
+        .start = start,
         .callback = flip_or_leave,
         .overlay = draw_fades,
         .ctx = &vines,
     };
     player_play(&parms);    // the renderer opens and closes the display
+    lap_next = (vines.position + 1) % lap;
     free(clips);
 }
