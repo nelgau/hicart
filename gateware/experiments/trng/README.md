@@ -64,3 +64,39 @@ Seven stages; a Logic 2 capture of the probes at 250 MS/s for 242 s
   claimed to be. For a short collection at boot, what counts is the fast,
   independent part: roughly 23 ns per 65,536 cycles by the correlation,
   enough for a few good bits a millisecond, to be measured before relied on.
+
+## Shorter windows: ring7-w14 and ring7-w12 (2026-12-29)
+
+60 s each at 250 MS/s. The low four bits stay fair coins even in a third
+of a millisecond, with nothing passed from one window to the next:
+
+| window  | ring      | windows | each bit 1 | what one window tells of the next |
+|---------|-----------|---------|------------|-----------------------------------|
+| 0.35 s  | 229.3 MHz | 693     | 0.49-0.51  | nothing measurable                |
+| 1.4 ms  | 217.9 MHz | 45,469  | 0.50-0.51  | 0.003 bits (chance: 0.004)        |
+| 0.34 ms | 243.1 MHz | 180,900 | 0.50       | 0.0009 bits (chance: 0.0009)      |
+
+In 0.34 ms the ring makes about 82,950 cycles; without noise the count
+would only ever be one of two neighbors, two values of the low bits, not
+all sixteen evenly. So 32 bits want eight windows: under 3 ms at boot.
+
+The same design ran at 218, 229 and 243 MHz, placed three ways by
+nextpnr: a ring's speed is its placement's, not its design's.
+
+## Placing the cells by hand (2026-12-29)
+
+nextpnr takes a `BEL` attribute on a cell (in Amaranth, `a_BEL=` on the
+`Instance`), in the form it reports placements in: `X20/Y20/SLICEA.K0`
+for a LUT (column, row, slice A-D, LUT 0 or 1), `.FF0`/`.FF1` for a
+flop. Found with `pin_try.py`, which edits the placement into the
+synthesized netlist and runs nextpnr on it, seconds a try:
+
+- Any of the inverters pins anywhere, except the last: its output feeds
+  the sampling flop, and nextpnr's packer welds a LUT to the flop it
+  feeds, into one slice, before placing. Pinning the LUT alone crashes
+  it (yowasp's WebAssembly nextpnr loses the message: just "thrown Wasm
+  exception"). Pin both, in the same slice's matching halves (K0 with
+  FF0, K1 with FF1), and it places.
+- So the whole ring, in one tile: inv0 `X20/Y20/SLICEA.K0`, inv1
+  `X20/Y20/SLICEA.K1`, inv2 `X20/Y20/SLICEB.K0` with the flop at
+  `X20/Y20/SLICEB.FF0`.
