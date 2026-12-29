@@ -90,17 +90,36 @@ class Ring(Elaboratable):
         return m
 
 
-class RingProbe(Elaboratable):
-    COUNT_BITS = 32
+class Oscg(Elaboratable):
+    """The ECP5's own free-running oscillator (OSCG: about 310 MHz, divided
+    by DIV), in place of the ring: no loop of ours, so nothing for the
+    tools to forgive."""
 
-    def __init__(self, stages, window_bits, tile=None):
-        self.stages = stages
-        self.window_bits = window_bits      # a window is 2^this ticks of 12 MHz
-        self.tile = tile
+    def __init__(self, div):
+        self.div = div
+        self.out = Signal()
 
     def elaborate(self, platform):
         m = Module()
-        m.submodules.ring = ring = Ring(self.stages, self.tile)
+        m.submodules.oscg = Instance("OSCG", p_DIV=self.div, o_OSC=self.out)
+        return m
+
+
+class RingProbe(Elaboratable):
+    COUNT_BITS = 32
+
+    def __init__(self, stages, window_bits, tile=None, oscg_div=None):
+        self.stages = stages
+        self.window_bits = window_bits      # a window is 2^this ticks of 12 MHz
+        self.tile = tile
+        self.oscg_div = oscg_div            # measure OSCG instead of a ring
+
+    def elaborate(self, platform):
+        m = Module()
+        if self.oscg_div:
+            m.submodules.ring = ring = Oscg(self.oscg_div)
+        else:
+            m.submodules.ring = ring = Ring(self.stages, self.tile)
 
         # The ring clocks a counter of its own cycles, kept in Gray code: one
         # bit changes a cycle, so the crystal's side can sample it whenever,
@@ -151,11 +170,13 @@ if __name__ == "__main__":
         help="a window is 2^this ticks of the 12 MHz crystal")
     parser.add_argument("--pin", metavar="X20/Y20",
         help="pin every inverter in this tile")
+    parser.add_argument("--oscg", type=int, metavar="DIV",
+        help="measure the ECP5's own oscillator (OSCG, ~310 MHz / DIV) instead of a ring")
     parser.add_argument("--seed", type=int,
         help="nextpnr's seed: what it places on its own lands elsewhere")
     args = parser.parse_args()
 
-    name = f"ring{args.stages}-w{args.window_bits}"
+    name = (f"oscg{args.oscg}" if args.oscg else f"ring{args.stages}") + f"-w{args.window_bits}"
     if args.pin:
         name += "-pin" + args.pin.replace("/", "")
     if args.seed is not None:
@@ -163,9 +184,10 @@ if __name__ == "__main__":
     print(f"{name}: {args.stages} stages, windows of 2^{args.window_bits} ticks "
           f"({(1 << args.window_bits) / 12e6 * 1e3:.3f} ms)"
           f"{', pinned at ' + args.pin if args.pin else ''}: experiments/trng/build/{name}.bit")
-    # The loop can't be timed; everything else still is.
-    nextpnr_opts = "--ignore-loops"
+    # A ring's loop can't be timed; everything else still is. OSCG has no
+    # loop of ours, so its build keeps every check.
+    nextpnr_opts = "" if args.oscg else "--ignore-loops"
     if args.seed is not None:
         nextpnr_opts += f" --seed {args.seed}"
-    ProbePlatform().build(RingProbe(args.stages, args.window_bits, args.pin), name=name,
+    ProbePlatform().build(RingProbe(args.stages, args.window_bits, args.pin, args.oscg), name=name,
         build_dir="experiments/trng/build", do_program=False, nextpnr_opts=nextpnr_opts)
