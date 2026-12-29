@@ -27,18 +27,18 @@ include $(N64_INST)/include/n64.mk
 #
 # Every source is compiled once, into build/ (build/src/vines/vine.o), with
 # the same flags for every ROM. A ROM is a program's main plus the parts it
-# links, and the card it talks to is picked at link time: the cart's
-# (src/sd/sd_cart.c, through the MCU mailbox) or the simulated one
-# (src/sd/sd_fake.c, for ares).
+# links, and what it talks to is picked at link time: the cart's MCU, through
+# its mailbox (CART_PARTS: the card, src/sd/sd_cart.c), or stand-ins for ares
+# (FAKE_PARTS: the simulated card, src/sd/sd_fake.c).
 CORE    = $(filter-out src/core/main.c,$(wildcard src/core/*.c))
 VINES   = $(wildcard src/vines/*.c)
 # core/ and vines/ were one folder until 12-28, linked in the order of their
 # files' names; they still are, so moving them changed nothing in a ROM.
 CORE_AND_VINES = $(foreach n,$(sort $(notdir $(CORE) $(VINES))),$(filter %/$(n),$(CORE) $(VINES)))
 LOGGING = $(wildcard src/logging/*.c)
-CART_CARD = src/sd/cmd.c src/sd/sd_cart.c
-FAKE_CARD = src/sd/sd_fake.c
-SD      = $(filter-out $(CART_CARD) $(FAKE_CARD),$(wildcard src/sd/*.c))
+CART_PARTS = src/sd/cmd.c src/sd/sd_cart.c
+FAKE_PARTS = src/sd/sd_fake.c
+SD      = $(filter-out $(CART_PARTS) $(FAKE_PARTS),$(wildcard src/sd/*.c))
 STREAM  = $(wildcard src/stream/*.c)
 # (rom_file.c is the title's door to the ROM's files: built with the title,
 # below, into the ROMs that show it.)
@@ -195,12 +195,12 @@ $(SD_IMAGE) $(DEV_IMAGE) $(FULL_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
 
 $(ROM_DIR)/hicart.z64: N64_ROM_TITLE="Home Invader 64"
 $(ROM_DIR)/hicart.z64: $(BUILD_DIR)/hicart.dfs
-$(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(CART_CARD))
+$(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(CART_PARTS))
 
 $(ROM_DIR)/hicart-fake.z64: N64_ROM_TITLE="Home Invader 64 SD"
 $(ROM_DIR)/hicart-fake.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-fake.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-fake.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_PARTS))
 
 # The product on the dev card (VINES, "The feed: a list on the card"): the
 # test card's Vines and the egg. Built only by `make emulate-dev`, from
@@ -209,7 +209,7 @@ DEV_IMAGE = $(BUILD_DIR)/dev.img
 $(ROM_DIR)/hicart-dev.z64: N64_ROM_TITLE="Home Invader 64 DV"
 $(ROM_DIR)/hicart-dev.z64: N64_TOOLFILES += --align 4096 $(DEV_IMAGE)
 $(ROM_DIR)/hicart-dev.z64: $(BUILD_DIR)/hicart.dfs $(DEV_IMAGE)
-$(ELF_DIR)/hicart-dev.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-dev.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_PARTS))
 
 # The product on the full card: all of Alex's Vines and the egg. Built only
 # by `make emulate-full`, from build/full-<region>.img (the cards step's, put
@@ -222,52 +222,52 @@ FULL_ROM = $(ROM_DIR)/hicart-full-$(FULL_REGION).z64
 $(FULL_ROM): N64_ROM_TITLE="Home Invader 64 FL"
 $(FULL_ROM): N64_TOOLFILES += --align 4096 $(FULL_IMAGE)
 $(FULL_ROM): $(BUILD_DIR)/hicart.dfs $(FULL_IMAGE)
-$(ELF_DIR)/hicart-full-$(FULL_REGION).elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-full-$(FULL_REGION).elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-playback.z64: N64_ROM_TITLE="Home Invader 64 PB"
 $(ROM_DIR)/hicart-playback.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-playback.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-playback.elf: $(call objs,$(LAYOUT_PAD) tests/playback.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-playback.elf: $(call objs,$(LAYOUT_PAD) tests/playback.c $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-playback-cart.z64: N64_ROM_TITLE="Home Invader 64 PC"
 $(ROM_DIR)/hicart-playback-cart.z64: $(BUILD_DIR)/hicart.dfs
-$(ELF_DIR)/hicart-playback-cart.elf: $(call objs,tests/playback.c $(PARTS) $(CART_CARD))
+$(ELF_DIR)/hicart-playback-cart.elf: $(call objs,tests/playback.c $(PARTS) $(CART_PARTS))
 
 $(ROM_DIR)/hicart-stream-test.z64: N64_ROM_TITLE="Home Invader 64 ST"
 $(ROM_DIR)/hicart-stream-test.z64: N64_TOOLFILES += --align 4096 $(STREAM_TEST_IMAGE)
 $(ROM_DIR)/hicart-stream-test.z64: $(BUILD_DIR)/hicart.dfs $(STREAM_TEST_IMAGE)
-$(ELF_DIR)/hicart-stream-test.elf: $(call objs,tests/stream_test.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-stream-test.elf: $(call objs,tests/stream_test.c $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-two-decoders.z64: N64_ROM_TITLE="Home Invader 64 2D"
 $(ROM_DIR)/hicart-two-decoders.z64: N64_TOOLFILES += --align 4096 $(TWO_DEC_IMAGE)
 $(ROM_DIR)/hicart-two-decoders.z64: $(BUILD_DIR)/hicart.dfs $(TWO_DEC_IMAGE)
-$(ELF_DIR)/hicart-two-decoders.elf: $(call objs,tests/two_decoders.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-two-decoders.elf: $(call objs,tests/two_decoders.c $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-rewind.z64: N64_ROM_TITLE="Home Invader 64 RW"
 $(ROM_DIR)/hicart-rewind.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-rewind.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-rewind.elf: $(call objs,$(LAYOUT_PAD) tests/rewind.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-rewind.elf: $(call objs,$(LAYOUT_PAD) tests/rewind.c $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-reopen.z64: N64_ROM_TITLE="Home Invader 64 RO"
 $(ROM_DIR)/hicart-reopen.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-reopen.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-reopen.elf: $(call objs,tests/reopen.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-reopen.elf: $(call objs,tests/reopen.c $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-flip.z64: N64_ROM_TITLE="Home Invader 64 FL"
 $(ROM_DIR)/hicart-flip.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-flip.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-flip.elf: $(call objs,tests/flip.c tests/alloc_count.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-flip.elf: $(call objs,tests/flip.c tests/alloc_count.c $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-sync-test.z64: N64_ROM_TITLE="Home Invader 64 SY"
 $(ROM_DIR)/hicart-front-door.z64: N64_ROM_TITLE="Home Invader 64 FD"
 $(ROM_DIR)/hicart-front-door.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-front-door.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-front-door.elf: $(call objs,tests/front_door.c tests/front_door_input.c tests/leftovers.c $(SCREENS_SCRIPTED) $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-front-door.elf: $(call objs,tests/front_door.c tests/front_door_input.c tests/leftovers.c $(SCREENS_SCRIPTED) $(PARTS) $(FAKE_PARTS))
 
 $(ROM_DIR)/hicart-title-in-player.z64: N64_ROM_TITLE="Home Invader 64 TP"
 $(ROM_DIR)/hicart-title-in-player.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
 $(ROM_DIR)/hicart-title-in-player.z64: $(BUILD_DIR)/hicart.dfs $(SD_IMAGE)
-$(ELF_DIR)/hicart-title-in-player.elf: $(call objs,tests/title_in_player.c tests/leftovers.c $(PARTS) $(FAKE_CARD))
+$(ELF_DIR)/hicart-title-in-player.elf: $(call objs,tests/title_in_player.c tests/leftovers.c $(PARTS) $(FAKE_PARTS))
 
 # The ROMs that show the title: those with the screens, and the title test.
 # They link its code and Tiny3D (above, "The title").
