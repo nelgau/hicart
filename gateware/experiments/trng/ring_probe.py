@@ -18,7 +18,7 @@
 #
 # Build, then send with the console off (nothing here answers the console):
 #   cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES]
-#   make send BITSTREAM=gateware/experiments/trng/build/ring_probe.bit
+#   make send-file FILE=gateware/experiments/trng/build/ring_probe.bit
 # and afterwards `make send` puts the cart's own bitstream back.
 
 import os

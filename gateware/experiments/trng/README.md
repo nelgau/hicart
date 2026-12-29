@@ -11,7 +11,7 @@ there were since the last. The low bits of that difference that change at
 random are bits of entropy. See the file's head for the pins and LEDs.
 
     cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES]
-    make send BITSTREAM=gateware/experiments/trng/build/ring_probe.bit
+    make send-file FILE=gateware/experiments/trng/build/ring_probe.bit
 
 Console off: nothing in it answers the console. `make send` afterwards puts
 the cart's own bitstream back (it's only in the FPGA's RAM).

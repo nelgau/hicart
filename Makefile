@@ -65,6 +65,8 @@ help:
 	@echo "To the cart (the bench's hardware is in bench.env):"
 	@echo "  make send               the bitstream to the FPGA (built first if needed);"
 	@echo "                          REGION=ntsc or pal to start the CIC in that region"
+	@echo "  make send-file FILE=X   a bitstream file as it is, nothing built first (an"
+	@echo "                          experiment's); make send puts the cart's back"
 	@echo "  make flash-player       the player's ROM to flash at $(ROM_OFFSET) (built first if needed)"
 	@echo "  make flash-bringup      the bring-up's ROM, the same way"
 	@echo "  make flash-testrom      a test ROM (TESTROM=$(TESTROM))"
@@ -145,6 +147,14 @@ FLASH = scripts/flash-if-changed.sh
 .PHONY: send flash-gateware flash-player flash-bringup flash-testrom no-forced-region
 send: gateware
 	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
+# A bitstream file as it is, to the FPGA's RAM: an experiment's, say
+# (gateware/experiments/). Nothing is built first; `make send` puts the
+# cart's own back. Not BITSTREAM=, which make hands down to the gateware's
+# build too, where it names nothing, so the cart's is rebuilt for nothing.
+.PHONY: send-file
+send-file:
+	@test -n "$(FILE)" || { echo "make send-file FILE=path/to/some.bit"; exit 2; }
+	ecpprog $(ECPPROG_DEVICE) -S $(FILE)
 flash-gateware: no-forced-region gateware
 	$(FLASH) $(BITSTREAM) ecpprog $(ECPPROG_DEVICE)
 flash-player: player
