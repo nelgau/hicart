@@ -204,14 +204,28 @@ console.
 - [ ] The EEPROM path on the bench, once the breakout's parts arrive:
       a wrong start corrected, then remembered across `cold-boot`
       (12-28: the adapter's boards, the headers, the 10k and 100 nF are
-      here; the EEPROMs come Wednesday, 12-30)
+      here; the EEPROMs come Tuesday, 12-29, by UPS)
 - [ ] A seed for each power-on, from the MCU: a number kept in the
       EEPROM, which the MCU hands the console when asked and then adds
       one to, so every launch gets a new one (Nelson). For the Vines'
       lap (today seeded by when START is pressed, screens/vines.c), and
       for where the title starts round its scenes (today the order's
       start at every power-on: the mask). A command in the MCU's
-      firmware, and the player asking for it at boot
+      firmware, and the player asking for it at boot. Built 12-29
+      (branch seed): the MCU's seed command (4), boot asking once
+      (core/seed.h), the title starting at that index round its one
+      order, the Vines' lap from it; without one, as before. The console
+      counts only on it being different each launch, so the source can
+      change. Left: the bench, with the EEPROM path
+- [ ] Later, maybe (12-29, Nelson: as much to learn the hardware and the
+      toolchain): a source of the seed that needs no EEPROM, so the dev
+      board has one too. A TRNG in the FPGA (ring oscillators of LUT4s
+      instanced in Amaranth, after neoTRNG), or the jitter in what the
+      MCU waits on (the SD card coming ready, say: measure it first)
+- [ ] To talk about (12-29, Nelson unsure): whether the title's order of
+      scenes should change each launch too, not only where it starts.
+      Today it's one order, found with SCENE_ORDER_SEED, which the build
+      checks works for the dissolves (scripts/title/scene_order.py)
 - [x] Test the PAL console itself (it boots, its games play, through the
       capture adapter) before its return window closes (1-13): it works
       (12-21)

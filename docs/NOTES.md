@@ -3,6 +3,42 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-29: the launch's seed
+
+The title and the Vines wanted a different start every launch, before
+anyone presses a button (PLAN, "A seed for each power-on"). Decided with
+Nelson, then built on the branch `seed`, while the EEPROMs were on their
+way:
+- *Every ask, at boot.* The MCU's seed command (4) answers the count it
+  keeps in the EEPROM and keeps one more, each time it's asked; boot asks
+  once (`core/seed.h`), so a reset is a new launch too (Nelson: "it has
+  to be every ask").
+- *Random, not round.* The title starts at the seed's index round its
+  one order; it doesn't step through the scenes from launch to launch
+  (Nelson: a completely different start each launch is fine; going on
+  round is only for coming back within a power-on, as it already does).
+  The order stays the one SCENE_ORDER_SEED finds, which the build checks
+  works for the dissolves; whether it should change each launch too is
+  for later (PLAN).
+- *Only "different" is promised.* The console scrambles the number
+  (lowbias32) and counts on nothing more, so where the MCU gets it can
+  change: a TRNG in the FPGA, say, which Nelson wants to explore, as
+  much to learn the hardware and the toolchain (PLAN).
+- *The count in the EEPROM* has its own 8-byte page at 0x08, away from
+  the region's record, and no magic or check: any four bytes are a good
+  seed (a blank chip reads FFFFFFFF). Only the bytes that change are
+  written, least significant first: about one write a launch, of the
+  million the chip is rated for (Nelson: "a million writes, that's
+  scary"), and a write cut short drops the count back by 256 at most.
+- *Without one*, the screens do as before: the title from the order's
+  start, the lap from the moment START was pressed. That's the dev board
+  until it has an EEPROM, and ares, whose stand-in gives none, so the
+  emulator's runs are unchanged.
+- *An unknown command is an error* on the MCU now; it answered 0, which
+  a newer console would have taken as the seed, every launch.
+- The lists that pick the cart or ares at link time are `CART_PARTS`
+  and `FAKE_PARTS` now, not `..._CARD`: they hold the seed too.
+
 ## 2026-12-28: the program's shape, and one display each
 
 A day of cleanup, after the title came into the player (TITLE.md, step 6,
