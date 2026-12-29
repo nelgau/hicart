@@ -8,7 +8,8 @@
 # comes out a little different each window. How different is the question:
 # whichever low bits of the count change at random are bits of entropy.
 #
-# Shown two ways, each window (2^22 ticks of 12 MHz, about 0.35 s):
+# Shown two ways, each window (2^22 ticks of 12 MHz, about 0.35 s, unless
+# chosen: the second argument is the power of two):
 #   the LEDs     the count's difference from the last window, its low 8 bits
 #   the probes   C4: a strobe, toggling each window; C5, C6, C7, D4: the
 #                difference's low 4 bits; D5: the ring divided by 2^16, so
@@ -17,8 +18,8 @@
 # either dev board.
 #
 # Build, then send with the console off (nothing here answers the console):
-#   cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES]
-#   make send-file FILE=gateware/experiments/trng/build/ring_probe.bit
+#   cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES [WINDOW_BITS]]
+#   make send-file FILE=gateware/experiments/trng/build/ring7-w22.bit
 # and afterwards `make send` puts the cart's own bitstream back.
 
 import os
@@ -78,11 +79,11 @@ class Ring(Elaboratable):
 
 
 class RingProbe(Elaboratable):
-    WINDOW_BITS = 22        # 2^22 ticks of 12 MHz: about 0.35 s a window
     COUNT_BITS = 32
 
-    def __init__(self, stages):
+    def __init__(self, stages, window_bits):
         self.stages = stages
+        self.window_bits = window_bits      # a window is 2^this ticks of 12 MHz
 
     def elaborate(self, platform):
         m = Module()
@@ -106,7 +107,7 @@ class RingProbe(Elaboratable):
             m.d.comb += binary[i].eq(gray_sync[i] ^ higher)
 
         # Each window: how many cycles since the last one.
-        window = Signal(self.WINDOW_BITS)
+        window = Signal(self.window_bits)
         last = Signal(self.COUNT_BITS)
         diff = Signal(self.COUNT_BITS)
         strobe = Signal()
@@ -131,7 +132,11 @@ class RingProbe(Elaboratable):
 
 if __name__ == "__main__":
     stages = int(sys.argv[1]) if len(sys.argv) > 1 else 7
-    ProbePlatform().build(RingProbe(stages), name="ring_probe",
+    window_bits = int(sys.argv[2]) if len(sys.argv) > 2 else 22
+    name = f"ring{stages}-w{window_bits}"
+    print(f"{name}: {stages} stages, windows of 2^{window_bits} ticks "
+          f"({(1 << window_bits) / 12e6 * 1e3:.3f} ms): experiments/trng/build/{name}.bit")
+    ProbePlatform().build(RingProbe(stages, window_bits), name=name,
         build_dir="experiments/trng/build", do_program=False,
         # The loop can't be timed; everything else still is.
         nextpnr_opts="--ignore-loops")

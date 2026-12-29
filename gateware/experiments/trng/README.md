@@ -10,8 +10,11 @@ cycles; each window of the crystal (about 0.35 s) shows how many cycles
 there were since the last. The low bits of that difference that change at
 random are bits of entropy. See the file's head for the pins and LEDs.
 
-    cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES]
-    make send-file FILE=gateware/experiments/trng/build/ring_probe.bit
+    cd gateware && uv run --locked python experiments/trng/ring_probe.py [STAGES [WINDOW_BITS]]
+    make send-file FILE=gateware/experiments/trng/build/ring7-w22.bit
+
+(7 stages and windows of 2^22 ticks, 0.35 s, unless chosen; ring7-1 below
+was built as `ring_probe.bit`, the same as ring7-w22.)
 
 Console off: nothing in it answers the console. `make send` afterwards puts
 the cart's own bitstream back (it's only in the FPGA's RAM).
