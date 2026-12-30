@@ -103,6 +103,11 @@ recognize because it's a recognizable shape"):
   whether the card and the PI become two stations (see PLAN, the timeline
   measurement).
 - `hi_stream` renamed `stream`, byte for byte, on its own.
+- A way to wait for one thing to be done (Nelson, 12-30, reading
+  `scene_file`: "I wish we had something that was just like block until"):
+  today each blocking read builds its own loop, submit at key 0, then
+  `io_poll` until a flag its callback sets; `scene_file` has four. One
+  helper, the I/O layer's, would say it once.
 
 ## 2026-12-29, night: one path for the media, step 1 (branch `one-path-1`)
 
