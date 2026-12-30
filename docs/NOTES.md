@@ -3,6 +3,93 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-30: one path, step 2's design (to read before any code)
+
+Talked through with Nelson in the morning, reading `hi_stream.h` together.
+What troubled him the night before: the stream holds the card's types by
+name (`card_file_t`, `card_find_t`, `card_read_t`), and the ROM has the
+same three again in `rom_file`: two ways to find and two ways to read. Step
+2 is one layer of indirection over both, keeping the shape we have, not a
+new API (Nelson: "just put a layer of indirection into the system so you
+can add a different type of volume"). The shape is a normal one: `open`
+and `pread`, made so they never block.
+
+*The door*, `io/file.h`, every file by path, `rom:/…` or `card:/…`:
+
+```c
+typedef struct file_s      file_t;        // an open file
+typedef struct file_open_s file_open_t;   // an open under way
+typedef struct file_read_s file_read_t;   // a read under way
+
+struct file_s {                           // valid once its open is done
+    file_volume_t volume;                 // FILE_ROM or FILE_CARD, from the path
+    uint32_t size;
+    union { rom_file_t rom; card_file_t card; } where;   // the door's business
+};
+
+struct file_open_s {                      // a path in, a file filled in
+    const char *path;
+    file_t *file;
+    void *scratch;                        // 512 bytes it may use (the card's walk)
+    void (*done)(file_open_t *o, bool found, void *ctx);
+    void *ctx;
+    /* the door's own state */
+};
+void file_open_submit(file_open_t *o, io_key_t key);
+void file_open_cancel(file_open_t *o);
+
+struct file_read_s {                      // part of an open file, into memory
+    file_t *file;
+    uint32_t offset;                      // at a sector's start
+    uint32_t len;                         // within one piece
+    void *dst;
+    void (*done)(file_read_t *r, void *ctx);
+    void *ctx;
+    /* the door's own state */
+};
+void file_read_submit(file_read_t *r, io_key_t key);
+void file_read_set_key(file_read_t *r, io_key_t key);
+void file_read_cancel(file_read_t *r);
+
+// Where the piece holding offset ends: a read can't cross it (on the card,
+// a run of clusters; in the ROM, the whole file is one piece).
+uint32_t file_piece_end(const file_t *f, uint32_t offset);
+```
+
+- *A tag and a union*, not a table of function pointers: only two
+  volumes, ever; the switch lives in the door's file alone, one per
+  operation, so it doesn't spread (Nelson leaned this way: "initially").
+- *Reads keep handles of their own*, so more than one could be in flight;
+  nothing needs that today (a stream has one read, a scene one), and the
+  one-read version (the read inside the file) stays the alternative.
+- *`scratch`*: the card's open walks folders and the FAT a sector at a
+  time and allocates nothing, so its owner lends 512 bytes (the stream
+  lends its first slot, empty until the file is found); the ROM's ignores
+  it. Nelson liked the name.
+- *Callbacks object first, `ctx` last*, Nelson's style: the door is new,
+  so it starts that way; `io` and the backends keep `ctx` first until a
+  cleanup pass changes them all at once, byte for byte.
+- *No poll of the door's own* (Nelson: "the scheduler drives the file
+  system to completion"): `io_poll` is the scheduler, for anything that
+  competes for the PI. The ROM's open, `dfs_open` reading the ROM's
+  table, is PI traffic too, so `io` learns a third kind of item beside
+  the card's and the ROM's transfers: a job, run when it's the lowest key
+  and the slot is free, then done like a transfer. `rom_file_poll` goes.
+- The ownership stays as it is: the owner embeds the file, its open and
+  its read; nothing allocates. A file's name keeps its volume (`card:/`
+  today is stripped).
+
+*In steps, each proven before the next:*
+1. `io` learns jobs; host tests (order by key with transfers, cancel,
+   a job's done inside the poll).
+2. The ROM's opens become jobs; `rom_file_poll` goes, the title calls
+   `io_poll`. Proven: the frames, the dissolve's still, the checks.
+3. The door, `io/file.h`, with `card_file` and `rom_file` behind it.
+4. `scene_file` and `hi_stream` move onto the door. Proven: the frames,
+   `player-verify-full`, and the cart.
+Then step 3 of PLAN's item (the ROM's reads in pieces, the music as a
+stream) and step 4 (where the files live).
+
 ## 2026-12-29, night: one path for the media, step 1 (branch `one-path-1`)
 
 PLAN, "One path for the media": every file the player reads through one
