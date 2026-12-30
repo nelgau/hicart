@@ -128,6 +128,13 @@ GIFT-BOARD.md has the design; this is the order.
       (NOTES, "JLC's production files, and the mask at 1:1")
 - [ ] Next revision: the board's global solder mask expansion at 0
       (rev A keeps 0.05, so its files stay the same bytes)
+- [ ] Next revision: a smaller board, repacked, the FPGA's pins free to
+      change for it (rev A kept every assignment but the EEPROM's, so
+      the first JLC board would test only their assembly); and with it,
+      the cart's interrupt to the console (edge pin 44) routed to an FPGA
+      pin. The player polls by design and won't use it (GIFT-BOARD.md,
+      "No cart IRQ"), but a board that's re-laid anyway should have it
+      (12-29, Nelson: it would bug him to have had the chance and not)
 
 Small things from the order, any spare hour:
 
@@ -300,22 +307,36 @@ console.
       memory in a pool of its own)
 - [ ] The scenes' framing, a few small reframes: each its `shot.json`,
       ours to change (art/scenes/README.md, "The shot is ours")
+- [ ] The chair's scene, more detail: break up the background, so a
+      floor and a wall meet somewhere behind it (12-29, Nelson)
 - [ ] One more scene: another of Alex's images, the tissue paper and the
       glasses, made by another model from a brief, as the seven were
 - [ ] The title's lettering: the stand-in (Bungee, gold, Crown) is
       growing on Nelson, but other options are worth a look; likely
       decided together with the label, which shares it
 - [ ] The music
-- [ ] One path for the media (12-29, Nelson inclined to: "I am the kind
-      of person that wants to chase uniformity"): the title's scenes and
-      sounds on the SD card too, read through the I/O layer like the
-      Vines, so the ROM holds only the program. Today they're in `rom:/`,
-      read through DFS, which is safe: the fork's PI queue runs every DMA
-      in turn (NOTES, "The PI, both sides"); so this is for one mechanism,
-      not a fix. To talk through first: the music as one more stream
-      with a runway, a scene as a read ahead of its dissolve, the title
-      waiting for the card at boot, and a new scene then needing no
-      reflash
+- [ ] One path for the media (12-29, Nelson: "I am the kind of person
+      that wants to chase uniformity"): every file the player reads goes
+      through one door, `rom:` or `card:`, with one queue behind it, the
+      I/O layer's, so where a file lives is only its name. Not a fix: the
+      fork's PI queue keeps DFS and our reads apart today (NOTES, "The
+      PI, both sides"). But today there are three ways in: the Vines
+      through `card_file` and the I/O layer; the scenes through
+      `rom_file`, the card's shape with its own queue (TITLE.md, "Reading
+      it: the player's door"; whether it joins `io`'s queue was left for
+      later, 12-28); the sounds straight to libdragon (`wav64_load`). And
+      a scene from the ROM is one read of the rest of the file, which the
+      music's reads wait behind; one queue lets the music go first by its
+      runway. In steps, each proven the same: `rom_file`'s reads into the
+      I/O layer's queue, a second source; one door for both volumes;
+      streams from either volume, the title's music one of them, the
+      blip and chime read whole through the door. Then, last, where the
+      files live: the scenes and the title's music on the card for the
+      final build (in the ROM while we develop); the blip and the chime,
+      the logo's and START's, stay in the ROM (Nelson: no reason not to).
+      What the card buys is one place and a smaller program, not updates:
+      the card is sealed in the cart. The card's already up before the
+      title (boot mounts it and reads the feed)
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
       cut-to-shape print services exist: to look into together)
