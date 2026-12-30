@@ -1,6 +1,6 @@
 // Host tests for the I/O layer (src/io/io.c): its order, a transfer's life,
-// cancel in each state, and its asserts, against a fake card whose reads and
-// copies finish when the test says so. make io-test-host; prints IO TEST
+// cancel in each state, and its asserts, against a fake card and a fake ROM
+// whose reads and copies finish when the test says so. make io-test-host; prints IO TEST
 // PASSED or FAILED.
 
 #include <setjmp.h>
@@ -121,9 +121,68 @@ static void finish_copy(void) {
 }
 
 // --------------------------------------------------------------------------
+// The fake ROM: a copy finishes when the test says so
+
+#define ROM_BASE 0x10000000u
+
+static struct {
+    bool copying, copy_finished;
+    uint64_t ticket;            // the latest copy's
+    uint32_t pi;
+    unsigned long len;
+    void *dst;
+    int copies, waits;
+    void *invalidated;          // the latest cache writeback and invalidate
+    unsigned long invalidated_len;
+} rom;
+
+uint64_t dma_read_raw_async(void *ram_address, uint32_t pi_address, unsigned long len) {
+    rom.copying = true;
+    rom.copy_finished = false;
+    rom.pi = pi_address;
+    rom.len = len;
+    rom.dst = ram_address;
+    rom.copies++;
+    return ++rom.ticket;
+}
+
+// The copy finishes: each byte is the low byte of its sector's number in the
+// ROM, so a test can see where its data came from.
+static void finish_rom_copy(void) {
+    uint8_t *dst = rom.dst;
+    for (unsigned long i = 0; i < rom.len; i++) {
+        dst[i] = (uint8_t)(((rom.pi - ROM_BASE) + i) / 512);
+    }
+    rom.copy_finished = true;
+}
+
+bool dma_finished(uint64_t ticket) {
+    check(ticket == rom.ticket, "the ROM copy asked about is the latest");
+    if (rom.copying && rom.copy_finished) {
+        rom.copying = false;
+    }
+    return !rom.copying;
+}
+
+// Waiting for a copy: it finishes now.
+void dma_wait_finished(uint64_t ticket) {
+    check(ticket == rom.ticket, "the ROM copy waited for is the latest");
+    rom.waits++;
+    if (rom.copying) {
+        finish_rom_copy();
+        rom.copying = false;
+    }
+}
+
+void data_cache_hit_writeback_invalidate(volatile void *addr, unsigned long len) {
+    rom.invalidated = (void *)addr;
+    rom.invalidated_len = len;
+}
+
+// --------------------------------------------------------------------------
 // Transfers, and who heard back
 
-static uint8_t memory[4][2 * 512];
+static uint8_t memory[4][2 * 512] __attribute__((aligned(16)));
 
 static io_transfer_t *heard[8];         // done, in the order they were told
 static int num_heard;
@@ -137,6 +196,12 @@ static void on_done(void *ctx, io_transfer_t *t) {
 static io_transfer_t make(uint32_t sector, int i) {
     return (io_transfer_t){ .first_sector = sector, .num_sectors = 2,
         .dst = memory[i], .done = on_done };
+}
+
+// A new transfer of two sectors from the ROM, from its sector, into memory[i].
+static io_transfer_t make_rom(uint32_t sector, int i) {
+    return (io_transfer_t){ .from = IO_FROM_ROM, .rom = ROM_BASE + sector * 512,
+        .num_sectors = 2, .dst = memory[i], .done = on_done };
 }
 
 // The next transfer goes through: on the card (admitted by this io_poll if
@@ -155,6 +220,9 @@ static void start(const char *name) {
     printf("%s\n", name);
     num_heard = 0;
     card = (typeof(card)){0};
+    uint64_t ticket = rom.ticket;           // tickets only go up, as the PI's do
+    rom = (typeof(rom)){0};
+    rom.ticket = ticket;
 }
 
 // Every test ends with nothing waiting and nothing under way.
@@ -378,6 +446,108 @@ static void test_cancel_leaves_finished_alone(void) {
     finish();
 }
 
+// --------------------------------------------------------------------------
+// From the ROM
+
+static void test_a_rom_transfers_life(void) {
+    start("from the ROM: admitted straight to its copy, the card untouched");
+    io_transfer_t a = make_rom(7, 0);
+    memset(memory[0], 0, sizeof(memory[0]));
+    io_submit(&a, 1);
+    check(a.io.state == IO_WAITING && !io_busy(), "submitted: waiting");
+    check(io_poll(), "admits");
+    check(a.io.state == IO_ADMITTED && io_busy(), "admitted, under way");
+    check(card.reads == 0 && card.copies == 0, "the card isn't touched");
+    check(rom.copies == 1 && rom.pi == ROM_BASE + 7 * 512 && rom.len == 2 * 512 && rom.dst == memory[0],
+        "one copy of its whole sectors from the ROM into its memory");
+    check(rom.invalidated == memory[0] && rom.invalidated_len == 2 * 512,
+        "the cache over its memory written back and invalidated first");
+    check(!io_poll(), "the copy isn't done: nothing to do");
+    check(num_heard == 0, "not told before the copy is done");
+    finish_rom_copy();
+    check(io_poll(), "the copy done: delivered");
+    check(num_heard == 1 && heard[0] == &a && a.io.state == IO_DONE, "told once, done");
+    check(memory[0][0] == 7 && memory[0][1023] == 8, "the ROM's sectors 7 and 8 are in its memory");
+    finish();
+}
+
+static void test_one_line_for_both(void) {
+    start("the card and the ROM wait in one line: the lowest key first, one thing under way");
+    io_transfer_t a = make(1, 0), b = make_rom(2, 1), c = make(3, 2), d = make_rom(4, 3);
+    io_submit(&a, 5);
+    io_submit(&b, 3);
+    io_submit(&c, 3);
+    io_submit(&d, 0);
+    check(io_poll(), "admits");
+    check(d.io.state == IO_ADMITTED && rom.copies == 1 && card.reads == 0, "d (key 0, the ROM) first");
+    check(!io_poll(), "d's copy under way: the card waits, though it's idle");
+    finish_rom_copy();
+    check(io_poll(), "one call: d delivered...");
+    check(b.io.state == IO_ADMITTED && rom.copies == 2, "...and b (3, the ROM) next");
+    finish_rom_copy();
+    check(io_poll(), "one call: b delivered...");
+    check(c.io.state == IO_ADMITTED && card.reads == 1 && card.sector == 3, "...and c (3, the card) onto it");
+    run_one();
+    run_one();
+    check(num_heard == 4 && heard[0] == &d && heard[1] == &b && heard[2] == &c && heard[3] == &a,
+        "d, b, c, a");
+    finish();
+}
+
+static void test_cancel_rom_copying(void) {
+    start("cancel while copying from the ROM: waits for the copy, nobody told");
+    io_transfer_t a = make_rom(1, 0), b = make(2, 1);
+    memset(memory[0], 0, sizeof(memory[0]));
+    io_stats_t before = io_stats();
+    io_submit(&a, 1);
+    io_submit(&b, 2);
+    io_poll();
+    check(rom.copying, "a's copy is under way");
+    io_cancel(&a);
+    check(a.io.state == IO_CANCELLED, "canceled");
+    check(rom.waits == 1 && !rom.copying && memory[0][0] == 1, "the copy ended inside the cancel");
+    check(!io_busy(), "the slot is free when the cancel returns");
+    check(io_stats().cancel_waits == before.cancel_waits + 1, "the wait is counted");
+    memset(memory[0], 0, sizeof(memory[0]));
+    run_one();
+    check(num_heard == 1 && heard[0] == &b, "a never told; b goes next");
+    check(memory[0][0] == 0, "nothing writes a's memory after its cancel");
+    finish();
+}
+
+static void test_cancel_rom_waiting(void) {
+    start("cancel from the ROM while waiting: gone, never copied");
+    io_transfer_t a = make(1, 0), b = make_rom(2, 1);
+    io_submit(&a, 1);
+    io_submit(&b, 2);
+    io_cancel(&b);
+    check(b.io.state == IO_CANCELLED, "canceled");
+    run_one();
+    check(num_heard == 1 && heard[0] == &a && rom.copies == 0, "only a told; nothing copied from the ROM");
+    finish();
+}
+
+static void test_rom_asserts(void) {
+    start("from the ROM: any number of sectors but 0, into aligned memory");
+    static uint8_t big[200 * 512] __attribute__((aligned(16)));
+    io_transfer_t many = { .from = IO_FROM_ROM, .rom = ROM_BASE, .num_sectors = 200, .dst = big, .done = on_done };
+    io_submit(&many, 1);
+    check(many.io.state == IO_WAITING, "more sectors than the SD buffer holds: fine from the ROM");
+    io_poll();
+    check(rom.len == 200 * 512, "one copy of all of them");
+    finish_rom_copy();
+    io_poll();
+    check(num_heard == 1 && heard[0] == &many, "told");
+    io_transfer_t none = make_rom(1, 0), crooked = make_rom(1, 1), nowhere = make(1, 2);
+    none.num_sectors = 0;
+    crooked.dst = memory[1] + 8;
+    nowhere.from = (io_source_t)7;
+    EXPECT_ASSERT(io_submit(&none, 1), "0 sectors from the ROM");
+    EXPECT_ASSERT(io_submit(&crooked, 1), "a ROM transfer into memory not aligned to 16");
+    EXPECT_ASSERT(io_submit(&nowhere, 1), "neither the card nor the ROM");
+    finish();
+}
+
 int main(void) {
     test_a_transfers_life();
     test_a_call_goes_round();
@@ -390,6 +560,11 @@ int main(void) {
     test_cancel_copying();
     test_submitted_once();
     test_cancel_leaves_finished_alone();
+    test_a_rom_transfers_life();
+    test_one_line_for_both();
+    test_cancel_rom_copying();
+    test_cancel_rom_waiting();
+    test_rom_asserts();
     printf(failures ? "IO TEST FAILED (%d)\n" : "IO TEST PASSED\n", failures);
     return failures ? 1 : 0;
 }

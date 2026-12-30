@@ -5,8 +5,9 @@
 #include "sd/sd_card.h"
 
 // See io.h. The file follows a transfer's story: submitted and waiting;
-// admitted into the slot; the card read, then the copy; done. Cancel, and
-// the one call that moves things along, come last.
+// admitted into the slot; the card read, then the copy (from the ROM, only
+// the copy); done. Cancel, and the one call that moves things along, come
+// last.
 
 // --------------------------------------------------------------------------
 // Waiting
@@ -17,8 +18,15 @@ static io_transfer_t *waiting;
 
 void io_submit(io_transfer_t *t, io_key_t key) {
     assertf(t->io.state == IO_NEW, "io: a transfer is submitted once (state %d)", t->io.state);
-    assertf(t->num_sectors >= 1 && t->num_sectors <= SD_BUFFER_SECTORS,
-        "io: %lu sectors (1 to %d)", t->num_sectors, SD_BUFFER_SECTORS);
+    if (t->from == IO_FROM_ROM) {
+        assertf(t->num_sectors >= 1, "io: 0 sectors from the ROM");
+        assertf(((uintptr_t)t->dst & (IO_ROM_ALIGN - 1)) == 0,
+            "io: a ROM transfer into %p, not aligned to %d", t->dst, IO_ROM_ALIGN);
+    } else {
+        assertf(t->from == IO_FROM_CARD, "io: a transfer from %d, neither the card nor the ROM", t->from);
+        assertf(t->num_sectors >= 1 && t->num_sectors <= SD_BUFFER_SECTORS,
+            "io: %lu sectors (1 to %d)", t->num_sectors, SD_BUFFER_SECTORS);
+    }
     t->io.state = IO_WAITING;
     t->io.key = key;
     t->io.next = NULL;
@@ -61,9 +69,11 @@ static void remove_waiting(io_transfer_t *t) {
 //
 // One transfer at a time is admitted: the card reads one thing at a time
 // into its buffer, the buffer holds only the latest read, and the next read
-// can't start until the copy is out of it. The admitted transfer's card read
-// and copy live here, not in the owner's transfer, so cancel can let go of
-// the owner at once (io.h).
+// can't start until the copy is out of it. A transfer from the ROM takes the
+// slot too, though it never touches the card: one line, one thing under way,
+// whatever it reads. The admitted transfer's card read and copy live here,
+// not in the owner's transfer, so cancel can let go of the owner at once
+// (io.h).
 
 static struct {
     enum {
@@ -72,23 +82,50 @@ static struct {
         SLOT_COPYING,           // the DMA is copying them into dst
     } stage;
     io_transfer_t *owner;       // NULL once canceled: nobody hears of it again
+    io_source_t from;
     void *dst;
     uint32_t num_sectors;
-    sd_read_t read;
+    sd_read_t read;             // from the card
+    uint64_t ticket;            // from the ROM: its copy, in the PI's queue
 } slot;
 
 static bool delivering;         // a callback is running (io_poll asserts)
 static io_stats_t stats;
 
-// t goes onto the card.
+static void start_rom_copy(io_transfer_t *t);
+
+// t goes into the slot: onto the card, or, from the ROM, straight to its copy.
 static void admit(io_transfer_t *t) {
     remove_waiting(t);
     t->io.state = IO_ADMITTED;
     slot.owner = t;
+    slot.from = t->from;
     slot.dst = t->dst;
     slot.num_sectors = t->num_sectors;
+    if (t->from == IO_FROM_ROM) {
+        start_rom_copy(t);
+        return;
+    }
     sd_read_start(&slot.read, t->first_sector, t->num_sectors);
     slot.stage = SLOT_READING_CARD;
+}
+
+// From the ROM: one PI DMA of whole sectors (past the file's end, whatever
+// follows it in the ROM; the memory has room). Nothing in the cache over the
+// memory may be written back over the copy, or read in place of it.
+static void start_rom_copy(io_transfer_t *t) {
+    uint32_t len = t->num_sectors * 512;
+    data_cache_hit_writeback_invalidate(t->dst, len);
+    slot.ticket = dma_read_raw_async(t->dst, t->rom, len);
+    slot.stage = SLOT_COPYING;
+}
+
+// Is the copy done (from the card's buffer, or from the ROM)?
+static bool copy_ready(void) {
+    if (slot.from == IO_FROM_ROM) {
+        return dma_finished(slot.ticket);
+    }
+    return sd_read_dma_ready(&slot.read);
 }
 
 // The card read is done: copy the sectors into the owner's memory. If the
@@ -129,7 +166,11 @@ static void end_copy(void) {
 static void wait_for_canceled_copy(void) {
     assertf(!delivering, "io: a cancel inside a callback found a copy under way");
     uint32_t t0 = TICKS_READ();
-    sd_read_dma_wait(&slot.read);
+    if (slot.from == IO_FROM_ROM) {
+        dma_wait_finished(slot.ticket);
+    } else {
+        sd_read_dma_wait(&slot.read);
+    }
     stats.cancel_waits++;
     stats.cancel_wait_ticks += TICKS_READ() - t0;
     slot.stage = SLOT_FREE;
@@ -176,7 +217,7 @@ static bool move_admitted(void) {
         start_copy();
         return true;
     case SLOT_COPYING:
-        if (!sd_read_dma_ready(&slot.read)) {
+        if (!copy_ready()) {
             return false;
         }
         end_copy();
@@ -188,9 +229,9 @@ static bool move_admitted(void) {
 // One call does everything that's ready (VINES.md, "Step 1, and what
 // follows", item 5): it goes round, moving the admitted transfer along as far
 // as it goes without waiting and admitting the lowest waiting whenever the
-// card is free, until nothing changes. So a copy done, its callback, and the
-// next transfer onto the card are one call: the card isn't left idle until
-// the next.
+// slot is free, until nothing changes. So a copy done, its callback, and the
+// next transfer onto the card (or its copy from the ROM) are one call: the
+// card isn't left idle until the next.
 bool io_poll(void) {
     assertf(!delivering, "io: io_poll from inside a callback");
     bool did_anything = false;

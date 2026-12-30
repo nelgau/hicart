@@ -4,8 +4,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// The I/O layer: transfers of sectors from the card into memory, one at a
-// time, the lowest key first. VINES.md, "I/O: the story".
+// The I/O layer: transfers of sectors into memory, from the card or from
+// the ROM, one at a time, the lowest key first. VINES.md, "I/O: the story".
+// Both kinds wait in one line, so one order decides every read (PLAN, "One
+// path for the media").
 //
 // It knows sectors, memory and keys, and nothing about files, streams or
 // reads. Whoever submits a transfer owns it: the transfer's memory is the
@@ -17,9 +19,10 @@
 //
 //   (filled in)    new: the owner fills in its sectors, memory and callback
 //   io_submit      waiting, with its key
-//   (admitted)     it's the lowest key and the card is free: the card reads
-//                  its sectors into the SD buffer, then a DMA copies them
-//                  into its memory
+//   (admitted)     it's the lowest key and nothing is under way: from the
+//                  card, the card reads its sectors into the SD buffer, then
+//                  a DMA copies them into its memory; from the ROM, the copy
+//                  is all there is, one PI DMA from the ROM into its memory
 //   (done)         the copy is done: its callback runs (in io_poll)
 //
 // A transfer is submitted once. Done and canceled are final: to transfer
@@ -45,19 +48,33 @@ typedef struct io_transfer_s io_transfer_t;
 // or RDP.
 typedef void (*io_done_t)(void *ctx, io_transfer_t *t);
 
+// Where a transfer's sectors come from. The card is zero, so a transfer that
+// names only first_sector reads the card.
+typedef enum {
+    IO_FROM_CARD = 0,
+    IO_FROM_ROM,
+} io_source_t;
+
 // Make a transfer with a compound literal, naming only the owner's fields:
 //
 //   r->transfer = (io_transfer_t){ .first_sector = s, .num_sectors = n,
 //       .dst = slots, .done = on_done, .ctx = r };
+//   r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom = addr,
+//       .num_sectors = n, .dst = bytes, .done = on_done, .ctx = r };
 //
 // That zeroes the I/O layer's part, so the transfer is new. (Setting the
 // owner's fields one by one on a used transfer leaves it done or canceled,
 // and io_submit asserts.)
 struct io_transfer_s {
     // The owner's:
-    uint32_t first_sector;
-    uint32_t num_sectors;       // 1 .. SD_BUFFER_SECTORS
-    void *dst;                  // where they go (aligned as sd_read_dma_start needs)
+    io_source_t from;
+    uint32_t first_sector;      // from the card: where on it
+    uint32_t rom;               // from the ROM: the PI address of the first
+    uint32_t num_sectors;       // from the card, 1 .. SD_BUFFER_SECTORS (its
+                                // buffer); from the ROM, 1 or more
+    void *dst;                  // where they go: from the card, aligned as
+                                // sd_read_dma_start needs; from the ROM, to
+                                // IO_ROM_ALIGN, with room for whole sectors
     io_done_t done;
     void *ctx;                  // given back to done
 
@@ -76,8 +93,13 @@ struct io_transfer_s {
     } io;
 };
 
-// t waits, with its key, until it's the lowest and the card is free.
-// Asserts that t is new.
+// A ROM transfer's memory: whole data cache lines, since the cache over it
+// is written back and invalidated before the copy, and a line shared with
+// other data could be written back over it.
+#define IO_ROM_ALIGN 16
+
+// t waits, with its key, until it's the lowest and nothing is under way.
+// Asserts that t is new, and that its sectors and memory are as above.
 void io_submit(io_transfer_t *t, io_key_t key);
 
 // A waiting transfer's new key. Once it's admitted, its key no longer
@@ -89,8 +111,9 @@ void io_set_key(io_transfer_t *t, io_key_t key);
 //   waiting:          it's gone, at once;
 //   on the card:      at once; the card finishes, its data is discarded, and
 //                     no copy is made;
-//   copying:          a PI DMA can't be stopped, so this waits for that one
-//                     copy to end (counted: io_stats). It's the only wait
+//   copying:          a PI DMA can't be stopped (the card's buffer's or the
+//                     ROM's), so this waits for that one copy to end
+//                     (counted: io_stats). It's the only wait
 //                     here, and a callback never meets it: callbacks run with
 //                     no copy under way.
 // A transfer that's new, done or already canceled is left alone.
@@ -98,13 +121,13 @@ void io_cancel(io_transfer_t *t);
 
 // Does everything that's ready: moves the admitted transfer along as far as
 // it goes without waiting (the card read done starts the copy; the copy done
-// runs its callback), and admits the lowest waiting whenever the card is
-// free, until nothing changes. Returns true if it did anything. Called by
+// runs its callback), and admits the lowest waiting whenever nothing is
+// under way, until nothing changes. Returns true if it did anything. Called by
 // the player once a turn, and by whoever is building a wait. Asserts that
 // it isn't called from inside a callback.
 bool io_poll(void);
 
-// Is a transfer on the card or being copied?
+// Is a transfer on the card or being copied (from the card or the ROM)?
 bool io_busy(void);
 
 // What cancel cost: how many cancels waited for a copy under way, and for

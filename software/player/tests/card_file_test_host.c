@@ -15,6 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <libdragon.h>    // the host stand-in (tests/host/): assertf
+
 #include "ff.h"
 #include "diskio.h"
 #include "io/card_file.h"
@@ -127,6 +129,25 @@ bool sd_read_dma_ready(sd_read_t *r) {
 void sd_read_dma_wait(sd_read_t *r) {
     (void)r;
     card.copying = false;
+}
+
+// The I/O layer copies from the ROM too; the card's files never ask it to.
+uint64_t dma_read_raw_async(void *ram_address, uint32_t pi_address, unsigned long len) {
+    (void)ram_address; (void)pi_address; (void)len;
+    assertf(0, "card_file test: a copy from the ROM");
+    return 0;
+}
+bool dma_finished(uint64_t ticket) {
+    (void)ticket;
+    assertf(0, "card_file test: a copy from the ROM");
+    return true;
+}
+void dma_wait_finished(uint64_t ticket) {
+    (void)ticket;
+    assertf(0, "card_file test: a copy from the ROM");
+}
+void data_cache_hit_writeback_invalidate(volatile void *addr, unsigned long len) {
+    (void)addr; (void)len;
 }
 
 // --------------------------------------------------------------------------
