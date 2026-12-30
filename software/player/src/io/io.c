@@ -16,14 +16,20 @@
 // on a tie the one submitted first goes, found by walking from the front.
 static io_transfer_t *waiting;
 
+// A job is running (run_job): nothing may call into the I/O layer.
+static bool running_job;
+
 void io_submit(io_transfer_t *t, io_key_t key) {
+    assertf(!running_job, "io: io_submit from inside a job");
     assertf(t->io.state == IO_NEW, "io: a transfer is submitted once (state %d)", t->io.state);
-    if (t->from == IO_FROM_ROM) {
+    if (t->from == IO_JOB) {
+        assertf(t->run, "io: a job with no work to run");
+    } else if (t->from == IO_FROM_ROM) {
         assertf(t->num_sectors >= 1, "io: 0 sectors from the ROM");
         assertf(((uintptr_t)t->dst & (IO_ROM_ALIGN - 1)) == 0,
             "io: a ROM transfer into %p, not aligned to %d", t->dst, IO_ROM_ALIGN);
     } else {
-        assertf(t->from == IO_FROM_CARD, "io: a transfer from %d, neither the card nor the ROM", t->from);
+        assertf(t->from == IO_FROM_CARD, "io: a transfer from %d, not the card, the ROM or a job", t->from);
         assertf(t->num_sectors >= 1 && t->num_sectors <= SD_BUFFER_SECTORS,
             "io: %lu sectors (1 to %d)", t->num_sectors, SD_BUFFER_SECTORS);
     }
@@ -38,6 +44,7 @@ void io_submit(io_transfer_t *t, io_key_t key) {
 }
 
 void io_set_key(io_transfer_t *t, io_key_t key) {
+    assertf(!running_job, "io: io_set_key from inside a job");
     if (t->io.state == IO_WAITING) {
         t->io.key = key;
     }
@@ -80,6 +87,8 @@ static struct {
         SLOT_FREE,
         SLOT_READING_CARD,      // the card is reading the sectors into its buffer
         SLOT_COPYING,           // the DMA is copying them into dst
+        SLOT_RUNNING,           // a job is running (it holds the slot)
+        SLOT_RAN,               // a job has run: done at the next step
     } stage;
     io_transfer_t *owner;       // NULL once canceled: nobody hears of it again
     io_source_t from;
@@ -93,8 +102,10 @@ static bool delivering;         // a callback is running (io_poll asserts)
 static io_stats_t stats;
 
 static void start_rom_copy(io_transfer_t *t);
+static void run_job(io_transfer_t *t);
 
-// t goes into the slot: onto the card, or, from the ROM, straight to its copy.
+// t goes into the slot: onto the card; from the ROM, straight to its copy;
+// a job, run.
 static void admit(io_transfer_t *t) {
     remove_waiting(t);
     t->io.state = IO_ADMITTED;
@@ -102,12 +113,25 @@ static void admit(io_transfer_t *t) {
     slot.from = t->from;
     slot.dst = t->dst;
     slot.num_sectors = t->num_sectors;
-    if (t->from == IO_FROM_ROM) {
+    if (t->from == IO_JOB) {
+        run_job(t);
+    } else if (t->from == IO_FROM_ROM) {
         start_rom_copy(t);
     } else {
         sd_read_start(&slot.read, t->first_sector, t->num_sectors);
         slot.stage = SLOT_READING_CARD;
     }
+}
+
+// A job runs here, with the slot its own, so nothing else is on the bus. It
+// may not call into the I/O layer while it runs (each entry asserts): its
+// owner hears it's done in the next step, as a transfer's does.
+static void run_job(io_transfer_t *t) {
+    running_job = true;
+    slot.stage = SLOT_RUNNING;
+    t->run(t->ctx, t);
+    running_job = false;
+    slot.stage = SLOT_RAN;
 }
 
 // From the ROM: one PI DMA of whole sectors (past the file's end, whatever
@@ -143,11 +167,11 @@ static void start_copy(void) {
     slot.stage = SLOT_COPYING;
 }
 
-// The copy is done: the slot is free, and the owner hears so. (A transfer
-// canceled while copying never gets here: its cancel waited for the copy
-// and freed the slot.) The slot is freed first, so the callback runs with
-// the DMA engine idle and can submit or cancel freely.
-static void end_copy(void) {
+// The copy (or the job) is done: the slot is free, and the owner hears so.
+// (A transfer canceled while copying never gets here: its cancel waited for
+// the copy and freed the slot.) The slot is freed first, so the callback
+// runs with the DMA engine idle and can submit or cancel freely.
+static void finish_admitted(void) {
     io_transfer_t *t = slot.owner;
     assertf(t, "io: a copy done with nobody to tell");
     slot.owner = NULL;
@@ -163,7 +187,7 @@ static void end_copy(void) {
 
 // A canceled transfer's copy is under way: a PI DMA can't be stopped, so
 // wait for it to end, and then the slot is free and its memory the owner's.
-// Never inside a callback: callbacks run with the slot free (end_copy).
+// Never inside a callback: callbacks run with the slot free (finish_admitted).
 static void wait_for_canceled_copy(void) {
     assertf(!delivering, "io: a cancel inside a callback found a copy under way");
     uint32_t t0 = TICKS_READ();
@@ -178,6 +202,7 @@ static void wait_for_canceled_copy(void) {
 }
 
 void io_cancel(io_transfer_t *t) {
+    assertf(!running_job, "io: io_cancel from inside a job");
     switch (t->io.state) {
     case IO_WAITING:
         remove_waiting(t);
@@ -193,6 +218,13 @@ void io_cancel(io_transfer_t *t) {
             break;
         case SLOT_COPYING:
             wait_for_canceled_copy();
+            break;
+        case SLOT_RAN:
+            // The job has run; there's nothing left to wait for.
+            slot.stage = SLOT_FREE;
+            break;
+        case SLOT_RUNNING:
+            assertf(0, "io: a cancel while a job runs");
             break;
         case SLOT_FREE:
             assertf(0, "io: an admitted transfer with the slot free");
@@ -221,8 +253,14 @@ static bool move_admitted(void) {
         if (!copy_ready()) {
             return false;
         }
-        end_copy();
+        finish_admitted();
         return true;
+    case SLOT_RAN:
+        finish_admitted();
+        return true;
+    case SLOT_RUNNING:          // a job runs inside admit, and never across calls
+        assertf(0, "io: a job still running between steps");
+        return false;
     }
     return false;
 }
@@ -235,6 +273,7 @@ static bool move_admitted(void) {
 // card isn't left idle until the next.
 bool io_poll(void) {
     assertf(!delivering, "io: io_poll from inside a callback");
+    assertf(!running_job, "io: io_poll from inside a job");
     bool did_anything = false;
     for (;;) {
         if (slot.stage != SLOT_FREE) {

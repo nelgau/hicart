@@ -48,11 +48,19 @@ typedef struct io_transfer_s io_transfer_t;
 // or RDP.
 typedef void (*io_done_t)(void *ctx, io_transfer_t *t);
 
-// Where a transfer's sectors come from. The card is zero, so a transfer that
-// names only first_sector reads the card.
+// A job's work: run once, when it's the job's turn and nothing else is
+// under way, inside io_poll. It does what it does and returns; it may not
+// call into the I/O layer (it asserts).
+typedef void (*io_run_t)(void *ctx, io_transfer_t *t);
+
+// Where a transfer's sectors come from, or that it's a job: work the I/O
+// layer doesn't do itself but schedules like a transfer, because it needs
+// the bus too (the ROM's filesystem table, read by the CPU over the PI). The
+// card is zero, so a transfer that names only first_sector reads the card.
 typedef enum {
     IO_FROM_CARD = 0,
     IO_FROM_ROM,
+    IO_JOB,
 } io_source_t;
 
 // Make a transfer with a compound literal, naming only the owner's fields:
@@ -61,6 +69,8 @@ typedef enum {
 //       .dst = slots, .done = on_done, .ctx = r };
 //   r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom_address = addr,
 //       .num_sectors = n, .dst = bytes, .done = on_done, .ctx = r };
+//   r->transfer = (io_transfer_t){ .from = IO_JOB, .run = look_it_up,
+//       .done = on_done, .ctx = r };
 //
 // That zeroes the I/O layer's part, so the transfer is new. (Setting the
 // owner's fields one by one on a used transfer leaves it done or canceled,
@@ -75,6 +85,7 @@ struct io_transfer_s {
     void *dst;                  // where they go: from the card, aligned as
                                 // sd_read_dma_start needs; from the ROM, to
                                 // IO_ROM_ALIGN, with room for whole sectors
+    io_run_t run;               // a job's work (a job has no sectors or dst)
     io_done_t done;
     void *ctx;                  // given back to done
 

@@ -548,6 +548,109 @@ static void test_rom_asserts(void) {
     finish();
 }
 
+// --------------------------------------------------------------------------
+// Jobs
+
+static struct {
+    int runs;
+    void *ctx;                  // the latest run's
+    io_transfer_t *t;
+    bool slot_busy;             // io_busy() as the job ran
+    int card_reads, rom_copies; // under way elsewhere as it ran (should be none)
+} job;
+
+static void a_job(void *ctx, io_transfer_t *t) {
+    job.runs++;
+    job.ctx = ctx;
+    job.t = t;
+    job.slot_busy = io_busy();
+    job.card_reads = card.reading;
+    job.rom_copies = rom.copying;
+}
+
+static io_transfer_t make_job(void *ctx) {
+    return (io_transfer_t){ .from = IO_JOB, .run = a_job, .done = on_done, .ctx = ctx };
+}
+
+static void start_jobs(const char *name) {
+    start(name);
+    job = (typeof(job)){0};
+}
+
+static void test_a_jobs_life(void) {
+    start_jobs("a job: runs when it's its turn, then is told once, inside the poll");
+    int owner;
+    io_transfer_t j = make_job(&owner);
+    io_submit(&j, 1);
+    check(j.io.state == IO_WAITING && job.runs == 0, "submitted: waiting, not run");
+    check(io_poll(), "the poll runs it");
+    check(job.runs == 1 && job.ctx == &owner && job.t == &j, "run once, with its ctx");
+    check(job.slot_busy, "it runs holding the slot");
+    check(card.reads == 0 && rom.copies == 0, "nothing on the card or the ROM");
+    check(num_heard == 1 && heard[0] == &j && j.io.state == IO_DONE, "told once, in the same poll");
+    check(!io_busy(), "the slot is free after");
+    check(!io_poll(), "nothing more to do");
+    check(job.runs == 1, "never run again");
+    finish();
+}
+
+static void test_jobs_wait_their_turn(void) {
+    start_jobs("a job waits in the one line: by key, and never while anything is under way");
+    io_transfer_t a = make(1, 0), j = make_job(NULL), b = make_rom(2, 1);
+    io_submit(&a, 1);
+    io_poll();
+    check(a.io.state == IO_ADMITTED && card.reading, "a (the card) under way");
+    io_submit(&j, 0);
+    io_submit(&b, 2);
+    check(!io_poll(), "a still reading: the job waits, though its key is lowest");
+    check(job.runs == 0, "not run while the card is busy");
+    finish_read();
+    check(io_poll(), "a's card read done: its copy starts");
+    check(job.runs == 0, "not run while a copy is under way");
+    finish_copy();
+    check(io_poll(), "one call: a delivered, the job run and delivered, b's copy started");
+    check(job.runs == 1 && job.card_reads == 0 && job.rom_copies == 0, "the job ran with the bus idle");
+    check(num_heard == 2 && heard[0] == &a && heard[1] == &j, "a, then the job");
+    check(b.io.state == IO_ADMITTED && rom.copying, "then b, from the ROM");
+    finish_rom_copy();
+    io_poll();
+    check(num_heard == 3 && heard[2] == &b, "a, the job, b");
+    finish();
+}
+
+static void test_cancel_a_waiting_job(void) {
+    start_jobs("cancel a job while it waits: never run, never told");
+    io_transfer_t a = make(1, 0), j = make_job(NULL);
+    io_submit(&a, 1);
+    io_submit(&j, 2);
+    io_cancel(&j);
+    check(j.io.state == IO_CANCELLED, "canceled");
+    run_one();
+    io_poll();
+    check(job.runs == 0 && num_heard == 1 && heard[0] == &a, "only a: the job never ran");
+    finish();
+}
+
+static io_transfer_t submitted_from_a_job;
+
+static void a_job_that_submits(void *ctx, io_transfer_t *t) {
+    (void)ctx; (void)t;
+    submitted_from_a_job = make(9, 3);
+    io_submit(&submitted_from_a_job, 1);
+}
+
+// Last: the assert leaves the I/O layer mid-job, so nothing runs after it.
+static void test_a_job_may_not_call_io(void) {
+    start_jobs("a job may not call into the I/O layer, and asserts if it does");
+    io_transfer_t none = make_job(NULL);
+    none.run = NULL;
+    EXPECT_ASSERT(io_submit(&none, 1), "a job with no work");
+    io_transfer_t j = { .from = IO_JOB, .run = a_job_that_submits, .done = on_done };
+    io_submit(&j, 1);
+    EXPECT_ASSERT(io_poll(), "io_submit from inside a job");
+    printf("  (the I/O layer is left mid-job: this test is the last)\n");
+}
+
 int main(void) {
     test_a_transfers_life();
     test_a_call_goes_round();
@@ -565,6 +668,10 @@ int main(void) {
     test_cancel_rom_copying();
     test_cancel_rom_waiting();
     test_rom_asserts();
+    test_a_jobs_life();
+    test_jobs_wait_their_turn();
+    test_cancel_a_waiting_job();
+    test_a_job_may_not_call_io();   // last (see there)
     printf(failures ? "IO TEST FAILED (%d)\n" : "IO TEST PASSED\n", failures);
     return failures ? 1 : 0;
 }
