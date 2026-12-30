@@ -5,7 +5,7 @@ PACKAGE_ROOT := src/hicart
 
 # The board to build for: dev_a, dev_b or gift_a. Each has its own build
 # folder, so switching boards never mixes up bitstreams.
-BOARD ?= dev_a
+BOARD ?= dev_b
 BUILD_DIR := build/$(BOARD)
 BITSTREAM := $(BUILD_DIR)/top.bit
 
@@ -21,7 +21,7 @@ help:
 	@echo "  install    Install packages and prepare environment"
 	@echo "  uninstall  Delete environement"
 	@echo "  clean      Remove all temporary files"
-	@echo "  build      Build design (BOARD=dev_a, dev_b or gift_a; dev_a by default)"
+	@echo "  build      Build design (BOARD=dev_a, dev_b or gift_a; dev_b by default)"
 	@echo "  test       Run all the tests (HICART_TEST_CIC=1 for the CIC's too)"
 	@echo ""
 	@echo "To put the bitstream on the cart: make send or flash-gateware, at the top."
