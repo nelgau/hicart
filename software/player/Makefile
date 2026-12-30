@@ -338,6 +338,16 @@ io-test-host:
 		src/io/io.c tests/io_test_host.c
 	build/host/io-test
 
+# The door to the files (src/io/file.c), on the host, in front of stand-in
+# volumes (tests/file_test_host.c): each call reaches the right volume, and
+# each answer comes back as the door's. Prints FILE TEST PASSED or FAILED.
+.PHONY: file-test-host
+file-test-host:
+	mkdir -p build/host
+	$(HOST_CC) -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/host -Isrc -I. -o build/host/file-test \
+		src/io/file.c tests/file_test_host.c
+	build/host/file-test
+
 # The walker's card images (scripts/make-fat32-test-images.py: mkfs.fat and
 # mtools, as the card's own images are made), for the FAT32 and card_file
 # tests; made again when the script changes. FatFs, the oracle in both, is

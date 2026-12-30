@@ -73,8 +73,8 @@ struct rom_find_s {
     void *ctx;                  // given back to done
 };
 
-void rom_find_submit(rom_find_t *f, uint32_t key);
-void rom_find_set_key(rom_find_t *f, uint32_t key);
+void rom_find_submit(rom_find_t *f, io_key_t key);
+void rom_find_set_key(rom_find_t *f, io_key_t key);
 void rom_find_cancel(rom_find_t *f);
 rom_state_t rom_find_state(const rom_find_t *f);
 
@@ -103,10 +103,11 @@ struct rom_read_s {
     void *ctx;                  // given back to done
 };
 
-void rom_read_submit(rom_read_t *r, uint32_t key);
-void rom_read_set_key(rom_read_t *r, uint32_t key);
+void rom_read_submit(rom_read_t *r, io_key_t key);
+void rom_read_set_key(rom_read_t *r, io_key_t key);
 void rom_read_cancel(rom_read_t *r);
 rom_state_t rom_read_state(const rom_read_t *r);
+io_key_t rom_read_key(const rom_read_t *r);
 
 
 #endif

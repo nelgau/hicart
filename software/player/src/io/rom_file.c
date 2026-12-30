@@ -26,7 +26,7 @@ static void find_run(void *ctx, io_transfer_t *t);
 static void find_done(void *ctx, io_transfer_t *t);
 
 // The owner's compound literal left the job new; a find is submitted once.
-void rom_find_submit(rom_find_t *f, uint32_t key)
+void rom_find_submit(rom_find_t *f, io_key_t key)
 {
     assertf(f->job.io.state == IO_NEW, "rom_file: a find submitted twice");
     f->job.from = IO_JOB;
@@ -37,7 +37,7 @@ void rom_find_submit(rom_find_t *f, uint32_t key)
     io_submit(&f->job, key);
 }
 
-void rom_find_set_key(rom_find_t *f, uint32_t key) { io_set_key(&f->job, key); }
+void rom_find_set_key(rom_find_t *f, io_key_t key) { io_set_key(&f->job, key); }
 void rom_find_cancel(rom_find_t *f) { io_cancel(&f->job); }
 rom_state_t rom_find_state(const rom_find_t *f) { return state_of(&f->job); }
 
@@ -84,7 +84,7 @@ static void transfer_done(void *ctx, io_transfer_t *t)
 
 // Whole sectors, as the card reads: past the file's end the bytes are
 // whatever follows it in the ROM, and the memory has room for them.
-void rom_read_submit(rom_read_t *r, uint32_t key)
+void rom_read_submit(rom_read_t *r, io_key_t key)
 {
     assertf(r->offset % ROM_FILE_SECTOR_SIZE == 0, "rom_file: a read at %lu, not a sector's start",
             (unsigned long)r->offset);
@@ -98,7 +98,8 @@ void rom_read_submit(rom_read_t *r, uint32_t key)
     io_submit(&r->transfer, key);
 }
 
-void rom_read_set_key(rom_read_t *r, uint32_t key) { io_set_key(&r->transfer, key); }
+void rom_read_set_key(rom_read_t *r, io_key_t key) { io_set_key(&r->transfer, key); }
 void rom_read_cancel(rom_read_t *r) { io_cancel(&r->transfer); }
 
 rom_state_t rom_read_state(const rom_read_t *r) { return state_of(&r->transfer); }
+io_key_t rom_read_key(const rom_read_t *r) { return r->transfer.io.key; }
