@@ -73,18 +73,18 @@ static void heard(const char *call, const void *op, io_key_t key) {
     last.key = key;
 }
 
-static void submit_io(io_transfer_t *t, io_key_t key) {
+static void submit_io(io_op_t *t, io_key_t key) {
     t->io.state = IO_WAITING;
     t->io.key = key;
 }
 
-static void set_key_io(io_transfer_t *t, io_key_t key) {
+static void set_key_io(io_op_t *t, io_key_t key) {
     if (t->io.state == IO_WAITING) {
         t->io.key = key;
     }
 }
 
-static void cancel_io(io_transfer_t *t) {
+static void cancel_io(io_op_t *t) {
     if (t->io.state == IO_WAITING || t->io.state == IO_ADMITTED) {
         t->io.state = IO_CANCELLED;
     }
@@ -92,7 +92,7 @@ static void cancel_io(io_transfer_t *t) {
 
 // The I/O layer's states, in the volumes' order (file.c checks the
 // volumes' against the door's).
-static int life(const io_transfer_t *t) { return (int)t->io.state; }
+static int life(const io_op_t *t) { return (int)t->io.state; }
 
 void rom_find_submit(rom_find_t *f, io_key_t key) { heard("rom_find_submit", f, key); submit_io(&f->job, key); }
 void rom_find_set_key(rom_find_t *f, io_key_t key) { heard("rom_find_set_key", f, key); set_key_io(&f->job, key); }

@@ -184,23 +184,23 @@ void data_cache_hit_writeback_invalidate(volatile void *addr, unsigned long len)
 
 static uint8_t memory[4][2 * 512] __attribute__((aligned(16)));
 
-static io_transfer_t *heard[8];         // done, in the order they were told
+static io_op_t *heard[8];         // done, in the order they were told
 static int num_heard;
 
-static void on_done(void *ctx, io_transfer_t *t) {
+static void on_done(void *ctx, io_op_t *t) {
     (void)ctx;
     heard[num_heard++] = t;
 }
 
 // A new transfer of two sectors from sector, into memory[i].
-static io_transfer_t make(uint32_t sector, int i) {
-    return (io_transfer_t){ .first_sector = sector, .num_sectors = 2,
+static io_op_t make(uint32_t sector, int i) {
+    return (io_op_t){ .first_sector = sector, .num_sectors = 2,
         .dst = memory[i], .done = on_done };
 }
 
 // A new transfer of two sectors from the ROM, from its sector, into memory[i].
-static io_transfer_t make_rom(uint32_t sector, int i) {
-    return (io_transfer_t){ .from = IO_FROM_ROM, .rom_address = ROM_BASE + sector * 512,
+static io_op_t make_rom(uint32_t sector, int i) {
+    return (io_op_t){ .kind = IO_ROM, .rom_address = ROM_BASE + sector * 512,
         .num_sectors = 2, .dst = memory[i], .done = on_done };
 }
 
@@ -236,7 +236,7 @@ static void finish(void) {
 
 static void test_a_transfers_life(void) {
     start("a transfer's life: each call does what's ready");
-    io_transfer_t a = make(100, 0);
+    io_op_t a = make(100, 0);
     io_submit(&a, 1);
     check(a.io.state == IO_WAITING, "submitted: waiting");
     check(!io_busy(), "waiting isn't under way");
@@ -258,7 +258,7 @@ static void test_a_transfers_life(void) {
 
 static void test_a_call_goes_round(void) {
     start("a call goes round: delivered, and the next onto the card at once");
-    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_op_t a = make(1, 0), b = make(2, 1);
     io_submit(&a, 1);
     io_submit(&b, 2);
     check(io_poll(), "a admitted");
@@ -280,7 +280,7 @@ static void test_a_call_goes_round(void) {
 
 static void test_lowest_key_first(void) {
     start("the lowest key first, ties in submission order");
-    io_transfer_t a = make(1, 0), b = make(2, 1), c = make(3, 2);
+    io_op_t a = make(1, 0), b = make(2, 1), c = make(3, 2);
     io_submit(&a, 5);
     io_submit(&b, 3);
     io_submit(&c, 3);
@@ -294,7 +294,7 @@ static void test_lowest_key_first(void) {
 
 static void test_key_0_goes_next(void) {
     start("key 0 goes next, after what's on the card");
-    io_transfer_t a = make(1, 0), b = make(2, 1), urgent = make(3, 2);
+    io_op_t a = make(1, 0), b = make(2, 1), urgent = make(3, 2);
     io_submit(&a, 7);
     io_submit(&b, 8);
     check(io_poll(), "a admitted");
@@ -312,7 +312,7 @@ static void test_key_0_goes_next(void) {
 
 static void test_set_key(void) {
     start("a waiting transfer's key moves; an admitted one's doesn't matter");
-    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_op_t a = make(1, 0), b = make(2, 1);
     io_submit(&a, 9);
     io_submit(&b, 5);
     io_set_key(&a, 1);
@@ -330,9 +330,9 @@ static void test_set_key(void) {
     finish();
 }
 
-static io_transfer_t follow;
+static io_op_t follow;
 
-static void on_done_submitting(void *ctx, io_transfer_t *t) {
+static void on_done_submitting(void *ctx, io_op_t *t) {
     (void)ctx;
     heard[num_heard++] = t;
     check(t->io.state == IO_DONE, "in its callback: done");
@@ -345,7 +345,7 @@ static void on_done_submitting(void *ctx, io_transfer_t *t) {
 
 static void test_callback_rules(void) {
     start("a callback: the slot free, no io_poll, may submit");
-    io_transfer_t a = make(1, 0);
+    io_op_t a = make(1, 0);
     a.done = on_done_submitting;
     io_submit(&a, 1);
     run_one();
@@ -358,7 +358,7 @@ static void test_callback_rules(void) {
 
 static void test_cancel_waiting(void) {
     start("cancel while waiting: gone");
-    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_op_t a = make(1, 0), b = make(2, 1);
     io_submit(&a, 1);
     io_submit(&b, 2);
     io_cancel(&b);
@@ -371,7 +371,7 @@ static void test_cancel_waiting(void) {
 
 static void test_cancel_on_the_card(void) {
     start("cancel on the card: its data discarded, its memory reusable at once");
-    io_transfer_t a = make(1, 0);
+    io_op_t a = make(1, 0);
     io_submit(&a, 1);
     io_poll();
     io_cancel(&a);
@@ -391,7 +391,7 @@ static void test_cancel_on_the_card(void) {
 
 static void test_cancel_copying(void) {
     start("cancel while copying: waits for the copy, nobody told, the memory quiet after");
-    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_op_t a = make(1, 0), b = make(2, 1);
     memset(memory[0], 0, sizeof(memory[0]));
     io_stats_t before = io_stats();
     io_submit(&a, 1);
@@ -414,7 +414,7 @@ static void test_cancel_copying(void) {
 
 static void test_submitted_once(void) {
     start("submitted once; done and canceled are final");
-    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_op_t a = make(1, 0), b = make(2, 1);
     io_submit(&a, 1);
     EXPECT_ASSERT(io_submit(&a, 1), "submitting a waiting transfer");
     run_one();
@@ -422,7 +422,7 @@ static void test_submitted_once(void) {
     io_submit(&b, 1);
     io_cancel(&b);
     EXPECT_ASSERT(io_submit(&b, 1), "submitting a canceled transfer");
-    io_transfer_t none = make(3, 2), many = make(4, 3);
+    io_op_t none = make(3, 2), many = make(4, 3);
     none.num_sectors = 0;
     many.num_sectors = SD_BUFFER_SECTORS + 1;
     EXPECT_ASSERT(io_submit(&none, 1), "0 sectors");
@@ -432,7 +432,7 @@ static void test_submitted_once(void) {
 
 static void test_cancel_leaves_finished_alone(void) {
     start("cancel leaves new, done and canceled transfers alone");
-    io_transfer_t a = make(1, 0), b = make(2, 1);
+    io_op_t a = make(1, 0), b = make(2, 1);
     io_cancel(&a);
     check(a.io.state == IO_NEW, "new stays new");
     io_submit(&a, 1);
@@ -451,7 +451,7 @@ static void test_cancel_leaves_finished_alone(void) {
 
 static void test_a_rom_transfers_life(void) {
     start("from the ROM: admitted straight to its copy, the card untouched");
-    io_transfer_t a = make_rom(7, 0);
+    io_op_t a = make_rom(7, 0);
     memset(memory[0], 0, sizeof(memory[0]));
     io_submit(&a, 1);
     check(a.io.state == IO_WAITING && !io_busy(), "submitted: waiting");
@@ -473,7 +473,7 @@ static void test_a_rom_transfers_life(void) {
 
 static void test_one_line_for_both(void) {
     start("the card and the ROM wait in one line: the lowest key first, one thing under way");
-    io_transfer_t a = make(1, 0), b = make_rom(2, 1), c = make(3, 2), d = make_rom(4, 3);
+    io_op_t a = make(1, 0), b = make_rom(2, 1), c = make(3, 2), d = make_rom(4, 3);
     io_submit(&a, 5);
     io_submit(&b, 3);
     io_submit(&c, 3);
@@ -496,7 +496,7 @@ static void test_one_line_for_both(void) {
 
 static void test_cancel_rom_copying(void) {
     start("cancel while copying from the ROM: waits for the copy, nobody told");
-    io_transfer_t a = make_rom(1, 0), b = make(2, 1);
+    io_op_t a = make_rom(1, 0), b = make(2, 1);
     memset(memory[0], 0, sizeof(memory[0]));
     io_stats_t before = io_stats();
     io_submit(&a, 1);
@@ -517,7 +517,7 @@ static void test_cancel_rom_copying(void) {
 
 static void test_cancel_rom_waiting(void) {
     start("cancel from the ROM while waiting: gone, never copied");
-    io_transfer_t a = make(1, 0), b = make_rom(2, 1);
+    io_op_t a = make(1, 0), b = make_rom(2, 1);
     io_submit(&a, 1);
     io_submit(&b, 2);
     io_cancel(&b);
@@ -530,7 +530,7 @@ static void test_cancel_rom_waiting(void) {
 static void test_rom_asserts(void) {
     start("from the ROM: any number of sectors but 0, into aligned memory");
     static uint8_t big[200 * 512] __attribute__((aligned(16)));
-    io_transfer_t many = { .from = IO_FROM_ROM, .rom_address = ROM_BASE, .num_sectors = 200, .dst = big, .done = on_done };
+    io_op_t many = { .kind = IO_ROM, .rom_address = ROM_BASE, .num_sectors = 200, .dst = big, .done = on_done };
     io_submit(&many, 1);
     check(many.io.state == IO_WAITING, "more sectors than the SD buffer holds: fine from the ROM");
     io_poll();
@@ -538,10 +538,10 @@ static void test_rom_asserts(void) {
     finish_rom_copy();
     io_poll();
     check(num_heard == 1 && heard[0] == &many, "told");
-    io_transfer_t none = make_rom(1, 0), crooked = make_rom(1, 1), nowhere = make(1, 2);
+    io_op_t none = make_rom(1, 0), crooked = make_rom(1, 1), nowhere = make(1, 2);
     none.num_sectors = 0;
     crooked.dst = memory[1] + 8;
-    nowhere.from = (io_source_t)7;
+    nowhere.kind = (io_kind_t)7;
     EXPECT_ASSERT(io_submit(&none, 1), "0 sectors from the ROM");
     EXPECT_ASSERT(io_submit(&crooked, 1), "a ROM transfer into memory not aligned to 16");
     EXPECT_ASSERT(io_submit(&nowhere, 1), "neither the card nor the ROM");
@@ -554,12 +554,12 @@ static void test_rom_asserts(void) {
 static struct {
     int runs;
     void *ctx;                  // the latest run's
-    io_transfer_t *t;
+    io_op_t *t;
     bool slot_busy;             // io_busy() as the job ran
     int card_reads, rom_copies; // under way elsewhere as it ran (should be none)
 } job;
 
-static void a_job(void *ctx, io_transfer_t *t) {
+static void a_job(void *ctx, io_op_t *t) {
     job.runs++;
     job.ctx = ctx;
     job.t = t;
@@ -568,8 +568,8 @@ static void a_job(void *ctx, io_transfer_t *t) {
     job.rom_copies = rom.copying;
 }
 
-static io_transfer_t make_job(void *ctx) {
-    return (io_transfer_t){ .from = IO_JOB, .run = a_job, .done = on_done, .ctx = ctx };
+static io_op_t make_job(void *ctx) {
+    return (io_op_t){ .kind = IO_JOB, .run = a_job, .done = on_done, .ctx = ctx };
 }
 
 static void start_jobs(const char *name) {
@@ -580,7 +580,7 @@ static void start_jobs(const char *name) {
 static void test_a_jobs_life(void) {
     start_jobs("a job: runs when it's its turn, then is told once, inside the poll");
     int owner;
-    io_transfer_t j = make_job(&owner);
+    io_op_t j = make_job(&owner);
     io_submit(&j, 1);
     check(j.io.state == IO_WAITING && job.runs == 0, "submitted: waiting, not run");
     check(io_poll(), "the poll runs it");
@@ -596,7 +596,7 @@ static void test_a_jobs_life(void) {
 
 static void test_jobs_wait_their_turn(void) {
     start_jobs("a job waits in the one line: by key, and never while anything is under way");
-    io_transfer_t a = make(1, 0), j = make_job(NULL), b = make_rom(2, 1);
+    io_op_t a = make(1, 0), j = make_job(NULL), b = make_rom(2, 1);
     io_submit(&a, 1);
     io_poll();
     check(a.io.state == IO_ADMITTED && card.reading, "a (the card) under way");
@@ -620,7 +620,7 @@ static void test_jobs_wait_their_turn(void) {
 
 static void test_cancel_a_waiting_job(void) {
     start_jobs("cancel a job while it waits: never run, never told");
-    io_transfer_t a = make(1, 0), j = make_job(NULL);
+    io_op_t a = make(1, 0), j = make_job(NULL);
     io_submit(&a, 1);
     io_submit(&j, 2);
     io_cancel(&j);
@@ -631,9 +631,9 @@ static void test_cancel_a_waiting_job(void) {
     finish();
 }
 
-static io_transfer_t submitted_from_a_job;
+static io_op_t submitted_from_a_job;
 
-static void a_job_that_submits(void *ctx, io_transfer_t *t) {
+static void a_job_that_submits(void *ctx, io_op_t *t) {
     (void)ctx; (void)t;
     submitted_from_a_job = make(9, 3);
     io_submit(&submitted_from_a_job, 1);
@@ -642,10 +642,10 @@ static void a_job_that_submits(void *ctx, io_transfer_t *t) {
 // Last: the assert leaves the I/O layer mid-job, so nothing runs after it.
 static void test_a_job_may_not_call_io(void) {
     start_jobs("a job may not call into the I/O layer, and asserts if it does");
-    io_transfer_t none = make_job(NULL);
+    io_op_t none = make_job(NULL);
     none.run = NULL;
     EXPECT_ASSERT(io_submit(&none, 1), "a job with no work");
-    io_transfer_t j = { .from = IO_JOB, .run = a_job_that_submits, .done = on_done };
+    io_op_t j = { .kind = IO_JOB, .run = a_job_that_submits, .done = on_done };
     io_submit(&j, 1);
     EXPECT_ASSERT(io_poll(), "io_submit from inside a job");
     printf("  (the I/O layer is left mid-job: this test is the last)\n");

@@ -28,14 +28,14 @@ static int card_disk_status(void) {
 }
 
 // One transfer, waited for: its callback sets the waiter's flag.
-static void card_disk_transfer_done(void *ctx, io_transfer_t *t) {
+static void card_disk_transfer_done(void *ctx, io_op_t *t) {
     (void)t;
     *(bool *)ctx = true;
 }
 
 static void card_disk_read_sectors(void *dst, uint32_t sector, int count) {
     bool done = false;
-    io_transfer_t t = {
+    io_op_t t = {
         .first_sector = sector, .num_sectors = count, .dst = dst,
         .done = card_disk_transfer_done, .ctx = &done,
     };

@@ -16,7 +16,7 @@ static fat32_volume_t card_file_volume;
 // Mounting
 
 // One sector, waited for: its callback sets the waiter's flag.
-static void sector_arrived(void *ctx, io_transfer_t *t) {
+static void sector_arrived(void *ctx, io_op_t *t) {
     (void)t;
     *(bool *)ctx = true;
 }
@@ -28,7 +28,7 @@ void card_file_mount(void) {
     fat32_status_t st = fat32_mount_start(&mount, &card_file_volume);
     while (st == FAT32_WANTS_SECTOR) {
         bool arrived = false;
-        io_transfer_t t = {
+        io_op_t t = {
             .first_sector = fat32_find_sector(&mount), .num_sectors = 1, .dst = sector,
             .done = sector_arrived, .ctx = &arrived,
         };
@@ -54,11 +54,11 @@ void card_file_mount(void) {
 // The walker's step is a fixed amount of work (one sector: 16 folder entries
 // or 128 FAT entries), so it's done inside the transfer's callback.
 
-static void sector_done(void *ctx, io_transfer_t *t);
+static void sector_done(void *ctx, io_op_t *t);
 
 // The walk asks for a sector: it's the find's transfer, with the find's key.
 static void ask_for_sector(card_find_t *f) {
-    f->card.transfer = (io_transfer_t){
+    f->card.transfer = (io_op_t){
         .first_sector = fat32_find_sector(&f->card.walk), .num_sectors = 1, .dst = f->sector,
         .done = sector_done, .ctx = f,
     };
@@ -75,7 +75,7 @@ void card_find_submit(card_find_t *f, io_key_t key) {
     ask_for_sector(f);
 }
 
-static void sector_done(void *ctx, io_transfer_t *t) {
+static void sector_done(void *ctx, io_op_t *t) {
     (void)t;
     card_find_t *f = ctx;
     fat32_status_t st = fat32_find_step(&f->card.walk, f->sector);
@@ -147,7 +147,7 @@ uint32_t card_file_piece_end(const card_file_t *file, uint32_t offset) {
     return e->offset + e->count * CARD_SECTOR_SIZE;
 }
 
-static void read_transfer_done(void *ctx, io_transfer_t *t) {
+static void read_transfer_done(void *ctx, io_op_t *t) {
     (void)t;
     card_read_t *r = ctx;
     r->done(r->ctx, r);
@@ -163,7 +163,7 @@ void card_read_submit(card_read_t *r, io_key_t key) {
     uint32_t sectors = (r->len + CARD_SECTOR_SIZE - 1) / CARD_SECTOR_SIZE;
     assertf(r->offset + sectors * CARD_SECTOR_SIZE <= e->offset + e->count * CARD_SECTOR_SIZE,
         "card_file: a read of %lu bytes at %lu, across pieces of the file", r->len, r->offset);
-    r->card.transfer = (io_transfer_t){
+    r->card.transfer = (io_op_t){
         .first_sector = e->sector + (r->offset - e->offset) / CARD_SECTOR_SIZE,
         .num_sectors = sectors, .dst = r->dst,
         .done = read_transfer_done, .ctx = r,

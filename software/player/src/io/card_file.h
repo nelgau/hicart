@@ -75,7 +75,7 @@ struct card_find_s {
         enum { FIND_NEW, FIND_WALKING, FIND_DONE, FIND_CANCELLED } phase;
         io_key_t key;
         fat32_find_t walk;
-        io_transfer_t transfer; // the sector the walk asks for
+        io_op_t transfer;       // the sector the walk asks for
     } card;
 };
 
@@ -111,7 +111,7 @@ struct card_read_s {
 
     // card_file's:
     struct {
-        io_transfer_t transfer;
+        io_op_t transfer;
     } card;
 };
 

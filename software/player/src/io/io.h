@@ -40,44 +40,45 @@
 // and the order"); here it's only a number.
 typedef uint64_t io_key_t;
 
-typedef struct io_transfer_s io_transfer_t;
+typedef struct io_op_s io_op_t;
 
 // The transfer is done: its sectors are in its memory. Runs inside io_poll,
 // once. It may change bookkeeping, submit or cancel transfers, and tell its
 // owner; it may not wait for anything, decode, draw, mix, or touch the RSP
 // or RDP.
-typedef void (*io_done_t)(void *ctx, io_transfer_t *t);
+typedef void (*io_done_t)(void *ctx, io_op_t *op);
 
 // A job's work: run once, when it's the job's turn and nothing else is
 // under way, inside io_poll. It does what it does and returns; it may not
 // call into the I/O layer (it asserts).
-typedef void (*io_run_t)(void *ctx, io_transfer_t *t);
+typedef void (*io_run_t)(void *ctx, io_op_t *op);
 
-// Where a transfer's sectors come from, or that it's a job: work the I/O
-// layer doesn't do itself but schedules like a transfer, because it needs
-// the bus too (the ROM's filesystem table, read by the CPU over the PI). The
-// card is zero, so a transfer that names only first_sector reads the card.
+// What kind of op: a transfer of sectors into memory, from the card or from
+// the ROM; or a job, work the I/O layer doesn't do itself but schedules like
+// a transfer, because it needs the bus too (the ROM's filesystem table, read
+// by the CPU over the PI). The card is zero, so an op that names only
+// first_sector reads the card.
 typedef enum {
-    IO_FROM_CARD = 0,
-    IO_FROM_ROM,
+    IO_CARD = 0,
+    IO_ROM,
     IO_JOB,
-} io_source_t;
+} io_kind_t;
 
 // Make a transfer with a compound literal, naming only the owner's fields:
 //
-//   r->transfer = (io_transfer_t){ .first_sector = s, .num_sectors = n,
+//   r->transfer = (io_op_t){ .first_sector = s, .num_sectors = n,
 //       .dst = slots, .done = on_done, .ctx = r };
-//   r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom_address = addr,
+//   r->transfer = (io_op_t){ .kind = IO_ROM, .rom_address = addr,
 //       .num_sectors = n, .dst = bytes, .done = on_done, .ctx = r };
-//   r->transfer = (io_transfer_t){ .from = IO_JOB, .run = look_it_up,
+//   r->transfer = (io_op_t){ .kind = IO_JOB, .run = look_it_up,
 //       .done = on_done, .ctx = r };
 //
 // That zeroes the I/O layer's part, so the transfer is new. (Setting the
 // owner's fields one by one on a used transfer leaves it done or canceled,
 // and io_submit asserts.)
-struct io_transfer_s {
+struct io_op_s {
     // The owner's:
-    io_source_t from;
+    io_kind_t kind;
     uint32_t first_sector;      // from the card: where on it
     uint32_t rom_address;       // from the ROM: the PI address of the first
     uint32_t num_sectors;       // from the card, 1 .. SD_BUFFER_SECTORS (its
@@ -89,7 +90,7 @@ struct io_transfer_s {
     io_done_t done;
     void *ctx;                  // given back to done
 
-    // The I/O layer's, never touched by the owner (read t->io.state if you
+    // The I/O layer's, never touched by the owner (read op->io.state if you
     // like; zero is new):
     struct {
         enum {
@@ -100,7 +101,7 @@ struct io_transfer_s {
             IO_CANCELLED,       // io_cancel ended it
         } state;
         io_key_t key;           // set by io_submit and io_set_key
-        io_transfer_t *next;    // the waiting list, in submission order
+        io_op_t *next;          // the waiting list, in submission order
     } io;
 };
 
@@ -109,16 +110,16 @@ struct io_transfer_s {
 // other data could be written back over it.
 #define IO_ROM_ALIGN 16
 
-// t waits, with its key, until it's the lowest and nothing is under way.
-// Asserts that t is new, and that its sectors and memory are as above.
-void io_submit(io_transfer_t *t, io_key_t key);
+// op waits, with its key, until it's the lowest and nothing is under way.
+// Asserts that op is new, and that its sectors and memory are as above.
+void io_submit(io_op_t *op, io_key_t key);
 
 // A waiting transfer's new key. Once it's admitted, its key no longer
 // decides anything, and this does nothing.
-void io_set_key(io_transfer_t *t, io_key_t key);
+void io_set_key(io_op_t *op, io_key_t key);
 
-// When this returns, your memory is yours, you'll never hear about t again,
-// and t is canceled (VINES.md, "Canceled means never told"):
+// When this returns, your memory is yours, you'll never hear about op again,
+// and op is canceled (VINES.md, "Canceled means never told"):
 //   waiting:          it's gone, at once;
 //   on the card:      at once; the card finishes, its data is discarded, and
 //                     no copy is made;
@@ -128,7 +129,7 @@ void io_set_key(io_transfer_t *t, io_key_t key);
 //                     here, and a callback never meets it: callbacks run with
 //                     no copy under way.
 // A transfer that's new, done or already canceled is left alone.
-void io_cancel(io_transfer_t *t);
+void io_cancel(io_op_t *op);
 
 // Does everything that's ready: moves the admitted transfer along as far as
 // it goes without waiting (the card read done starts the copy; the copy done

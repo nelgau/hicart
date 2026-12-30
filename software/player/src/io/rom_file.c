@@ -10,7 +10,7 @@ _Static_assert(ROM_FILE_SECTOR_SIZE == 512, "the I/O layer's sectors");
 // ---------------------------------------------------------------------------
 // Finding
 
-static rom_state_t state_of(const io_transfer_t *t)
+static rom_state_t state_of(const io_op_t *t)
 {
     switch (t->io.state) {
     case IO_NEW:        return ROM_NEW;
@@ -22,14 +22,14 @@ static rom_state_t state_of(const io_transfer_t *t)
     return ROM_NEW;
 }
 
-static void find_run(void *ctx, io_transfer_t *t);
-static void find_done(void *ctx, io_transfer_t *t);
+static void find_run(void *ctx, io_op_t *t);
+static void find_done(void *ctx, io_op_t *t);
 
 // The owner's compound literal left the job new; a find is submitted once.
 void rom_find_submit(rom_find_t *f, io_key_t key)
 {
     assertf(f->job.io.state == IO_NEW, "rom_file: a find submitted twice");
-    f->job.from = IO_JOB;
+    f->job.kind = IO_JOB;
     f->job.run = find_run;
     f->job.done = find_done;
     f->job.ctx = f;
@@ -44,7 +44,7 @@ rom_state_t rom_find_state(const rom_find_t *f) { return state_of(&f->job); }
 // The filesystem's table is in the ROM too, but small, and read by the CPU
 // without waiting on anything; but over the bus, so it's a job: it runs when
 // its turn comes and nothing else is under way (io.h).
-static void find_run(void *ctx, io_transfer_t *t)
+static void find_run(void *ctx, io_op_t *t)
 {
     (void)t;
     rom_find_t *f = ctx;
@@ -58,7 +58,7 @@ static void find_run(void *ctx, io_transfer_t *t)
 }
 
 // The job is done: tell the find's owner (inside io_poll).
-static void find_done(void *ctx, io_transfer_t *t)
+static void find_done(void *ctx, io_op_t *t)
 {
     (void)t;
     rom_find_t *f = ctx;
@@ -75,7 +75,7 @@ uint32_t rom_file_piece_end(const rom_file_t *file, uint32_t offset)
 }
 
 // The read's transfer is done: tell the read's owner (inside io_poll).
-static void transfer_done(void *ctx, io_transfer_t *t)
+static void transfer_done(void *ctx, io_op_t *t)
 {
     (void)t;
     rom_read_t *r = ctx;
@@ -93,7 +93,7 @@ void rom_read_submit(rom_read_t *r, io_key_t key)
             (unsigned long)r->offset, (unsigned long)rom_file_piece_end(r->file, r->offset));
     assertf(((uintptr_t)r->dst & (ROM_FILE_ALIGN - 1)) == 0, "rom_file: a read into %p, not aligned", r->dst);
     uint32_t sectors = (r->len + ROM_FILE_SECTOR_SIZE - 1) / ROM_FILE_SECTOR_SIZE;
-    r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom_address = r->file->rom_address + r->offset,
+    r->transfer = (io_op_t){ .kind = IO_ROM, .rom_address = r->file->rom_address + r->offset,
                                    .num_sectors = sectors, .dst = r->dst, .done = transfer_done, .ctx = r };
     io_submit(&r->transfer, key);
 }

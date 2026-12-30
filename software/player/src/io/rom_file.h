@@ -64,7 +64,7 @@ typedef void (*rom_find_done_t)(void *ctx, rom_find_t *f, bool found);
 
 // Make a find with a compound literal, naming only the owner's fields.
 struct rom_find_s {
-    io_transfer_t job;          // the door's: the find, as the I/O layer's job
+    io_op_t job;                // the door's: the find, as the I/O layer's job
     bool found;                 // the door's: what the job found
     // The owner's:
     const char *path;           // in the ROM's filesystem, without rom:/
@@ -92,7 +92,7 @@ typedef struct rom_read_s rom_read_t;
 typedef void (*rom_read_done_t)(void *ctx, rom_read_t *r);
 
 struct rom_read_s {
-    io_transfer_t transfer;     // the door's: the read, as the I/O layer's
+    io_op_t transfer;           // the door's: the read, as the I/O layer's
     // The owner's:
     const rom_file_t *file;
     uint32_t offset;            // at a sector's start
