@@ -65,9 +65,9 @@ static void find(rom_find_t *f)
     int handle = dfs_open(f->path);
     if (handle >= 0) {
         f->file->size = (uint32_t)dfs_size(handle);
-        f->file->rom = (uint32_t)dfs_rom_addr(f->path);
+        f->file->rom_address = (uint32_t)dfs_rom_addr(f->path);
         dfs_close(handle);
-        found = f->file->rom != 0;
+        found = f->file->rom_address != 0;
     }
     f->op.state = ROM_DONE;
     f->done(f->ctx, f, found);
@@ -102,8 +102,8 @@ void rom_read_submit(rom_read_t *r, uint32_t key)
             (unsigned long)r->offset, (unsigned long)rom_file_piece_end(r->file, r->offset));
     assertf(((uintptr_t)r->dst & (ROM_FILE_ALIGN - 1)) == 0, "rom_file: a read into %p, not aligned", r->dst);
     uint32_t sectors = (r->len + ROM_FILE_SECTOR_SIZE - 1) / ROM_FILE_SECTOR_SIZE;
-    r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom = r->file->rom + r->offset, .num_sectors = sectors,
-                                   .dst = r->dst, .done = transfer_done, .ctx = r };
+    r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom_address = r->file->rom_address + r->offset,
+                                   .num_sectors = sectors, .dst = r->dst, .done = transfer_done, .ctx = r };
     io_submit(&r->transfer, key);
 }
 

@@ -42,7 +42,7 @@
 // A found file: its size, and where it is (the door's business).
 typedef struct {
     uint32_t size;
-    uint32_t rom;
+    uint32_t rom_address;       // its start, as the PI sees the ROM
 } rom_file_t;
 
 // Where an operation is in its life.

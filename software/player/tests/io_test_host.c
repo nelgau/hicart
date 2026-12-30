@@ -200,7 +200,7 @@ static io_transfer_t make(uint32_t sector, int i) {
 
 // A new transfer of two sectors from the ROM, from its sector, into memory[i].
 static io_transfer_t make_rom(uint32_t sector, int i) {
-    return (io_transfer_t){ .from = IO_FROM_ROM, .rom = ROM_BASE + sector * 512,
+    return (io_transfer_t){ .from = IO_FROM_ROM, .rom_address = ROM_BASE + sector * 512,
         .num_sectors = 2, .dst = memory[i], .done = on_done };
 }
 
@@ -530,7 +530,7 @@ static void test_cancel_rom_waiting(void) {
 static void test_rom_asserts(void) {
     start("from the ROM: any number of sectors but 0, into aligned memory");
     static uint8_t big[200 * 512] __attribute__((aligned(16)));
-    io_transfer_t many = { .from = IO_FROM_ROM, .rom = ROM_BASE, .num_sectors = 200, .dst = big, .done = on_done };
+    io_transfer_t many = { .from = IO_FROM_ROM, .rom_address = ROM_BASE, .num_sectors = 200, .dst = big, .done = on_done };
     io_submit(&many, 1);
     check(many.io.state == IO_WAITING, "more sectors than the SD buffer holds: fine from the ROM");
     io_poll();

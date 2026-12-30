@@ -116,7 +116,7 @@ static void admit(io_transfer_t *t) {
 static void start_rom_copy(io_transfer_t *t) {
     uint32_t len = t->num_sectors * 512;
     data_cache_hit_writeback_invalidate(t->dst, len);
-    slot.ticket = dma_read_raw_async(t->dst, t->rom, len);
+    slot.ticket = dma_read_raw_async(t->dst, t->rom_address, len);
     slot.stage = SLOT_COPYING;
 }
 

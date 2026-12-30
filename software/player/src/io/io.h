@@ -59,7 +59,7 @@ typedef enum {
 //
 //   r->transfer = (io_transfer_t){ .first_sector = s, .num_sectors = n,
 //       .dst = slots, .done = on_done, .ctx = r };
-//   r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom = addr,
+//   r->transfer = (io_transfer_t){ .from = IO_FROM_ROM, .rom_address = addr,
 //       .num_sectors = n, .dst = bytes, .done = on_done, .ctx = r };
 //
 // That zeroes the I/O layer's part, so the transfer is new. (Setting the
@@ -69,7 +69,7 @@ struct io_transfer_s {
     // The owner's:
     io_source_t from;
     uint32_t first_sector;      // from the card: where on it
-    uint32_t rom;               // from the ROM: the PI address of the first
+    uint32_t rom_address;       // from the ROM: the PI address of the first
     uint32_t num_sectors;       // from the card, 1 .. SD_BUFFER_SECTORS (its
                                 // buffer); from the ROM, 1 or more
     void *dst;                  // where they go: from the card, aligned as
