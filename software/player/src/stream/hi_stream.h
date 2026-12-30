@@ -4,9 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// Streams: a file on the SD card seen through a small cache, filled by the
-// stream's read through the I/O layer (VINES.md, "Stream", and "I/O: the
-// story").
+// Streams: a file seen through a small cache, filled by the stream's read
+// through the door to the files (io/file.h) and the I/O layer (VINES.md,
+// "Stream", and "I/O: the story"). Today every stream's file is on the card.
 //
 // A stream's cache is one run of 4 KB units of the file, going round it, from
 // just behind where the reader is to as far ahead as the cache holds: a
@@ -55,11 +55,11 @@ typedef struct {
     uint32_t byte_rate;     // playback rate in bytes/s, for runway (default 64 KB/s)
 } hi_stream_parms_t;
 
-// Open a file on the SD card (a name on the card:/ volume; a leading
-// "card:/" is accepted), cached in parms->slots. Returns at once: the stream
-// is finding its file (hi_stream_found), then brings its start by itself.
-// Asserts if no stream is free, the slots are missing or misaligned, or,
-// once the find is done, the file isn't on the card.
+// Open a file by its path, card:/… (io/file.h), cached in parms->slots.
+// Returns at once: the stream is finding its file (hi_stream_found), then
+// brings its start by itself. Asserts if no stream is free, the slots are
+// missing or misaligned, the path is on no volume, or, once the find is
+// done, the file isn't there.
 //
 // What only the find knows waits for it, the way a read waits for its
 // bytes (counted in blocking): hi_stream_size, hi_stream_seek and
@@ -68,13 +68,13 @@ typedef struct {
 hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms);
 void hi_stream_close(hi_stream_t *s);
 
-// Is it known where the file is (its size, its pieces on the card)? Until
+// Is it known where the file is (its size, its pieces)? Until
 // then, nothing is cached.
 bool hi_stream_found(hi_stream_t *s);
 
 uint32_t hi_stream_size(hi_stream_t *s);
 
-// The file's name, without the "card:/" prefix (for logs).
+// The file's path, as it was opened (for logs).
 const char *hi_stream_name(hi_stream_t *s);
 
 // Whether the stream's Vine is the active one, the one wanted playing (it
@@ -112,7 +112,8 @@ typedef struct {
     uint32_t blocking;          // waits: reads made urgent for hi_stream_read
                                 // misses, and finds waited for
     uint32_t try_misses;        // hi_stream_try_read calls that returned 0
-    uint32_t extents;           // contiguous runs of the file on the card
+    uint32_t extents;           // the file's pieces (io/file.h): on the card,
+                                // its contiguous runs of clusters
     uint32_t trace;             // FNV-1a over this stream's transfers, in order
 } hi_stream_stats_t;
 
