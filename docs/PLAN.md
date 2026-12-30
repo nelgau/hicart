@@ -201,10 +201,12 @@ console.
       the gift board), with an open-drain I/O wrapper in the platform and
       a `has_eeprom`, as with `has_log`; Rev A keeps the null backend
       (12-21)
-- [ ] The EEPROM path on the bench, once the breakout's parts arrive:
+- [x] The EEPROM path on the bench, once the breakout's parts arrive:
       a wrong start corrected, then remembered across `cold-boot`
       (12-28: the adapter's boards, the headers, the 10k and 100 nF are
-      here; the EEPROMs came 12-29). The EEPROM holds only the region now
+      here; the EEPROMs came 12-29). The EEPROM holds only the region now.
+      Done 12-29, watched on the analyzer (NOTES, "the EEPROM on the
+      bench")
 - [x] A seed for each power-on, from the MCU: a number kept in the
       EEPROM, which the MCU hands the console when asked and then adds
       one to, so every launch gets a new one (Nelson). For the Vines'
@@ -242,7 +244,7 @@ console.
       it, the saved region, as on the gift; `flash-gateware` refuses it
 - [x] Rename the dev board's KiCad project, `cart-ecp5`, to `hicart-dev`
       (12-22; the netlist and BOM the same, every designator kept)
-- [ ] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
+- [x] A small adapter on the dev board's PMOD: the EEPROM on two pins, the
       other six passed through to the logic analyzer (which can watch the
       EEPROM too); its pins decided by Rev B's platform
       (12-19, `platform/dev_b.py`): SCL on D6, SDA on D7, the PMOD's
@@ -251,7 +253,9 @@ console.
       from JLC 12-19. It plugs into J6 through the IDC cable, so its J1 and
       J2 use J6's own footprint (a socket's, with a header soldered in): a
       header's footprint mirrored the ends, and 3V3 would have met D0.
-      Before power: beep the cable end to end, pin 8 to pin 8 and not to 7
+      Before power: beep the cable end to end, pin 8 to pin 8 and not to 7.
+      Built 12-29 and on the dev board for good: the bench's board is
+      dev_b now (bench.env)
 - [ ] The platform as a shared base with a subclass per board (Rev A, the
       gift board). The base, Rev A and Rev B (Rev A with the EEPROM's
       adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);

@@ -3,6 +3,36 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-29, evening: the EEPROM on the bench
+
+Nelson built the breakout (the AT24C02D, its two 10k pull-ups, the
+100 nF, the headers squared with an IDC cable as a jig), beeped the
+cable end to end and power to ground, saw SCL reach the EEPROM's pin 1
+from D6 and SDA its pin 3 from D7, and 3.27 V across the 100 nF. It
+stays on the dev board, so bench.env's board is dev_b now. Then the
+three steps, watched with Logic 2's I2C decoder on D6 and D7, on the
+NTSC console:
+1. *A blank chip:* `make run-player`. At the start the MCU reads
+   addresses 0 to 3 from the chip at 0x50, one byte each (the address
+   written, then a byte read): FF, FF, FF, FF. Nothing saved, so NTSC,
+   and the player booted.
+2. *A wrong start:* `make send REGION=pal`, `make power-cycle`. The
+   console refused it, and the MCU wrote the record, 64 01 00 9A at
+   addresses 0 to 3 (magic, version, NTSC, check). The console stays
+   locked out after a refusal, as decided; the new region is for the
+   next power-on. Some bytes in the middle of that capture, read out by
+   voice, weren't placed (the chip busy while storing, most likely):
+   worth a look in the capture itself sometime.
+3. *Remembered:* `make cold-boot` (everything off, then the build's own
+   bitstream, nothing forced). The read came back 64, 01, 00, 9A, and
+   the player booted first time.
+
+Saved and default are both NTSC on this console, so the analyzer is what
+shows the save and the read-back; the loop on the PAL console, Alex's
+kind, is PLAN's next item for the region. Two slips on the way, both the
+bench's: the console's own power switch left off (nothing booted, no
+log), and `REGION=PAL` in capitals, which make refuses.
+
 ## 2026-12-29: the seed from the ECP5's own oscillator
 
 The same afternoon, the seed's source changed: not a count in the EEPROM,
