@@ -307,6 +307,14 @@ console.
       memory in a pool of its own)
 - [ ] The scenes' framing, a few small reframes: each its `shot.json`,
       ours to change (art/scenes/README.md, "The shot is ours")
+- [ ] Measure where the card's and the PI's time goes before deciding on
+      pipelining them (12-30, Nelson: "I don't really have a sense of where
+      time goes"): a timestamp at each transfer's submit, admission, card
+      read done and copy done, into a small ring, dumped through the log
+      and drawn as a timeline, a lane each for the card and the PI, while
+      Vines flip, in ares and on the cart. Pipelining can only win back the
+      time the card sits idle during a copy; if that's much, the gateware
+      lever from October (a buffer offset, two halves) is worth building
 - [ ] The chair's scene, more detail: break up the background, so a
       floor and a wall meet somewhere behind it (12-29, Nelson)
 - [ ] One more scene: another of Alex's images, the tissue paper and the
