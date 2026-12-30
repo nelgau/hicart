@@ -104,10 +104,10 @@ static void admit(io_transfer_t *t) {
     slot.num_sectors = t->num_sectors;
     if (t->from == IO_FROM_ROM) {
         start_rom_copy(t);
-        return;
+    } else {
+        sd_read_start(&slot.read, t->first_sector, t->num_sectors);
+        slot.stage = SLOT_READING_CARD;
     }
-    sd_read_start(&slot.read, t->first_sector, t->num_sectors);
-    slot.stage = SLOT_READING_CARD;
 }
 
 // From the ROM: one PI DMA of whole sectors (past the file's end, whatever
@@ -124,8 +124,9 @@ static void start_rom_copy(io_transfer_t *t) {
 static bool copy_ready(void) {
     if (slot.from == IO_FROM_ROM) {
         return dma_finished(slot.ticket);
+    } else {
+        return sd_read_dma_ready(&slot.read);
     }
-    return sd_read_dma_ready(&slot.read);
 }
 
 // The card read is done: copy the sectors into the owner's memory. If the
