@@ -109,7 +109,8 @@ if [ $STILL = 1 ]; then
     # Frame 300: past the change (a second in), the still drawn, the dissolve held.
     FLAGS="-DFREEZE_MS=1234 -DSCENE_STEP_MS=1000 -DDISSOLVE_HOLD=100 -DSHOW_STILL"
     got=$(hash_of "$ROOT" still 300 SCENES="$a $b")
-    which=$(grep -o "^the still: [a-z0-9-]*" "$WORK/still/run/log.txt" 2>/dev/null | head -1 | awk '{print $3}')
+    # The scene's name, without its volume (rom:/) or .scene.
+    which=$(sed -n 's/^the still: \(.*\/\)\{0,1\}\([a-z0-9-]*\).*/\2/p' "$WORK/still/run/log.txt" 2>/dev/null | head -1)
     scene=$(echo "$which" | sed 's/-/\//')
     FLAGS="-DFREEZE_MS=1234"
     want=$(hash_of "$ROOT" whole "$FRAME" SCENE="$scene")

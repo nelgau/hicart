@@ -152,24 +152,45 @@ file_state_t file_open_state(const file_open_t *o)
     return state;
 }
 
+// Until it's neither waiting nor under way: done, or canceled.
+static bool ended(file_state_t state)
+{
+    return state != FILE_WAITING && state != FILE_UNDER_WAY;
+}
+
+bool file_open_wait(file_open_t *o)
+{
+    assertf(o->volume != FILE_NOWHERE, "file: a wait for an open not submitted");
+    while (!ended(file_open_state(o))) {
+        io_poll();
+    }
+    return o->found;
+}
+
+// The open is done, at either volume: the file's size, then the owner told.
+static void open_done(file_open_t *o, bool found, uint32_t size)
+{
+    o->found = found;
+    if (found) {
+        o->file->size = size;
+    }
+    if (o->done) {
+        o->done(o, found, o->ctx);
+    }
+}
+
 static void rom_open_done(void *ctx, rom_find_t *f, bool found)
 {
     (void)f;
     file_open_t *o = ctx;
-    if (found) {
-        o->file->size = o->file->where.rom.size;
-    }
-    o->done(o, found, o->ctx);
+    open_done(o, found, o->file->where.rom.size);
 }
 
 static void card_open_done(void *ctx, card_find_t *f, bool found)
 {
     (void)f;
     file_open_t *o = ctx;
-    if (found) {
-        o->file->size = o->file->where.card.size;
-    }
-    o->done(o, found, o->ctx);
+    open_done(o, found, o->file->where.card.size);
 }
 
 // ---------------------------------------------------------------------------
@@ -260,16 +281,30 @@ io_key_t file_read_key(const file_read_t *r)
     return key;
 }
 
+void file_read_wait(file_read_t *r)
+{
+    assertf(r->volume != FILE_NOWHERE, "file: a wait for a read not submitted");
+    while (!ended(file_read_state(r))) {
+        io_poll();
+    }
+}
+
+// The read is done, at either volume: the owner told.
+static void read_done(file_read_t *r)
+{
+    if (r->done) {
+        r->done(r, r->ctx);
+    }
+}
+
 static void rom_read_done(void *ctx, rom_read_t *r)
 {
     (void)r;
-    file_read_t *fr = ctx;
-    fr->done(fr, fr->ctx);
+    read_done(ctx);
 }
 
 static void card_read_done(void *ctx, card_read_t *r)
 {
     (void)r;
-    file_read_t *fr = ctx;
-    fr->done(fr, fr->ctx);
+    read_done(ctx);
 }

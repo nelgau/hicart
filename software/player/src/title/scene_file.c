@@ -3,7 +3,7 @@
 
 #include <libdragon.h>
 
-#include "io/rom_file.h"
+#include "io/file.h"
 #include "title/scene_file.h"
 
 // The file's shape (glb2scene.py, write_scene_file, where it's written): in
@@ -138,43 +138,52 @@ static bool has_wave(const scene_mover_t *mover)
 }
 
 // ---------------------------------------------------------------------------
-// Waiting for the door: submit, then poll until it's done.
+// Waiting for the door (file.h): submit, then wait.
 
-static void found(void *ctx, rom_find_t *f, bool here)
+// Room for whole sectors, as the door's reads land.
+static uint32_t room_for(uint32_t size)
 {
-    (void)f;
-    *(int *)ctx = here ? 1 : -1;
+    return (size + FILE_SECTOR_SIZE - 1) & ~(uint32_t)(FILE_SECTOR_SIZE - 1);
 }
 
-static void read_done(void *ctx, rom_read_t *r)
+// Where the read from offset ends: its piece's end, or the file's.
+static uint32_t read_end(const file_t *file, uint32_t offset)
 {
-    (void)r;
-    *(bool *)ctx = true;
+    uint32_t end = file_piece_end(file, offset);
+    return end < file->size ? end : file->size;
+}
+
+// The scratch the door may use for an open (the card walks its folders in
+// it; the ROM leaves it alone), for the opens that wait: one at a time.
+static __attribute__((aligned(FILE_ALIGN))) uint8_t scratch[FILE_SECTOR_SIZE];
+
+// Opens path, waiting; it must be there.
+static void open_waiting(const char *path, file_t *file)
+{
+    file_open_t open = { .path = path, .file = file, .scratch = scratch };
+    file_open_submit(&open, 0);
+    assertf(file_open_wait(&open), "scene_file: no %s", path);
+}
+
+// Reads len bytes of file, from offset, into dst, waiting.
+static void read_waiting(const file_t *file, uint32_t offset, uint32_t len, void *dst)
+{
+    file_read_t read = { .file = file, .offset = offset, .len = len, .dst = dst };
+    file_read_submit(&read, 0);
+    file_read_wait(&read);
 }
 
 static uint8_t *read_whole(const char *path, uint32_t *size)
 {
-    rom_file_t file;
-    int answer = 0;
-    rom_find_t find = { .path = path, .file = &file, .done = found, .ctx = &answer };
-    rom_find_submit(&find, 0);
-    while (answer == 0)
-        io_poll();
-    assertf(answer > 0, "scene_file: no %s in the ROM's filesystem", path);
-
-    // Room for whole sectors, as the door's reads land.
-    uint32_t room = (file.size + ROM_FILE_SECTOR_SIZE - 1) & ~(uint32_t)(ROM_FILE_SECTOR_SIZE - 1);
-    uint8_t *bytes = memalign(ROM_FILE_ALIGN, room);
+    file_t file;
+    open_waiting(path, &file);
+    uint32_t room = room_for(file.size);
+    uint8_t *bytes = memalign(FILE_ALIGN, room);
     assertf(bytes != NULL, "scene_file: no memory for %s (%lu bytes)", path, (unsigned long)room);
-    // A piece at a time, as the card's reads go (in the ROM, one piece).
+    // A piece at a time (in the ROM, one piece).
     for (uint32_t offset = 0; offset < file.size;) {
-        uint32_t end = rom_file_piece_end(&file, offset);
-        bool done = false;
-        rom_read_t read = { .file = &file, .offset = offset, .len = end - offset, .dst = bytes + offset,
-                            .done = read_done, .ctx = &done };
-        rom_read_submit(&read, 0);
-        while (!done)
-            io_poll();
+        uint32_t end = read_end(&file, offset);
+        read_waiting(&file, offset, end - offset, bytes + offset);
         offset = end;
     }
     *size = file.size;
@@ -184,23 +193,17 @@ static uint8_t *read_whole(const char *path, uint32_t *size)
 // A scene's start and end alone, from its file's first sector, waiting.
 void scene_edges(const char *path, scene_edge_t *start, scene_edge_t *end)
 {
-    rom_file_t file;
-    int answer = 0;
-    rom_find_t find = { .path = path, .file = &file, .done = found, .ctx = &answer };
-    rom_find_submit(&find, 0);
-    while (answer == 0)
-        io_poll();
-    assertf(answer > 0, "scene_file: no %s in the ROM's filesystem", path);
+    file_t file;
+    open_waiting(path, &file);
     assertf(file.size >= HEADER_BYTES + SCENE_BYTES, "scene_file: %s isn't a scene file", path);
 
-    uint8_t *head = memalign(ROM_FILE_ALIGN, ROM_FILE_SECTOR_SIZE);
+    uint8_t *head = memalign(FILE_ALIGN, FILE_SECTOR_SIZE);
     assertf(head != NULL, "scene_file: no memory to read %s's head", path);
-    bool done = false;
-    rom_read_t read = { .file = &file, .offset = 0, .len = ROM_FILE_SECTOR_SIZE, .dst = head, .done = read_done,
-                        .ctx = &done };
-    rom_read_submit(&read, 0);
-    while (!done)
-        io_poll();
+    uint32_t len = read_end(&file, 0);
+    if (len > FILE_SECTOR_SIZE) {
+        len = FILE_SECTOR_SIZE;     // the first sector, or all of a shorter file
+    }
+    read_waiting(&file, 0, len, head);
     assertf(memcmp(head, MAGIC, 4) == 0, "scene_file: %s isn't a scene file", path);
     uint32_t version = ((uint32_t)head[4] << 24) | ((uint32_t)head[5] << 16) | ((uint32_t)head[6] << 8) | head[7];
     assertf(version == VERSION, "scene_file: %s is version %lu; this title reads %d", path, (unsigned long)version,
@@ -213,28 +216,28 @@ void scene_edges(const char *path, scene_edge_t *start, scene_edge_t *end)
 }
 
 // ---------------------------------------------------------------------------
-// Loading without waiting (TITLE.md, "Step 4"): a find, then a read a piece
-// at a time, each moved along by the door's poll, then the parse.
+// Loading without waiting (TITLE.md, "Step 4"): an open, then a read a piece
+// at a time, each moved along by the I/O layer's poll, then the parse.
 
 struct scene_load_s {
+    __attribute__((aligned(FILE_ALIGN))) uint8_t scratch[FILE_SECTOR_SIZE];   // the open's
     const char *path;
-    rom_file_t file;
-    rom_find_t find;
-    rom_read_t read;
+    file_t file;
+    file_open_t open;
+    file_read_t read;
     int found;                  // 0: still looking; 1: there; -1: not
     bool read_done;
-    bool reading;
     uint32_t offset;            // read to here
     uint8_t *bytes;
 };
 
-static void load_found(void *ctx, rom_find_t *f, bool here)
+static void load_opened(file_open_t *o, bool here, void *ctx)
 {
-    (void)f;
+    (void)o;
     ((scene_load_t *)ctx)->found = here ? 1 : -1;
 }
 
-static void load_read(void *ctx, rom_read_t *r)
+static void load_read(file_read_t *r, void *ctx)
 {
     (void)r;
     ((scene_load_t *)ctx)->read_done = true;
@@ -244,21 +247,21 @@ static const scene_t *parse(const char *path, uint8_t *bytes, uint32_t size);
 
 static void next_piece(scene_load_t *load)
 {
-    uint32_t end = rom_file_piece_end(&load->file, load->offset);
-    load->read = (rom_read_t){ .file = &load->file, .offset = load->offset, .len = end - load->offset,
-                               .dst = load->bytes + load->offset, .done = load_read, .ctx = load };
+    uint32_t end = read_end(&load->file, load->offset);
+    load->read = (file_read_t){ .file = &load->file, .offset = load->offset, .len = end - load->offset,
+                                .dst = load->bytes + load->offset, .done = load_read, .ctx = load };
     load->read_done = false;
-    load->reading = true;
-    rom_read_submit(&load->read, 0);
+    file_read_submit(&load->read, 0);
 }
 
 scene_load_t *scene_load_begin(const char *path)
 {
-    scene_load_t *load = malloc(sizeof *load);
+    scene_load_t *load = memalign(FILE_ALIGN, sizeof *load);
     assertf(load != NULL, "scene_file: no memory to load %s", path);
     *load = (scene_load_t){ .path = path };
-    load->find = (rom_find_t){ .path = path, .file = &load->file, .done = load_found, .ctx = load };
-    rom_find_submit(&load->find, 0);
+    load->open = (file_open_t){ .path = path, .file = &load->file, .scratch = load->scratch,
+                                .done = load_opened, .ctx = load };
+    file_open_submit(&load->open, 0);
     return load;
 }
 
@@ -267,19 +270,18 @@ const scene_t *scene_load_poll(scene_load_t *load)
     io_poll();
     if (load->found == 0)
         return NULL;
-    assertf(load->found > 0, "scene_file: no %s in the ROM's filesystem", load->path);
+    assertf(load->found > 0, "scene_file: no %s", load->path);
     if (load->bytes == NULL) {
-        // Room for whole sectors, as the door's reads land.
-        uint32_t room = (load->file.size + ROM_FILE_SECTOR_SIZE - 1) & ~(uint32_t)(ROM_FILE_SECTOR_SIZE - 1);
-        load->bytes = memalign(ROM_FILE_ALIGN, room);
+        uint32_t room = room_for(load->file.size);
+        load->bytes = memalign(FILE_ALIGN, room);
         assertf(load->bytes != NULL, "scene_file: no memory for %s (%lu bytes)", load->path, (unsigned long)room);
         next_piece(load);
         return NULL;
     }
     if (!load->read_done)
         return NULL;
-    // A piece at a time, as the card's reads go (in the ROM, one piece).
-    load->offset = rom_file_piece_end(&load->file, load->offset);
+    // A piece at a time (in the ROM, one piece).
+    load->offset = read_end(&load->file, load->offset);
     if (load->offset < load->file.size) {
         next_piece(load);
         return NULL;
@@ -431,12 +433,14 @@ void scene_close(const scene_t *scene)
 // ---------------------------------------------------------------------------
 // The list
 
-#define LIST_PATH "scenes.list"
+// The scenes live beside their list: each one's path is the list's folder,
+// its name, and ".scene". Where the list is, is where they all are.
+#define LIST_PATH "rom:/scenes.list"
 #define MAX_SCENES 16
 #define MAX_NAME 64
 
 static int list_count;
-static char (*list_paths)[MAX_NAME];    // each a name and ".scene"
+static char (*list_paths)[MAX_NAME];    // each the list's folder, a name, and ".scene"
 
 int scene_list_open(void)
 {
@@ -445,6 +449,7 @@ int scene_list_open(void)
     list_paths = malloc(MAX_SCENES * MAX_NAME);
     assertf(list_paths != NULL, "scene_file: no memory for the list");
     list_count = 0;
+    uint32_t folder = strrchr(LIST_PATH, '/') + 1 - LIST_PATH;     // rom:/
     uint32_t start = 0;
     for (uint32_t at = 0; at <= size; at++) {
         if (at < size && bytes[at] != '\n')
@@ -452,9 +457,11 @@ int scene_list_open(void)
         uint32_t length = at - start;
         if (length > 0) {
             assertf(list_count < MAX_SCENES, "scene_file: more than %d scenes in %s", MAX_SCENES, LIST_PATH);
-            assertf(length + sizeof ".scene" <= MAX_NAME, "scene_file: a name too long in %s", LIST_PATH);
-            memcpy(list_paths[list_count], bytes + start, length);
-            memcpy(list_paths[list_count] + length, ".scene", sizeof ".scene");
+            assertf(folder + length + sizeof ".scene" <= MAX_NAME, "scene_file: a name too long in %s", LIST_PATH);
+            char *path = list_paths[list_count];
+            memcpy(path, LIST_PATH, folder);
+            memcpy(path + folder, bytes + start, length);
+            memcpy(path + folder + length, ".scene", sizeof ".scene");
             list_count++;
         }
         start = at + 1;

@@ -114,7 +114,8 @@ $(BUILD_DIR)/hicart.dfs: $(DFS_FILES)
 # --- The title ----------------------------------------------------------------
 #
 # The 3D title (TITLE.md, "Step 6: into the player"): its code, in
-# src/title/, and its door to the ROM's files, src/io/rom_file.c; its
+# src/title/, and the ROM's files, src/io/rom_file.c (behind the door,
+# src/io/file.c, which the player's I/O objects carry); its
 # lettering, written as C by the Makefile (build/lettering.c); and Tiny3D,
 # which it draws with (software/tiny3d), whose headers want C23. Compiled
 # with the player's flags plus those, into build/src/title/ (and
@@ -294,8 +295,8 @@ TITLE_SCENE_LIST ?= $(CART_SCENES)
 TITLE_TAG ?= cart
 TA_DIR = $(BUILD_DIR)/title-alone/$(TITLE_TAG)
 TA_ROM = $(ROM_DIR)/hicart-title-alone-$(TITLE_TAG).z64
-TA_OBJS = $(addprefix $(TA_DIR)/,title_alone.o perf.o render.o rom_file.o io.o sd_none.o scene_file.o \
-            scene_order.o title.o lettering.o newlib_pool.o)
+TA_OBJS = $(addprefix $(TA_DIR)/,title_alone.o perf.o render.o file.o rom_file.o card_file.o fat32.o io.o \
+            sd_none.o scene_file.o scene_order.o title.o lettering.o newlib_pool.o)
 TA_CFLAGS = $(TITLE_CFLAGS) $(TITLE_CFLAGS_EXTRA)
 define ta_object
 $(TA_DIR)/$(1).o: $(2)
@@ -305,9 +306,13 @@ $(TA_DIR)/$(1).o: $(2)
 endef
 $(eval $(call ta_object,title_alone,tests/title_alone.c))
 $(foreach f,perf render scene_file scene_order title,$(eval $(call ta_object,$(f),src/title/$(f).c)))
+# The door to the files, with both its volumes: the ROM, and the card, which
+# the title alone has none of. Their reads go through the I/O layer, and the
+# card's are stand-ins underneath that stop it if ever asked (tests/sd_none.c).
+$(eval $(call ta_object,file,src/io/file.c))
 $(eval $(call ta_object,rom_file,src/io/rom_file.c))
-# The door's reads go through the I/O layer; the title alone has no card, so
-# the card's reads are stand-ins that stop it if ever asked (tests/sd_none.c).
+$(eval $(call ta_object,card_file,src/io/card_file.c))
+$(eval $(call ta_object,fat32,src/fat/fat32.c))
 $(eval $(call ta_object,io,src/io/io.c))
 $(eval $(call ta_object,sd_none,tests/sd_none.c))
 $(eval $(call ta_object,lettering,build/lettering.c))

@@ -33,8 +33,9 @@
 // door has no poll of its own: io_poll is the scheduler, and it drives the
 // volumes to completion. A callback may change bookkeeping, submit or
 // cancel, and tell its owner; never wait. Whoever can't go on without an
-// operation builds the wait: submit it (or re-key it) with key 0, then
-// call io_poll until it's done.
+// operation submits it (or re-keys it) with key 0, then waits for it
+// (file_open_wait, file_read_wait); an owner that only waits needs no
+// callback, and leaves done out.
 //
 // Callbacks take their object first and ctx last.
 //
@@ -102,11 +103,12 @@ struct file_open_s {
                                         // the open ends, aligned to FILE_ALIGN
                                         // (the card walks its folders in it; the
                                         // ROM leaves it alone)
-    file_open_done_t done;
+    file_open_done_t done;              // or none, for an owner that waits
     void *ctx;                          // given back to done
 
     // The door's:
     file_volume_t volume;               // from the path, at submit
+    bool found;                         // once it's done
     union {
         rom_find_t rom;                 // a volume's find is the door's open
         card_find_t card;
@@ -117,6 +119,10 @@ void file_open_submit(file_open_t *o, io_key_t key);
 void file_open_set_key(file_open_t *o, io_key_t key);
 void file_open_cancel(file_open_t *o);
 file_state_t file_open_state(const file_open_t *o);
+
+// Polls the I/O layer until the open is done (or canceled): whether the
+// file was found.
+bool file_open_wait(file_open_t *o);
 
 // ---------------------------------------------------------------------------
 // Reading part of an open file
@@ -134,7 +140,7 @@ struct file_read_s {
     uint32_t len;                       // bytes, within the file and one piece
     void *dst;                          // aligned to FILE_ALIGN, with room for len
                                         // rounded up to whole sectors
-    file_read_done_t done;
+    file_read_done_t done;              // or none, for an owner that waits
     void *ctx;                          // given back to done
 
     // The door's:
@@ -150,5 +156,8 @@ void file_read_set_key(file_read_t *r, io_key_t key);
 void file_read_cancel(file_read_t *r);
 file_state_t file_read_state(const file_read_t *r);
 io_key_t file_read_key(const file_read_t *r);  // its key, while it waits
+
+// Polls the I/O layer until the read is done (or canceled).
+void file_read_wait(file_read_t *r);
 
 #endif

@@ -186,6 +186,11 @@ host_tests() {
     else
         report "host card file test" FAIL "see $OUT/host-card-file.txt"
     fi
+    if make --no-print-directory -s file-test-host HOST_CC="$HOST_CC" > "$OUT/host-file.txt" 2>&1; then
+        report "host door test" PASS
+    else
+        report "host door test" FAIL "see $OUT/host-file.txt"
+    fi
 }
 
 # The tree to build for one side of the bytes comparison: BASE, checked out,

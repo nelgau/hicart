@@ -150,6 +150,27 @@ static void card_read_finish(card_read_t *r) {
     r->done(r->ctx, r);
 }
 
+// The I/O layer's poll, for the waits: the operation the test hands it
+// finishes on the third poll, as if its turn came and went.
+static struct {
+    void (*finish)(void *op);
+    void *op;
+    int polls;
+} poll;
+
+bool io_poll(void) {
+    poll.polls++;
+    if (poll.finish && poll.polls == 3) {
+        poll.finish(poll.op);
+        poll.finish = NULL;
+    }
+    return poll.finish != NULL;
+}
+
+static void finish_rom_find_found(void *op) { rom_find_finish(op, true, 777); }
+static void finish_card_find_missing(void *op) { card_find_finish(op, false, 0); }
+static void finish_card_read(void *op) { card_read_finish(op); }
+
 // --------------------------------------------------------------------------
 // Owners, and what they heard
 
@@ -338,6 +359,42 @@ static void test_the_door_s_rules(void) {
     EXPECT_ASSERT(file_read_submit(&r, 0), "a read submitted twice");
 }
 
+static void test_waits(void) {
+    start("waits, with no callback");
+    file_t file = {0};
+    file_open_t o = { .path = "rom:/mask.scene", .file = &file, .scratch = scratch };
+    EXPECT_ASSERT(file_open_wait(&o), "a wait for an open not submitted");
+    file_open_submit(&o, 0);
+    poll = (typeof(poll)){ .finish = finish_rom_find_found, .op = &o.via.rom };
+    check(file_open_wait(&o), "found");
+    check(poll.polls == 3 && file_open_state(&o) == FILE_DONE, "polled until it was done, no further");
+    check(file.size == 777, "the file's size");
+
+    file_t card = {0};
+    o = (file_open_t){ .path = "card:/nothing", .file = &card, .scratch = scratch };
+    file_open_submit(&o, 0);
+    poll = (typeof(poll)){ .finish = finish_card_find_missing, .op = &o.via.card };
+    check(!file_open_wait(&o) && poll.polls == 3, "not found");
+
+    card.volume = FILE_CARD;        // as if it had been found
+    card.size = 4096;
+    file_read_t r = { .file = &card, .len = 512, .dst = memory };
+    EXPECT_ASSERT(file_read_wait(&r), "a wait for a read not submitted");
+    file_read_submit(&r, 0);
+    poll = (typeof(poll)){ .finish = finish_card_read, .op = &r.via.card };
+    file_read_wait(&r);
+    check(poll.polls == 3 && file_read_state(&r) == FILE_DONE, "polled until it was done, no further");
+
+    file_read_cancel(&(file_read_t){0});
+    r = (file_read_t){ .file = &card, .len = 512, .dst = memory };
+    file_read_submit(&r, 0);
+    file_read_cancel(&r);
+    poll = (typeof(poll)){0};
+    file_read_wait(&r);
+    check(poll.polls == 0, "a canceled read: no wait at all");
+    poll = (typeof(poll)){0};
+}
+
 int main(void) {
     test_open_in_the_rom();
     test_open_on_the_card();
@@ -345,6 +402,7 @@ int main(void) {
     test_reads();
     test_not_yet_submitted();
     test_the_door_s_rules();
+    test_waits();
     printf(failures ? "FILE TEST FAILED (%d)\n" : "FILE TEST PASSED\n", failures);
     return failures ? 1 : 0;
 }
