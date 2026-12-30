@@ -3,6 +3,48 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-30, afternoon: one path, step 2's first three pieces (branch `one-path-2`)
+
+- *1, `io` learns jobs* (a013de5): a third kind of item in the line,
+  run holding the slot when it's the lowest key, then done in the poll.
+- *2, the ROM's finds are jobs* (4e4545c): `dfs_open` and the table it
+  reads go in the one line; `rom_file_poll` is gone, the title calls
+  `io_poll` alone.
+- *3, the door* (`io/file.h`, `file.c`): as the design has it, plus
+  what the stream needs that the design left out: `file_open_set_key`
+  (the stream re-keys its open), and `file_*_state` and
+  `file_read_key` (it asks where a read is, and whether it's the
+  blocking one). Every door function is one switch on the volume, every
+  volume named and no default, so the compiler finds the one a new
+  volume would miss: ten switches, each a call per volume, and four
+  trampolines (each volume's open and read done, turned into the door's:
+  object first, `ctx` last). Nelson worried a tag and a union would make
+  "a spaghetti of ifs"; the rule that keeps it from it: nothing outside
+  `file.c` looks at the volume.
+  - The volumes' lives are the door's: static asserts that `ROM_*`,
+    `CARD_*` and `FILE_*` are the same values, so a state passes through.
+  - The door's rules are the strictest volume's, so the owner needn't
+    know which: scratch always lent (the ROM ignores it), memory to 16
+    bytes (the card needs 8).
+  - `FILE_NOWHERE` is zero: an operation filled in and not submitted,
+    whose state is new and whose cancel and set key do nothing, as the
+    volumes' are (the stream asks about a read it hasn't made yet).
+  - The ROM's keys were `uint32_t`; a stream's use the top of 64 bits
+    and would have been cut off once a stream read a ROM file. Now
+    `io_key_t`, and `rom_read_key` beside `card_read_key`.
+  - `make file-test-host`: the door in front of stand-in volumes; every
+    call into a volume, taken away in turn, fails it.
+- *Proven, 1 to 3:* the I/O, card and door host tests; the smoke checks;
+  all seven scenes' frames the same as before (frozen, and moving at
+  eight points); for 1 and 2 also the dissolve's stills and
+  `player-verify-full`. Nothing uses the door yet: piece 4 moves
+  `scene_file` and `hi_stream` onto it, proven by the frames,
+  `player-verify-full` and the cart.
+- For the later pass on `io`: the backends' callbacks object first like
+  the door's (the trampolines get simpler, though each volume keeping its
+  own types keeps them); one shared state enum, instead of three asserted
+  equal; a volume's "find" and the door's "open", one word.
+
 ## 2026-12-30: one path, step 2's design (to read before any code)
 
 Talked through with Nelson in the morning, reading `hi_stream.h` together.
