@@ -3,6 +3,47 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-30, evening: one path, step 2's last piece (branch `one-path-3`)
+
+Nothing above the door names a volume now: the title's scenes and the
+Vines' streams both open and read through `io/file.h`.
+
+- *The door learns to wait:* `file_open_wait` (whether the file was
+  found) and `file_read_wait`, each polling `io_poll` until the
+  operation has ended, and `done` may be left out by an owner that only
+  waits (Nelson's "block until" wish, from the morning). So the waits
+  have one home; the later pass on `io` may still want one beneath them.
+- *The scenes:* `scene_file` opens `rom:/…` through the door, its four
+  loops around `io_poll` two small helpers, a submit and a wait. The
+  scenes live beside their list: `rom:/scenes.list`, and each scene the
+  list's folder, its name and `.scene`, so moving them all to the card
+  (step 4) is moving the list. A read ends at its piece's end or the
+  file's, whichever comes first (the card's last piece ends past the
+  file). The title's log lines now name scenes with their volume ("the
+  still: rom:/gallery-006c.scene"); the still proof reads either form.
+- *The streams:* `hi_stream` keeps its file's whole path (`card:/…`, in
+  the logs too) and asks the door where its pieces end. The two things
+  it read off the card's own file are asked the door's way: at the open
+  it walks the pieces once, checking each but the last ends on a unit
+  (it checked that clusters were whole units) and counting them (the
+  stats' `extents`, in the stream test's baseline). The last piece's
+  units are the rest of the file's, so a file whose end isn't on a unit,
+  as a ROM file's mostly isn't, reads to its end (step 3); on the card
+  it comes to the same, `choose_read` stopping at the file's end anyway.
+- *`rom_file.c` is built with the rest of the I/O layer,* for every ROM:
+  it was a part of the title, but now any ROM with a stream carries the
+  door, and the door both volumes. The title alone links the card's side
+  too, with the stand-ins underneath that stop it if ever asked.
+- *The door caught one:* the stream test opened its files by bare names,
+  which the stream used to take with or without `card:/`. The door wants
+  the volume, and said so; the test opens by whole path now.
+- *Proven:* the host tests (the door's runs with the others in verify
+  now); all seven scenes' frames the same as master (frozen, the seven
+  dissolve stills, moving at eight points); `player-verify-full`, every
+  run passing. Not yet on the cart.
+- VINES.md and TITLE.md tell of `card_file` and `rom_file` as they were
+  built, dated; this entry is where the door takes over.
+
 ## 2026-12-30, afternoon: one path, step 2's first three pieces (branch `one-path-2`)
 
 - *1, `io` learns jobs* (a013de5): a third kind of item in the line,
