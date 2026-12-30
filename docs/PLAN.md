@@ -336,7 +336,8 @@ console.
       the logo's and START's, stay in the ROM (Nelson: no reason not to).
       What the card buys is one place and a smaller program, not updates:
       the card is sealed in the cart. The card's already up before the
-      title (boot mounts it and reads the feed)
+      title (boot mounts it and reads the feed). Step 1 done 12-29
+      (branch one-path-1; NOTES, "one path for the media, step 1")
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
       cut-to-shape print services exist: to look into together)

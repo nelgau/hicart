@@ -3,6 +3,44 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-29, night: one path for the media, step 1 (branch `one-path-1`)
+
+PLAN, "One path for the media": every file the player reads through one
+door and one queue. Decided with Nelson before starting: the steps (1,
+the ROM's reads into the I/O layer's queue; 2, one door for both
+volumes; 3a, the ROM's reads in pieces, before 3b, the music as a
+stream; 4, where the files live), and for step 1, three choices: finds
+stay in `rom_file` for now; a scene still comes in one read of the rest
+of its file (splitting it changes timing, so it's 3a, measured); keys
+stay as they are (the scenes read at key 0; what a key means across
+scenes and streams is for step 3, when the music joins). Done while
+Nelson watched Matt's show:
+- *1a, the I/O layer reads the ROM too.* A transfer says where from
+  (`from`, the card by default, so every existing transfer is
+  unchanged): from the ROM, admitted means straight to the copy, one PI
+  DMA of whole sectors, with the cache over the memory written back and
+  invalidated first, as `rom_file` did. Both kinds share the one slot
+  and the one line. A ROM transfer isn't held to the SD buffer's 64
+  sectors (a scene is one read until 3a). Host tests: a ROM transfer's
+  life, the two kinds in one line by key, cancel waiting for a ROM copy,
+  the asserts; two mutations (the copy always done, the cache not
+  invalidated) fail them.
+- *1b, the door's reads are those transfers.* `rom_read_submit` makes
+  an I/O transfer from the ROM and its callback tells the read's owner;
+  the door's own read queue goes. Finds keep a short line, run in
+  `rom_file_poll` after `io_poll` and only when nothing is under way,
+  so a scene's load takes the same polls as before. The title-alone ROM
+  now links the I/O layer, with stand-ins for the card's reads that stop
+  it if anything asks (tests/sd_none.c): it has no card.
+- *Proven:* all seven scenes' frames the same as master (prove-frames:
+  frozen, and moving at eight points each), the dissolve's still the
+  same for each of the seven pairs in the order, and `player-verify-full`
+  (19 runs, the front door test and the title inside the player among
+  them) passing. Not the same bytes as master: the I/O layer's code
+  changed, so the proof is by what it does.
+- Next, step 2: one door, `rom:` and `card:` by name, `rom_file` and
+  `card_file` behind it, and the finds into the one line too.
+
 ## 2026-12-29, evening: the EEPROM on the bench
 
 Nelson built the breakout (the AT24C02D, its two 10k pull-ups, the
