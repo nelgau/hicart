@@ -294,8 +294,8 @@ TITLE_SCENE_LIST ?= $(CART_SCENES)
 TITLE_TAG ?= cart
 TA_DIR = $(BUILD_DIR)/title-alone/$(TITLE_TAG)
 TA_ROM = $(ROM_DIR)/hicart-title-alone-$(TITLE_TAG).z64
-TA_OBJS = $(addprefix $(TA_DIR)/,title_alone.o perf.o render.o rom_file.o scene_file.o scene_order.o title.o \
-            lettering.o newlib_pool.o)
+TA_OBJS = $(addprefix $(TA_DIR)/,title_alone.o perf.o render.o rom_file.o io.o sd_none.o scene_file.o \
+            scene_order.o title.o lettering.o newlib_pool.o)
 TA_CFLAGS = $(TITLE_CFLAGS) $(TITLE_CFLAGS_EXTRA)
 define ta_object
 $(TA_DIR)/$(1).o: $(2)
@@ -306,6 +306,10 @@ endef
 $(eval $(call ta_object,title_alone,tests/title_alone.c))
 $(foreach f,perf render scene_file scene_order title,$(eval $(call ta_object,$(f),src/title/$(f).c)))
 $(eval $(call ta_object,rom_file,src/io/rom_file.c))
+# The door's reads go through the I/O layer; the title alone has no card, so
+# the card's reads are stand-ins that stop it if ever asked (tests/sd_none.c).
+$(eval $(call ta_object,io,src/io/io.c))
+$(eval $(call ta_object,sd_none,tests/sd_none.c))
 $(eval $(call ta_object,lettering,build/lettering.c))
 $(eval $(call ta_object,newlib_pool,src/core/newlib_pool.c))
 

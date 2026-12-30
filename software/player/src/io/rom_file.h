@@ -4,19 +4,24 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "io/io.h"
+
 // The title's door to its files (TITLE.md, "Step 2: a scene is a file"):
 // the shape of the player's card reads (software/player/src/io/card_file.h,
 // and VINES.md, "Async opens: the story"), with the ROM's filesystem behind
 // it. The title asks for its files only through here, so the card's reads
-// can stand here later with nothing above changing; until the merge it
-// lives in the title, and its own poll moves it along.
+// can stand here later with nothing above changing. Its reads are the I/O
+// layer's transfers from the ROM (io.h), in the one line with the card's;
+// its finds keep a short line of their own, until one door serves both
+// (PLAN, "One path for the media").
 //
 // Two operations: find a file by its name, and read part of a found file
 // into memory. Each lives as the card's do:
 //
 //   (filled in)        new: the owner fills in its part
 //   rom_*_submit       waiting, with a key: the lowest key goes first, one
-//                      operation at a time
+//                      thing at a time (a read, in the I/O layer's line; a
+//                      find, only when nothing is under way there)
 //   rom_*_set_key      a new key, while it waits
 //   rom_*_cancel       when it returns, the operation's memory is the
 //                      owner's, and it never hears about it again
@@ -49,13 +54,11 @@ typedef enum {
     ROM_CANCELLED,      // canceled: never told
 } rom_state_t;
 
-// What every operation carries for the door, first in each.
+// What a find carries for the door, first in it.
 typedef struct rom_op_s {
     rom_state_t state;
     uint32_t key;
-    struct rom_op_s *next;      // in the waiting list
-    bool is_read;
-    uint64_t ticket;            // a read's copy, once it's under way
+    struct rom_op_s *next;      // in the finds' line
 } rom_op_t;
 
 // ---------------------------------------------------------------------------
@@ -96,7 +99,7 @@ typedef struct rom_read_s rom_read_t;
 typedef void (*rom_read_done_t)(void *ctx, rom_read_t *r);
 
 struct rom_read_s {
-    rom_op_t op;                // the door's
+    io_transfer_t transfer;     // the door's: the read, as the I/O layer's
     // The owner's:
     const rom_file_t *file;
     uint32_t offset;            // at a sector's start
@@ -114,10 +117,11 @@ rom_state_t rom_read_state(const rom_read_t *r);
 
 // ---------------------------------------------------------------------------
 
-// Moves things along: a copy that's finished is done (its callback runs);
-// if nothing is under way, the waiting operation with the lowest key
-// starts. Whatever loop is running calls it each time round (TITLE.md,
-// "Step 2", decided). Says whether anything happened.
+// Moves things along: the I/O layer's poll first (a copy that's finished is
+// done, its callback runs, and the next transfer starts), then, if nothing
+// is under way there, the waiting find with the lowest key. Whatever loop is
+// running calls it each time round (TITLE.md, "Step 2", decided). Says
+// whether anything happened.
 bool rom_file_poll(void);
 
 #endif
