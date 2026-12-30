@@ -90,6 +90,20 @@ uint32_t file_piece_end(const file_t *f, uint32_t offset);
 Then step 3 of PLAN's item (the ROM's reads in pieces, the music as a
 stream) and step 4 (where the files live).
 
+*Later, after this refactor, its own pass* (Nelson: so `io` "doesn't
+shock me when I see it a few months from now", and has "a shape I
+recognize because it's a recognizable shape"):
+- Once there's a job in the line, an `io_transfer_t` isn't a transfer:
+  it's a claim on the station, scheduled. The name follows: `io_op_t` or
+  `io_work_t` (his "work units" from October), to choose then.
+- A hard look at `io`, what it is and might become: the scheduler alone
+  (the line, the keys, the slot, the callbacks), each kind of work
+  bringing its own start, done and wait (the card's transfer with the
+  card, the ROM's with the ROM, a job the simplest), so its ifs go; and
+  whether the card and the PI become two stations (see PLAN, the timeline
+  measurement).
+- `hi_stream` renamed `stream`, byte for byte, on its own.
+
 ## 2026-12-29, night: one path for the media, step 1 (branch `one-path-1`)
 
 PLAN, "One path for the media": every file the player reads through one
