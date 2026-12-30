@@ -82,7 +82,8 @@ typedef struct {
 
 // Where the piece of the file holding offset ends: the file offset just
 // past it. A read can't cross it (on the card, a run of clusters; in the
-// ROM, the whole file is one piece).
+// ROM, the whole file is one piece). The last piece's end may lie past the
+// file's (on the card, its last cluster's end): a read stops at the file's.
 uint32_t file_piece_end(const file_t *f, uint32_t offset);
 
 // ---------------------------------------------------------------------------

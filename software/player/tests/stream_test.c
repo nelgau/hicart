@@ -66,6 +66,10 @@ static void report(const char *what, hi_stream_t *s) {
 }
 
 static int test_file(const char *name) {
+    // The streams open it by its whole path, volume and all (io/file.h); the
+    // report names it as the list does.
+    char path[128];
+    snprintf(path, sizeof(path), CARD_DISK_PREFIX "%s", name);
     uint32_t size;
     uint8_t *ref = read_reference(name, &size);
     uint8_t *buf = malloc(BACK_TEST_SLOTS * HI_STREAM_UNIT);   // test 4 reads the whole cache
@@ -80,7 +84,7 @@ static int test_file(const char *name) {
     // 1. Blocking reads: in order, with odd sizes, twice round the file.
     {
         seed_rand();
-        hi_stream_t *s = hi_stream_open(name, &parms);
+        hi_stream_t *s = hi_stream_open(path, &parms);
         assertf(hi_stream_size(s) == size, "stream test: %s size %lu, FatFs says %lu",
             name, hi_stream_size(s), size);
         for (int pass = 0; pass < 2; pass++) {
@@ -105,7 +109,7 @@ static int test_file(const char *name) {
     // 2. Blocking reads at random offsets (like a codec seeking around).
     {
         seed_rand();
-        hi_stream_t *s = hi_stream_open(name, &parms);
+        hi_stream_t *s = hi_stream_open(path, &parms);
         for (int i = 0; i < 300 && !fails; i++) {
             uint32_t off = next_rand() % size;
             int len = 1 + next_rand() % 6000;
@@ -122,7 +126,7 @@ static int test_file(const char *name) {
     //    read that misses is retried with the same size.
     {
         seed_rand();
-        hi_stream_t *s = hi_stream_open(name, &parms);
+        hi_stream_t *s = hi_stream_open(path, &parms);
         int wrap_hits = 0, wraps = 0;
         for (int pass = 0; pass < 3 && !fails; pass++) {
             uint32_t off = 0;
@@ -166,7 +170,7 @@ static int test_file(const char *name) {
     //    canceled (its units never land: the stream's transfers don't count
     //    it), the run starts over at the start, and it fills again from there.
     if (size > (BACK_TEST_SLOTS + 1) * HI_STREAM_UNIT) {
-        hi_stream_t *s = hi_stream_open(name, &parms);
+        hi_stream_t *s = hi_stream_open(path, &parms);
         hi_stream_try_read(s, 0, buf, 1);
         while (io_poll() || io_busy()) {}
         uint32_t transfers = hi_stream_stats(s).transfers;
@@ -204,7 +208,7 @@ static int test_file(const char *name) {
     if (size > (SEEK_TEST_UNIT + 1) * HI_STREAM_UNIT) {
         for (int copying = 0; copying <= 1 && !fails; copying++) {
             const char *what = copying ? "seek while copying" : "seek while reading";
-            hi_stream_t *s = hi_stream_open(name, &parms);
+            hi_stream_t *s = hi_stream_open(path, &parms);
             hi_stream_try_read(s, 0, buf, 1);
             while (io_poll() || io_busy()) {}
             hi_stream_try_read(s, 4 * HI_STREAM_UNIT, buf, 1);
