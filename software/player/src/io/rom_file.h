@@ -12,24 +12,23 @@
 // it. The title asks for its files only through here, so the card's reads
 // can stand here later with nothing above changing. Its reads are the I/O
 // layer's transfers from the ROM (io.h), in the one line with the card's;
-// its finds keep a short line of their own, until one door serves both
-// (PLAN, "One path for the media").
+// its finds are the I/O layer's jobs, in the same line: the filesystem's
+// table is read over the bus too (PLAN, "One path for the media").
 //
 // Two operations: find a file by its name, and read part of a found file
 // into memory. Each lives as the card's do:
 //
 //   (filled in)        new: the owner fills in its part
-//   rom_*_submit       waiting, with a key: the lowest key goes first, one
-//                      thing at a time (a read, in the I/O layer's line; a
-//                      find, only when nothing is under way there)
+//   rom_*_submit       waiting in the I/O layer's line, with a key: the
+//                      lowest key goes first, one thing at a time
 //   rom_*_set_key      a new key, while it waits
 //   rom_*_cancel       when it returns, the operation's memory is the
 //                      owner's, and it never hears about it again
-//   (done)             its callback runs, once, inside rom_file_poll
+//   (done)             its callback runs, once, inside io_poll
 //
 // A callback may change bookkeeping, submit or cancel, and tell its owner;
 // never wait. Whoever can't go on without an operation builds the wait:
-// submit it with key 0, then call rom_file_poll until it's done.
+// submit it with key 0, then call io_poll until it's done.
 //
 // The reads keep the card's rules, though the ROM doesn't need them, so
 // what works here works there: a read starts at a sector, stays within one
@@ -49,17 +48,10 @@ typedef struct {
 typedef enum {
     ROM_NEW,            // filled in, not submitted
     ROM_WAITING,        // waiting its turn: its key decides when
-    ROM_UNDER_WAY,      // being copied
+    ROM_UNDER_WAY,      // being copied (a find never is: it's done when it runs)
     ROM_DONE,           // its callback has run
     ROM_CANCELLED,      // canceled: never told
 } rom_state_t;
-
-// What a find carries for the door, first in it.
-typedef struct rom_op_s {
-    rom_state_t state;
-    uint32_t key;
-    struct rom_op_s *next;      // in the finds' line
-} rom_op_t;
 
 // ---------------------------------------------------------------------------
 // Finding a file
@@ -72,7 +64,8 @@ typedef void (*rom_find_done_t)(void *ctx, rom_find_t *f, bool found);
 
 // Make a find with a compound literal, naming only the owner's fields.
 struct rom_find_s {
-    rom_op_t op;                // the door's
+    io_transfer_t job;          // the door's: the find, as the I/O layer's job
+    bool found;                 // the door's: what the job found
     // The owner's:
     const char *path;           // in the ROM's filesystem, without rom:/
     rom_file_t *file;           // where the answer goes
@@ -115,13 +108,5 @@ void rom_read_set_key(rom_read_t *r, uint32_t key);
 void rom_read_cancel(rom_read_t *r);
 rom_state_t rom_read_state(const rom_read_t *r);
 
-// ---------------------------------------------------------------------------
-
-// Moves things along: the I/O layer's poll first (a copy that's finished is
-// done, its callback runs, and the next transfer starts), then, if nothing
-// is under way there, the waiting find with the lowest key. Whatever loop is
-// running calls it each time round (TITLE.md, "Step 2", decided). Says
-// whether anything happened.
-bool rom_file_poll(void);
 
 #endif

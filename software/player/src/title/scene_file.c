@@ -159,7 +159,7 @@ static uint8_t *read_whole(const char *path, uint32_t *size)
     rom_find_t find = { .path = path, .file = &file, .done = found, .ctx = &answer };
     rom_find_submit(&find, 0);
     while (answer == 0)
-        rom_file_poll();
+        io_poll();
     assertf(answer > 0, "scene_file: no %s in the ROM's filesystem", path);
 
     // Room for whole sectors, as the door's reads land.
@@ -174,7 +174,7 @@ static uint8_t *read_whole(const char *path, uint32_t *size)
                             .done = read_done, .ctx = &done };
         rom_read_submit(&read, 0);
         while (!done)
-            rom_file_poll();
+            io_poll();
         offset = end;
     }
     *size = file.size;
@@ -189,7 +189,7 @@ void scene_edges(const char *path, scene_edge_t *start, scene_edge_t *end)
     rom_find_t find = { .path = path, .file = &file, .done = found, .ctx = &answer };
     rom_find_submit(&find, 0);
     while (answer == 0)
-        rom_file_poll();
+        io_poll();
     assertf(answer > 0, "scene_file: no %s in the ROM's filesystem", path);
     assertf(file.size >= HEADER_BYTES + SCENE_BYTES, "scene_file: %s isn't a scene file", path);
 
@@ -200,7 +200,7 @@ void scene_edges(const char *path, scene_edge_t *start, scene_edge_t *end)
                         .ctx = &done };
     rom_read_submit(&read, 0);
     while (!done)
-        rom_file_poll();
+        io_poll();
     assertf(memcmp(head, MAGIC, 4) == 0, "scene_file: %s isn't a scene file", path);
     uint32_t version = ((uint32_t)head[4] << 24) | ((uint32_t)head[5] << 16) | ((uint32_t)head[6] << 8) | head[7];
     assertf(version == VERSION, "scene_file: %s is version %lu; this title reads %d", path, (unsigned long)version,
@@ -264,7 +264,7 @@ scene_load_t *scene_load_begin(const char *path)
 
 const scene_t *scene_load_poll(scene_load_t *load)
 {
-    rom_file_poll();
+    io_poll();
     if (load->found == 0)
         return NULL;
     assertf(load->found > 0, "scene_file: no %s in the ROM's filesystem", load->path);
