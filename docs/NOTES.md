@@ -31,13 +31,19 @@ alone (could it replace the dev board if it had to?), is answered yes.
   The LED stayed dark after the flash (the FPGA isn't reloaded by it),
   and lit at the power cycle: loading from flash at power-on is the
   path Alex's cart takes, so that's the one tested.
-- *Next for it:* the soak test, a shell, and the region test on both
-  consoles inside the shell. On the desk, J4 and a bench supply can
+- *In the shell* (tried bare, the same evening): it fits perfectly, and
+  the post lands in its keepout with nothing in the way. The keepout was
+  very conservative (5 mm around a 3.85 mm post); the next board can
+  shrink it.
+- *Next for it:* the soak test, and the region test on both consoles
+  inside the shell. On the desk, J4 and a bench supply can
   power it for programming instead of a console (PLAN).
 - *Found on the way:* rev A is reversed: its F.Cu faces the back of the
-  console. The fix is the frame mirrored, not the parts, and the edge
-  fingers' footprint split in two (PLAN, "the board the right way
-  round").
+  console. The fix would be the frame mirrored, not the parts, and the
+  edge fingers' footprint split in two (PLAN, "the board the right way
+  round?"). But by the end of the evening, a question mark: from how the
+  shell goes together, Nelson sees a strong argument for keeping it as
+  it is. To talk through before anything moves.
 
 ## 2026-12-30, evening: three small, sure things (branch `small-sure-things`)
 

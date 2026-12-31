@@ -107,7 +107,9 @@ GIFT-BOARD.md has the design; this is the order.
       and it booted to the title, then the Vines. JLC built a board that
       works, the 25 MHz oscillator with it (NOTES, "the gift board boots")
 - [ ] Soak-test the gift boards, then one into a shell, and the region
-      test on both consoles with it inside
+      test on both consoles with it inside. The fit, tried bare (12-30):
+      perfect, the post landing in its keepout with room to spare (the
+      keepout was very conservative, and could shrink next time)
 - [ ] JLC's production files: compare them with what we sent (holes,
       outline, tabs, the offset fiducial, copper, mask), then confirm
       the parts placement, then the photo confirmation. Compared (12-19):
@@ -145,8 +147,11 @@ GIFT-BOARD.md has the design; this is the order.
       pin. The player polls by design and won't use it (GIFT-BOARD.md,
       "No cart IRQ"), but a board that's re-laid anyway should have it
       (12-29, Nelson: it would bug him to have had the chance and not)
-- [ ] Next revision: the board the right way round (12-30, Nelson:
-      important, but not next). Rev A's front, F.Cu, where the parts are,
+- [ ] Next revision: the board the right way round? (12-30, Nelson:
+      important, but not next. And an hour later, a question mark: from
+      how the shell goes together, he sees a strong argument for keeping
+      it as it is. To talk through before any step below.) Rev A's
+      front, F.Cu, where the parts are,
       faces the back of the console when the cart is in. The parts stay
       on the front, conceptually; what flips is the frame the shell and
       the slot decide: the outline and its keyways, the shield's ground
