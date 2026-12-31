@@ -29,6 +29,17 @@ libultra (Mario). What fails boots with libdragon's IPL3 and has the RSP
 and RDP moving data in RDRAM. Next: the RAM test with the RCP working
 too (RSP DMAs and RDP fills, checked), still on libdragon's IPL3.
 
+The RAM test now has the RCP working too: the first 1.1 MB of its block
+is the RCP's (three 320x256 RGBA16 sources, their destinations, and one
+to fill), touched by the CPU only uncached. Each pass the CPU writes
+random sources, the RDP copies each into its destination eight times
+(rdpq_tex_blit in copy mode: RDRAM through TMEM and back) and fills the
+last with a flat color, all queued through the RSP, while the CPU tests
+the rest of the block; then the copies, the sources and the fill are
+checked (rdp copy, rdp src, rdp fill). In ares: no errors, a pass in
+about 0.8 s; with one image's copy left out on purpose, its errors show,
+so the check sees what the RDP did.
+
 ## 2026-12-31, morning: the crash in the log, and a RAM test
 
 With the -09's bench complete (Auto Login set on its iBoot: URL
