@@ -15,8 +15,10 @@ clean:
 	$(LIBDRAGON_MAKE) clean
 
 .PHONY: build
+# RI_CONFIG=0x40 (say): the RI's drive current, set at the test's start
+# (src/main.c).
 build:
-	$(LIBDRAGON_MAKE) all
+	$(LIBDRAGON_MAKE) all $(if $(RI_CONFIG),RI_CONFIG=$(RI_CONFIG))
 
 # To put it on the cart, at the top: make run-testrom TESTROM=software/ramtest/ramtest.z64
 

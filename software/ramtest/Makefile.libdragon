@@ -18,4 +18,14 @@ clean:
 ramtest.z64: N64_ROM_TITLE="hicart RAM test"
 $(BUILD_DIR)/ramtest.elf: $(OBJS)
 
+# RI_CONFIG=0x40 (say): the RI's drive current, set at the start (src/main.c).
+# The one source is compiled every time, so the ROM always has the value
+# asked for, or none.
+ifdef RI_CONFIG
+N64_C_AND_CXX_FLAGS += -DRI_CONFIG=$(RI_CONFIG)
+endif
+$(OBJS): FORCE
+.PHONY: FORCE
+FORCE:
+
 -include $(wildcard $(BUILD_DIR)/*.d)

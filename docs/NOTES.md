@@ -3,6 +3,41 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, noon: bit flips under the RDP, always in one place
+
+The RAM test with the RCP working ran in the -09 for about half an hour
+(1383 passes): ten errors, every one an `rdp copy`, and none in the
+CPU's part or in a source the RDP read. All ten share a pattern:
+- the word is at offset 8 of its 16-byte block, and every flipped bit is
+  in bits 8-15: byte 10 of the block, every time;
+- every flipped bit was a 0 read back as a 1 (bits 8 to 14 seen so far);
+- one, two or three bits at once, in that byte.
+The RDRAM moves a byte at a time over its narrow bus, so byte 10 is one
+moment of a transfer: several data lines failing at the same moment,
+one way only, is a margin at that moment, not a bad line or noise.
+About one error every three minutes here.
+
+libdragon's IPL3 (software/libdragon/boot/rdram.c) sets the RI's own
+drive current by hand, RI_CONFIG = 0x20, "the middle of the range", on
+every console: its comment says the automatic calibration "has a
+hardware bug (it might cause corruptions in burst data transfers when
+many 1s have previously been on the bus)". The define
+RI_CONFIG_AUTO_CALIBRATION 0x40 suggests Nintendo's IPL3 uses the
+automatic mode (to confirm: decompals/N64-IPL's ipl3.s). Each RDRAM
+chip's own current it calibrates with its own search (all-ones written,
+set bits read back per current level, a weighted sum times 2.2, then
+mapped into the chip's automatic mode). The -09's one package holds two
+2 MiB dies, which it sees as two chips.
+
+So the test now shows what the boot code left (RI_CONFIG and the RI's
+other registers read back, each chip's current and manufacturer from its
+registers), puts the RCP's images at each end of RAM in turn (one die,
+then the other), counts the flipped bits by their byte in a 16-byte
+block, by bit, by direction and by die, and takes RI_CONFIG=0x.. at
+build time to set the RI's current before anything else
+(`make ramtest RI_CONFIG=0x40`). ares fakes the chips' registers, so
+what they hold is only worth reading on the console.
+
 ## 2026-12-31, late morning: what ran in the -09, and what didn't
 
 Three runs on the dev board in the -09, after the crash below:
