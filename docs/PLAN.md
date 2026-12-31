@@ -107,7 +107,10 @@ GIFT-BOARD.md has the design; this is the order.
       and it booted to the title, then the Vines. JLC built a board that
       works, the 25 MHz oscillator with it (NOTES, "the gift board boots")
 - [ ] Soak-test the gift boards, then one into a shell, and the region
-      test on both consoles with it inside: next, probably first thing
+      test on both consoles with it inside. Begun 12-30, night: in the
+      second NTSC console it boots, then crashes, memory going bad all
+      over (NOTES, "the gift board crashes in the second NTSC console");
+      that comes first now. Was: next, probably first thing
       (12-30, Nelson: "I would love to just see it with my own eyes"). The fit, tried bare (12-30):
       perfect, the post landing in its keepout with room to spare (the
       keepout was very conservative, and could shrink next time)

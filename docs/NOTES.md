@@ -3,6 +3,77 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-30, night: the gift board crashes in the second NTSC console
+
+The region test started early (Nelson, ~19:55): both consoles on a shelf,
+the gift board in its shell (it closes beautifully). In the second NTSC
+console it boots to the title, then fails, within seconds or after a few
+minutes, and every time differently. Not yet tried in the PAL console.
+Notes from photos of the screen and the inspector, transcribed here.
+
+*What it does:*
+- Once, the title froze with a regular pattern of short horizontal dashes
+  over the whole picture, like bricks; reset did nothing (hung). Other
+  times a black screen and frozen, or the inspector. Some runs went a
+  dissolve or two, into the Vines, two loops of one, or about twenty
+  Vines flipped through quickly, before failing; heavy flipping didn't
+  make it fail sooner.
+- The inspector's crashes (the build: whatever Nelson's Mac had checked
+  out when he flashed it at ~17:30, likely 804fe50; to confirm):
+  1. PC 00000000, "invalid program counter address"; backtrace empty
+     (NULL, then 0xfffffff8). ra 0, sp 803ffec0 (sane, near the top of
+     4 MB), s4 fefefefe, s1 80083840, gp 800b4800, s8 803ff7a8.
+  2. "Program counter in invalid 64-bit address": exception address
+     803FFF20_80083830, ra's high half 803fff20 (a stack address) and its
+     low half 80083830 (no symbol: ??? in the backtrace), sp 803ffef8,
+     s3 80083840, s4 fefefefe. Twice, the same values. A 64-bit return
+     address made of two 32-bit pointers side by side, as if the slot
+     where ra was saved held two words written separately (a stack
+     address, and something 0x10 below what s1 and s3 held).
+  3. FPU invalid operation at 80021fe0, `mul.d $f0, $f0, $f20`, in
+     speaker_play (src/vines/speaker.c:37) < speaker_mix (:15) <
+     screen_framebuffer (screens/screen.c:22) < title_play (title.c:55)
+     < main (core/main.c:41). $f20 is callee-saved, restored from the
+     stack: likely a stomped save again. Twice.
+  4. NULL read at 800227c0, `lw v0, 0(a0)` with a0 = 0x10, in vine_work
+     (src/vines/vine.c:246) < spare_time (player.c:158) < player_play
+     (player.c:272) < vines_play (screens/vines.c:178) < main (:44).
+  5. "Out of memory", `surfaces[i].buffer`, in display_init < console_init
+     < __rsp_crash < rspq_next_buffer < rsp_mpeg1_block_predict <
+     plm_video_* < mpeg1_poll < vine_work (vine.c:266): the RSP crashed
+     mid-decode, and libdragon's crash screen had no memory to draw in.
+- The common thread: values in memory going bad (saved registers on the
+  stack, a pointer, the RSP's work), all over the program. Not one bug in
+  one place.
+
+*What was split:*
+- Not the shell: bare in the same console, it fails the same way.
+- Probably not the jumper pak (new with this console): the PAL console's,
+  swapped in, and it still fails.
+- The console runs a game: NHL Breakaway '98, title and demo for minutes,
+  fine. Weak evidence: a '98 game pushes memory and the cart bus far
+  less than the player.
+- The same board ran the title and Vines in the harness console an hour
+  before (not long; never soak-tested). The harness console, the dev
+  board and the second NTSC console all have jumper paks: 4 MB.
+- No controller at first; it failed with one plugged in too.
+
+*Suspects:* this console (its memory, or its 3.3 V, which is all the gift
+board gets: it has no USB power); or the gift board in this console (the
+cart bus's timing or loading here, the gift board's 25 MHz clock and its
+gateware's margins). The exact same bad values twice suggests something
+writing real data to the wrong place more than noise.
+
+*Next, in order:*
+1. The gift board back in the harness console, run long: does it ever
+   fail there?
+2. The dev board in this console: if it fails too, it's the console.
+3. The 3.3 V at J4 with the board running, in each console.
+4. Which build is flashed: rebuild 804fe50 and `make flash-player`
+   (it says if the flash already holds it), or read the flash back.
+   Then look up 80083830, 80083840 and 803fff20 in that build's ELF.
+5. The PAL console, once the NTSC one is understood.
+
 ## 2026-12-30, evening: the gift board boots
 
 The boards from JLC arrived in the afternoon (DHL's hold was nothing),
