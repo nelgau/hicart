@@ -105,6 +105,8 @@ help:
 	@echo "  make gateware-test      the gateware's tests (seconds)"
 	@echo "  make gateware-test-full ...with the CIC test too (minutes)"
 	@echo "  make bringup            the bring-up's ROM"
+	@echo "  make ramtest            the RAM test's ROM (software/ramtest): to the cart with"
+	@echo "                          make run-testrom TESTROM=software/ramtest/ramtest.z64"
 	@echo "  make title              the title alone (SCENE=house/003b); title-emulate,"
 	@echo "                          title-shots (AT=2,5: pictures, where there's no screen)"
 	@echo "  make player             the player's ROM"
@@ -115,7 +117,7 @@ help:
 
 # Inside the projects.
 
-.PHONY: firmware gateware gateware-test gateware-test-full bringup player title
+.PHONY: firmware gateware gateware-test gateware-test-full bringup ramtest player title
 firmware:
 	$(MAKE) -C firmware/cic
 	$(MAKE) -C firmware/mcu
@@ -127,6 +129,8 @@ gateware-test-full:
 	HICART_TEST_CIC=1 $(MAKE) -C gateware test
 bringup:
 	$(MAKE) -C software/bringup build
+ramtest:
+	$(MAKE) -C software/ramtest build
 # The title alone, the player's (software/player/Makefile, "The title
 # alone"): SCENE=house/003b, SCENES="...", CFLAGS_EXTRA as there.
 title:

@@ -1,0 +1,21 @@
+V = 0
+SOURCE_DIR = src
+BUILD_DIR = build
+
+LIBDRAGON_PREVIEW = 2
+include $(N64_INST)/include/n64.mk
+
+SRCS = $(wildcard $(SOURCE_DIR)/*.c)
+OBJS = $(SRCS:$(SOURCE_DIR)/%.c=$(BUILD_DIR)/%.o)
+
+.PHONY: all
+all: ramtest.z64
+
+.PHONY: clean
+clean:
+	rm -rf $(BUILD_DIR) *.z64
+
+ramtest.z64: N64_ROM_TITLE="hicart RAM test"
+$(BUILD_DIR)/ramtest.elf: $(OBJS)
+
+-include $(wildcard $(BUILD_DIR)/*.d)

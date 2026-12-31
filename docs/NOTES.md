@@ -3,6 +3,43 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, morning: the crash in the log, and a RAM test
+
+With the -09's bench complete (Auto Login set on its iBoot: URL
+commands without credentials need it, and a reset clears it), `make log`
+caught the crash whole (kept outside the repo, in Nelson's
+~/Claude/hicart-crash/logs/crash-09-1.log). The same crash as the night
+before: the FPU's invalid operation on the multiply in speaker_play
+(speaker.c:37, `mul.d $f0,$f0,$f20`), in the title, loading its fourth
+scene. What the build (2eade5f's hicart.elf) says about it:
+- speaker_play copies its `wait` argument from a1 into $f20 on entry
+  (`dmtc1 a1,$f20`, o64 passing the double in a GPR). $f20 held
+  ffffffff80021ec0: the address of start_on_this_sample, sign-extended,
+  where a double should be.
+- speaker_play has one caller, in player.c, but the title never reaches
+  it. Its saved return address is speaker_mix+0x10, just after
+  `jal audio_get_queued_buffers`: a call meant for that function
+  arrived in speaker_play, with a stale a1. The ELF's speaker_mix is
+  right, so either the instruction or the stack's return address came
+  back wrong from memory. The program as written can't do this.
+- s4 = fefefefe isn't a clue: title_play writes that into a local of its
+  own. s3 = 80083840 is a pointer into a constant table (`blanks`).
+
+So the corruption is below our code: the RAM, the path to it, or how it
+was set up, more than the cart bus (a lean, not a finding). Two tests to
+split it: Mario on the dev board in the -09 (Nintendo's boot code, our
+cart bus), and the RAM test, software/ramtest: the player's libdragon
+and boot code, nothing on the cart after boot. It takes the largest
+block the heap gives (0x0c0640-0x3e0640 in ares: all but the program,
+the screen and the stack), and loops: each word its own address and
+then its complement, uncached (two addresses sharing cells show up as
+the other's address); random words through the cache, written back and
+read uncached; random words written uncached and read through the cache
+(line fills, as code fetches and stack reads are). The pass count,
+errors, the bits that flipped and the first twelve errors go to the
+screen and the log. In ares: no errors, a pass in about 1.1 s.
+`make ramtest`, then `make run-testrom TESTROM=software/ramtest/ramtest.z64`.
+
 ## 2026-12-31, morning: two benches
 
 To chase the crash below, the dev board went where the bug is: into the
