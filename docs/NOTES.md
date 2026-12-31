@@ -3,6 +3,30 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, early afternoon: the RI's current is the difference
+
+Two runs of the RAM test in the -09, the same ROM but for RI_CONFIG
+(logs in ~/Claude/hicart-crash/logs/):
+- As libdragon's IPL3 leaves it, RI_CONFIG 0x20 (read back so), manual:
+  15 errors in 1697 passes (about 21 minutes). Every one an `rdp copy`;
+  all 17 flipped bits at byte 10 of a 16-byte block, all 0 to 1, every
+  bit from 8 to 15 seen; 8 errors on the first die, 7 on the second. Both
+  dies' chips (NEC, manufacturer 5) read back current 24.
+- With RI_CONFIG 0x40 set at the test's start, Nintendo's automatic
+  mode (read back 0x40): 0 errors in 1748 passes (about 22 minutes).
+At the first run's rate the second would have expected about 15; none in
+it is very unlikely by chance (e^-15). Both dies failing alike pointed at
+what they share, the channel and the RI, and the RI's current is the one
+setting where Mario's boot and ours differ. On this console, Nintendo's
+setting holds and libdragon's doesn't.
+
+Still to know: whether the player stops crashing in the -09 with the RI
+set to 0x40 (the real question); whether 0x40 is as clean in the -03,
+and doesn't bring the burst corruption libdragon's comment warns of
+(Nintendo shipped it in every game, but that comment came from
+somewhere); and where the fix should live (at our program's start, or
+in the IPL3, whose checksum the CIC holds it to).
+
 ## 2026-12-31, noon: bit flips under the RDP, always in one place
 
 The RAM test with the RCP working ran in the -09 for about half an hour
