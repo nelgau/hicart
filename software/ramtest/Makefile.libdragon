@@ -21,6 +21,12 @@ $(BUILD_DIR)/ramtest.elf: $(OBJS)
 # RI_CONFIG=0x40 (say): the RI's drive current, set at the start (src/main.c).
 # The one source is compiled every time, so the ROM always has the value
 # asked for, or none.
+# IPL3=nintendo: the ROM's boot is the libdragon fork's ipl3_nintendo
+# (Nintendo's IPL3 put in after, by the Makefile).
+ifeq ($(IPL3),nintendo)
+N64_ROM_HEADER = ../libdragon/boot/bin/ipl3_nintendo.z64
+endif
+
 ifdef RI_CONFIG
 N64_C_AND_CXX_FLAGS += -DRI_CONFIG=$(RI_CONFIG)
 endif

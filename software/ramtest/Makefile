@@ -16,9 +16,16 @@ clean:
 
 .PHONY: build
 # RI_CONFIG=0x40 (say): the RI's drive current, set at the test's start
-# (src/main.c).
+# (src/main.c). IPL3=nintendo: boot with Nintendo's IPL3 (an experiment,
+# for now: NOTES, "the stage after Nintendo's IPL3"), taken from
+# IPL3_SOURCE, a ROM of your own (software/ipl3/ipl3.py checks it's the
+# right IPL3).
+IPL3_SOURCE ?= ../../roms/sm64.z64
 build:
-	$(LIBDRAGON_MAKE) all $(if $(RI_CONFIG),RI_CONFIG=$(RI_CONFIG))
+	$(LIBDRAGON_MAKE) all $(if $(RI_CONFIG),RI_CONFIG=$(RI_CONFIG)) $(if $(IPL3),IPL3=$(IPL3))
+ifeq ($(IPL3),nintendo)
+	python3 ../ipl3/ipl3.py assemble $(IPL3_SOURCE) $(OUT_Z64)
+endif
 
 # To put it on the cart, at the top: make run-testrom TESTROM=software/ramtest/ramtest.z64
 

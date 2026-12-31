@@ -11,6 +11,11 @@ all of them (NOTES, "the RI's current is the difference").
                            its header's checksum is what the IPL3 computes
     ipl3.py extract ROM OUT   the IPL3's 4032 bytes (0x40-0x1000), to OUT,
                            only if they're the 6102/7101 one
+    ipl3.py assemble SOURCE ROM   ROM, built with libdragon's
+                           boot/bin/ipl3_nintendo.z64 (its IPL3's place
+                           empty), made bootable: SOURCE's IPL3 put in, the
+                           ROM padded to cover what the IPL3 checks, and
+                           the header's checksum written
 
 The 6102 and 7101 (NTSC and PAL) share one IPL3 (decompals/N64-IPL builds
 ipl3.6102_7101), so one ROM's serves both regions.
@@ -97,6 +102,32 @@ def check(path):
     return known and same
 
 
+BOOT_ADDRESS = 0x80000400       # ipl3_nintendo.c's header
+
+
+def assemble(source, path):
+    ipl3, crc, sha = ipl3_of(read_z64(source))
+    if crc != KNOWN_CRC32 or (KNOWN_SHA256 and sha != KNOWN_SHA256):
+        sys.exit(f"{source}: its IPL3 isn't the 6102/7101 one (crc32 {crc:08x})")
+    rom = bytearray(read_z64(path))
+    boot = struct.unpack(">I", rom[8:12])[0]
+    placed = rom[IPL3_START:IPL3_END]
+    if boot != BOOT_ADDRESS or (any(placed) and placed != ipl3):
+        sys.exit(f"{path}: not built for Nintendo's IPL3 (boot address {boot:08x}, "
+                 "or its IPL3's place not empty): build it with "
+                 "libdragon's boot/bin/ipl3_nintendo.z64 as its header")
+    rom[IPL3_START:IPL3_END] = ipl3
+    # The IPL3 checks 1 MiB from 0x1000, whatever the ROM's length: on the
+    # cart, past a short ROM's end lies whatever the flash held before.
+    # So a short ROM is padded to cover it all, with zeros.
+    if len(rom) < CHECKED_START + CHECKED_LEN:
+        rom += bytes(CHECKED_START + CHECKED_LEN - len(rom))
+    rom[0x10:0x18] = struct.pack(">II", *checksum(rom))
+    open(path, "wb").write(rom)
+    c1, c2 = struct.unpack(">II", rom[0x10:0x18])
+    print(f"{path}: Nintendo's 6102/7101 IPL3 in, checksum {c1:08x} {c2:08x}, {len(rom)} bytes")
+
+
 def extract(path, out):
     data = read_z64(path)
     ipl3, crc, sha = ipl3_of(data)
@@ -109,6 +140,9 @@ def extract(path, out):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "check":
         sys.exit(0 if check(sys.argv[2]) else 1)
+    if len(sys.argv) == 4 and sys.argv[1] == "assemble":
+        assemble(sys.argv[2], sys.argv[3])
+        sys.exit(0)
     if len(sys.argv) == 4 and sys.argv[1] == "extract":
         extract(sys.argv[2], sys.argv[3])
         sys.exit(0)
