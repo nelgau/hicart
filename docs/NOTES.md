@@ -28,8 +28,9 @@ MiB to the header's entry point, checks it against the header's
 checksum and jumps; so a small loader goes there, which loads our ELF as
 libdragon's IPL3 does now (its loader is in C, in libdragon's boot/).
 The IPL3 comes from a ROM of Nelson's own in roms/, never from git,
-checked against a known hash; NTSC and PAL consoles each have their own
-IPL3, so one from each. Still to do before trusting it: the RAM test at
+checked against a known hash. One serves both regions: the CIC 6102
+(NTSC) and 7101 (PAL) share an IPL3 (decompals/N64-IPL builds
+`ipl3.6102_7101`), so Mario's covers Alex's console too. Still to do before trusting it: the RAM test at
 0x40 in the -03 as well (libdragon's comment warns of burst corruption
 in the automatic mode), and the PAL console.
 
