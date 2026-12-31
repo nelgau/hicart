@@ -38,12 +38,17 @@ alone (could it replace the dev board if it had to?), is answered yes.
 - *Next for it:* the soak test, and the region test on both consoles
   inside the shell. On the desk, J4 and a bench supply can
   power it for programming instead of a console (PLAN).
-- *Found on the way:* rev A is reversed: its F.Cu faces the back of the
-  console. The fix would be the frame mirrored, not the parts, and the
-  edge fingers' footprint split in two (PLAN, "the board the right way
-  round?"). But by the end of the evening, a question mark: from how the
-  shell goes together, Nelson sees a strong argument for keeping it as
-  it is. To talk through before anything moves.
+- *Which way it faces, decided:* rev A's F.Cu faces the back of the
+  console, and at first that looked like a mistake to fix in the next
+  board, by mirroring the shell's frame (the outline, the fingers, the
+  post, the screw holes) while the parts stayed put. Then Nelson, putting
+  it in a shell, saw it's the right way: the shell is built and opened
+  from the back, its front half holding its part of the shield for good,
+  so the side facing up as the cart goes together, the parts' side, is
+  the one anyone opening it can reach (the SD card, the Tag-Connect)
+  without lifting the board out. Nothing flips; the next board's
+  silkscreen says which way it goes in (GIFT-BOARD.md, "Which way the
+  board faces").
 
 ## 2026-12-30, evening: three small, sure things (branch `small-sure-things`)
 

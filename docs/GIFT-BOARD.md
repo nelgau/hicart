@@ -132,6 +132,25 @@ Nelson put a bare v1 board in one of the shells, back in SF:
     the lower windows too. KiKit's `millradius` rounds the board's own
     keyways: leave it off, and check JLC's router radius instead.
 
+## Which way the board faces (decided 12-30)
+
+The parts' side, F.Cu in KiCad, faces the back of the console when the
+cart is in: the opposite of what "front" suggests, and it stays that way
+on purpose. The shell is built, and opened, from the back. Its front half
+holds its part of the shield for good (it comes out, but not pleasantly);
+the back half and its part of the shield clip on and off. So the cart is
+assembled with the front half face down on the table: the board laid in,
+the removable shield over it, the back half swung on, two screws. The
+board's side that faces up then is the side anyone opening the cart can
+reach without lifting the board out: today the FPGA, the SD card and the
+Tag-Connect are all there. Flipped, they would face the fixed half.
+
+So nothing about rev A is reversed but its layer names, and words fix
+that: the next board's silkscreen says which way it goes in. (The cost
+was the bench: the harness console sits turned round, so the board's
+parts face the room.) Found 12-30, the evening the first gift board
+booted, and decided the same hour (NOTES, "the gift board boots").
+
 ## The clock domains stay as they are (decided 11-06)
 
 `host` at 80 MHz (PI bridge, seq bus, flash controller) and `sys` at 40 MHz
