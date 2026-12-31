@@ -3,6 +3,48 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, afternoon: the boot with Nintendo's IPL3, mapped (a plan, not built)
+
+What libdragon's IPL3 is (software/libdragon/boot/, its README and the
+comments in ipl3.c and loader.c), and how Nintendo's would slot in.
+
+libdragon's boot is three stages. Stage 1 (ipl3.c, in the 4 KiB at
+0x40 the PIF copies to DMEM) sets the RDRAM up (rdram.c), clears it with
+the RSP, copies stage 2 from ROM to the top of RDRAM and jumps there.
+Stage 2 (loader.c) scans the ROM from 0x10001000, in 256-byte steps, for
+the ELF's magic, loads its PT_LOAD segments (decompressing), and writes
+the boot flags at the start of DMEM: memory size, 32 bits of entropy,
+ROM type, TV type, reset type, console type, the ELF's offset. Stage 3
+(cleanup.c) runs from ROM: tells the PIF the boot is done (Nintendo's
+IPL3 leaves that to the game, libdragon's runtime to its IPL3) and jumps
+to the ELF's entry. Stage 1 already has a path for RDRAM that someone
+else set up (RI_SELECT not 0, as after a warm boot): it skips
+rdram_init, sizes the RAM by probing each 2 MiB, clears it and goes on.
+
+Nintendo's IPL3 (6102/7101, one for both regions) sets the RDRAM up,
+copies 1 MiB from ROM 0x1000 to the header's entry point, checks it
+against the header's checksum (a known algorithm, the 6102 seed), leaves
+its boot flags in low RDRAM (0x80000300 TV type, 0x80000304 ROM type,
+0x8000030C reset type, 0x80000318 memory size) and jumps.
+
+So, path A, the decided one: ROM 0x40 holds Nintendo's IPL3, from a ROM
+of Nelson's in roms/ (its hash checked, never in git). At 0x1000, a
+small stage of ours, built for the header's entry point: it reads
+Nintendo's flags from low RDRAM, clears RAM as libdragon's stage 1 does,
+copies libdragon's stage 2 (unchanged) to the top of RDRAM, fills
+DMEM's boot flags as stage 1 would (entropy from the CPU's counter), and
+jumps to it; stage 2 finds our ELF after it, and stage 3, linked to
+where it sits in our ROM, ends the boot. The build computes the header's
+checksum over that 1 MiB. Nintendo's code does the one thing we can't
+test, the RAM's setup; everything after it is libdragon's, as now.
+
+Path B, smaller, for the record: libdragon's development layout puts a
+signed trampoline at 0x40 that loads an unsigned IPL3 from 0x1040, so
+libdragon's own IPL3, rebuilt with RI_CONFIG at 0x40, would boot with
+no signing. One value changed, but the rest of the RAM's setup stays
+libdragon's (its own calibration of the chips), which is what Nelson
+doesn't want to trust untested.
+
 ## 2026-12-31, afternoon: the player holds in the -09, with the RI automatic
 
 The player built with HI_RI_AUTO=1 (the RI's current set to automatic
