@@ -3,6 +3,27 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, late afternoon: the stage after Nintendo's IPL3, drafted
+
+In the libdragon fork (branch nintendo-boot): boot/ipl3_nintendo.c and
+its linker script, `make NINTENDO=1` in boot/, giving
+bin/ipl3_nintendo.z64 (7120 bytes; built output, not in git, as the
+fork's .gitignore has it): a header with boot address 0x80000400,
+0x40-0x1000 empty for Nintendo's IPL3, our stage 1 at 0x1000 (448 bytes,
+run from RDRAM at 0x80000400), then libdragon's stages 2 and 3 with
+their sources unchanged. One thing found on the way: libdragon's stage
+2 calls three of stage 1's functions far, at their DMEM addresses
+(entropy_add, entropy_get, rsp_bzero_async); after Nintendo's IPL3,
+DMEM holds none of them, so here they sit in ROM beside stage 3, called
+far just the same. Nintendo's IPL3 leaves DMEM and IMEM cleared and its
+flags at 0x80000300 (osTvType), 304 (osRomType), 30C (osResetType), 318
+(osMemSize), which stage 1 turns into libdragon's boot flags in DMEM.
+
+Built, not run. Still to do: the ROM's assembly (n64tool's --header
+with this file, then Nintendo's IPL3 into 0x40-0x1000 and the header's
+checksum over 1 MiB from 0x1000, by software/ipl3/ipl3.py), a first run
+in ares, then the cart.
+
 ## 2026-12-31, late afternoon: 0x40 clean in the -03 too; the IPL3's tool
 
 The RAM test with RI_CONFIG=0x40, on the gift board in the -03 (watched
