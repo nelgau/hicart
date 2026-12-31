@@ -3,6 +3,36 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, afternoon: the player holds in the -09, with the RI automatic
+
+The player built with HI_RI_AUTO=1 (the RI's current set to automatic
+first thing at boot; its log's first line, "RI_CONFIG reads 00000040",
+says the switch is in) ran in the -09 from 1:08 pm: the title for about
+17 minutes, then the Vines, playing on, past 2:50 pm. Over an hour and
+40 minutes, no fault (~/Claude/hicart-crash/logs/player-09-ri-auto-2.log).
+At libdragon's setting the same player never lasted more than a few
+minutes there, usually one or two. So the RI's current is the player's
+crash too, not only the RAM test's.
+
+A first try at this run didn't count: on the Mac the player builds in
+the libdragon CLI's container, which didn't see HI_RI_AUTO, so the old
+player ran and crashed at once (player-09-ri-auto.log; no string of the
+switch in its ELF, an empty stamp). The player's Makefile now hands the
+switch down by name.
+
+HI_RI_AUTO stays an experiment. The fix decided on (Nelson): boot the
+way the commercial games do, with Nintendo's IPL3, the one setup tested
+on every console, rather than any value we choose and can test on only
+our own consoles. Nintendo's IPL3 sets up the RAM, loads the ROM's first
+MiB to the header's entry point, checks it against the header's
+checksum and jumps; so a small loader goes there, which loads our ELF as
+libdragon's IPL3 does now (its loader is in C, in libdragon's boot/).
+The IPL3 comes from a ROM of Nelson's own in roms/, never from git,
+checked against a known hash; NTSC and PAL consoles each have their own
+IPL3, so one from each. Still to do before trusting it: the RAM test at
+0x40 in the -03 as well (libdragon's comment warns of burst corruption
+in the automatic mode), and the PAL console.
+
 ## 2026-12-31, early afternoon: the RI's current is the difference
 
 Two runs of the RAM test in the -09, the same ROM but for RI_CONFIG
