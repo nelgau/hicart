@@ -3,6 +3,32 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, late morning: what ran in the -09, and what didn't
+
+Three runs on the dev board in the -09, after the crash below:
+- Mario 64, from our cart (`make run-testrom REGION=ntsc`): five minutes
+  and more of play, into the first level, the PI light busier than at
+  our title. No fault. Our cart bus, the PI bridge, the slot and the
+  -09's power look innocent.
+- The RAM test: past 105 passes, no errors. The -09's one RDRAM chip,
+  as libdragon's IPL3 sets it up, holds what the CPU writes, uncached
+  and through the cache.
+- The title alone (`make title`, the cart's seven scenes, no audio, no
+  SD): round 5 of the scenes, about nine minutes, then a crash (kept in
+  ~/Claude/hicart-crash/logs/title-alone-09-1.log). display_get, waiting
+  for a framebuffer, gave up and called libdragon's RSP crash report,
+  and the report itself faulted: strlen on 0x778 in its snprintf
+  (rsp.c:300), a name it read from the RSP's state being garbage. So the
+  RSP or the RDP stopped, and what the RSP held was wrong. Like last
+  night's RSP crash in the mpeg1 ucode, and the brick-pattern freeze.
+
+So audio isn't needed for it: it took the title alone nine minutes
+where the player takes one or two. What passed used the RAM from the
+CPU alone (the RAM test), or booted with Nintendo's IPL3 and ran
+libultra (Mario). What fails boots with libdragon's IPL3 and has the RSP
+and RDP moving data in RDRAM. Next: the RAM test with the RCP working
+too (RSP DMAs and RDP fills, checked), still on libdragon's IPL3.
+
 ## 2026-12-31, morning: the crash in the log, and a RAM test
 
 With the -09's bench complete (Auto Login set on its iBoot: URL
