@@ -12,7 +12,7 @@ or without make, from the top of the repo:
 For an experiment run by hand or by a Claude: --until stops at the first
 line containing a text (exit 0), --seconds stops after that long (exit 1
 if --until's text never came). The board's serial and baud rate come from
-bench.env, unless given.
+bench-09.env (the default bench: the dev board's), unless given.
 """
 
 import argparse
@@ -23,7 +23,7 @@ from pathlib import Path
 
 def bench_env():
     values = {}
-    path = Path(__file__).resolve().parent.parent / "bench.env"
+    path = Path(__file__).resolve().parent.parent / "bench-09.env"
     for line in path.read_text().splitlines():
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
@@ -37,9 +37,9 @@ def main():
 
     parser = argparse.ArgumentParser(description="The console's log, from the cart.")
     parser.add_argument("--serial", default=bench["BOARD_SERIAL"],
-                        help="the board's FT2232H (bench.env: BOARD_SERIAL)")
+                        help="the board's FT2232H (the bench's BOARD_SERIAL)")
     parser.add_argument("--baud", type=int, default=int(bench["BOARD_BAUD"]),
-                        help="bench.env: BOARD_BAUD")
+                        help="the bench's BOARD_BAUD")
     parser.add_argument("--save", metavar="FILE",
                         help="also append everything to FILE")
     parser.add_argument("--until", metavar="TEXT",

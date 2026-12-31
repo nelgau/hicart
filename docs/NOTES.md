@@ -12,9 +12,10 @@ iboot-g2-a1c0, keeps the gift board, flashed through the Tag-Connect by
 the second adapter (FT2232HL). Two capture adapters on the Mac at once
 don't get along (to look into); one at a time for now.
 
-So there are two benches, a file each, and the Makefile reads one:
-`bench.env` (the dev board's, the default) or `bench-03.env` (the gift
-board's), chosen on the command line: `make power-cycle
+So there are two benches, a file each, named for their consoles' boards
+so it's clear which is which, and the Makefile reads one: `bench-09.env`
+(the dev board's, the default; it was `bench.env`) or `bench-03.env`
+(the gift board's), chosen on the command line: `make power-cycle
 BENCH=bench-03.env`. The environment can't choose, as within the files.
 A bench says what it lacks: a target that needs something the bench
 doesn't have stops and names it (`$(call needs,...)` in the Makefile).
@@ -23,7 +24,7 @@ console off and on, the FPGA loading the flash. The -09 got the
 second iBoot, iboot-g2-0000 (it reports a MAC ending in zeros, not
 its sticker's, and its per-unit default password, admin plus the MAC's
 last six digits, came from those zeros: admin000000); until it had one,
-bench.env's IBOOT_HOST was empty, and power-on, power-cycle and
+the -09's IBOOT_HOST was empty, and power-on, power-cycle and
 cold-boot stopped there instead of switching the other console. Proved: on the default bench, `make -n` gives the same commands
 for every target that touches the hardware, with only the new checks
 added (which pass).

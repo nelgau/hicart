@@ -33,14 +33,15 @@
 
 # The bench's hardware: which board is on it, the JTAG adapter, the
 # flash's layout, the iBoot, the YKUSH. There are two benches, a file
-# each: bench.env, the dev board's, and bench-03.env, the gift board's in
-# the harness console (NOTES, "two benches"). The command line chooses
-# (make power-cycle BENCH=bench-03.env); the environment doesn't, as
-# within the files.
-BENCH = bench.env
+# each, named for their consoles' boards: bench-09.env, the dev board's
+# in the -09 (the default), and bench-03.env, the gift board's in the
+# harness console, an -03 (NOTES, "two benches"). The command line
+# chooses (make power-cycle BENCH=bench-03.env); the environment
+# doesn't, as within the files.
+BENCH = bench-09.env
 include $(BENCH)
 
-# The board the gateware is built for, from bench.env; the command line
+# The board the gateware is built for, from the bench's file; the command line
 # wins (make run-player BOARD=dev_b). Every target that builds or sends
 # the gateware follows it.
 export BOARD
@@ -72,8 +73,8 @@ needs = @test -n "$($(1))" || { echo "$(BENCH) has no $(1), for $(2)."; exit 2; 
 
 .PHONY: help
 help:
-	@echo "To the cart (the bench's hardware is in bench.env; BENCH=bench-03.env for"
-	@echo "the harness console's, the gift board's):"
+	@echo "To the cart (the bench's hardware is in bench-09.env, the -09's with the"
+	@echo "dev board; BENCH=bench-03.env for the harness console's, the gift board's):"
 	@echo "  make send               the bitstream to the FPGA (built first if needed);"
 	@echo "                          REGION=ntsc or pal to start the CIC in that region"
 	@echo "  make send-file FILE=X   a bitstream file as it is, nothing built first (an"
@@ -99,7 +100,7 @@ help:
 	@echo ""
 	@echo "Inside the projects:"
 	@echo "  make firmware           the soft cores' firmware (firmware/cic, firmware/mcu)"
-	@echo "  make gateware           the bitstream, for bench.env's BOARD"
+	@echo "  make gateware           the bitstream, for the bench's BOARD"
 	@echo "                          (BOARD=dev_a, dev_b or gift_a to choose)"
 	@echo "  make gateware-test      the gateware's tests (seconds)"
 	@echo "  make gateware-test-full ...with the CIC test too (minutes)"
@@ -194,7 +195,7 @@ power-cycle:
 	$(IBOOT) --state 0
 	$(IBOOT) --state 1
 
-# The board's own power (bench.env, YKUSH_SERIAL). The board runs from the
+# The board's own power (the bench's YKUSH_SERIAL). The board runs from the
 # console's 3.3 V when the console is on, so the board is really off only
 # with both off: cold-boot does it in that order. Coming back, the FPGA
 # loads whatever bitstream the flash holds; cold-boot sends the build's,
