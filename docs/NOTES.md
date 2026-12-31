@@ -3,6 +3,36 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-30, evening: three small, sure things (branch `small-sure-things`)
+
+- *`make verify BASE=<ref> ASSERTS=out`:* both sides built with the
+  asserts compiled out, for a rename inside an assert's condition (which
+  an assert carries as text). The diff is the other half of that proof.
+- *`hi_stream` is `stream`:* files, types, functions, constants and
+  includes. The Makefile names `stream.c` and `readers.c` in the order
+  they linked as `hi_stream.c` and `readers.c`, so nothing moved. Proven
+  with the above, every ROM the same bytes, and every changed line only
+  the rename (178).
+- *Every callback object first, `ctx` last:* `io`'s done and run, the
+  volumes' find and read done, and every callback answering them, so a
+  callback reads the same at every height; said once, in `io.h`.
+  libdragon's reader interfaces keep theirs. Proven by behavior: the host
+  tests, the title's frames, and `player-verify-full`, passing with two
+  runs LAYOUT (one frame shown late, `2:1` against `2:0`, in the 2013 PAL
+  playback and the frame hash; each passed at both other layouts).
+- *What `io` becomes waits for the timeline measurement* (Nelson, agreed:
+  it may become two stations, the card and the PI, and the shape for
+  that isn't known). Kept in mind until then: one file, arranged by kind
+  if anything (splitting the kinds into files would scatter the deciding
+  of who gets which station); an op may come to need stations in order
+  rather than have a kind (a card read: the card, then the PI; a ROM copy
+  or the find's job: the PI); and the steps shouldn't assume they run in
+  the main loop, so an interrupt could someday move things along, the
+  callbacks still always in `io_poll`. The measurement looks through
+  Nelson's two lenses: how fast a flip shows its first frame, again and
+  again (where the card could be the bottleneck), and whether a higher
+  bitrate would play (more likely the decoder's limit than the card's).
+
 ## 2026-12-30, evening: the pass on io, its names (branch `io-names`)
 
 The pass planned in "one path, step 2's design", begun with what Nelson
