@@ -47,7 +47,12 @@ MASK = 0xFFFFFFFF
 
 
 def read_z64(path):
-    data = open(path, "rb").read()
+    try:
+        data = open(path, "rb").read()
+    except FileNotFoundError:
+        sys.exit(f"{path}: no such ROM. Nintendo's IPL3 comes from a ROM of your own "
+                 "with the 6102/7101 one (most commercial games; this checks it): "
+                 "put one there, or name another with IPL3_SOURCE=")
     first = struct.unpack(">I", data[:4])[0]
     if first != 0x80371240:
         sys.exit(f"{path}: not a big-endian .z64 (first word {first:08x}, "

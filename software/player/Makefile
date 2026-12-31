@@ -161,11 +161,17 @@ clean:
 	$(LIBDRAGON_MAKE) clean
 
 # The product, for the cart. HI_RI_AUTO=1 (an experiment, Makefile.libdragon)
-# is handed down by name: the libdragon CLI's container doesn't see this
-# make's variables otherwise.
+# and IPL3 are handed down by name: the libdragon CLI's container doesn't
+# see this make's variables otherwise. IPL3=nintendo: the ROM boots with
+# Nintendo's IPL3 (Makefile.libdragon), put in here, on the host, from
+# IPL3_SOURCE, a ROM of your own (software/ipl3/ipl3.py checks it).
+IPL3_SOURCE ?= ../../roms/sm64.z64
 .PHONY: build
 build: title-inputs
-	$(LIBDRAGON_MAKE) all $(if $(HI_RI_AUTO),HI_RI_AUTO=$(HI_RI_AUTO))
+	$(LIBDRAGON_MAKE) all $(if $(HI_RI_AUTO),HI_RI_AUTO=$(HI_RI_AUTO)) $(if $(IPL3),IPL3=$(IPL3))
+ifeq ($(IPL3),nintendo)
+	python3 ../ipl3/ipl3.py assemble $(IPL3_SOURCE) $(OUT_Z64)
+endif
 
 # Every ROM.
 .PHONY: build-roms

@@ -193,6 +193,19 @@ $(SD_IMAGE) $(DEV_IMAGE) $(FULL_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
 # plus parts).
 
 $(ROM_DIR)/hicart.z64: N64_ROM_TITLE="Home Invader 64"
+# IPL3=nintendo: the cart's ROM boots with Nintendo's IPL3, after the
+# libdragon fork's ipl3_nintendo (NOTES, "the stage after Nintendo's
+# IPL3"); the Makefile puts the IPL3 in once it's built. Only this ROM:
+# the tests boot with libdragon's.
+IPL3 ?=
+IPL3_STAMP = $(BUILD_DIR)/ipl3.stamp
+$(IPL3_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(IPL3)' | cmp -s - $@ || echo '$(IPL3)' > $@
+$(ROM_DIR)/hicart.z64: $(IPL3_STAMP)
+ifeq ($(IPL3),nintendo)
+$(ROM_DIR)/hicart.z64: N64_ROM_HEADER = ../libdragon/boot/bin/ipl3_nintendo.z64
+endif
 $(ROM_DIR)/hicart.z64: $(BUILD_DIR)/hicart.dfs
 $(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(CART_PARTS))
 
