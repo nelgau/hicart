@@ -160,10 +160,12 @@ test-inputs: build/test.img build/stream-test.img build/two-decoders.img title-i
 clean:
 	$(LIBDRAGON_MAKE) clean
 
-# The product, for the cart.
+# The product, for the cart. HI_RI_AUTO=1 (an experiment, Makefile.libdragon)
+# is handed down by name: the libdragon CLI's container doesn't see this
+# make's variables otherwise.
 .PHONY: build
 build: title-inputs
-	$(LIBDRAGON_MAKE) all
+	$(LIBDRAGON_MAKE) all $(if $(HI_RI_AUTO),HI_RI_AUTO=$(HI_RI_AUTO))
 
 # Every ROM.
 .PHONY: build-roms
