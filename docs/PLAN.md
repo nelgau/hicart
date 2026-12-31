@@ -107,7 +107,8 @@ GIFT-BOARD.md has the design; this is the order.
       and it booted to the title, then the Vines. JLC built a board that
       works, the 25 MHz oscillator with it (NOTES, "the gift board boots")
 - [ ] Soak-test the gift boards, then one into a shell, and the region
-      test on both consoles with it inside. The fit, tried bare (12-30):
+      test on both consoles with it inside: next, probably first thing
+      (12-30, Nelson: "I would love to just see it with my own eyes"). The fit, tried bare (12-30):
       perfect, the post landing in its keepout with room to spare (the
       keepout was very conservative, and could shrink next time)
 - [ ] JLC's production files: compare them with what we sent (holes,
@@ -196,6 +197,13 @@ Small things from the order, any spare hour:
 A Claude Code agent on the Mac mini, under its own user, that runs the
 bench and reports. Phase 1 runs only what's built from master: it doesn't
 change the gateware.
+
+Unblocked 12-30: it waited on the dev board being irreplaceable, and the
+gift board booting from JLC's hands proved a damaged board is now a
+reorder (Nelson: "the path is open"). Where it could help most: careful
+measurement and debugging on the real console, beside the emulator.
+Open: which computer it runs on, and how it reaches the bench's eyes, the
+logic analyzer and the video capture, as well as its hands (make).
 
 - [ ] Its user account, Claude Code under it, a clone of hicart (public,
       so no credentials)
@@ -347,7 +355,13 @@ console.
       and drawn as a timeline, a lane each for the card and the PI, while
       Vines flip, in ares and on the cart. Pipelining can only win back the
       time the card sits idle during a copy; if that's much, the gateware
-      lever from October (a buffer offset, two halves) is worth building
+      lever from October (a buffer offset, two halves) is worth building.
+      Nelson expects to go there anyway (12-30), a larger SD buffer with
+      reads and copies pipelined, out of curiosity to see it work: the
+      measurement shows what it buys, and through his two lenses (how fast
+      a flip shows its first frame, again and again; whether a higher
+      bitrate would play, more likely the decoder's limit). `io` stays one
+      file meanwhile (NOTES, "three small, sure things")
 - [ ] The chair's scene, more detail: break up the background, so a
       floor and a wall meet somewhere behind it (12-29, Nelson)
 - [ ] One more scene: another of Alex's images, the tissue paper and the
@@ -355,7 +369,11 @@ console.
 - [ ] The title's lettering: the stand-in (Bungee, gold, Crown) is
       growing on Nelson, but other options are worth a look; likely
       decided together with the label, which shares it
-- [ ] The music
+- [ ] The music: a longer track for the title, perhaps (12-30). And
+      libdragon's VADPCM encoder: a pull request open upstream adds a beam
+      search to it, better quality at the same bitrate (Nelson, 12-30;
+      upstream has a new name and home since its creator left the
+      project). To find, read, and maybe cherry-pick into our fork
 - [ ] One path for the media (12-29, Nelson: "I am the kind of person
       that wants to chase uniformity"): every file the player reads goes
       through one door, `rom:` or `card:`, with one queue behind it, the
@@ -380,7 +398,15 @@ console.
       title (boot mounts it and reads the feed). Step 1 done 12-29
       (branch one-path-1; NOTES, "one path for the media, step 1");
       step 2 done 12-30, the door, `io/file.h` (branches one-path-2 and
-      one-path-3; NOTES, "one path, step 2's last piece")
+      one-path-3; NOTES, "one path, step 2's last piece"). Step 3, nothing
+      blocking it (12-30): a scene's ROM read in pieces, so other reads go
+      between (the piece's size a choice, the timeline to inform it); the
+      title's music through a stream of `rom:/title-loop.wav64` and the
+      reader the Vines' audio uses, instead of `wav64_load` streaming
+      through DFS outside the line (the stream's circle makes the loop
+      free; its slots need room in the title's memory); a stream test on
+      a ROM file (the stream's last-piece arithmetic was readied for one
+      12-30); the blip and chime read whole through the door
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
       cut-to-shape print services exist: to look into together)
