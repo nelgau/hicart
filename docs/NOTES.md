@@ -3,6 +3,45 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-30, evening: the pass on io, its names (branch `io-names`)
+
+The pass planned in "one path, step 2's design", begun with what Nelson
+found reading `io.h` and `io.c`: names that didn't say what they were.
+
+- *`io_op_t`* (was `io_transfer_t`; Nelson chose it over `io_work_t`):
+  an operation, the door's and the volumes' word too, so it's one word at
+  every height. *`io_kind_t`*, `IO_CARD`, `IO_ROM`, `IO_JOB`, in the field
+  `kind` (was `io_source_t`, "from"): with jobs in the line, where an op's
+  sectors come from was the wrong question. A ROM read's `transfer` and a
+  find's `job` keep their names: a transfer and a job are ops of those
+  kinds. In `io.c` the op is `op`, not `t`.
+- *One state type,* `io_state_t`, in `io.h`: new, waiting, active, done,
+  canceled, at every layer. The ROM's, the card's and the door's enums
+  went, with the asserts that they lined up and the switches between
+  them. *Active* (Nelson's pick over "running", a job's word) is the op
+  in the slot: it was "admitted" in `io` and "under way" above.
+- *The slot's stages by kind:* `SLOT_CARD_READING`, `SLOT_CARD_COPYING`,
+  `SLOT_ROM_COPYING`, `SLOT_JOB_RUNNING`, `SLOT_JOB_FINISHED` (Nelson: not
+  "ran"). One "copying" stood for two copies, so the slot kept the op's
+  kind to ask which; now the stage alone says what the slot is doing, and
+  `slot.kind` and `copy_ready` are gone. In `io.c` the op in the slot is
+  the active one (`finish_active`, `move_active`); `admit` stays, the
+  line letting an op into the slot.
+- *Proving a rename inside an assert:* an assert carries its condition as
+  text (`#expr`), so a name in one changes the bytes. The renames were
+  proven in two halves: every ROM the same bytes as master with the
+  asserts compiled out (`-DNDEBUG` on both sides), and every changed line
+  of code the same once the names were mapped back (139). Worth teaching
+  `verify.sh` this, so it isn't done by hand. The state type and the
+  stages changed code (57 bytes a ROM, the identity switches), so they're
+  proven by behavior: the host tests, `player-verify-full`, and all
+  seven scenes' frames the same as master.
+- *Still to talk through* (Nelson wants to): what `io` becomes. What's
+  left of its ifs on kind is in `io_submit`'s checks and `admit`'s start,
+  and `move_active` is a switch whose every case is one kind's stage: the
+  door's question again, switches side by side or a file per kind. Then
+  the volumes' callbacks object first, and `hi_stream` to `stream`.
+
 ## 2026-12-30, evening: one path, step 2's last piece (branch `one-path-3`)
 
 Nothing above the door names a volume now: the title's scenes and the
