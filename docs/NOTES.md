@@ -22,8 +22,11 @@ drive current by hand, RI_CONFIG = 0x20, "the middle of the range", on
 every console: its comment says the automatic calibration "has a
 hardware bug (it might cause corruptions in burst data transfers when
 many 1s have previously been on the bus)". The define
-RI_CONFIG_AUTO_CALIBRATION 0x40 suggests Nintendo's IPL3 uses the
-automatic mode (to confirm: decompals/N64-IPL's ipl3.s). Each RDRAM
+RI_CONFIG_AUTO_CALIBRATION 0x40 matches Nintendo's IPL3, which does use
+the automatic mode (decompals/N64-IPL, src/ipl3.s: `ori t1, zero,
+RI_CONFIG_CC_AUTO` into RI_CONFIG, "set current control to automatic",
+then a wait of 8000 loops, 8800 in the x103/x106 variants, then
+RI_CURRENT_LOAD). So on this one setting, Mario's boot and ours differ. Each RDRAM
 chip's own current it calibrates with its own search (all-ones written,
 set bits read back per current level, a weighted sum times 2.2, then
 mapped into the chip's automatic mode). The -09's one package holds two

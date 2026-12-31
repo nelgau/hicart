@@ -315,10 +315,12 @@ static void show(uint32_t ms) {
 int main(void) {
 #ifdef RI_CONFIG
     // The RI's own drive current, before anything else uses the RDRAM
-    // much (as rdram.c's rdram_init does it, at boot).
+    // much, as the IPL3s do it at boot: the value, a wait (Nintendo's
+    // counts 8000 loops, a few hundred microseconds; this waits longer),
+    // then the load.
     disable_interrupts();
     *RI_CONFIG_REG = RI_CONFIG;
-    wait_ticks(TICKS_FROM_US(100));
+    wait_ticks(TICKS_FROM_US(1000));
     *RI_CURRENT_LOAD = 0;
     wait_ticks(TICKS_FROM_US(100));
     enable_interrupts();
