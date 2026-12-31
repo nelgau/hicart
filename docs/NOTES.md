@@ -19,10 +19,10 @@ BENCH=bench-03.env`. The environment can't choose, as within the files.
 A bench says what it lacks: a target that needs something the bench
 doesn't have stops and names it (`$(call needs,...)` in the Makefile).
 The -03 bench has no YKUSH and no log port, and its cold-boot is the
-console off and on, the FPGA loading the flash. The -09 has no iBoot
-yet (only the one), so bench.env's IBOOT_HOST is empty: power-on,
-power-cycle and cold-boot there stop instead of switching the other
-console. Proved: on the default bench, `make -n` gives the same commands
+console off and on, the FPGA loading the flash. The -09 got the
+second iBoot (192.168.1.236, by DHCP for now); until it had one,
+bench.env's IBOOT_HOST was empty, and power-on, power-cycle and
+cold-boot stopped there instead of switching the other console. Proved: on the default bench, `make -n` gives the same commands
 for every target that touches the hardware, with only the new checks
 added (which pass).
 
