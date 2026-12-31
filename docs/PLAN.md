@@ -415,7 +415,10 @@ console.
       12-30); the blip and chime read whole through the door
 - [ ] The label: one concept with the title; its size from the shell's
       recess; how to print and cut it (templates for N64 labels and
-      cut-to-shape print services exist: to look into together)
+      cut-to-shape print services exist: to look into together). With
+      the cart seated, the front label's lower part sits below the
+      console's top, out of sight (12-30, Nelson): measure how much hides,
+      and keep what matters (the title, the art's subject) above that line
 
 ### The gateware, tidied (any spare hour)
 
