@@ -114,18 +114,18 @@ void card_find_cancel(card_find_t *f) {
     f->card.phase = FIND_CANCELLED;
 }
 
-card_state_t card_find_state(const card_find_t *f) {
+io_state_t card_find_state(const card_find_t *f) {
     switch (f->card.phase) {
     case FIND_NEW:
-        return CARD_NEW;
+        return IO_NEW;
     case FIND_WALKING:
-        return f->card.transfer.io.state == IO_ADMITTED ? CARD_UNDER_WAY : CARD_WAITING;
+        return f->card.transfer.io.state == IO_ACTIVE ? IO_ACTIVE : IO_WAITING;
     case FIND_DONE:
-        return CARD_DONE;
+        return IO_DONE;
     case FIND_CANCELLED:
-        return CARD_CANCELLED;
+        return IO_CANCELLED;
     }
-    return CARD_NEW;
+    return IO_NEW;
 }
 
 // --------------------------------------------------------------------------
@@ -179,20 +179,8 @@ void card_read_cancel(card_read_t *r) {
     io_cancel(&r->card.transfer);
 }
 
-card_state_t card_read_state(const card_read_t *r) {
-    switch (r->card.transfer.io.state) {
-    case IO_NEW:
-        return CARD_NEW;
-    case IO_WAITING:
-        return CARD_WAITING;
-    case IO_ADMITTED:
-        return CARD_UNDER_WAY;
-    case IO_DONE:
-        return CARD_DONE;
-    case IO_CANCELLED:
-        return CARD_CANCELLED;
-    }
-    return CARD_NEW;
+io_state_t card_read_state(const card_read_t *r) {
+    return r->card.transfer.io.state;
 }
 
 io_key_t card_read_key(const card_read_t *r) {

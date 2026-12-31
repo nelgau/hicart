@@ -10,18 +10,6 @@ _Static_assert(ROM_FILE_SECTOR_SIZE == 512, "the I/O layer's sectors");
 // ---------------------------------------------------------------------------
 // Finding
 
-static rom_state_t state_of(const io_op_t *t)
-{
-    switch (t->io.state) {
-    case IO_NEW:        return ROM_NEW;
-    case IO_WAITING:    return ROM_WAITING;
-    case IO_ADMITTED:   return ROM_UNDER_WAY;
-    case IO_DONE:       return ROM_DONE;
-    case IO_CANCELLED:  return ROM_CANCELLED;
-    }
-    return ROM_NEW;
-}
-
 static void find_run(void *ctx, io_op_t *t);
 static void find_done(void *ctx, io_op_t *t);
 
@@ -39,7 +27,7 @@ void rom_find_submit(rom_find_t *f, io_key_t key)
 
 void rom_find_set_key(rom_find_t *f, io_key_t key) { io_set_key(&f->job, key); }
 void rom_find_cancel(rom_find_t *f) { io_cancel(&f->job); }
-rom_state_t rom_find_state(const rom_find_t *f) { return state_of(&f->job); }
+io_state_t rom_find_state(const rom_find_t *f) { return f->job.io.state; }
 
 // The filesystem's table is in the ROM too, but small, and read by the CPU
 // without waiting on anything; but over the bus, so it's a job: it runs when
@@ -101,5 +89,5 @@ void rom_read_submit(rom_read_t *r, io_key_t key)
 void rom_read_set_key(rom_read_t *r, io_key_t key) { io_set_key(&r->transfer, key); }
 void rom_read_cancel(rom_read_t *r) { io_cancel(&r->transfer); }
 
-rom_state_t rom_read_state(const rom_read_t *r) { return state_of(&r->transfer); }
+io_state_t rom_read_state(const rom_read_t *r) { return r->transfer.io.state; }
 io_key_t rom_read_key(const rom_read_t *r) { return r->transfer.io.key; }

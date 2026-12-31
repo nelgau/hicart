@@ -299,14 +299,14 @@ static void test_find_life(void) {
     sector_t sector;
     heard_t h;
     card_find_t f = make_find(DEEP_FILE, &file, &sector, &h);
-    check(card_find_state(&f) == CARD_NEW, "new");
+    check(card_find_state(&f) == IO_NEW, "new");
     card_find_submit(&f, 5);
-    check(card_find_state(&f) == CARD_WAITING, "submitted: waiting");
+    check(card_find_state(&f) == IO_WAITING, "submitted: waiting");
     check(h.told == 0, "not told before the I/O layer runs");
     check(io_poll(), "admits its first sector");
-    check(card_find_state(&f) == CARD_UNDER_WAY, "its sector on the card: under way");
+    check(card_find_state(&f) == IO_ACTIVE, "its sector on the card: under way");
     poll_until_idle();
-    check(card_find_state(&f) == CARD_DONE, "done");
+    check(card_find_state(&f) == IO_DONE, "done");
     check(h.told == 1 && h.found, "told once: found");
     check(walk_directly(DEEP_FILE, &direct) == FAT32_FOUND && same_file(&file, &direct),
         "the walker's own answer");
@@ -323,7 +323,7 @@ static void test_find_missing(void) {
     card_find_t f = make_find("vines/2016/june/nothing.m1v", &file, &sector, &h);
     card_find_submit(&f, 5);
     poll_until_idle();
-    check(card_find_state(&f) == CARD_DONE && h.told == 1 && !h.found, "done, told once: not found");
+    check(card_find_state(&f) == IO_DONE && h.told == 1 && !h.found, "done, told once: not found");
     finish();
 }
 
@@ -336,7 +336,7 @@ static void test_find_canceled(void) {
     card_find_t a = make_find(DEEP_FILE, &file, &sector, &h);
     card_find_submit(&a, 5);
     card_find_cancel(&a);
-    check(card_find_state(&a) == CARD_CANCELLED, "waiting: canceled");
+    check(card_find_state(&a) == IO_CANCELLED, "waiting: canceled");
     poll_until_idle();
     check(h.told == 0 && card.reads == 0, "never told, nothing read");
 
@@ -344,10 +344,10 @@ static void test_find_canceled(void) {
     card.held = true;
     card_find_submit(&b, 5);
     io_poll();
-    check(card_find_state(&b) == CARD_UNDER_WAY, "its sector on the card");
+    check(card_find_state(&b) == IO_ACTIVE, "its sector on the card");
     memset(sector.bytes, 0xA5, sizeof(sector.bytes));
     card_find_cancel(&b);
-    check(card_find_state(&b) == CARD_CANCELLED, "on the card: canceled at once");
+    check(card_find_state(&b) == IO_CANCELLED, "on the card: canceled at once");
     card.held = false;
     poll_until_idle();
     check(h.told == 0, "never told");
@@ -359,11 +359,11 @@ static void test_find_canceled(void) {
     while (card.copies < 3 && polls++ < 100) {
         io_poll();
     }
-    check(card_find_state(&c) == CARD_WAITING || card_find_state(&c) == CARD_UNDER_WAY,
+    check(card_find_state(&c) == IO_WAITING || card_find_state(&c) == IO_ACTIVE,
         "a few sectors in, still walking");
     card_find_cancel(&c);
     poll_until_idle();
-    check(card_find_state(&c) == CARD_CANCELLED && h.told == 0, "between sectors: canceled, never told");
+    check(card_find_state(&c) == IO_CANCELLED && h.told == 0, "between sectors: canceled, never told");
     finish();
 }
 
@@ -444,10 +444,10 @@ static void test_reads(void) {
                           .done = on_read_done, .ctx = &h };
         h = (heard_t){0};
         card_read_submit(&r, 7);
-        check(card_read_state(&r) == CARD_WAITING && card_read_key(&r) == 7, "a read waits, with its key");
+        check(card_read_state(&r) == IO_WAITING && card_read_key(&r) == 7, "a read waits, with its key");
         poll_until_idle();
         UINT n = fatfs_read(IN_PIECES, off, want, len);
-        all_same &= card_read_state(&r) == CARD_DONE && h.told == 1 && n == len &&
+        all_same &= card_read_state(&r) == IO_DONE && h.told == 1 && n == len &&
             memcmp(got, want, len) == 0;
         off += len;
         if (off == piece_end && off < file.size) {
@@ -486,9 +486,9 @@ static void test_read_canceled(void) {
     card.held = true;
     card_read_submit(&r, 7);
     io_poll();
-    check(card_read_state(&r) == CARD_UNDER_WAY, "on the card");
+    check(card_read_state(&r) == IO_ACTIVE, "on the card");
     card_read_cancel(&r);
-    check(card_read_state(&r) == CARD_CANCELLED, "canceled at once");
+    check(card_read_state(&r) == IO_CANCELLED, "canceled at once");
     card.held = false;
     poll_until_idle();
     check(h.told == 0 && got[0] == 0x5A && got[4095] == 0x5A, "never told, its memory untouched");

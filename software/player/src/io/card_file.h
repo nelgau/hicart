@@ -36,15 +36,6 @@
 // (card_file_piece_end).
 typedef fat32_file_t card_file_t;
 
-// Where an operation is in its life.
-typedef enum {
-    CARD_NEW,           // filled in, not submitted
-    CARD_WAITING,       // its transfer waits: its key decides when it goes
-    CARD_UNDER_WAY,     // its transfer is on the card, or being copied
-    CARD_DONE,          // its callback has run
-    CARD_CANCELLED,     // canceled: never told
-} card_state_t;
-
 // Mounts the card's volume for the finds, waiting (a read or two, at boot,
 // with the card just up: card_disk_mount). A card that isn't FAT32 asserts,
 // saying what it is.
@@ -82,7 +73,7 @@ struct card_find_s {
 void card_find_submit(card_find_t *f, io_key_t key);
 void card_find_set_key(card_find_t *f, io_key_t key);
 void card_find_cancel(card_find_t *f);
-card_state_t card_find_state(const card_find_t *f);
+io_state_t card_find_state(const card_find_t *f);
 
 // --------------------------------------------------------------------------
 // Reading a found file
@@ -118,7 +109,7 @@ struct card_read_s {
 void card_read_submit(card_read_t *r, io_key_t key);
 void card_read_set_key(card_read_t *r, io_key_t key);
 void card_read_cancel(card_read_t *r);
-card_state_t card_read_state(const card_read_t *r);
+io_state_t card_read_state(const card_read_t *r);
 io_key_t card_read_key(const card_read_t *r);
 
 #endif

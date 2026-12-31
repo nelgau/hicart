@@ -15,18 +15,6 @@ _Static_assert(FILE_SECTOR_SIZE == CARD_SECTOR_SIZE, "the card's sectors");
 _Static_assert(FILE_ALIGN == ROM_FILE_ALIGN, "the ROM's alignment");
 _Static_assert(FILE_ALIGN % 8 == 0, "the card's alignment, 8 bytes, within it (sd_card.h)");
 
-// Every operation lives one life (io.h): each volume's states are the
-// door's, in name and in value, so a state passes through as it is.
-#define SAME_LIFE(state)                                                        \
-    _Static_assert((int)FILE_##state == (int)ROM_##state &&                     \
-                   (int)FILE_##state == (int)CARD_##state,                      \
-                   "the volumes' lives line up: " #state)
-SAME_LIFE(NEW);
-SAME_LIFE(WAITING);
-SAME_LIFE(UNDER_WAY);
-SAME_LIFE(DONE);
-SAME_LIFE(CANCELLED);
-
 // The volumes' answers, turned into the door's: the same news, with the
 // door's object first and ctx last.
 static void rom_open_done(void *ctx, rom_find_t *f, bool found);
@@ -136,15 +124,15 @@ void file_open_cancel(file_open_t *o)
     }
 }
 
-file_state_t file_open_state(const file_open_t *o)
+io_state_t file_open_state(const file_open_t *o)
 {
-    file_state_t state = FILE_NEW;
+    io_state_t state = IO_NEW;
     switch (o->volume) {
     case FILE_ROM:
-        state = (file_state_t)rom_find_state(&o->via.rom);
+        state = rom_find_state(&o->via.rom);
         break;
     case FILE_CARD:
-        state = (file_state_t)card_find_state(&o->via.card);
+        state = card_find_state(&o->via.card);
         break;
     case FILE_NOWHERE:
         break;
@@ -153,9 +141,9 @@ file_state_t file_open_state(const file_open_t *o)
 }
 
 // Until it's neither waiting nor under way: done, or canceled.
-static bool ended(file_state_t state)
+static bool ended(io_state_t state)
 {
-    return state != FILE_WAITING && state != FILE_UNDER_WAY;
+    return state != IO_WAITING && state != IO_ACTIVE;
 }
 
 bool file_open_wait(file_open_t *o)
@@ -249,15 +237,15 @@ void file_read_cancel(file_read_t *r)
     }
 }
 
-file_state_t file_read_state(const file_read_t *r)
+io_state_t file_read_state(const file_read_t *r)
 {
-    file_state_t state = FILE_NEW;
+    io_state_t state = IO_NEW;
     switch (r->volume) {
     case FILE_ROM:
-        state = (file_state_t)rom_read_state(&r->via.rom);
+        state = rom_read_state(&r->via.rom);
         break;
     case FILE_CARD:
-        state = (file_state_t)card_read_state(&r->via.card);
+        state = card_read_state(&r->via.card);
         break;
     case FILE_NOWHERE:
         break;

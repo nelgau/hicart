@@ -331,14 +331,14 @@ static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
 // anything.
 static void update_read(hi_stream_t *s) {
     switch (file_read_state(&s->read.file_read)) {
-    case FILE_WAITING:
+    case IO_WAITING:
         file_read_set_key(&s->read.file_read, key_should(s));
         break;
-    case FILE_UNDER_WAY:
+    case IO_ACTIVE:
         break;
-    case FILE_NEW:
-    case FILE_DONE:
-    case FILE_CANCELLED:
+    case IO_NEW:
+    case IO_DONE:
+    case IO_CANCELLED:
         if (room(s) > 0) {
             submit_read(s, PREFETCH_UNITS, key_should(s));
         }
@@ -352,17 +352,17 @@ static void update_read(hi_stream_t *s) {
 // run's end); a waiting prefetch is replaced.
 static void hurry_read(hi_stream_t *s, uint32_t want) {
     switch (file_read_state(&s->read.file_read)) {
-    case FILE_UNDER_WAY:
+    case IO_ACTIVE:
         return;
-    case FILE_WAITING:
+    case IO_WAITING:
         if (file_read_key(&s->read.file_read) == KEY_BLOCKING) {
             return;
         }
         file_read_cancel(&s->read.file_read);
         break;
-    case FILE_NEW:
-    case FILE_DONE:
-    case FILE_CANCELLED:
+    case IO_NEW:
+    case IO_DONE:
+    case IO_CANCELLED:
         break;
     }
     uint32_t got = submit_read(s, want, KEY_BLOCKING);
@@ -409,7 +409,7 @@ static void find_done(file_open_t *o, bool found, void *ctx) {
 }
 
 static bool file_found(hi_stream_t *s) {
-    return file_open_state(&s->find) == FILE_DONE;
+    return file_open_state(&s->find) == IO_DONE;
 }
 
 // What only the find knows (the file's size, where it is) waits for it, the

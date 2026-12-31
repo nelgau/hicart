@@ -85,7 +85,7 @@ static void set_key_io(io_op_t *t, io_key_t key) {
 }
 
 static void cancel_io(io_op_t *t) {
-    if (t->io.state == IO_WAITING || t->io.state == IO_ADMITTED) {
+    if (t->io.state == IO_WAITING || t->io.state == IO_ACTIVE) {
         t->io.state = IO_CANCELLED;
     }
 }
@@ -97,7 +97,7 @@ static int life(const io_op_t *t) { return (int)t->io.state; }
 void rom_find_submit(rom_find_t *f, io_key_t key) { heard("rom_find_submit", f, key); submit_io(&f->job, key); }
 void rom_find_set_key(rom_find_t *f, io_key_t key) { heard("rom_find_set_key", f, key); set_key_io(&f->job, key); }
 void rom_find_cancel(rom_find_t *f) { heard("rom_find_cancel", f, 0); cancel_io(&f->job); }
-rom_state_t rom_find_state(const rom_find_t *f) { return (rom_state_t)life(&f->job); }
+io_state_t rom_find_state(const rom_find_t *f) { return (io_state_t)life(&f->job); }
 uint32_t rom_file_piece_end(const rom_file_t *file, uint32_t offset) {
     heard("rom_file_piece_end", file, offset);
     return file->size;
@@ -105,13 +105,13 @@ uint32_t rom_file_piece_end(const rom_file_t *file, uint32_t offset) {
 void rom_read_submit(rom_read_t *r, io_key_t key) { heard("rom_read_submit", r, key); submit_io(&r->transfer, key); }
 void rom_read_set_key(rom_read_t *r, io_key_t key) { heard("rom_read_set_key", r, key); set_key_io(&r->transfer, key); }
 void rom_read_cancel(rom_read_t *r) { heard("rom_read_cancel", r, 0); cancel_io(&r->transfer); }
-rom_state_t rom_read_state(const rom_read_t *r) { return (rom_state_t)life(&r->transfer); }
+io_state_t rom_read_state(const rom_read_t *r) { return (io_state_t)life(&r->transfer); }
 io_key_t rom_read_key(const rom_read_t *r) { return r->transfer.io.key; }
 
 void card_find_submit(card_find_t *f, io_key_t key) { heard("card_find_submit", f, key); submit_io(&f->card.transfer, key); }
 void card_find_set_key(card_find_t *f, io_key_t key) { heard("card_find_set_key", f, key); set_key_io(&f->card.transfer, key); }
 void card_find_cancel(card_find_t *f) { heard("card_find_cancel", f, 0); cancel_io(&f->card.transfer); }
-card_state_t card_find_state(const card_find_t *f) { return (card_state_t)life(&f->card.transfer); }
+io_state_t card_find_state(const card_find_t *f) { return (io_state_t)life(&f->card.transfer); }
 uint32_t card_file_piece_end(const card_file_t *file, uint32_t offset) {
     heard("card_file_piece_end", file, offset);
     return offset + 4096;           // a stand-in: pieces of 4 KiB
@@ -119,7 +119,7 @@ uint32_t card_file_piece_end(const card_file_t *file, uint32_t offset) {
 void card_read_submit(card_read_t *r, io_key_t key) { heard("card_read_submit", r, key); submit_io(&r->card.transfer, key); }
 void card_read_set_key(card_read_t *r, io_key_t key) { heard("card_read_set_key", r, key); set_key_io(&r->card.transfer, key); }
 void card_read_cancel(card_read_t *r) { heard("card_read_cancel", r, 0); cancel_io(&r->card.transfer); }
-card_state_t card_read_state(const card_read_t *r) { return (card_state_t)life(&r->card.transfer); }
+io_state_t card_read_state(const card_read_t *r) { return (io_state_t)life(&r->card.transfer); }
 io_key_t card_read_key(const card_read_t *r) { return r->card.transfer.io.key; }
 
 // The volume finishes an operation, as io_poll would: done, then told.
@@ -213,17 +213,17 @@ static void test_open_in_the_rom(void) {
     file_t file = {0};
     heard_t h = {0};
     file_open_t o = { .path = "rom:/mask.scene", .file = &file, .scratch = scratch, .done = on_open, .ctx = &h };
-    check(file_open_state(&o) == FILE_NEW, "new");
+    check(file_open_state(&o) == IO_NEW, "new");
     file_open_submit(&o, 7);
     check(called("rom_find_submit", &o.via.rom) && last.key == 7, "the ROM's find, with its key");
     check(strcmp(o.via.rom.path, "mask.scene") == 0, "the path within the ROM");
     check(o.via.rom.file == &file.where.rom, "the answer goes in the file");
-    check(file_open_state(&o) == FILE_WAITING, "waiting");
+    check(file_open_state(&o) == IO_WAITING, "waiting");
     file_open_set_key(&o, 3);
     check(called("rom_find_set_key", &o.via.rom) && o.via.rom.job.io.key == 3, "a new key, given to the ROM");
     rom_find_finish(&o.via.rom, true, 12345);
     check(h.told == 1 && h.found && h.op == &o, "told once, found, with the open first");
-    check(file_open_state(&o) == FILE_DONE, "done");
+    check(file_open_state(&o) == IO_DONE, "done");
     check(file.volume == FILE_ROM && file.size == 12345, "the file: in the ROM, its size");
     check(file_piece_end(&file, 0) == 12345 && called("rom_file_piece_end", &file.where.rom),
           "its pieces are the ROM's to say");
@@ -255,12 +255,12 @@ static void test_opens_canceled(void) {
     file_open_submit(&o, 1);
     file_open_cancel(&o);
     check(called("card_find_cancel", &o.via.card), "the card's find canceled");
-    check(file_open_state(&o) == FILE_CANCELLED, "canceled");
+    check(file_open_state(&o) == IO_CANCELLED, "canceled");
     o = (file_open_t){ .path = "rom:/mask.scene", .file = &file, .scratch = scratch, .done = on_open, .ctx = &h };
     file_open_submit(&o, 1);
     file_open_cancel(&o);
     check(called("rom_find_cancel", &o.via.rom), "the ROM's find canceled");
-    check(file_open_state(&o) == FILE_CANCELLED, "canceled");
+    check(file_open_state(&o) == IO_CANCELLED, "canceled");
     check(h.told == 0, "never told");
 }
 
@@ -277,25 +277,25 @@ static void test_reads(void) {
 
     h = (heard_t){0};
     file_read_t r = { .file = &rom, .offset = 512, .len = 1000, .dst = memory, .done = on_read, .ctx = &h };
-    check(file_read_state(&r) == FILE_NEW && file_read_key(&r) == 0, "new, with no key");
+    check(file_read_state(&r) == IO_NEW && file_read_key(&r) == 0, "new, with no key");
     file_read_submit(&r, 4);
     check(called("rom_read_submit", &r.via.rom) && last.key == 4, "the ROM's read, with its key");
     check(r.via.rom.file == &rom.where.rom && r.via.rom.offset == 512 && r.via.rom.len == 1000 &&
           r.via.rom.dst == memory, "what the owner gave it");
-    check(file_read_state(&r) == FILE_WAITING && file_read_key(&r) == 4, "waiting, its key");
+    check(file_read_state(&r) == IO_WAITING && file_read_key(&r) == 4, "waiting, its key");
     file_read_set_key(&r, 2);
     check(file_read_key(&r) == 2, "a new key");
-    r.via.rom.transfer.io.state = IO_ADMITTED;
-    check(file_read_state(&r) == FILE_UNDER_WAY, "under way");
+    r.via.rom.transfer.io.state = IO_ACTIVE;
+    check(file_read_state(&r) == IO_ACTIVE, "under way");
     rom_read_finish(&r.via.rom);
     check(h.told == 1 && h.op == &r, "told once, with the read first");
-    check(file_read_state(&r) == FILE_DONE, "done");
+    check(file_read_state(&r) == IO_DONE, "done");
 
     h = (heard_t){0};
     r = (file_read_t){ .file = &rom, .offset = 0, .len = 512, .dst = memory, .done = on_read, .ctx = &h };
     file_read_submit(&r, 4);
     file_read_cancel(&r);
-    check(called("rom_read_cancel", &r.via.rom) && file_read_state(&r) == FILE_CANCELLED, "canceled");
+    check(called("rom_read_cancel", &r.via.rom) && file_read_state(&r) == IO_CANCELLED, "canceled");
     check(h.told == 0, "never told");
 
     h = (heard_t){0};
@@ -307,13 +307,13 @@ static void test_reads(void) {
     file_read_set_key(&r, 1);
     check(called("card_read_set_key", &r.via.card) && file_read_key(&r) == 1, "a new key, given to the card");
     card_read_finish(&r.via.card);
-    check(h.told == 1 && h.op == &r && file_read_state(&r) == FILE_DONE, "done, told once");
+    check(h.told == 1 && h.op == &r && file_read_state(&r) == IO_DONE, "done, told once");
 
     h = (heard_t){0};
     r = (file_read_t){ .file = &card, .offset = 0, .len = 512, .dst = memory, .done = on_read, .ctx = &h };
     file_read_submit(&r, 5);
     file_read_cancel(&r);
-    check(called("card_read_cancel", &r.via.card) && file_read_state(&r) == FILE_CANCELLED, "canceled");
+    check(called("card_read_cancel", &r.via.card) && file_read_state(&r) == IO_CANCELLED, "canceled");
     check(h.told == 0, "never told");
     check(file_piece_end(&card, 4096) == 8192 && called("card_file_piece_end", &card.where.card),
           "its pieces are the card's to say");
@@ -323,7 +323,7 @@ static void test_not_yet_submitted(void) {
     start("operations not yet submitted");
     file_open_t o = {0};
     file_read_t r = {0};            // as an owner's, before its first read
-    check(file_open_state(&o) == FILE_NEW && file_read_state(&r) == FILE_NEW, "new");
+    check(file_open_state(&o) == IO_NEW && file_read_state(&r) == IO_NEW, "new");
     check(file_read_key(&r) == 0, "no key");
     file_open_set_key(&o, 1);
     file_open_cancel(&o);
@@ -367,7 +367,7 @@ static void test_waits(void) {
     file_open_submit(&o, 0);
     poll = (typeof(poll)){ .finish = finish_rom_find_found, .op = &o.via.rom };
     check(file_open_wait(&o), "found");
-    check(poll.polls == 3 && file_open_state(&o) == FILE_DONE, "polled until it was done, no further");
+    check(poll.polls == 3 && file_open_state(&o) == IO_DONE, "polled until it was done, no further");
     check(file.size == 777, "the file's size");
 
     file_t card = {0};
@@ -383,7 +383,7 @@ static void test_waits(void) {
     file_read_submit(&r, 0);
     poll = (typeof(poll)){ .finish = finish_card_read, .op = &r.via.card };
     file_read_wait(&r);
-    check(poll.polls == 3 && file_read_state(&r) == FILE_DONE, "polled until it was done, no further");
+    check(poll.polls == 3 && file_read_state(&r) == IO_DONE, "polled until it was done, no further");
 
     file_read_cancel(&(file_read_t){0});
     r = (file_read_t){ .file = &card, .len = 512, .dst = memory };

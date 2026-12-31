@@ -108,7 +108,7 @@ static void run_job(io_op_t *op);
 // a job, run.
 static void admit(io_op_t *op) {
     remove_waiting(op);
-    op->io.state = IO_ADMITTED;
+    op->io.state = IO_ACTIVE;
     slot.owner = op;
     slot.kind = op->kind;
     slot.dst = op->dst;
@@ -208,7 +208,7 @@ void io_cancel(io_op_t *op) {
         remove_waiting(op);
         op->io.state = IO_CANCELLED;
         break;
-    case IO_ADMITTED:
+    case IO_ACTIVE:
         assertf(slot.owner == op, "io: an admitted transfer isn't the slot's");
         op->io.state = IO_CANCELLED;
         slot.owner = NULL;

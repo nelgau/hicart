@@ -44,15 +44,6 @@ typedef struct {
     uint32_t rom_address;       // its start, as the PI sees the ROM
 } rom_file_t;
 
-// Where an operation is in its life.
-typedef enum {
-    ROM_NEW,            // filled in, not submitted
-    ROM_WAITING,        // waiting its turn: its key decides when
-    ROM_UNDER_WAY,      // being copied (a find never is: it's done when it runs)
-    ROM_DONE,           // its callback has run
-    ROM_CANCELLED,      // canceled: never told
-} rom_state_t;
-
 // ---------------------------------------------------------------------------
 // Finding a file
 
@@ -76,7 +67,7 @@ struct rom_find_s {
 void rom_find_submit(rom_find_t *f, io_key_t key);
 void rom_find_set_key(rom_find_t *f, io_key_t key);
 void rom_find_cancel(rom_find_t *f);
-rom_state_t rom_find_state(const rom_find_t *f);
+io_state_t rom_find_state(const rom_find_t *f);
 
 // ---------------------------------------------------------------------------
 // Reading a found file
@@ -106,7 +97,7 @@ struct rom_read_s {
 void rom_read_submit(rom_read_t *r, io_key_t key);
 void rom_read_set_key(rom_read_t *r, io_key_t key);
 void rom_read_cancel(rom_read_t *r);
-rom_state_t rom_read_state(const rom_read_t *r);
+io_state_t rom_read_state(const rom_read_t *r);
 io_key_t rom_read_key(const rom_read_t *r);
 
 

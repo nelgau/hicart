@@ -241,7 +241,7 @@ static void test_a_transfers_life(void) {
     check(a.io.state == IO_WAITING, "submitted: waiting");
     check(!io_busy(), "waiting isn't under way");
     check(io_poll(), "admits");
-    check(a.io.state == IO_ADMITTED && io_busy(), "admitted, under way");
+    check(a.io.state == IO_ACTIVE && io_busy(), "admitted, under way");
     check(card.reads == 1 && card.sector == 100 && card.count == 2, "the card reads its sectors");
     check(!io_poll(), "the card read isn't done: nothing to do");
     finish_read();
@@ -262,13 +262,13 @@ static void test_a_call_goes_round(void) {
     io_submit(&a, 1);
     io_submit(&b, 2);
     check(io_poll(), "a admitted");
-    check(a.io.state == IO_ADMITTED && b.io.state == IO_WAITING, "b waits: the card is a's");
+    check(a.io.state == IO_ACTIVE && b.io.state == IO_WAITING, "b waits: the card is a's");
     finish_read();
     check(io_poll(), "a's card read done: its copy starts");
     finish_copy();
     check(io_poll(), "one call: a's copy done...");
     check(num_heard == 1 && heard[0] == &a, "...a told...");
-    check(b.io.state == IO_ADMITTED && card.reads == 2 && card.sector == 2, "...and b on the card");
+    check(b.io.state == IO_ACTIVE && card.reads == 2 && card.sector == 2, "...and b on the card");
     check(!io_poll(), "b's card read isn't done: nothing to do");
     finish_read();
     io_poll();
@@ -318,7 +318,7 @@ static void test_set_key(void) {
     io_set_key(&a, 1);
     check(a.io.key == 1, "the waiting one's key is set");
     check(io_poll(), "admits");
-    check(a.io.state == IO_ADMITTED, "a goes first, by its new key");
+    check(a.io.state == IO_ACTIVE, "a goes first, by its new key");
     io_set_key(&a, 100);
     check(a.io.key == 1, "admitted: setting its key does nothing");
     finish_read();
@@ -350,7 +350,7 @@ static void test_callback_rules(void) {
     io_submit(&a, 1);
     run_one();
     check(num_heard == 1 && heard[0] == &a, "a told");
-    check(follow.io.state == IO_ADMITTED, "the follow-up onto the card in the same call");
+    check(follow.io.state == IO_ACTIVE, "the follow-up onto the card in the same call");
     run_one();
     check(num_heard == 2 && heard[1] == &follow, "then the follow-up");
     finish();
@@ -383,7 +383,7 @@ static void test_cancel_on_the_card(void) {
     finish_read();
     check(io_poll(), "the card read done: its data is discarded...");
     check(card.copies == 0, "no copy");
-    check(a.io.state == IO_ADMITTED && card.sector == 2, "...and the new transfer onto the card");
+    check(a.io.state == IO_ACTIVE && card.sector == 2, "...and the new transfer onto the card");
     run_one();
     check(num_heard == 1 && heard[0] == &a && card.sector == 2, "only the new transfer told");
     finish();
@@ -456,7 +456,7 @@ static void test_a_rom_transfers_life(void) {
     io_submit(&a, 1);
     check(a.io.state == IO_WAITING && !io_busy(), "submitted: waiting");
     check(io_poll(), "admits");
-    check(a.io.state == IO_ADMITTED && io_busy(), "admitted, under way");
+    check(a.io.state == IO_ACTIVE && io_busy(), "admitted, under way");
     check(card.reads == 0 && card.copies == 0, "the card isn't touched");
     check(rom.copies == 1 && rom.pi == ROM_BASE + 7 * 512 && rom.len == 2 * 512 && rom.dst == memory[0],
         "one copy of its whole sectors from the ROM into its memory");
@@ -479,14 +479,14 @@ static void test_one_line_for_both(void) {
     io_submit(&c, 3);
     io_submit(&d, 0);
     check(io_poll(), "admits");
-    check(d.io.state == IO_ADMITTED && rom.copies == 1 && card.reads == 0, "d (key 0, the ROM) first");
+    check(d.io.state == IO_ACTIVE && rom.copies == 1 && card.reads == 0, "d (key 0, the ROM) first");
     check(!io_poll(), "d's copy under way: the card waits, though it's idle");
     finish_rom_copy();
     check(io_poll(), "one call: d delivered...");
-    check(b.io.state == IO_ADMITTED && rom.copies == 2, "...and b (3, the ROM) next");
+    check(b.io.state == IO_ACTIVE && rom.copies == 2, "...and b (3, the ROM) next");
     finish_rom_copy();
     check(io_poll(), "one call: b delivered...");
-    check(c.io.state == IO_ADMITTED && card.reads == 1 && card.sector == 3, "...and c (3, the card) onto it");
+    check(c.io.state == IO_ACTIVE && card.reads == 1 && card.sector == 3, "...and c (3, the card) onto it");
     run_one();
     run_one();
     check(num_heard == 4 && heard[0] == &d && heard[1] == &b && heard[2] == &c && heard[3] == &a,
@@ -599,7 +599,7 @@ static void test_jobs_wait_their_turn(void) {
     io_op_t a = make(1, 0), j = make_job(NULL), b = make_rom(2, 1);
     io_submit(&a, 1);
     io_poll();
-    check(a.io.state == IO_ADMITTED && card.reading, "a (the card) under way");
+    check(a.io.state == IO_ACTIVE && card.reading, "a (the card) under way");
     io_submit(&j, 0);
     io_submit(&b, 2);
     check(!io_poll(), "a still reading: the job waits, though its key is lowest");
@@ -611,7 +611,7 @@ static void test_jobs_wait_their_turn(void) {
     check(io_poll(), "one call: a delivered, the job run and delivered, b's copy started");
     check(job.runs == 1 && job.card_reads == 0 && job.rom_copies == 0, "the job ran with the bus idle");
     check(num_heard == 2 && heard[0] == &a && heard[1] == &j, "a, then the job");
-    check(b.io.state == IO_ADMITTED && rom.copying, "then b, from the ROM");
+    check(b.io.state == IO_ACTIVE && rom.copying, "then b, from the ROM");
     finish_rom_copy();
     io_poll();
     check(num_heard == 3 && heard[2] == &b, "a, the job, b");

@@ -29,13 +29,13 @@
 //                      owner's, and it never hears about it again
 //   (done)             its callback runs, once, inside io_poll
 //
-// Set key and cancel do nothing to an operation that isn't under way. The
-// door has no poll of its own: io_poll is the scheduler, and it drives the
-// volumes to completion. A callback may change bookkeeping, submit or
-// cancel, and tell its owner; never wait. Whoever can't go on without an
-// operation submits it (or re-keys it) with key 0, then waits for it
-// (file_open_wait, file_read_wait); an owner that only waits needs no
-// callback, and leaves done out.
+// Set key and cancel do nothing to an operation that isn't waiting or
+// active. The door has no poll of its own: io_poll is the scheduler, and it
+// drives the volumes to completion. A callback may change bookkeeping,
+// submit or cancel, and tell its owner; never wait. Whoever can't go on
+// without an operation submits it (or re-keys it) with key 0, then waits
+// for it (file_open_wait, file_read_wait); an owner that only waits needs
+// no callback, and leaves done out.
 //
 // Callbacks take their object first and ctx last.
 //
@@ -54,16 +54,6 @@ typedef enum {
     FILE_ROM,                           // rom:/…
     FILE_CARD,                          // card:/…
 } file_volume_t;
-
-// Where an operation is in its life, the same at every volume (file.c
-// checks that their lives line up).
-typedef enum {
-    FILE_NEW,           // filled in, not submitted
-    FILE_WAITING,       // waiting its turn: its key decides when
-    FILE_UNDER_WAY,     // on the card, or being copied
-    FILE_DONE,          // its callback has run
-    FILE_CANCELLED,     // canceled: never told
-} file_state_t;
 
 // ---------------------------------------------------------------------------
 // An open file
@@ -119,7 +109,7 @@ struct file_open_s {
 void file_open_submit(file_open_t *o, io_key_t key);
 void file_open_set_key(file_open_t *o, io_key_t key);
 void file_open_cancel(file_open_t *o);
-file_state_t file_open_state(const file_open_t *o);
+io_state_t file_open_state(const file_open_t *o);
 
 // Polls the I/O layer until the open is done (or canceled): whether the
 // file was found.
@@ -155,7 +145,7 @@ struct file_read_s {
 void file_read_submit(file_read_t *r, io_key_t key);
 void file_read_set_key(file_read_t *r, io_key_t key);
 void file_read_cancel(file_read_t *r);
-file_state_t file_read_state(const file_read_t *r);
+io_state_t file_read_state(const file_read_t *r);
 io_key_t file_read_key(const file_read_t *r);  // its key, while it waits
 
 // Polls the I/O layer until the read is done (or canceled).

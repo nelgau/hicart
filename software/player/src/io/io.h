@@ -19,7 +19,7 @@
 //
 //   (filled in)    new: the owner fills in its sectors, memory and callback
 //   io_submit      waiting, with its key
-//   (admitted)     it's the lowest key and nothing is under way: from the
+//   (active)       it's the lowest key and the slot is free: from the
 //                  card, the card reads its sectors into the SD buffer, then
 //                  a DMA copies them into its memory; from the ROM, the copy
 //                  is all there is, one PI DMA from the ROM into its memory
@@ -27,7 +27,7 @@
 //
 // A transfer is submitted once. Done and canceled are final: to transfer
 // again, fill in a new one. The same memory is fine, since by then the I/O
-// layer holds nothing of it (an admitted transfer's card read and copy are
+// layer holds nothing of it (an active transfer's card read and copy are
 // the I/O layer's own, in its slot, not in the owner's transfer).
 //
 // Nothing here waits, except io_cancel for a copy under way (below).
@@ -41,6 +41,17 @@
 typedef uint64_t io_key_t;
 
 typedef struct io_op_s io_op_t;
+
+// Where an op is in its life. Every operation built on ops lives the same
+// one, and says where it is in this type: the volumes' finds and reads, and
+// the door's opens and reads (rom_file.h, card_file.h, file.h).
+typedef enum {
+    IO_NEW,             // filled in, not submitted
+    IO_WAITING,         // in the line: its key decides when it goes
+    IO_ACTIVE,          // in the slot: on the card, being copied, or running
+    IO_DONE,            // its callback has run
+    IO_CANCELLED,       // canceled: never told
+} io_state_t;
 
 // The transfer is done: its sectors are in its memory. Runs inside io_poll,
 // once. It may change bookkeeping, submit or cancel transfers, and tell its
@@ -93,13 +104,7 @@ struct io_op_s {
     // The I/O layer's, never touched by the owner (read op->io.state if you
     // like; zero is new):
     struct {
-        enum {
-            IO_NEW,             // filled in, not submitted
-            IO_WAITING,         // at the entrance
-            IO_ADMITTED,        // on the card, or being copied into dst
-            IO_DONE,            // its callback has run
-            IO_CANCELLED,       // io_cancel ended it
-        } state;
+        io_state_t state;
         io_key_t key;           // set by io_submit and io_set_key
         io_op_t *next;          // the waiting list, in submission order
     } io;
@@ -114,7 +119,7 @@ struct io_op_s {
 // Asserts that op is new, and that its sectors and memory are as above.
 void io_submit(io_op_t *op, io_key_t key);
 
-// A waiting transfer's new key. Once it's admitted, its key no longer
+// A waiting op's new key. Once it's active, its key no longer
 // decides anything, and this does nothing.
 void io_set_key(io_op_t *op, io_key_t key);
 
@@ -131,7 +136,7 @@ void io_set_key(io_op_t *op, io_key_t key);
 // A transfer that's new, done or already canceled is left alone.
 void io_cancel(io_op_t *op);
 
-// Does everything that's ready: moves the admitted transfer along as far as
+// Does everything that's ready: moves the active op along as far as
 // it goes without waiting (the card read done starts the copy; the copy done
 // runs its callback), and admits the lowest waiting whenever nothing is
 // under way, until nothing changes. Returns true if it did anything. Called by
