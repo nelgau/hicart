@@ -3,6 +3,69 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, morning: two benches
+
+To chase the crash below, the dev board went where the bug is: into the
+-09 console (NUS-CPU-09) on the bench, with its JTAG adapter (FT5YLSVU),
+its USB (the log) and the YKUSH. The harness console, the -03 with
+iboot-g2-a1c0, keeps the gift board, flashed through the Tag-Connect by
+the second adapter (FT2232HL). Two capture adapters on the Mac at once
+don't get along (to look into); one at a time for now.
+
+So there are two benches, a file each, and the Makefile reads one:
+`bench.env` (the dev board's, the default) or `bench-03.env` (the gift
+board's), chosen on the command line: `make power-cycle
+BENCH=bench-03.env`. The environment can't choose, as within the files.
+A bench says what it lacks: a target that needs something the bench
+doesn't have stops and names it (`$(call needs,...)` in the Makefile).
+The -03 bench has no YKUSH and no log port, and its cold-boot is the
+console off and on, the FPGA loading the flash. The -09 has no iBoot
+yet (only the one), so bench.env's IBOOT_HOST is empty: power-on,
+power-cycle and cold-boot there stop instead of switching the other
+console. Proved: on the default bench, `make -n` gives the same commands
+for every target that touches the hardware, with only the new checks
+added (which pass).
+
+In the -09, the dev board first came up as PAL: its EEPROM breakout
+came along, with a PAL region saved in it. To keep in mind for every
+test there (REGION=ntsc on send, or the EEPROM's record).
+
+## 2026-12-30, late night: what the crash isn't, and the two consoles
+
+After the entry below, the same night:
+- The dev board, flashed at 2eade5f (what Nelson's Mac had checked out),
+  crashes in the second NTSC console as the gift board does: "the exact
+  same crash" (Nelson), the one in speaker_play's `mul.d`. So it isn't
+  the gift board.
+- A Mario 64 cartridge runs fine in that console.
+- The header's first word, the cart bus timing: Mario's is 80371240,
+  and so is ours. (Whether anything changes the timing after boot, not
+  yet checked.)
+- The gift board, back in the harness console, ran overnight, about ten
+  hours, flipping between the title and the Vines without a fault.
+- The consoles' boards (Nelson, photos): the harness console is an
+  NUS-CPU-03, one of the earliest; the one that crashes is an
+  NUS-CPU-09, one of the last. The early boards have two 18 Mbit RDRAM
+  chips, the late ones a single 36 Mbit chip and a combined audio/video
+  encoder. A forum guide relays marshallh (the 64drive's maker) saying
+  stability drops from about revision 7. European consoles are almost
+  all NUS-CPU(P)-01 (two chips); the (P)-02 has one. Alex's is unknown.
+  The -09's cart slot is tarnished and grimy.
+
+Suspects, none favored: the single RDRAM chip and its setup (libdragon's
+own IPL3 initializes RDRAM; Mario boots through Nintendo's), the cart
+bus's edges at PI speed (a happy CIC, on the same pins and resistors,
+shows levels and drive are fine, but its line is slow), our PI bridge's
+timing (its inputs pass two-flop synchronizers), the -09's power, its
+contacts. Repeatable crashes argue against noise, but not against an
+electrical fault that depends on the data's pattern.
+
+First tests, each showing its result on the screen, no harness needed:
+Mario on our board in the -09; a ROM that checksums its own code in
+memory against the build; a ROM that reads the cart over and over,
+counting mismatches; a RAM test with no cart traffic; the PI timing
+registers printed in both consoles.
+
 ## 2026-12-30, night: the gift board crashes in the second NTSC console
 
 The region test started early (Nelson, ~19:55): both consoles on a shelf,
