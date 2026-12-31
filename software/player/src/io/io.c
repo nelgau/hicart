@@ -4,10 +4,10 @@
 #include "io/io.h"
 #include "sd/sd_card.h"
 
-// See io.h. The file follows a transfer's story: submitted and waiting;
-// admitted into the slot; the card read, then the copy (from the ROM, only
-// the copy); done. Cancel, and the one call that moves things along, come
-// last.
+// See io.h. The file follows an op's story: submitted and waiting in the
+// line; admitted into the slot, where it's active: the card read, then the
+// copy (from the ROM, only the copy; a job, run); done. Cancel, and the one
+// call that moves things along, come last.
 
 // --------------------------------------------------------------------------
 // Waiting
@@ -74,24 +74,26 @@ static void remove_waiting(io_op_t *op) {
 // --------------------------------------------------------------------------
 // The slot
 //
-// One transfer at a time is admitted: the card reads one thing at a time
-// into its buffer, the buffer holds only the latest read, and the next read
-// can't start until the copy is out of it. A transfer from the ROM takes the
-// slot too, though it never touches the card: one line, one thing under way,
-// whatever it reads. The admitted transfer's card read and copy live here,
-// not in the owner's transfer, so cancel can let go of the owner at once
-// (io.h).
+// One op at a time is admitted, and is the active one: the card reads one
+// thing at a time into its buffer, the buffer holds only the latest read,
+// and the next read can't start until the copy is out of it. A transfer
+// from the ROM, or a job, takes the slot too, though it never touches the
+// card: one line, one thing under way, whatever it is. The active op's card
+// read and copy live here, not in the owner's op, so cancel can let go of
+// the owner at once (io.h). Each stage is one kind's: the stage alone says
+// what the slot is doing.
 
 static struct {
     enum {
         SLOT_FREE,
-        SLOT_READING_CARD,      // the card is reading the sectors into its buffer
-        SLOT_COPYING,           // the DMA is copying them into dst
-        SLOT_RUNNING,           // a job is running (it holds the slot)
-        SLOT_RAN,               // a job has run: done at the next step
+        SLOT_CARD_READING,      // the card reads the sectors into its buffer
+        SLOT_CARD_COPYING,      // a DMA copies them from the buffer into dst
+        SLOT_ROM_COPYING,       // a DMA copies them from the ROM into dst
+        SLOT_JOB_RUNNING,       // the job's run() is executing
+        SLOT_JOB_FINISHED,      // its run() has returned: its owner hears at
+                                // the next step
     } stage;
     io_op_t *owner;             // NULL once canceled: nobody hears of it again
-    io_kind_t kind;
     void *dst;
     uint32_t num_sectors;
     sd_read_t read;             // from the card
@@ -110,7 +112,6 @@ static void admit(io_op_t *op) {
     remove_waiting(op);
     op->io.state = IO_ACTIVE;
     slot.owner = op;
-    slot.kind = op->kind;
     slot.dst = op->dst;
     slot.num_sectors = op->num_sectors;
     if (op->kind == IO_JOB) {
@@ -119,7 +120,7 @@ static void admit(io_op_t *op) {
         start_rom_copy(op);
     } else {
         sd_read_start(&slot.read, op->first_sector, op->num_sectors);
-        slot.stage = SLOT_READING_CARD;
+        slot.stage = SLOT_CARD_READING;
     }
 }
 
@@ -128,10 +129,10 @@ static void admit(io_op_t *op) {
 // owner hears it's done in the next step, as a transfer's does.
 static void run_job(io_op_t *op) {
     running_job = true;
-    slot.stage = SLOT_RUNNING;
+    slot.stage = SLOT_JOB_RUNNING;
     op->run(op->ctx, op);
     running_job = false;
-    slot.stage = SLOT_RAN;
+    slot.stage = SLOT_JOB_FINISHED;
 }
 
 // From the ROM: one PI DMA of whole sectors (past the file's end, whatever
@@ -141,16 +142,7 @@ static void start_rom_copy(io_op_t *op) {
     uint32_t len = op->num_sectors * 512;
     data_cache_hit_writeback_invalidate(op->dst, len);
     slot.ticket = dma_read_raw_async(op->dst, op->rom_address, len);
-    slot.stage = SLOT_COPYING;
-}
-
-// Is the copy done (from the card's buffer, or from the ROM)?
-static bool copy_ready(void) {
-    if (slot.kind == IO_ROM) {
-        return dma_finished(slot.ticket);
-    } else {
-        return sd_read_dma_ready(&slot.read);
-    }
+    slot.stage = SLOT_ROM_COPYING;
 }
 
 // The card read is done: copy the sectors into the owner's memory. If the
@@ -164,14 +156,14 @@ static void start_copy(void) {
         return;
     }
     sd_read_dma_start(&slot.read, slot.dst, 0, slot.num_sectors);
-    slot.stage = SLOT_COPYING;
+    slot.stage = SLOT_CARD_COPYING;
 }
 
 // The copy (or the job) is done: the slot is free, and the owner hears so.
 // (A transfer canceled while copying never gets here: its cancel waited for
 // the copy and freed the slot.) The slot is freed first, so the callback
 // runs with the DMA engine idle and can submit or cancel freely.
-static void finish_admitted(void) {
+static void finish_active(void) {
     io_op_t *op = slot.owner;
     assertf(op, "io: a copy done with nobody to tell");
     slot.owner = NULL;
@@ -187,11 +179,11 @@ static void finish_admitted(void) {
 
 // A canceled transfer's copy is under way: a PI DMA can't be stopped, so
 // wait for it to end, and then the slot is free and its memory the owner's.
-// Never inside a callback: callbacks run with the slot free (finish_admitted).
+// Never inside a callback: callbacks run with the slot free (finish_active).
 static void wait_for_canceled_copy(void) {
     assertf(!delivering, "io: a cancel inside a callback found a copy under way");
     uint32_t t0 = TICKS_READ();
-    if (slot.kind == IO_ROM) {
+    if (slot.stage == SLOT_ROM_COPYING) {
         dma_wait_finished(slot.ticket);
     } else {
         sd_read_dma_wait(&slot.read);
@@ -209,25 +201,26 @@ void io_cancel(io_op_t *op) {
         op->io.state = IO_CANCELLED;
         break;
     case IO_ACTIVE:
-        assertf(slot.owner == op, "io: an admitted transfer isn't the slot's");
+        assertf(slot.owner == op, "io: an active op isn't the slot's");
         op->io.state = IO_CANCELLED;
         slot.owner = NULL;
         switch (slot.stage) {
-        case SLOT_READING_CARD:
+        case SLOT_CARD_READING:
             // start_copy discards its data when the card is done.
             break;
-        case SLOT_COPYING:
+        case SLOT_CARD_COPYING:
+        case SLOT_ROM_COPYING:
             wait_for_canceled_copy();
             break;
-        case SLOT_RAN:
+        case SLOT_JOB_FINISHED:
             // The job has run; there's nothing left to wait for.
             slot.stage = SLOT_FREE;
             break;
-        case SLOT_RUNNING:
+        case SLOT_JOB_RUNNING:
             assertf(0, "io: a cancel while a job runs");
             break;
         case SLOT_FREE:
-            assertf(0, "io: an admitted transfer with the slot free");
+            assertf(0, "io: an active op with the slot free");
             break;
         }
         break;
@@ -238,27 +231,33 @@ void io_cancel(io_op_t *op) {
     }
 }
 
-// The admitted transfer goes on one part, if it can without waiting.
-static bool move_admitted(void) {
+// The active op goes on one stage, if it can without waiting.
+static bool move_active(void) {
     switch (slot.stage) {
     case SLOT_FREE:
         return false;
-    case SLOT_READING_CARD:
+    case SLOT_CARD_READING:
         if (!sd_read_ready(&slot.read)) {
             return false;
         }
         start_copy();
         return true;
-    case SLOT_COPYING:
-        if (!copy_ready()) {
+    case SLOT_CARD_COPYING:
+        if (!sd_read_dma_ready(&slot.read)) {
             return false;
         }
-        finish_admitted();
+        finish_active();
         return true;
-    case SLOT_RAN:
-        finish_admitted();
+    case SLOT_ROM_COPYING:
+        if (!dma_finished(slot.ticket)) {
+            return false;
+        }
+        finish_active();
         return true;
-    case SLOT_RUNNING:          // a job runs inside admit, and never across calls
+    case SLOT_JOB_FINISHED:
+        finish_active();
+        return true;
+    case SLOT_JOB_RUNNING:      // a job runs inside admit, and never across calls
         assertf(0, "io: a job still running between steps");
         return false;
     }
@@ -266,7 +265,7 @@ static bool move_admitted(void) {
 }
 
 // One call does everything that's ready (VINES.md, "Step 1, and what
-// follows", item 5): it goes round, moving the admitted transfer along as far
+// follows", item 5): it goes round, moving the active op along as far
 // as it goes without waiting and admitting the lowest waiting whenever the
 // slot is free, until nothing changes. So a copy done, its callback, and the
 // next transfer onto the card (or its copy from the ROM) are one call: the
@@ -277,7 +276,7 @@ bool io_poll(void) {
     bool did_anything = false;
     for (;;) {
         if (slot.stage != SLOT_FREE) {
-            bool moved = move_admitted();
+            bool moved = move_active();
             if (!moved) {
                 break;              // the card read or the copy is still under way
             }
