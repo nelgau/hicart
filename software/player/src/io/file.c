@@ -15,12 +15,12 @@ _Static_assert(FILE_SECTOR_SIZE == CARD_SECTOR_SIZE, "the card's sectors");
 _Static_assert(FILE_ALIGN == ROM_FILE_ALIGN, "the ROM's alignment");
 _Static_assert(FILE_ALIGN % 8 == 0, "the card's alignment, 8 bytes, within it (sd_card.h)");
 
-// The volumes' answers, turned into the door's: the same news, with the
-// door's object first and ctx last.
-static void rom_open_done(void *ctx, rom_find_t *f, bool found);
-static void card_open_done(void *ctx, card_find_t *f, bool found);
-static void rom_read_done(void *ctx, rom_read_t *r);
-static void card_read_done(void *ctx, card_read_t *r);
+// The volumes' answers, turned into the door's: the same news, about the
+// door's object instead of the volume's.
+static void rom_open_done(rom_find_t *f, bool found, void *ctx);
+static void card_open_done(card_find_t *f, bool found, void *ctx);
+static void rom_read_done(rom_read_t *r, void *ctx);
+static void card_read_done(card_read_t *r, void *ctx);
 
 // ---------------------------------------------------------------------------
 // Where a file lives
@@ -167,14 +167,14 @@ static void open_done(file_open_t *o, bool found, uint32_t size)
     }
 }
 
-static void rom_open_done(void *ctx, rom_find_t *f, bool found)
+static void rom_open_done(rom_find_t *f, bool found, void *ctx)
 {
     (void)f;
     file_open_t *o = ctx;
     open_done(o, found, o->file->where.rom.size);
 }
 
-static void card_open_done(void *ctx, card_find_t *f, bool found)
+static void card_open_done(card_find_t *f, bool found, void *ctx)
 {
     (void)f;
     file_open_t *o = ctx;
@@ -285,13 +285,13 @@ static void read_done(file_read_t *r)
     }
 }
 
-static void rom_read_done(void *ctx, rom_read_t *r)
+static void rom_read_done(rom_read_t *r, void *ctx)
 {
     (void)r;
     read_done(ctx);
 }
 
-static void card_read_done(void *ctx, card_read_t *r)
+static void card_read_done(card_read_t *r, void *ctx)
 {
     (void)r;
     read_done(ctx);

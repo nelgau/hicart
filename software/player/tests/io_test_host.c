@@ -187,7 +187,7 @@ static uint8_t memory[4][2 * 512] __attribute__((aligned(16)));
 static io_op_t *heard[8];         // done, in the order they were told
 static int num_heard;
 
-static void on_done(void *ctx, io_op_t *t) {
+static void on_done(io_op_t *t, void *ctx) {
     (void)ctx;
     heard[num_heard++] = t;
 }
@@ -332,7 +332,7 @@ static void test_set_key(void) {
 
 static io_op_t follow;
 
-static void on_done_submitting(void *ctx, io_op_t *t) {
+static void on_done_submitting(io_op_t *t, void *ctx) {
     (void)ctx;
     heard[num_heard++] = t;
     check(t->io.state == IO_DONE, "in its callback: done");
@@ -559,7 +559,7 @@ static struct {
     int card_reads, rom_copies; // under way elsewhere as it ran (should be none)
 } job;
 
-static void a_job(void *ctx, io_op_t *t) {
+static void a_job(io_op_t *t, void *ctx) {
     job.runs++;
     job.ctx = ctx;
     job.t = t;
@@ -633,7 +633,7 @@ static void test_cancel_a_waiting_job(void) {
 
 static io_op_t submitted_from_a_job;
 
-static void a_job_that_submits(void *ctx, io_op_t *t) {
+static void a_job_that_submits(io_op_t *t, void *ctx) {
     (void)ctx; (void)t;
     submitted_from_a_job = make(9, 3);
     io_submit(&submitted_from_a_job, 1);

@@ -10,8 +10,8 @@ _Static_assert(ROM_FILE_SECTOR_SIZE == 512, "the I/O layer's sectors");
 // ---------------------------------------------------------------------------
 // Finding
 
-static void find_run(void *ctx, io_op_t *t);
-static void find_done(void *ctx, io_op_t *t);
+static void find_run(io_op_t *t, void *ctx);
+static void find_done(io_op_t *t, void *ctx);
 
 // The owner's compound literal left the job new; a find is submitted once.
 void rom_find_submit(rom_find_t *f, io_key_t key)
@@ -32,7 +32,7 @@ io_state_t rom_find_state(const rom_find_t *f) { return f->job.io.state; }
 // The filesystem's table is in the ROM too, but small, and read by the CPU
 // without waiting on anything; but over the bus, so it's a job: it runs when
 // its turn comes and nothing else is under way (io.h).
-static void find_run(void *ctx, io_op_t *t)
+static void find_run(io_op_t *t, void *ctx)
 {
     (void)t;
     rom_find_t *f = ctx;
@@ -46,11 +46,11 @@ static void find_run(void *ctx, io_op_t *t)
 }
 
 // The job is done: tell the find's owner (inside io_poll).
-static void find_done(void *ctx, io_op_t *t)
+static void find_done(io_op_t *t, void *ctx)
 {
     (void)t;
     rom_find_t *f = ctx;
-    f->done(f->ctx, f, f->found);
+    f->done(f, f->found, f->ctx);
 }
 
 // ---------------------------------------------------------------------------
@@ -63,11 +63,11 @@ uint32_t rom_file_piece_end(const rom_file_t *file, uint32_t offset)
 }
 
 // The read's transfer is done: tell the read's owner (inside io_poll).
-static void transfer_done(void *ctx, io_op_t *t)
+static void transfer_done(io_op_t *t, void *ctx)
 {
     (void)t;
     rom_read_t *r = ctx;
-    r->done(r->ctx, r);
+    r->done(r, r->ctx);
 }
 
 // Whole sectors, as the card reads: past the file's end the bytes are

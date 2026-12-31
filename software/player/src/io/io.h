@@ -53,16 +53,19 @@ typedef enum {
     IO_CANCELLED,       // canceled: never told
 } io_state_t;
 
-// The transfer is done: its sectors are in its memory. Runs inside io_poll,
-// once. It may change bookkeeping, submit or cancel transfers, and tell its
+// Callbacks take their op first and ctx last, as at every layer above (the
+// volumes', the door's).
+//
+// The op is done: a transfer's sectors are in its memory, a job has run.
+// Runs inside io_poll, once. It may change bookkeeping, submit or cancel transfers, and tell its
 // owner; it may not wait for anything, decode, draw, mix, or touch the RSP
 // or RDP.
-typedef void (*io_done_t)(void *ctx, io_op_t *op);
+typedef void (*io_done_t)(io_op_t *op, void *ctx);
 
 // A job's work: run once, when it's the job's turn and nothing else is
 // under way, inside io_poll. It does what it does and returns; it may not
 // call into the I/O layer (it asserts).
-typedef void (*io_run_t)(void *ctx, io_op_t *op);
+typedef void (*io_run_t)(io_op_t *op, void *ctx);
 
 // What kind of op: a transfer of sectors into memory, from the card or from
 // the ROM; or a job, work the I/O layer doesn't do itself but schedules like

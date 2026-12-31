@@ -48,7 +48,7 @@ typedef struct card_find_s card_find_t;
 
 // The find is done: found says whether the file is there (then its file
 // says where).
-typedef void (*card_find_done_t)(void *ctx, card_find_t *f, bool found);
+typedef void (*card_find_done_t)(card_find_t *f, bool found, void *ctx);
 
 // Make a find with a compound literal, naming only the owner's fields (as a
 // transfer, io.h).
@@ -86,7 +86,7 @@ uint32_t card_file_piece_end(const card_file_t *file, uint32_t offset);
 typedef struct card_read_s card_read_t;
 
 // The read is done: its bytes are in its memory.
-typedef void (*card_read_done_t)(void *ctx, card_read_t *r);
+typedef void (*card_read_done_t)(card_read_t *r, void *ctx);
 
 // Make a read with a compound literal, naming only the owner's fields.
 struct card_read_s {

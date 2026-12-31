@@ -208,14 +208,14 @@ typedef struct {
     bool found;
 } heard_t;
 
-static void on_find_done(void *ctx, card_find_t *f, bool found) {
+static void on_find_done(card_find_t *f, bool found, void *ctx) {
     (void)f;
     heard_t *h = ctx;
     h->told++;
     h->found = found;
 }
 
-static void on_read_done(void *ctx, card_read_t *r) {
+static void on_read_done(card_read_t *r, void *ctx) {
     (void)r;
     ((heard_t *)ctx)->told++;
 }

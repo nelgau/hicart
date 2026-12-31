@@ -129,7 +129,7 @@ static void rom_find_finish(rom_find_t *f, bool found, uint32_t size) {
         f->file->size = size;
         f->file->rom_address = 0x10100000;
     }
-    f->done(f->ctx, f, found);
+    f->done(f, found, f->ctx);
 }
 
 static void card_find_finish(card_find_t *f, bool found, uint32_t size) {
@@ -137,17 +137,17 @@ static void card_find_finish(card_find_t *f, bool found, uint32_t size) {
     if (found) {
         f->file->size = size;
     }
-    f->done(f->ctx, f, found);
+    f->done(f, found, f->ctx);
 }
 
 static void rom_read_finish(rom_read_t *r) {
     r->transfer.io.state = IO_DONE;
-    r->done(r->ctx, r);
+    r->done(r, r->ctx);
 }
 
 static void card_read_finish(card_read_t *r) {
     r->card.transfer.io.state = IO_DONE;
-    r->done(r->ctx, r);
+    r->done(r, r->ctx);
 }
 
 // The I/O layer's poll, for the waits: the operation the test hands it

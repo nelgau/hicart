@@ -28,7 +28,7 @@ static int card_disk_status(void) {
 }
 
 // One transfer, waited for: its callback sets the waiter's flag.
-static void card_disk_transfer_done(void *ctx, io_op_t *t) {
+static void card_disk_transfer_done(io_op_t *t, void *ctx) {
     (void)t;
     *(bool *)ctx = true;
 }

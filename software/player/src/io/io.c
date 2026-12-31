@@ -130,7 +130,7 @@ static void admit(io_op_t *op) {
 static void run_job(io_op_t *op) {
     running_job = true;
     slot.stage = SLOT_JOB_RUNNING;
-    op->run(op->ctx, op);
+    op->run(op, op->ctx);
     running_job = false;
     slot.stage = SLOT_JOB_FINISHED;
 }
@@ -170,7 +170,7 @@ static void finish_active(void) {
     slot.stage = SLOT_FREE;
     op->io.state = IO_DONE;
     delivering = true;
-    op->done(op->ctx, op);
+    op->done(op, op->ctx);
     delivering = false;
 }
 

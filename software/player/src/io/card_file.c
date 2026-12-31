@@ -16,7 +16,7 @@ static fat32_volume_t card_file_volume;
 // Mounting
 
 // One sector, waited for: its callback sets the waiter's flag.
-static void sector_arrived(void *ctx, io_op_t *t) {
+static void sector_arrived(io_op_t *t, void *ctx) {
     (void)t;
     *(bool *)ctx = true;
 }
@@ -54,7 +54,7 @@ void card_file_mount(void) {
 // The walker's step is a fixed amount of work (one sector: 16 folder entries
 // or 128 FAT entries), so it's done inside the transfer's callback.
 
-static void sector_done(void *ctx, io_op_t *t);
+static void sector_done(io_op_t *t, void *ctx);
 
 // The walk asks for a sector: it's the find's transfer, with the find's key.
 static void ask_for_sector(card_find_t *f) {
@@ -75,7 +75,7 @@ void card_find_submit(card_find_t *f, io_key_t key) {
     ask_for_sector(f);
 }
 
-static void sector_done(void *ctx, io_op_t *t) {
+static void sector_done(io_op_t *t, void *ctx) {
     (void)t;
     card_find_t *f = ctx;
     fat32_status_t st = fat32_find_step(&f->card.walk, f->sector);
@@ -86,7 +86,7 @@ static void sector_done(void *ctx, io_op_t *t) {
     case FAT32_FOUND:
     case FAT32_NOT_FOUND:
         f->card.phase = FIND_DONE;
-        f->done(f->ctx, f, st == FAT32_FOUND);
+        f->done(f, st == FAT32_FOUND, f->ctx);
         return;
     case FAT32_MOUNTED:
         break;
@@ -147,10 +147,10 @@ uint32_t card_file_piece_end(const card_file_t *file, uint32_t offset) {
     return e->offset + e->count * CARD_SECTOR_SIZE;
 }
 
-static void read_transfer_done(void *ctx, io_op_t *t) {
+static void read_transfer_done(io_op_t *t, void *ctx) {
     (void)t;
     card_read_t *r = ctx;
-    r->done(r->ctx, r);
+    r->done(r, r->ctx);
 }
 
 void card_read_submit(card_read_t *r, io_key_t key) {

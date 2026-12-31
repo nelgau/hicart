@@ -51,7 +51,7 @@ typedef struct rom_find_s rom_find_t;
 
 // The find is done: found says whether the file is there (then its file
 // says where).
-typedef void (*rom_find_done_t)(void *ctx, rom_find_t *f, bool found);
+typedef void (*rom_find_done_t)(rom_find_t *f, bool found, void *ctx);
 
 // Make a find with a compound literal, naming only the owner's fields.
 struct rom_find_s {
@@ -80,7 +80,7 @@ uint32_t rom_file_piece_end(const rom_file_t *file, uint32_t offset);
 typedef struct rom_read_s rom_read_t;
 
 // The read is done: its bytes are in its memory.
-typedef void (*rom_read_done_t)(void *ctx, rom_read_t *r);
+typedef void (*rom_read_done_t)(rom_read_t *r, void *ctx);
 
 struct rom_read_s {
     io_op_t transfer;           // the door's: the read, as the I/O layer's
