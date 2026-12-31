@@ -44,6 +44,12 @@
 #   ARES            the ares binary (default: ares)
 #   HOST_CC         the host's C compiler, for the host tests (default: cc)
 #   BASE            a commit to compare bytes with (tier 0)
+#   ASSERTS         "out" builds both sides of the bytes comparison with the
+#                   asserts compiled out (NDEBUG): for a rename inside an
+#                   assert's condition, which an assert carries as text. The
+#                   other half of that proof is the diff: that every changed
+#                   line is only the rename (NOTES, "the pass on io, its
+#                   names")
 #   OBJCOPY         for BASE (default: $N64_INST/bin/mips64-elf-objcopy)
 #   VERIFY_JOBS     ares runs at once (default: the number of cores)
 
@@ -57,6 +63,7 @@ LIBDRAGON_MAKE="${LIBDRAGON_MAKE:-make -f Makefile.libdragon}"
 export ARES="${ARES:-ares}"
 HOST_CC="${HOST_CC:-cc}"
 BASE="${BASE:-}"
+ASSERTS="${ASSERTS:-}"
 OBJCOPY="${OBJCOPY:-${N64_INST:-}/bin/mips64-elf-objcopy}"
 JOBS="${VERIFY_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
 FACTS="python3 scripts/verify_facts.py"
@@ -125,6 +132,13 @@ FULL_RUNS=(
 # CLI's container doesn't see this shell's environment (n64.mk only adds to
 # CFLAGS, so these stay). One word each, as LIBDRAGON_MAKE is split.
 NEUTRAL_CFLAGS="--eval=CFLAGS+=-Wno-builtin-macro-redefined --eval=CFLAGS+=-D__LINE__=0 --eval=CFLAGS+=-D__FILE__=__func__ --eval=CFLAGS+=-D__func__=\\\"\\\""
+# And an assert carries its condition as text (#expr), which neutralizing
+# can't reach: with ASSERTS=out, both sides are built without asserts.
+case "$ASSERTS" in
+    "") ;;
+    out) NEUTRAL_CFLAGS="--eval=CFLAGS+=-DNDEBUG $NEUTRAL_CFLAGS" ;;
+    *) echo "verify: ASSERTS is out or unset, not $ASSERTS"; exit 2 ;;
+esac
 
 # --- Printing ----------------------------------------------------------------
 
@@ -558,7 +572,7 @@ tier=${1:-build}
 case "$tier" in
     build)
         OUT=build/verify/build; rm -rf "$OUT"; mkdir -p "$OUT"
-        echo "verify build (tier 0)${BASE:+, against $BASE}"
+        echo "verify build (tier 0)${BASE:+, against $BASE}${ASSERTS:+, asserts $ASSERTS}"
         tier0
         finish build
         ;;

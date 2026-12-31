@@ -400,6 +400,9 @@ ares-test-sync: build-sync-test
 # a failure.
 #   make verify               tier 0, seconds: every ROM builds, host tests
 #   make verify BASE=<ref>    ...and every ROM's code is the same bytes as BASE's
+#   make verify BASE=<ref> ASSERTS=out
+#                             ...with the asserts compiled out on both sides,
+#                             for a rename inside an assert's condition
 #   make verify-smoke         tier 1, about a minute: the playback test (2
 #                             passes, NTSC and PAL) and the sync test in ares
 #   make verify-full          tier 2, a few minutes: everything in ares
@@ -407,7 +410,7 @@ ares-test-sync: build-sync-test
 #                             record tests/baselines/ (after an approved change
 #                             of behavior)
 VERIFY = LIBDRAGON_MAKE="$(LIBDRAGON_MAKE)" OBJCOPY="$(OBJCOPY)" ARES="$(ARES)" HOST_CC="$(HOST_CC)" \
-	BASE="$(BASE)" scripts/verify.sh
+	BASE="$(BASE)" ASSERTS="$(ASSERTS)" scripts/verify.sh
 
 .PHONY: verify verify-smoke verify-full verify-baseline
 verify: test-inputs
