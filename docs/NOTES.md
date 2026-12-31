@@ -3,6 +3,22 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, ~3:45 pm: the RAM test boots through Nintendo's IPL3
+
+`make ramtest IPL3=nintendo` and run-testrom, on the dev board in the
+-09: it booted first try, through Nintendo's IPL3, our stage 1 and
+libdragon's stages 2 and 3, and ran (325 passes, no errors, when first
+read). What Nintendo's IPL3 left, as the test reads it: RI config 0x40
+(no help from the test; "as the boot code left it"), RI mode 0e, select
+14, refresh 001e3634, latency 0f, both chips (NEC) at current 23.
+libdragon's left 0x20, refresh 001f3634, and current 24: the RI's mode
+is the difference that matters; the chips' current is one step apart;
+the refresh word's one differing bit may be the bank being refreshed at
+that moment (to look up).
+
+The player next: `make run-player IPL3=nintendo` builds the cart's ROM
+the same way (only that ROM; the tests keep libdragon's boot).
+
 ## 2026-12-31, late afternoon: the stage after Nintendo's IPL3, drafted
 
 In the libdragon fork (branch nintendo-boot): boot/ipl3_nintendo.c and
