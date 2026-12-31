@@ -370,10 +370,16 @@ console.
       growing on Nelson, but other options are worth a look; likely
       decided together with the label, which shares it
 - [ ] The music: a longer track for the title, perhaps (12-30). And
-      libdragon's VADPCM encoder: a pull request open upstream adds a beam
-      search to it, better quality at the same bitrate (Nelson, 12-30;
-      upstream has a new name and home since its creator left the
-      project). To find, read, and maybe cherry-pick into our fork
+      libdragon's VADPCM encoder (upstream is n64brew/realitydevkit now):
+      PR #14, "audioconv64: add VADPCM beam-search refinement", open since
+      11-08, refines the encoding after the first pass (an option,
+      `vadpcm,beam=true`); playback cost and memory the same, encoding
+      much slower; its author aims at lower compression levels being
+      usable, measured by ear and a local model. To try on our music and
+      the Vines' audio before cherry-picking into our fork, and its
+      license (MPL, to change, the thread says) to check first
+- [ ] The blip and the chime are stand-ins: real sounds for the logo and
+      START to find or make (12-30)
 - [ ] One path for the media (12-29, Nelson: "I am the kind of person
       that wants to chase uniformity"): every file the player reads goes
       through one door, `rom:` or `card:`, with one queue behind it, the
