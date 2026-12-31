@@ -5,7 +5,7 @@
 #include <video.h>
 #include <wav64.h>
 
-#include "stream/hi_stream.h"
+#include "stream/stream.h"
 #include "vines/vine_sync.h"
 
 // A Vine produces video and audio, and consumes time (VINES, "The Vine:
@@ -13,7 +13,7 @@
 // they read from the card, and the frames it holds. It never draws, never
 // touches the mixer and never reads the card itself: the renderer, the
 // speaker and the streams' reads do (src/vines/renderer.c, src/vines/speaker.c,
-// src/stream/hi_stream.c), and the loop (src/vines/player.c) connects them.
+// src/stream/stream.c), and the loop (src/vines/player.c) connects them.
 //
 // Its clock is its own audio, as heard. The audio loops by itself; the loop
 // hands the Vine, at every turn, how far the mixer has written it, how long
@@ -27,7 +27,7 @@
 
 // A deck: the memory one Vine plays from, allocated once by its owner and
 // kept across clips (a flip loads another clip into the same deck): the two
-// streams' caches (hi_stream.h), and the pictures its video decodes into
+// streams' caches (stream.h), and the pictures its video decodes into
 // (video.h's picture pool), so a frame the RDP is still drawing stays the
 // deck's after its Vine closes, and the next clip decodes into the others
 // (VINES, "Decks own the memory"). ("Deck", not "slot": a stream's cache is
@@ -53,8 +53,8 @@ typedef struct {
     vine_state_t state;
     vine_deck_t *deck;      // the memory it plays from
     bool active;            // wanted playing (vine_set_active)
-    hi_stream_t *video_stream;  // the clip's .m1v on the card
-    hi_stream_t *audio_stream;  // the clip's .wav64 on the card
+    stream_t *video_stream;     // the clip's .m1v on the card
+    stream_t *audio_stream;     // the clip's .wav64 on the card
     video_t *video;         // the decoder, reading the video stream (once open)
     wav64_t *audio;         // the clip's audio, reading the audio stream; it loops (once open)
 

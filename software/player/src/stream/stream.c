@@ -2,13 +2,13 @@
 #include <string.h>
 #include <libdragon.h>
 
-#include "stream/hi_stream.h"
+#include "stream/stream.h"
 #include "io/io.h"
 #include "io/file.h"
 #include "sd/sd_card.h"
 
-// See hi_stream.h for the model. Sizes (VINES.md "Stream"):
-#define UNIT_SECTORS            (HI_STREAM_UNIT / 512)
+// See stream.h for the model. Sizes (VINES.md "Stream"):
+#define UNIT_SECTORS            (STREAM_UNIT / 512)
 #define PREFETCH_UNITS          1       // units per prefetch read (8 sectors)
 #define BLOCKING_MIN_UNITS      1       // units per blocking read, at least
 #define MAX_TRANSFER_UNITS      (SD_BUFFER_SECTORS / UNIT_SECTORS)
@@ -20,9 +20,9 @@
 // into the run (a read through the door to the files: io/file.h); and last
 // the stream API itself.
 
-struct hi_stream_s {
+struct stream_s {
     bool open;
-    bool active;                // its Vine is the active one (hi_stream_set_active):
+    bool active;                // its Vine is the active one (stream_set_active):
                                 // its reads go before those of a stream whose Vine isn't
     char name[128];             // the file's path, card:/ and all: its find
                                 // reads it, and so do the logs
@@ -56,10 +56,10 @@ struct hi_stream_s {
         file_read_t file_read;
     } read;
 
-    hi_stream_stats_t stats;
+    stream_stats_t stats;
 };
 
-static hi_stream_t streams[HI_STREAM_MAX];
+static stream_t streams[STREAM_MAX];
 
 // --------------------------------------------------------------------------
 // Where the file's pieces end
@@ -69,9 +69,9 @@ static hi_stream_t streams[HI_STREAM_MAX];
 // Every piece but the last ends on a unit (checked at the open, find_done),
 // so a unit is never split between two pieces; the last piece's units are
 // the rest of the file's, its last unit perhaps short.
-static uint32_t units_to_piece_end(hi_stream_t *s, uint32_t u) {
-    uint32_t end = file_piece_end(&s->file, u * HI_STREAM_UNIT);
-    uint32_t piece_end_unit = end >= s->size ? s->file_units : end / HI_STREAM_UNIT;
+static uint32_t units_to_piece_end(stream_t *s, uint32_t u) {
+    uint32_t end = file_piece_end(&s->file, u * STREAM_UNIT);
+    uint32_t piece_end_unit = end >= s->size ? s->file_units : end / STREAM_UNIT;
     return piece_end_unit - u;
 }
 
@@ -116,38 +116,38 @@ static uint32_t units_to_piece_end(hi_stream_t *s, uint32_t u) {
 // (In our notes: U is first_unit, S is first_slot, N is length.)
 
 // How many units the run may hold: the slots, or the whole file if smaller.
-static uint32_t window(hi_stream_t *s) {
+static uint32_t window(stream_t *s) {
     return s->num_slots < s->file_units ? s->num_slots : s->file_units;
 }
 
 // How many units forward from file unit a to file unit b, going round the
 // file: 0 .. file_units - 1.
-static uint32_t units_forward(hi_stream_t *s, uint32_t a, uint32_t b) {
+static uint32_t units_forward(stream_t *s, uint32_t a, uint32_t b) {
     return b >= a ? b - a : b + s->file_units - a;
 }
 
 // The file unit right after the run's end, where the next read's units
 // go, and the slot it goes in.
-static uint32_t end_unit(hi_stream_t *s) {
+static uint32_t end_unit(stream_t *s) {
     return (s->run.first_unit + s->run.length) % s->file_units;
 }
 
-static uint32_t end_slot(hi_stream_t *s) {
+static uint32_t end_slot(stream_t *s) {
     return (s->run.first_slot + s->run.length) % s->num_slots;
 }
 
-static uint8_t *slot_data(hi_stream_t *s, uint32_t slot) {
-    return s->slots + slot * HI_STREAM_UNIT;
+static uint8_t *slot_data(stream_t *s, uint32_t slot) {
+    return s->slots + slot * STREAM_UNIT;
 }
 
 // The file unit the reader is in, and how far into the run that is: less
 // than the length if it's in the run, equal if it's right at its end. Never
 // more (see above).
-static uint32_t reader_unit(hi_stream_t *s) {
-    return s->pos / HI_STREAM_UNIT;
+static uint32_t reader_unit(stream_t *s) {
+    return s->pos / STREAM_UNIT;
 }
 
-static uint32_t reader_distance(hi_stream_t *s) {
+static uint32_t reader_distance(stream_t *s) {
     uint32_t d = units_forward(s, s->run.first_unit, reader_unit(s));
     assertf(d <= s->run.length, "stream: the reader is outside the run (%lu > %lu)",
         d, s->run.length);
@@ -157,7 +157,7 @@ static uint32_t reader_distance(hi_stream_t *s) {
 // Start the run over, empty, at file unit u. An empty run can sit anywhere in
 // the slots; it starts at slot 0, so the first read isn't cut short at
 // the slots' end.
-static void start_run_over(hi_stream_t *s, uint32_t u) {
+static void start_run_over(stream_t *s, uint32_t u) {
     s->run.first_unit = u;
     s->run.first_slot = 0;
     s->run.length = 0;
@@ -167,7 +167,7 @@ static void start_run_over(hi_stream_t *s, uint32_t u) {
 // units and may drop the ones the reader has passed, so: the window, minus
 // the units from the reader to the run's end. When the whole file fits in the
 // slots nothing ever needs to go: then it's just the units not cached yet.
-static uint32_t room(hi_stream_t *s) {
+static uint32_t room(stream_t *s) {
     if (window(s) == s->file_units) {
         return s->file_units - s->run.length;
     }
@@ -177,7 +177,7 @@ static uint32_t room(hi_stream_t *s) {
 // Make room for n more units at the run's end, dropping as many units from
 // its front as that takes (all of them behind the reader, by room()).
 // Returns false, dropping nothing, if there isn't room.
-static bool make_room(hi_stream_t *s, uint32_t n) {
+static bool make_room(stream_t *s, uint32_t n) {
     if (n > room(s)) {
         return false;
     }
@@ -192,23 +192,23 @@ static bool make_room(hi_stream_t *s, uint32_t n) {
 // Bytes cached from the read position on, to the run's end: whole units
 // after the reader's, and the rest of the reader's own. The file's last unit
 // is usually shorter than a unit.
-static uint32_t cached_ahead(hi_stream_t *s) {
+static uint32_t cached_ahead(stream_t *s) {
     uint32_t bytes = 0;
     uint32_t u = reader_unit(s);
     for (uint32_t d = reader_distance(s); d < s->run.length; d++) {
-        uint32_t start = u * HI_STREAM_UNIT;
-        bytes += s->size - start < HI_STREAM_UNIT ? s->size - start : HI_STREAM_UNIT;
+        uint32_t start = u * STREAM_UNIT;
+        bytes += s->size - start < STREAM_UNIT ? s->size - start : STREAM_UNIT;
         u = (u + 1) % s->file_units;
     }
-    uint32_t in = s->pos % HI_STREAM_UNIT;
+    uint32_t in = s->pos % STREAM_UNIT;
     return bytes > in ? bytes - in : 0;
 }
 
 // Playback cached ahead of the read position, in ticks of the CPU's clock
 // (TICKS_PER_SECOND). For a reader in the run, or right at its end.
-static uint64_t runway_ticks(hi_stream_t *s) {
-    uint32_t bytes = (s->run.length - reader_distance(s)) * HI_STREAM_UNIT;
-    uint32_t in = s->pos % HI_STREAM_UNIT;
+static uint64_t runway_ticks(stream_t *s) {
+    uint32_t bytes = (s->run.length - reader_distance(s)) * STREAM_UNIT;
+    uint32_t in = s->pos % STREAM_UNIT;
     bytes -= in < bytes ? in : bytes;
     return (uint64_t)bytes * TICKS_PER_SECOND / s->byte_rate;
 }
@@ -217,11 +217,11 @@ static uint64_t runway_ticks(hi_stream_t *s) {
 // rate: now plus the runway, on get_ticks()'s clock, which is 64 bits and
 // never wraps (the CPU's 32-bit counter wraps about every 91 s, and a
 // wrapped time would sort wrong).
-static uint64_t runs_out_at(hi_stream_t *s) {
+static uint64_t runs_out_at(stream_t *s) {
     return get_ticks() + runway_ticks(s);
 }
 
-static void trace_add(hi_stream_t *s, uint32_t a, uint32_t b) {
+static void trace_add(stream_t *s, uint32_t a, uint32_t b) {
     uint32_t w[2] = { a, b };
     const uint8_t *p = (const uint8_t *)w;
     for (int i = 0; i < (int)sizeof(w); i++) {
@@ -253,7 +253,7 @@ static uint32_t min_u32(uint32_t a, uint32_t b) {
 #define KEY_NOT_ACTIVE          (1ull << 62)            // a should whose Vine isn't active
 #define KEY_BLOCKING            ((io_key_t)0)           // must 0: the most urgent
 
-static io_key_t key_should(hi_stream_t *s) {
+static io_key_t key_should(stream_t *s) {
     uint64_t rank = runs_out_at(s);
     assertf(rank < KEY_NOT_ACTIVE, "stream: rank %llu doesn't fit in 62 bits", rank);
     return KEY_SHOULD | (s->active ? 0 : KEY_NOT_ACTIVE) | rank;
@@ -287,7 +287,7 @@ static void read_done(file_read_t *r, void *ctx);
 // How many units a read for s would bring from the end of its run, up to
 // max_units: as many as one card read and one DMA can take. Changes nothing.
 // 0 if there's nothing to bring.
-static uint32_t choose_read(hi_stream_t *s, uint32_t max_units) {
+static uint32_t choose_read(stream_t *s, uint32_t max_units) {
     uint32_t u = end_unit(s);
     uint32_t n = min_u32(max_units, MAX_TRANSFER_UNITS);
     n = min_u32(n, s->file_units - u);              // the end of the file
@@ -300,7 +300,7 @@ static uint32_t choose_read(hi_stream_t *s, uint32_t max_units) {
 // Submit a read for s of up to max_units units, with key. Returns how many
 // units it brings: 0 if there's nothing to bring (then nothing was
 // submitted).
-static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
+static uint32_t submit_read(stream_t *s, uint32_t max_units, io_key_t key) {
     uint32_t n = choose_read(s, max_units);
     if (n == 0) {
         return 0;
@@ -310,13 +310,13 @@ static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
     // Making room moved the run's front, not its end: the units go right
     // after it.
     uint32_t u = end_unit(s);
-    uint32_t offset = u * HI_STREAM_UNIT;
+    uint32_t offset = u * STREAM_UNIT;
     s->read.first_unit = u;
     s->read.num_units = n;
     s->read.file_read = (file_read_t){
         .file = &s->file,
         .offset = offset,
-        .len = min_u32(n * HI_STREAM_UNIT, s->size - offset),   // the file's last unit is shorter
+        .len = min_u32(n * STREAM_UNIT, s->size - offset),      // the file's last unit is shorter
         .dst = slot_data(s, end_slot(s)),
         .done = read_done,
         .ctx = s,
@@ -329,7 +329,7 @@ static uint32_t submit_read(hi_stream_t *s, uint32_t max_units, io_key_t key) {
 // just opened: its waiting read's key follows; or, with room and no read,
 // it gets one. A read under way is left alone: its key no longer decides
 // anything.
-static void update_read(hi_stream_t *s) {
+static void update_read(stream_t *s) {
     switch (file_read_state(&s->read.file_read)) {
     case IO_WAITING:
         file_read_set_key(&s->read.file_read, key_should(s));
@@ -346,11 +346,11 @@ static void update_read(hi_stream_t *s) {
     }
 }
 
-// The reader can't go on without the unit at the run's end (hi_stream_read):
+// The reader can't go on without the unit at the run's end (stream_read):
 // the stream's read becomes a blocker's, key 0, bringing up to want units.
 // Nothing to do if its read is already one, or is under way (bringing the
 // run's end); a waiting prefetch is replaced.
-static void hurry_read(hi_stream_t *s, uint32_t want) {
+static void hurry_read(stream_t *s, uint32_t want) {
     switch (file_read_state(&s->read.file_read)) {
     case IO_ACTIVE:
         return;
@@ -373,7 +373,7 @@ static void hurry_read(hi_stream_t *s, uint32_t want) {
 // The read's units are in their slots: the run grows to include them, and
 // the next read is asked for.
 static void read_done(file_read_t *r, void *ctx) {
-    hi_stream_t *s = ctx;
+    stream_t *s = ctx;
     // Closing a stream cancels its read, so it's never told after.
     assertf(s->open, "stream: a read done for a closed stream");
     assertf(end_unit(s) == s->read.first_unit, "stream: the run moved under a read");
@@ -387,35 +387,35 @@ static void read_done(file_read_t *r, void *ctx) {
 // --------------------------------------------------------------------------
 // Opening and closing
 
-// The find is done (hi_stream_open): the file's size, and its pieces, walked
+// The find is done (stream_open): the file's size, and its pieces, walked
 // once: every piece but the last must end on a unit (a cluster a whole
 // number of units, on the card), and how many there are goes in the stats.
 // After this, where a unit is is the door's arithmetic, and the stream's
 // first read brings the start of the file.
 static void find_done(file_open_t *o, bool found, void *ctx) {
-    hi_stream_t *s = ctx;
+    stream_t *s = ctx;
     assertf(found, "stream: no %s", o->path);
     s->size = s->file.size;
-    s->file_units = (s->size + HI_STREAM_UNIT - 1) / HI_STREAM_UNIT;
+    s->file_units = (s->size + STREAM_UNIT - 1) / STREAM_UNIT;
     uint32_t pieces = 0;
     for (uint32_t offset = 0; offset < s->size; pieces++) {
         uint32_t end = file_piece_end(&s->file, offset);
-        assertf(end >= s->size || end % HI_STREAM_UNIT == 0,
-            "stream: %s has a piece ending at %lu, not a multiple of %d", s->name, end, HI_STREAM_UNIT);
+        assertf(end >= s->size || end % STREAM_UNIT == 0,
+            "stream: %s has a piece ending at %lu, not a multiple of %d", s->name, end, STREAM_UNIT);
         offset = end;
     }
     s->stats.extents = pieces;
     update_read(s);
 }
 
-static bool file_found(hi_stream_t *s) {
+static bool file_found(stream_t *s) {
     return file_open_state(&s->find) == IO_DONE;
 }
 
 // What only the find knows (the file's size, where it is) waits for it, the
 // way a read waits for its bytes (VINES.md, "Async opens"): the find goes
 // next (key 0), and the I/O layer runs until it's done. Counted as blocking.
-static void wait_for_find(hi_stream_t *s) {
+static void wait_for_find(stream_t *s) {
     if (file_found(s)) {
         return;
     }
@@ -424,20 +424,20 @@ static void wait_for_find(hi_stream_t *s) {
     file_open_wait(&s->find);
 }
 
-hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
+stream_t *stream_open(const char *name, const stream_parms_t *parms) {
     assertf(parms && parms->slots && parms->num_slots > 0,
         "stream: %s opened without cache memory", name);
-    assertf(((uintptr_t)parms->slots & (HI_STREAM_SLOTS_ALIGN - 1)) == 0,
-        "stream: cache memory %p isn't %d-byte aligned", parms->slots, HI_STREAM_SLOTS_ALIGN);
+    assertf(((uintptr_t)parms->slots & (STREAM_SLOTS_ALIGN - 1)) == 0,
+        "stream: cache memory %p isn't %d-byte aligned", parms->slots, STREAM_SLOTS_ALIGN);
 
     int idx = 0;
-    while (idx < HI_STREAM_MAX && streams[idx].open) {
+    while (idx < STREAM_MAX && streams[idx].open) {
         idx++;
     }
-    assertf(idx < HI_STREAM_MAX, "stream: more than %d open", HI_STREAM_MAX);
+    assertf(idx < STREAM_MAX, "stream: more than %d open", STREAM_MAX);
 
-    hi_stream_t *s = &streams[idx];
-    *s = (hi_stream_t){0};
+    stream_t *s = &streams[idx];
+    *s = (stream_t){0};
     s->open = true;
     s->slots = parms->slots;
     s->num_slots = parms->num_slots;
@@ -463,13 +463,13 @@ hi_stream_t *hi_stream_open(const char *name, const hi_stream_parms_t *parms) {
 // The slots are the opener's again once this returns: canceling the
 // stream's find and its read makes it so (a cancel waits for a copy under way into them,
 // and discards data still on the card).
-void hi_stream_close(hi_stream_t *s) {
+void stream_close(stream_t *s) {
     file_open_cancel(&s->find);
     file_read_cancel(&s->read.file_read);
     s->open = false;
 }
 
-void hi_stream_set_active(hi_stream_t *s, bool active) {
+void stream_set_active(stream_t *s, bool active) {
     s->active = active;
     // Its find's key follows, while it walks; once it's found, its waiting
     // read's (a find is waited on only inside wait_for_find, which returns
@@ -481,27 +481,27 @@ void hi_stream_set_active(hi_stream_t *s, bool active) {
     }
 }
 
-bool hi_stream_found(hi_stream_t *s) {
+bool stream_found(stream_t *s) {
     return file_found(s);
 }
 
-uint32_t hi_stream_size(hi_stream_t *s) {
+uint32_t stream_size(stream_t *s) {
     wait_for_find(s);
     return s->size;
 }
 
-const char *hi_stream_name(hi_stream_t *s) {
+const char *stream_name(stream_t *s) {
     return s->name;
 }
 
-uint32_t hi_stream_cached_ahead(hi_stream_t *s) {
+uint32_t stream_cached_ahead(stream_t *s) {
     if (!file_found(s)) {
         return 0;
     }
     return cached_ahead(s);
 }
 
-hi_stream_stats_t hi_stream_stats(hi_stream_t *s) {
+stream_stats_t stream_stats(stream_t *s) {
     return s->stats;
 }
 
@@ -513,7 +513,7 @@ hi_stream_stats_t hi_stream_stats(hi_stream_t *s) {
 // empty, at the reader, and the read for the old run is canceled. So the
 // run always follows its reader, the moment it moves. Either way the runway
 // changed, and the read follows (update_read).
-static void move_reader(hi_stream_t *s, uint32_t offset) {
+static void move_reader(stream_t *s, uint32_t offset) {
     s->pos = offset;
     uint32_t u = reader_unit(s);
     if (units_forward(s, s->run.first_unit, u) > s->run.length) {
@@ -524,17 +524,17 @@ static void move_reader(hi_stream_t *s, uint32_t offset) {
 }
 
 // Copy what's cached from offset on, stopping at the first unit that isn't.
-static int copy_cached(hi_stream_t *s, uint32_t offset, uint8_t *dst, int len) {
+static int copy_cached(stream_t *s, uint32_t offset, uint8_t *dst, int len) {
     int done = 0;
     while (done < len && offset + done < s->size) {
         uint32_t o = offset + done;
-        uint32_t d = units_forward(s, s->run.first_unit, o / HI_STREAM_UNIT);
+        uint32_t d = units_forward(s, s->run.first_unit, o / STREAM_UNIT);
         if (d >= s->run.length) {
             break;
         }
         uint32_t slot = (s->run.first_slot + d) % s->num_slots;
-        uint32_t in = o % HI_STREAM_UNIT;
-        int n = HI_STREAM_UNIT - in;
+        uint32_t in = o % STREAM_UNIT;
+        int n = STREAM_UNIT - in;
         if (n > len - done) n = len - done;
         if (n > (int)(s->size - o)) n = s->size - o;
         memcpy(dst + done, slot_data(s, slot) + in, n);
@@ -543,14 +543,14 @@ static int copy_cached(hi_stream_t *s, uint32_t offset, uint8_t *dst, int len) {
     return done;
 }
 
-void hi_stream_seek(hi_stream_t *s, uint32_t offset) {
+void stream_seek(stream_t *s, uint32_t offset) {
     wait_for_find(s);
     assertf(offset < s->size, "stream: seek to %lu, past the end of %s (%lu bytes)",
         offset, s->name, s->size);
     move_reader(s, offset);
 }
 
-int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
+int stream_try_read(stream_t *s, uint32_t offset, void *dst, int len) {
     if (!file_found(s)) {
         s->stats.try_misses++;
         return 0;
@@ -568,7 +568,7 @@ int hi_stream_try_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
     return n;
 }
 
-int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
+int stream_read(stream_t *s, uint32_t offset, void *dst, int len) {
     uint8_t *d = dst;
     int done = 0;
     wait_for_find(s);
@@ -592,10 +592,10 @@ int hi_stream_read(hi_stream_t *s, uint32_t offset, void *dst, int len) {
         // right at its end, and what's cached from it on has been copied, so
         // that unit is the run's end. Bring it now, at least the minimum, and
         // enough for the rest of the request if it fits in one transfer.
-        assertf(end_unit(s) == (offset + done) / HI_STREAM_UNIT,
-            "stream: missing unit %lu isn't the run's end %lu", (offset + done) / HI_STREAM_UNIT, end_unit(s));
-        uint32_t last = (offset + len - 1) / HI_STREAM_UNIT;
-        uint32_t want = last - (offset + done) / HI_STREAM_UNIT + 1;
+        assertf(end_unit(s) == (offset + done) / STREAM_UNIT,
+            "stream: missing unit %lu isn't the run's end %lu", (offset + done) / STREAM_UNIT, end_unit(s));
+        uint32_t last = (offset + len - 1) / STREAM_UNIT;
+        uint32_t want = last - (offset + done) / STREAM_UNIT + 1;
         if (want < BLOCKING_MIN_UNITS) want = BLOCKING_MIN_UNITS;
         hurry_read(s, want);
         io_poll();

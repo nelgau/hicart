@@ -2,7 +2,7 @@
 #
 # Build the SD image for the stream-test ROM: build/test.img (the test card's) plus frag.bin, a
 # file deliberately split into several pieces on the card, so the stream's
-# cluster map (src/stream/hi_stream.c) is tested on a fragmented file and not just
+# cluster map (src/stream/stream.c) is tested on a fragmented file and not just
 # on our (contiguous) media.
 #
 #   scripts/make-stream-test-image.sh [sd.img] [out.img]

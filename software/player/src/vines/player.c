@@ -5,7 +5,7 @@
 #include "vines/renderer.h"
 #include "vines/speaker.h"
 #include "vines/media.h"
-#include "stream/hi_stream.h"
+#include "stream/stream.h"
 #include "io/io.h"
 
 #include "logging/frame_budget.h"

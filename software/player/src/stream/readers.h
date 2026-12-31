@@ -4,9 +4,9 @@
 #include <video.h>
 #include <wav64.h>
 
-#include "stream/hi_stream.h"
+#include "stream/stream.h"
 
-// libdragon's reader interfaces over streams (hi_stream.h). A reader reads
+// libdragon's reader interfaces over streams (stream.h). A reader reads
 // one open stream and keeps its own read position; when that moves (a
 // rewind, a seek), the stream moves with it, so its read starts bringing
 // the bytes there at once. The stream belongs to whoever opened it, who
@@ -22,7 +22,7 @@
 // - wav64: read waits for whatever is missing. Audio must never starve; if
 //   the reads keep up, it never has to wait.
 
-video_reader_t readers_video(hi_stream_t *s);
-wav64_reader_t readers_wav64(hi_stream_t *s);
+video_reader_t readers_video(stream_t *s);
+wav64_reader_t readers_wav64(stream_t *s);
 
 #endif

@@ -40,7 +40,9 @@ LOGGING = $(wildcard src/logging/*.c)
 CART_PARTS = src/sd/cmd.c src/sd/sd_cart.c src/core/seed_cart.c
 FAKE_PARTS = src/sd/sd_fake.c src/core/seed_fake.c
 SD      = $(filter-out $(CART_PARTS) $(FAKE_PARTS),$(wildcard src/sd/*.c))
-STREAM  = $(wildcard src/stream/*.c)
+# The stream, then its readers: the order they were linked in when the
+# stream was hi_stream.c (until 12-30), so the rename moved nothing.
+STREAM  = src/stream/stream.c src/stream/readers.c
 IO      = $(wildcard src/io/*.c)
 FAT     = $(wildcard src/fat/*.c)
 PARTS   = $(CORE_AND_VINES) $(STREAM) $(IO) $(FAT) $(SD) $(LOGGING)
@@ -56,7 +58,7 @@ LAYOUT_PAD = $(if $(strip $(HI_PAD_TEXT)$(HI_PAD_TEXT_END)$(HI_PAD_DATA)$(HI_PAD
 # The objects for a list of sources.
 objs = $(patsubst %.c,$(BUILD_DIR)/%.o,$(1))
 
-# Includes name the module's folder: "vines/vine.h", "stream/hi_stream.h",
+# Includes name the module's folder: "vines/vine.h", "stream/stream.h",
 # "logging/av_log.h" (from src/), "tests/sync_test.h" (from the root).
 N64_C_AND_CXX_FLAGS += -Isrc -I.
 

@@ -6,7 +6,7 @@
 #include "vines/vine.h"
 #include "logging/frame_log.h"
 #include "logging/frame_hash.h"
-#include "stream/hi_stream.h"
+#include "stream/stream.h"
 #include "stream/readers.h"
 
 // See vine.h.
@@ -35,7 +35,7 @@
 //   never binds (the 2 frames take longer than the audio's second unit);
 //   it's here so being ready doesn't depend on that.
 #define VINE_READY_FRAMES       2
-#define VINE_READY_AUDIO_BYTES  HI_STREAM_UNIT
+#define VINE_READY_AUDIO_BYTES  STREAM_UNIT
 
 // The streams. Their reads are ranked by when they run out, at these rates.
 // Audio: every clip's is ~16 KB/s (VADPCM); 10 slots (40 KB) is ~2.5 s.
@@ -59,7 +59,7 @@
 // The deck
 
 static uint8_t *cache_alloc(int num_slots) {
-    uint8_t *m = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(num_slots));
+    uint8_t *m = memalign(STREAM_SLOTS_ALIGN, STREAM_SLOTS_SIZE(num_slots));
     assertf(m, "vine: out of memory for a stream's %d slots", num_slots);
     return m;
 }
@@ -96,13 +96,13 @@ static void audio_filename(char *dst, size_t size, const char *clip) {
 void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
     *v = (vine_t){0};
     v->deck = deck;
-    v->video_stream = hi_stream_open(clip,
-        &(hi_stream_parms_t){ .slots = deck->video_cache, .num_slots = VINE_VIDEO_SLOTS,
+    v->video_stream = stream_open(clip,
+        &(stream_parms_t){ .slots = deck->video_cache, .num_slots = VINE_VIDEO_SLOTS,
                               .byte_rate = VINE_VIDEO_BYTE_RATE });
     char audio_fn[256];
     audio_filename(audio_fn, sizeof(audio_fn), clip);
-    v->audio_stream = hi_stream_open(audio_fn,
-        &(hi_stream_parms_t){ .slots = deck->audio_cache, .num_slots = VINE_AUDIO_SLOTS,
+    v->audio_stream = stream_open(audio_fn,
+        &(stream_parms_t){ .slots = deck->audio_cache, .num_slots = VINE_AUDIO_SLOTS,
                               .byte_rate = VINE_AUDIO_BYTE_RATE });
     v->state = VINE_WARMING;
 }
@@ -111,12 +111,12 @@ void vine_open(vine_t *v, vine_deck_t *deck, const char *clip) {
 // still there: nothing has read it yet.) A file shorter than that is warm
 // once it's all in. Not before its file is found: asking its size would
 // wait for the find.
-static bool stream_warm(hi_stream_t *s, uint32_t warm_bytes) {
-    if (!hi_stream_found(s)) {
+static bool stream_warm(stream_t *s, uint32_t warm_bytes) {
+    if (!stream_found(s)) {
         return false;
     }
-    uint32_t size = hi_stream_size(s);
-    return hi_stream_cached_ahead(s) >= (warm_bytes < size ? warm_bytes : size);
+    uint32_t size = stream_size(s);
+    return stream_cached_ahead(s) >= (warm_bytes < size ? warm_bytes : size);
 }
 
 // The codecs open, each on its stream.
@@ -134,12 +134,12 @@ static void open_codecs(vine_t *v) {
     video_info_t info = video_get_info(v->video);
     assertf(info.width == MEDIA_WIDTH && info.height == MEDIA_HEIGHT,
         "vine: %s is %dx%d; every Vine's video is %dx%d",
-        hi_stream_name(v->video_stream), info.width, info.height, MEDIA_WIDTH, MEDIA_HEIGHT);
+        stream_name(v->video_stream), info.width, info.height, MEDIA_WIDTH, MEDIA_HEIGHT);
     assertf(memcmp(&info.colorspace, &MEDIA_COLORSPACE, sizeof(info.colorspace)) == 0,
-        "vine: %s isn't in every Vine's video's colorspace", hi_stream_name(v->video_stream));
+        "vine: %s isn't in every Vine's video's colorspace", stream_name(v->video_stream));
 
     wav64_reader_t audio_reader = readers_wav64(v->audio_stream);
-    v->audio = wav64_load_reader(&audio_reader, hi_stream_name(v->audio_stream), NULL);
+    v->audio = wav64_load_reader(&audio_reader, stream_name(v->audio_stream), NULL);
     // The audio loops by itself, the whole file: it's the clock, and it
     // only stops when the Vine does (NOTES, "the clock, measured and read",
     // 3: going back to its start is reading on, for its stream).
@@ -158,8 +158,8 @@ void vine_close(vine_t *v) {
         wav64_close(v->audio);
         video_close(v->video);
     }
-    hi_stream_close(v->audio_stream);
-    hi_stream_close(v->video_stream);
+    stream_close(v->audio_stream);
+    stream_close(v->video_stream);
     *v = (vine_t){0};
 }
 
@@ -188,16 +188,16 @@ vine_state_t vine_state(vine_t *v) {
 void vine_set_active(vine_t *v, bool active) {
     v->active = active;
     // Its streams' reads go first while it's the active Vine, playing or
-    // still getting ready (hi_stream.h).
-    hi_stream_set_active(v->video_stream, active);
-    hi_stream_set_active(v->audio_stream, active);
+    // still getting ready (stream.h).
+    stream_set_active(v->video_stream, active);
+    stream_set_active(v->audio_stream, active);
 }
 
 // Ready to start: enough frames decoded and waiting, and enough of the
 // audio cached (pre-roll, above).
 static bool ready(vine_t *v) {
     return video_frames_waiting(v->video) >= VINE_READY_FRAMES &&
-        hi_stream_cached_ahead(v->audio_stream) >= VINE_READY_AUDIO_BYTES;
+        stream_cached_ahead(v->audio_stream) >= VINE_READY_AUDIO_BYTES;
 }
 
 // Its clock starts, from its audio's first sample: the loop puts that audio

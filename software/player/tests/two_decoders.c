@@ -5,7 +5,7 @@
 #include <video.h>
 
 #include "core/boot.h"
-#include "stream/hi_stream.h"
+#include "stream/stream.h"
 #include "stream/readers.h"
 #include "io/card_disk.h"
 #include "io/io.h"
@@ -67,8 +67,8 @@
 typedef struct {
     const char *clip;
     video_t *video;
-    hi_stream_t *stream;    // its video stream
-    uint8_t *slots;         // its video stream's cache memory (hi_stream.h)
+    stream_t *stream;       // its video stream
+    uint8_t *slots;         // its video stream's cache memory (stream.h)
     uint32_t *hashes;       // one per picture: recorded alone, or checked against
     bool record;
     uint32_t total;         // FNV-1a over every picture's Y plane in order (the player's hash)
@@ -93,10 +93,10 @@ static void dec_open(dec_t *d, const char *clip, uint32_t *hashes, bool record) 
     } else {
         snprintf(path, sizeof(path), "%s%s.m1v", media_region_dir(), clip);
     }
-    d->slots = memalign(HI_STREAM_SLOTS_ALIGN, HI_STREAM_SLOTS_SIZE(TD_VIDEO_SLOTS));
+    d->slots = memalign(STREAM_SLOTS_ALIGN, STREAM_SLOTS_SIZE(TD_VIDEO_SLOTS));
     assertf(d->slots, "two decoders: out of memory for the slots");
-    d->stream = hi_stream_open(path,
-        &(hi_stream_parms_t){ .slots = d->slots, .num_slots = TD_VIDEO_SLOTS,
+    d->stream = stream_open(path,
+        &(stream_parms_t){ .slots = d->slots, .num_slots = TD_VIDEO_SLOTS,
                               .byte_rate = TD_VIDEO_BYTE_RATE });
     video_reader_t r = readers_video(d->stream);
     d->video = video_open_reader(&mpeg1_codec, &r,
@@ -108,7 +108,7 @@ static void dec_close(dec_t *d) {
     if (d->has_last) video_frame_unref(&d->last);
     video_close(d->video);
     d->video = NULL;
-    hi_stream_close(d->stream);
+    stream_close(d->stream);
     d->stream = NULL;
     free(d->slots);
     d->slots = NULL;

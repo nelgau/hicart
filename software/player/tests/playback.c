@@ -5,7 +5,7 @@
 #include "core/boot.h"
 #include "vines/media.h"
 #include "vines/player.h"
-#include "stream/hi_stream.h"
+#include "stream/stream.h"
 #include "io/io.h"
 #include "sd/sd_card.h"
 #include "logging/frame_log.h"
