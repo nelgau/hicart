@@ -32,8 +32,13 @@
 .DEFAULT_GOAL := help
 
 # The bench's hardware: which board is on it, the JTAG adapter, the
-# flash's layout, the iBoot, the YKUSH.
-include bench.env
+# flash's layout, the iBoot, the YKUSH. There are two benches, a file
+# each: bench.env, the dev board's, and bench-03.env, the gift board's in
+# the harness console (NOTES, "two benches"). The command line chooses
+# (make power-cycle BENCH=bench-03.env); the environment doesn't, as
+# within the files.
+BENCH = bench.env
+include $(BENCH)
 
 # The board the gateware is built for, from bench.env; the command line
 # wins (make run-player BOARD=dev_b). Every target that builds or sends
@@ -60,9 +65,15 @@ BRINGUP_ROM = software/bringup/hicart.z64
 IBOOT = scripts/set_power_state.sh --host $(IBOOT_HOST)
 YKUSH = ykushcmd ykushxs -s $(YKUSH_SERIAL)
 
+# What a bench doesn't have, a target that needs it says so and stops:
+# $(call needs,IBOOT_HOST,the console's power). bench-03.env has no YKUSH
+# and no log port.
+needs = @test -n "$($(1))" || { echo "$(BENCH) has no $(1), for $(2)."; exit 2; }
+
 .PHONY: help
 help:
-	@echo "To the cart (the bench's hardware is in bench.env):"
+	@echo "To the cart (the bench's hardware is in bench.env; BENCH=bench-03.env for"
+	@echo "the harness console's, the gift board's):"
 	@echo "  make send               the bitstream to the FPGA (built first if needed);"
 	@echo "                          REGION=ntsc or pal to start the CIC in that region"
 	@echo "  make send-file FILE=X   a bitstream file as it is, nothing built first (an"
@@ -173,10 +184,13 @@ no-forced-region:
 
 .PHONY: power-on power-off power-cycle
 power-on:
+	$(call needs,IBOOT_HOST,the console's power)
 	$(IBOOT) --state 1
 power-off:
+	$(call needs,IBOOT_HOST,the console's power)
 	$(IBOOT) --state 0
 power-cycle:
+	$(call needs,IBOOT_HOST,the console's power)
 	$(IBOOT) --state 0
 	$(IBOOT) --state 1
 
@@ -189,11 +203,18 @@ BOARD_OFF_SECONDS = 2
 
 .PHONY: board-power-on board-power-off cold-boot
 board-power-on:
+	$(call needs,YKUSH_SERIAL,the board's USB power)
 	$(YKUSH) -u
 	scripts/wait_for_usb.sh $(BOARD_SERIAL)
 board-power-off:
+	$(call needs,YKUSH_SERIAL,the board's USB power)
 	$(YKUSH) -d
+# A bench without a YKUSH has a board with no USB power (the gift board):
+# the console's off is the board's off, and coming back the FPGA loads the
+# flash's bitstream (make flash-gateware puts the build's there).
+ifneq ($(YKUSH_SERIAL),)
 cold-boot: gateware
+	$(call needs,IBOOT_HOST,the console's power)
 	$(IBOOT) --state 0
 	$(YKUSH) -d
 	sleep $(BOARD_OFF_SECONDS)
@@ -201,9 +222,17 @@ cold-boot: gateware
 	scripts/wait_for_usb.sh $(BOARD_SERIAL)
 	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
 	$(IBOOT) --state 1
+else
+cold-boot:
+	$(call needs,IBOOT_HOST,the console's power)
+	$(IBOOT) --state 0
+	sleep $(BOARD_OFF_SECONDS)
+	$(IBOOT) --state 1
+endif
 
 .PHONY: log
 log:
+	$(call needs,BOARD_SERIAL,the log)
 	uv run --project gateware --locked python scripts/log.py --serial $(BOARD_SERIAL) --baud $(BOARD_BAUD) $(LOG_ARGS)
 
 .PHONY: run-player run-bringup run-testrom
