@@ -3,6 +3,25 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, late afternoon: 0x40 clean in the -03 too; the IPL3's tool
+
+The RAM test with RI_CONFIG=0x40, on the gift board in the -03 (watched
+on the screen; no log there): 1650 passes from 3:00 pm, about 20
+minutes, no errors. So the automatic mode is clean on both consoles we
+have; the burst corruption libdragon's comment warns of didn't show.
+
+software/ipl3/ipl3.py, path A's first piece: `check ROM` names a ROM's
+IPL3 (the 6102/7101 one is known by the CRC32 of its bytes, 90bb6cb5,
+as the ROM tools of the time knew it, and now by a SHA-256 too) and
+recomputes the header checksum that IPL3 checks (1 MiB from 0x1000, the
+6102/7101 seed f8ca4ddc); `extract ROM OUT` writes the IPL3 out, only if
+it's the known one. Its self-check, on Nelson's sm64.z64 (run on the
+Mac, read-only; only hashes came back): the 6102/7101 IPL3, sha256
+61e88238...c46e, and the computed checksum 635a2bff 8b022326, the same
+as the ROM's header. Our player and the old hicart-loop ROM carry
+libdragon's IPL3 (other CRC32s) and a header checksum of zero, as
+libdragon's boot doesn't check one.
+
 ## 2026-12-31, afternoon: the boot with Nintendo's IPL3, mapped (a plan, not built)
 
 What libdragon's IPL3 is (software/libdragon/boot/, its README and the
