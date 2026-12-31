@@ -3,6 +3,42 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-30, evening: the gift board boots
+
+The boards from JLC arrived in the afternoon (DHL's hold was nothing),
+and the first one came up on its first power cycle, the whole way: the
+configuration LED, the title, START, the Vines. The question the order
+was meant to answer, whether JLC can build a working cart from our files
+alone (could it replace the dev board if it had to?), is answered yes.
+
+- *Out of the frame:* flush cutters at each mouse bite, close to the
+  board, so the frame takes the stress and the board doesn't flex (a
+  BGA's joints crack under flex); the nubs filed flat.
+- *Before power:* the Tag-Connect cable beeped end to end, IDC pin n to
+  pogo pin n, neighbors silent; and 3V3 not shorted to ground, at J4.
+- *In the harness N64, top off* (the Tag-Connect can't be reached in a
+  console with its top on), with the second JTAG adapter, whose serial is
+  its chip's name, `FT2232HL` (`FT5YLSVU` is the harness's, `FT5RTNBA`
+  the dev board's own FT2232H). bench.env is left alone; the command
+  line overrides it:
+
+      make power-on
+      ecpprog -d s:0x0403:0x6010:FT2232HL -I B -t     # IDs: 41111043 (LFE5U-25), EF4018 (W25Q128)
+      make flash-gateware BOARD=gift_a JTAG_DEVICE=s:0x0403:0x6010:FT2232HL
+      make flash-player JTAG_DEVICE=s:0x0403:0x6010:FT2232HL
+      make power-cycle
+
+  The LED stayed dark after the flash (the FPGA isn't reloaded by it),
+  and lit at the power cycle: loading from flash at power-on is the
+  path Alex's cart takes, so that's the one tested.
+- *Next for it:* the soak test, a shell, and the region test on both
+  consoles inside the shell. On the desk, J4 and a bench supply can
+  power it for programming instead of a console (PLAN).
+- *Found on the way:* rev A is reversed: its F.Cu faces the back of the
+  console. The fix is the frame mirrored, not the parts, and the edge
+  fingers' footprint split in two (PLAN, "the board the right way
+  round").
+
 ## 2026-12-30, evening: three small, sure things (branch `small-sure-things`)
 
 - *`make verify BASE=<ref> ASSERTS=out`:* both sides built with the

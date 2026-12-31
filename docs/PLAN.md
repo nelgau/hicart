@@ -98,6 +98,16 @@ GIFT-BOARD.md has the design; this is the order.
 - [x] Order the gift boards: five PCBs, two assembled
       (W2026121711535320; production files in `production/rev-a/`)
       (12-16)
+- [x] The gift board's first power-up (12-30): out of the frame by flush
+      cutters at each tab (not snapped: the BGA); 3V3 not shorted to
+      ground; in the harness N64, top off, the second JTAG adapter
+      (`FT2232HL`) found the LFE5U-25 (41111043) and the W25Q128
+      (EF4018); the gateware for `gift_a` and the player flashed and
+      verified; and on the first power cycle the configuration LED lit
+      and it booted to the title, then the Vines. JLC built a board that
+      works, the 25 MHz oscillator with it (NOTES, "the gift board boots")
+- [ ] Soak-test the gift boards, then one into a shell, and the region
+      test on both consoles with it inside
 - [ ] JLC's production files: compare them with what we sent (holes,
       outline, tabs, the offset fiducial, copper, mask), then confirm
       the parts placement, then the photo confirmation. Compared (12-19):
@@ -135,6 +145,34 @@ GIFT-BOARD.md has the design; this is the order.
       pin. The player polls by design and won't use it (GIFT-BOARD.md,
       "No cart IRQ"), but a board that's re-laid anyway should have it
       (12-29, Nelson: it would bug him to have had the chance and not)
+- [ ] Next revision: the board the right way round (12-30, Nelson:
+      important, but not next). Rev A's front, F.Cu, where the parts are,
+      faces the back of the console when the cart is in. The parts stay
+      on the front, conceptually; what flips is the frame the shell and
+      the slot decide: the outline and its keyways, the shield's ground
+      strips at the edges, the post's keepout (the posts are coaxial, so
+      one place on both faces: GIFT-BOARD.md), the shell's screw holes,
+      the tab gaps, the SD card's room. In this order:
+      - The edge fingers: in nelgau-kicad-lib, today's footprint renamed
+        `N64_Cartridge_Edge_Reversed`, unchanged, and a new
+        `N64_Cartridge_Edge`, flipped (pads mirrored, F.Cu and B.Cu
+        swapped, each pin number with its physical finger). In the same
+        step hicart-dev and hicart-gift point at `_Reversed`, so neither
+        board changes meaning (proven: their Gerbers the same); else the
+        next "update from library" would mirror their fingers silently
+      - The frame alone, mirrored, before any part moves, checked by a
+        script against rev A (every finger by number and net, the holes,
+        the post and the outline, each at the same place seen from the
+        console's front and facing the same way), then a 1:1 print
+        closed in a shell
+      - The outline smaller too (much of rev A is empty): what the
+        keyways, the shield's contacts, the fingers and the post allow,
+        measured before the new outline is drawn
+- [ ] Programming a board on the desk, not in a console: a bench supply
+      at 3.3 V into J4 (GND and 3V3, the bench-supply header), current
+      limited, never with the board in a console; spring clips for J4 to
+      buy. The Tag-Connect can't be reached in an N64 with its top on, so
+      in a console it's the harness, top off (12-30)
 
 Small things from the order, any spare hour:
 
