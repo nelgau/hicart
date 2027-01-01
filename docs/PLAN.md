@@ -23,6 +23,13 @@ as we learn, and the wording below is a description, not a commitment.
 Small things, any spare hour: the repeat's timing, the pre-roll delay,
 the bit-rate headroom (SD, decode, drawing).
 
+The picture and the sound, measured, not judged through the capture
+adapter (added 1-1): PAL's washed-out color (under way, branch
+`pal-area`); how the Vines' color is reproduced, on both standards; and
+audio against video, on the scope (a "flash and beep" Vine: one frame
+white, a tone starting on the same frame, the gap measured at the
+connectors).
+
 ---
 
 ## The detail
@@ -327,6 +334,13 @@ console.
       ROM's header and the region")
 - [ ] A bench script for the tedious part: set the region, power-cycle,
       read the log, report boot or no boot, for each case
+- [ ] Before the gift board ships: its last boot in the PAL console, so
+      Alex's first power-on isn't the one that learns the region (the
+      first boot after a change of region fails, by design) (1-1)
+- [ ] Someday, for fun: tell the console's region before the CIC's hello,
+      by measuring a clock at the cart slot that comes from the console's
+      crystal, if one reaches the slot (PAL and NTSC consoles run from
+      different crystals). Check the cart's pinout first (1-1)
 - [x] Settle the EEPROM's part and pins before the gift board's layout is
       final: an AT24C02D-STUM, SCL on B1 and SDA on B2, 10k pull-ups (12-14)
 - [ ] Only if we ever see a hang after the reset button: a timeout
