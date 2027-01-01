@@ -449,10 +449,11 @@ $(VI_DUMP_STAMP): FORCE
 $(call objs,src/title/title.c): $(VI_DUMP_STAMP)
 
 # HI_BARS=1: an instrument, the title covered by full-height 75% color bars
-# (src/title/title.c), to measure the color against the burst on a scope.
+# (src/title/title.c), to measure the color against the burst on a scope;
+# HI_BARS=2, the same bars with a quarter of their color (pastels).
 HI_BARS ?=
 ifneq ($(HI_BARS),)
-N64_C_AND_CXX_FLAGS += -DHI_BARS
+N64_C_AND_CXX_FLAGS += -DHI_BARS=$(HI_BARS)
 endif
 BARS_STAMP = $(BUILD_DIR)/bars.stamp
 $(BARS_STAMP): FORCE

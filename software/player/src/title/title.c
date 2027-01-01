@@ -619,10 +619,20 @@ void title_frame(surface_t *screen, title_overlay_t overlay, void *ctx)
     // blue, black; 40 pixels each. For measuring the color against the
     // burst on NTSC and on PAL (PAL's washed-out color).
     {
+#if HI_BARS == 2
+        // HI_BARS=2: the same bars with a quarter of their color, each
+        // keeping its brightness (Y + (C - Y) / 4, Rec. 601's Y): pastels,
+        // to see whether weak color is lost where strong color isn't.
+        static const color_t bars[8] = {
+            {191, 191, 191, 255}, {175, 175, 127, 255}, {100, 148, 148, 255}, {84, 132, 84, 255},
+            {107, 59, 107, 255},  {91, 43, 43, 255},    {16, 16, 64, 255},    {0, 0, 0, 255},
+        };
+#else
         static const color_t bars[8] = {
             {191, 191, 191, 255}, {191, 191, 0, 255}, {0, 191, 191, 255}, {0, 191, 0, 255},
             {191, 0, 191, 255},   {191, 0, 0, 255},   {0, 0, 191, 255},   {0, 0, 0, 255},
         };
+#endif
         rdpq_set_mode_fill(bars[0]);
         for (int i = 0; i < 8; i++) {
             rdpq_set_fill_color(bars[i]);
