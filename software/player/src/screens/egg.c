@@ -8,6 +8,7 @@
 #include "screens/screen.h"
 #include "screens/sound.h"
 #include "screens/fade.h"
+#include "core/resolution.h"
 
 // See egg.h. The page (alexferko.github.io/404.html, 2018) drew four copies
 // of one GIF over a dark gradient: one in the middle, three that wait for
@@ -199,7 +200,7 @@ static void egg_close(void) {
 // drawn, the RDP done with it, so nothing is drawn into a framebuffer, or
 // reads a picture, after it's freed.
 static void open_display(void) {
-    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    display_init(hi_resolution(), DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
 }
 
 static void close_display(void) {

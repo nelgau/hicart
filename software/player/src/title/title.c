@@ -9,6 +9,7 @@
 #include "title/scene_file.h"
 #include "title/scene_order.h"
 #include "title/title.h"
+#include "core/resolution.h"
 
 // The title screen: a scene, and over it the title and PRESS START,
 // blinking. The title keeps its place whatever the scene, so scenes are
@@ -401,7 +402,7 @@ static surface_t lettering_surface(const lettering_t *lettering)
 // display_init lifts the limit.
 static void display_open(void)
 {
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
+    display_init(hi_resolution(), DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
     display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
     display_get_zbuf();
 }

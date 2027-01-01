@@ -4,6 +4,7 @@
 #include "screens/screen.h"
 #include "screens/sound.h"
 #include "screens/fade.h"
+#include "core/resolution.h"
 
 // See logo.h.
 
@@ -26,7 +27,7 @@ static void draw_logo(float alpha) {
 // drawn, the RDP done with it, so nothing is drawn into a framebuffer, or
 // reads a picture, after it's freed.
 static void open_display(void) {
-    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    display_init(hi_resolution(), DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
 }
 
 static void close_display(void) {

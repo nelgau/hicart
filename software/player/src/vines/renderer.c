@@ -7,6 +7,7 @@
 #include "vines/renderer.h"
 #include "logging/av_log.h"
 #include "logging/frame_hash.h"
+#include "core/resolution.h"
 
 // See renderer.h.
 
@@ -82,7 +83,7 @@ void renderer_open(int width, int height, const yuv_colorspace_t *colorspace) {
     // can't disagree): 320 by 240, 32 bits, and two framebuffers, exactly:
     // the blit's one U/V buffer (renderer_try_draw) counts on the next draw
     // waiting for this one to be shown. Closed in renderer_close.
-    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    display_init(hi_resolution(), DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
     bool vi_16bpp = display_get_bitdepth() == 2;
 
     yuv_init();

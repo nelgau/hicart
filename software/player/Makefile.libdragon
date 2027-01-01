@@ -423,6 +423,19 @@ $(RI_AUTO_STAMP): FORCE
 	@echo '$(HI_RI_AUTO)' | cmp -s - $@ || echo '$(HI_RI_AUTO)' > $@
 $(call objs,src/core/boot.c): $(RI_AUTO_STAMP)
 
+# HI_PAL_AREA=1: an experiment, the picture letterboxed into Nintendo's PAL
+# area on a PAL console (src/core/resolution.h), to see whether libdragon's
+# taller picture is what washes the PAL colors out.
+HI_PAL_AREA ?=
+ifneq ($(HI_PAL_AREA),)
+N64_C_AND_CXX_FLAGS += -DHI_PAL_AREA
+endif
+PAL_AREA_STAMP = $(BUILD_DIR)/pal_area.stamp
+$(PAL_AREA_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_PAL_AREA)' | cmp -s - $@ || echo '$(HI_PAL_AREA)' > $@
+$(call objs,src/title/title.c src/vines/renderer.c src/screens/egg.c src/screens/logo.c): $(PAL_AREA_STAMP)
+
 # HI_FRAME_HASH=1: the frame hash (src/logging/frame_hash.h), an instrument.
 # It hashes every frame the player takes and prints "frames: N hash=H" at
 # the end.
