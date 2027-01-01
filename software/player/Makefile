@@ -160,15 +160,24 @@ test-inputs: build/test.img build/stream-test.img build/two-decoders.img title-i
 clean:
 	$(LIBDRAGON_MAKE) clean
 
-# The product, for the cart. HI_RI_AUTO=1 (an experiment, Makefile.libdragon)
-# and IPL3 are handed down by name: the libdragon CLI's container doesn't
-# see this make's variables otherwise. IPL3=nintendo: the ROM boots with
-# Nintendo's IPL3 (Makefile.libdragon), put in here, on the host, from
-# IPL3_SOURCE, a ROM of your own (software/ipl3/ipl3.py checks it).
+# The product, for the cart. It boots with Nintendo's IPL3 (NOTES, "the
+# stage after Nintendo's IPL3"): IPL3=nintendo, the default, put in here,
+# on the host, once it's built, from IPL3_SOURCE, a ROM of your own
+# (software/ipl3/ipl3.py checks it's the right IPL3, and stops the build
+# if there's none). IPL3=libdragon, asked for by name, boots with
+# libdragon's own, as the tests do: for a workspace with no such ROM,
+# never for the gift (NOTES, "the RI's current is the difference").
+# HI_RI_AUTO=1 (an experiment, Makefile.libdragon) and IPL3 are handed
+# down by name: the libdragon CLI's container doesn't see this make's
+# variables otherwise.
+IPL3 ?= nintendo
+ifeq ($(filter $(IPL3),nintendo libdragon),)
+$(error IPL3=$(IPL3): the cart's boot is nintendo (the default) or libdragon)
+endif
 IPL3_SOURCE ?= ../../roms/sm64.z64
 .PHONY: build
 build: title-inputs
-	$(LIBDRAGON_MAKE) all $(if $(HI_RI_AUTO),HI_RI_AUTO=$(HI_RI_AUTO)) $(if $(IPL3),IPL3=$(IPL3))
+	$(LIBDRAGON_MAKE) all $(if $(HI_RI_AUTO),HI_RI_AUTO=$(HI_RI_AUTO)) IPL3=$(IPL3)
 ifeq ($(IPL3),nintendo)
 	python3 ../ipl3/ipl3.py assemble $(IPL3_SOURCE) $(OUT_Z64)
 endif

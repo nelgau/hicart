@@ -195,8 +195,9 @@ $(SD_IMAGE) $(DEV_IMAGE) $(FULL_IMAGE) $(STREAM_TEST_IMAGE) $(TWO_DEC_IMAGE):
 $(ROM_DIR)/hicart.z64: N64_ROM_TITLE="Home Invader 64"
 # IPL3=nintendo: the cart's ROM boots with Nintendo's IPL3, after the
 # libdragon fork's ipl3_nintendo (NOTES, "the stage after Nintendo's
-# IPL3"); the Makefile puts the IPL3 in once it's built. Only this ROM:
-# the tests boot with libdragon's.
+# IPL3"); the Makefile puts the IPL3 in once it's built, and asks for it
+# by default. Only this ROM: the tests boot with libdragon's. Empty or
+# libdragon here: libdragon's boot.
 IPL3 ?=
 IPL3_STAMP = $(BUILD_DIR)/ipl3.stamp
 $(IPL3_STAMP): FORCE

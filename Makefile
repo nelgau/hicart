@@ -80,6 +80,7 @@ help:
 	@echo "  make send-file FILE=X   a bitstream file as it is, nothing built first (an"
 	@echo "                          experiment's); make send puts the cart's back"
 	@echo "  make flash-player       the player's ROM to flash at $(ROM_OFFSET) (built first if needed)"
+	@echo "                          (it boots with Nintendo's IPL3, from roms/sm64.z64; IPL3=libdragon not to)"
 	@echo "  make flash-bringup      the bring-up's ROM, the same way"
 	@echo "  make flash-testrom      a test ROM (TESTROM=$(TESTROM))"
 	@echo "  make flash-gateware     the bitstream to flash at 0, for the cart to start alone"

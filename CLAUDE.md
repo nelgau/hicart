@@ -64,7 +64,9 @@ it is. If `$N64_INST/bin/mips64-elf-gcc` or ares isn't there, put them back:
     software/player/scripts/workspace-setup.sh   (skips what's done; ares takes a while)
     export N64_INST=/opt/libdragon ARES=$HOME/ares148/build/ares
 
-Then the player's checks run here as on Nelson's Mac, from the top:
+There's no ROM with Nintendo's IPL3 here, so the cart's ROM builds with
+`make player IPL3=libdragon` (the tests don't need one). Then the player's
+checks run here as on Nelson's Mac, from the top:
 `make player-verify`, `make player-verify-smoke`, `make player-verify-full`.
 Never two verify runs at once; kill a stray Xvfb by its PID, never `pkill -f` (it can kill your own
 shell). The ares here draws, on Mesa's software Vulkan (the setup
@@ -80,7 +82,10 @@ libdragon CLI, through `npx`, and the cards' encoding run in containers),
 the ares app (`make player-emulate`), `ykushcmd` in `/usr/local/bin` for
 the board's power (NOTES, "the board's power, through the YKUSH"), and
 test ROMs in `roms/`, his own copies, not in git: `make flash-testrom` and a gateware test
-(`tests/integration/test_read.py`) read `roms/sm64.z64`.
+(`tests/integration/test_read.py`) read `roms/sm64.z64`, and the player's
+cart ROM takes its boot from it: it boots with Nintendo's IPL3, not
+libdragon's (NOTES, "the stage after Nintendo's IPL3"), and the build stops
+without one.
 
 ## Commits and who wrote them (Nelson's)
 
