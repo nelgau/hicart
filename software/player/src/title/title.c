@@ -510,6 +510,17 @@ void title_frame(surface_t *screen, title_overlay_t overlay, void *ctx)
 {
     frame++;
 
+#ifdef HI_VI_DUMP
+    // An instrument (HI_VI_DUMP=1, Makefile.libdragon): the VI's registers
+    // as the hardware holds them, read straight from it, once, after the
+    // title has been up a few seconds: to set beside the ones Super Mario
+    // 64 writes (PAL's washed-out color).
+    if (frame == 100) {
+        for (int i = 0; i < 14; i++)
+            debugf("VI[%2d] %08lx\n", i, (unsigned long)VI_REGISTERS[i]);
+    }
+#endif
+
     // The title's clock: each scene's runs from it (scene_clock).
 #ifdef FREEZE_MS
     uint32_t now_ms = FREEZE_MS;

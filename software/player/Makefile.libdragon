@@ -436,6 +436,18 @@ $(PAL_AREA_STAMP): FORCE
 	@echo '$(HI_PAL_AREA)' | cmp -s - $@ || echo '$(HI_PAL_AREA)' > $@
 $(call objs,src/title/title.c src/vines/renderer.c src/screens/egg.c src/screens/logo.c): $(PAL_AREA_STAMP)
 
+# HI_VI_DUMP=1: an instrument, the VI's registers read from the hardware and
+# logged once, a few seconds into the title (src/title/title.c).
+HI_VI_DUMP ?=
+ifneq ($(HI_VI_DUMP),)
+N64_C_AND_CXX_FLAGS += -DHI_VI_DUMP
+endif
+VI_DUMP_STAMP = $(BUILD_DIR)/vi_dump.stamp
+$(VI_DUMP_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_VI_DUMP)' | cmp -s - $@ || echo '$(HI_VI_DUMP)' > $@
+$(call objs,src/title/title.c): $(VI_DUMP_STAMP)
+
 # HI_FRAME_HASH=1: the frame hash (src/logging/frame_hash.h), an instrument.
 # It hashes every frame the player takes and prints "frames: N hash=H" at
 # the end.
