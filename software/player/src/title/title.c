@@ -611,6 +611,26 @@ void title_frame(surface_t *screen, title_overlay_t overlay, void *ctx)
     if (overlay != NULL)
         overlay(ctx);
 
+#ifdef HI_BARS
+    // An instrument (HI_BARS=1, Makefile.libdragon): the title's picture
+    // covered by 75% color bars, full height, so every line of the
+    // composite video is the same and any line the scope triggers on will
+    // do. The standard order: white, yellow, cyan, green, magenta, red,
+    // blue, black; 40 pixels each. For measuring the color against the
+    // burst on NTSC and on PAL (PAL's washed-out color).
+    {
+        static const color_t bars[8] = {
+            {191, 191, 191, 255}, {191, 191, 0, 255}, {0, 191, 191, 255}, {0, 191, 0, 255},
+            {191, 0, 191, 255},   {191, 0, 0, 255},   {0, 0, 191, 255},   {0, 0, 0, 255},
+        };
+        rdpq_set_mode_fill(bars[0]);
+        for (int i = 0; i < 8; i++) {
+            rdpq_set_fill_color(bars[i]);
+            rdpq_fill_rectangle(i * 40, 0, (i + 1) * 40, 240);
+        }
+    }
+#endif
+
     rdpq_detach_show();
 #ifdef FRAME_HASH
     // For proving frames the same (scripts/prove-frames.sh): a hash of this

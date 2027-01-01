@@ -167,7 +167,7 @@ clean:
 # if there's none). IPL3=libdragon, asked for by name, boots with
 # libdragon's own, as the tests do: for a workspace with no such ROM,
 # never for the gift (NOTES, "the RI's current is the difference").
-# HI_RI_AUTO=1, HI_PAL_AREA=1 and HI_VI_DUMP=1 (experiments, Makefile.libdragon) and IPL3 are handed
+# HI_RI_AUTO=1, HI_PAL_AREA=1, HI_VI_DUMP=1 and HI_BARS=1 (experiments, Makefile.libdragon) and IPL3 are handed
 # down by name: the libdragon CLI's container doesn't see this make's
 # variables otherwise.
 IPL3 ?= nintendo
@@ -177,7 +177,7 @@ endif
 IPL3_SOURCE ?= ../../roms/sm64.z64
 .PHONY: build
 build: title-inputs
-	$(LIBDRAGON_MAKE) all $(if $(HI_RI_AUTO),HI_RI_AUTO=$(HI_RI_AUTO)) $(if $(HI_PAL_AREA),HI_PAL_AREA=$(HI_PAL_AREA)) $(if $(HI_VI_DUMP),HI_VI_DUMP=$(HI_VI_DUMP)) IPL3=$(IPL3)
+	$(LIBDRAGON_MAKE) all $(if $(HI_RI_AUTO),HI_RI_AUTO=$(HI_RI_AUTO)) $(if $(HI_PAL_AREA),HI_PAL_AREA=$(HI_PAL_AREA)) $(if $(HI_VI_DUMP),HI_VI_DUMP=$(HI_VI_DUMP)) $(if $(HI_BARS),HI_BARS=$(HI_BARS)) IPL3=$(IPL3)
 ifeq ($(IPL3),nintendo)
 	python3 ../ipl3/ipl3.py assemble $(IPL3_SOURCE) $(OUT_Z64)
 endif
