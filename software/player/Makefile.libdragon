@@ -460,6 +460,18 @@ $(BARS_STAMP): FORCE
 	@echo '$(HI_BARS)' | cmp -s - $@ || echo '$(HI_BARS)' > $@
 $(call objs,src/title/title.c): $(BARS_STAMP)
 
+# HI_GAMMA=1: an experiment, the VI's gamma correction and dither on, as
+# Super Mario 64 runs it (src/core/resolution.h).
+HI_GAMMA ?=
+ifneq ($(HI_GAMMA),)
+N64_C_AND_CXX_FLAGS += -DHI_GAMMA
+endif
+GAMMA_STAMP = $(BUILD_DIR)/gamma.stamp
+$(GAMMA_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_GAMMA)' | cmp -s - $@ || echo '$(HI_GAMMA)' > $@
+$(call objs,src/title/title.c src/vines/renderer.c src/screens/egg.c src/screens/logo.c): $(GAMMA_STAMP)
+
 # HI_FRAME_HASH=1: the frame hash (src/logging/frame_hash.h), an instrument.
 # It hashes every frame the player takes and prints "frames: N hash=H" at
 # the end.

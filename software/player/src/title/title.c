@@ -402,7 +402,7 @@ static surface_t lettering_surface(const lettering_t *lettering)
 // display_init lifts the limit.
 static void display_open(void)
 {
-    display_init(hi_resolution(), DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
+    display_init(hi_resolution(), DEPTH_16_BPP, 3, HI_DISPLAY_GAMMA, FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
     display_set_fps_limit(get_tv_type() == TV_PAL ? 25.0f : 30.0f);
     display_get_zbuf();
 }

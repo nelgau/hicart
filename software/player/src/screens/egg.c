@@ -200,7 +200,7 @@ static void egg_close(void) {
 // drawn, the RDP done with it, so nothing is drawn into a framebuffer, or
 // reads a picture, after it's freed.
 static void open_display(void) {
-    display_init(hi_resolution(), DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_RESAMPLE);
+    display_init(hi_resolution(), DEPTH_32_BPP, 2, HI_DISPLAY_GAMMA, FILTERS_RESAMPLE);
 }
 
 static void close_display(void) {

@@ -31,4 +31,15 @@ static inline resolution_t hi_resolution(void) {
     return res;
 }
 
+// The gamma every screen's display opens with: none, unless HI_GAMMA is
+// built in. HI_GAMMA=1 (an experiment, Makefile.libdragon): the VI's gamma
+// correction and its dither on, as Super Mario 64 runs it (its VI_CTRL,
+// 0x311e, has both bits), the last register where it differs from ours on
+// PAL.
+#ifdef HI_GAMMA
+#define HI_DISPLAY_GAMMA GAMMA_CORRECT_DITHER
+#else
+#define HI_DISPLAY_GAMMA GAMMA_NONE
+#endif
+
 #endif
