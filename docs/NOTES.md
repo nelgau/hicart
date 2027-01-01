@@ -3,6 +3,29 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2026-12-31, evening: the player holds in the -09 with Nintendo's IPL3
+
+The cart's ROM booting with Nintendo's IPL3 (`make run-player
+IPL3=nintendo`; the build said "Nintendo's 6102/7101 IPL3 in, checksum
+85fdb852 885acc34"; nothing in the player touching the RI), on the dev
+board in the -09, from 4:30 pm: the title for 16 minutes, then the
+Vines, still playing and paging at 6:55 pm, no fault
+(~/Claude/hicart-crash/logs/player-09-nintendo-boot-2.log; the player
+only logs when a Vine opens, so the log goes quiet while one plays on).
+Left running overnight.
+
+A first try at it didn't count (player-09-nintendo-boot.log): an
+assertion, "no ROM" for horse-002b.scene, the seventh time it loaded,
+just as Nelson brushed the short ribbon cable from the dev board to its
+EEPROM breakout, which can move the board in the slot. Unlike every
+crash before it, a clean, checked failure of a ROM read; a dev bench's
+hazard (the gift board has no cable, and sits in its shell).
+
+So the fix is the boot: the cart's ROM boots the way the commercial
+games do, and the build makes that the default (IPL3=libdragon only by
+name). The RAM test stays (software/ramtest), and so does HI_RI_AUTO, an
+experiment, for now.
+
 ## 2026-12-31, ~3:45 pm: the RAM test boots through Nintendo's IPL3
 
 `make ramtest IPL3=nintendo` and run-testrom, on the dev board in the
