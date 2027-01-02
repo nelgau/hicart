@@ -436,6 +436,20 @@ console.
       the cart seated, the front label's lower part sits below the
       console's top, out of sight (12-30, Nelson): measure how much hides,
       and keep what matters (the title, the art's subject) above that line
+  - [x] Its shape (1-1): the gift shell's recess is about 56 x 64 mm at
+        its widest and tallest, its top edge curved and its corners
+        rounded (more than calipers can take). Stone Age Gamer's
+        EverDrive64 template (a PNG with cut line and safe zone; 54.9 x
+        62.0 mm, bottom corners 3.81 mm), printed at true size and cut out,
+        fits it nearly perfectly: even margins, the corners close but not
+        exact. Good enough to start from; a pencil rubbing of the recess
+        would give its exact corners if ever needed
+  - [ ] A plain mock-up label, printed somewhere real, in hand, applied
+        to a shell: to know it can be done before designing the real
+        one. A tight fit, so several spares (apply from the top: peel
+        the top of the backing, set the top edge and corners, then the
+        rest)
+  - [ ] Then the real design, with the title
 
 ### The gateware, tidied (any spare hour)
 
