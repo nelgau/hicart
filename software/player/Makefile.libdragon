@@ -410,19 +410,6 @@ $(PASSES_STAMP): FORCE
 	@echo '$(HI_PASSES)' | cmp -s - $@ || echo '$(HI_PASSES)' > $@
 $(call objs,tests/playback.c): $(PASSES_STAMP)
 
-# HI_RI_AUTO=1: an experiment, the RI's drive current set to the automatic
-# mode at boot, as Nintendo's IPL3 leaves it (src/core/boot.c; NOTES, "the
-# RI's current is the difference").
-HI_RI_AUTO ?=
-ifneq ($(HI_RI_AUTO),)
-N64_C_AND_CXX_FLAGS += -DHI_RI_AUTO
-endif
-RI_AUTO_STAMP = $(BUILD_DIR)/ri_auto.stamp
-$(RI_AUTO_STAMP): FORCE
-	@mkdir -p $(dir $@)
-	@echo '$(HI_RI_AUTO)' | cmp -s - $@ || echo '$(HI_RI_AUTO)' > $@
-$(call objs,src/core/boot.c): $(RI_AUTO_STAMP)
-
 # HI_FRAME_HASH=1: the frame hash (src/logging/frame_hash.h), an instrument.
 # It hashes every frame the player takes and prints "frames: N hash=H" at
 # the end.

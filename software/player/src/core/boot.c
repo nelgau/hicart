@@ -28,35 +28,9 @@
 // Mixer channels; the player uses one (speaker.h).
 #define MIXER_CHANNELS 8
 
-#ifdef HI_RI_AUTO
-// An experiment (NOTES, "the RI's current is the difference"), not the
-// fix: the RI's drive current switched to the automatic mode, as
-// Nintendo's IPL3 leaves it, before anything moves much data through
-// RDRAM. libdragon's IPL3 sets it by hand, at 0x20; the -09 console's RAM
-// flips bits under the RDP at that setting and not at this one. The same
-// steps as the IPLs: the value, a wait, the load.
-static void ri_current_auto(void) {
-    volatile uint32_t *ri_config = (volatile uint32_t *)0xA4700004;
-    volatile uint32_t *ri_current_load = (volatile uint32_t *)0xA4700008;
-    disable_interrupts();
-    *ri_config = 0x40;
-    wait_ticks(TICKS_FROM_US(1000));
-    *ri_current_load = 0;
-    wait_ticks(TICKS_FROM_US(100));
-    enable_interrupts();
-}
-#endif
-
 void boot(void) {
-#ifdef HI_RI_AUTO
-    ri_current_auto();
-#endif
     debug_init_emulog();
     debug_init_usblog();
-#ifdef HI_RI_AUTO
-    debugf("boot: the RI's current set to automatic (HI_RI_AUTO), RI_CONFIG reads %08lx\n",
-        *(volatile uint32_t *)0xA4700004);
-#endif
     mem_probe("boot");
 
     dfs_init(DFS_DEFAULT_LOCATION);
