@@ -34,6 +34,12 @@ ramp, mastered and carded exactly as the Vines are, played by the player,
 its line captured on the scope and read by scripts/composite.py. Black,
 white, the ramp's steps and the colors against what went in tell us
 whether mastering, the video decoder's conversion and the VI keep them.
+Two subtleties about black to look at (Nelson remembers one from post):
+setup, black raised 7.5 IRE above blanking in North American NTSC (the
+N64 measured none on 1-1: its black sits on the blanking level, as in
+Japan and PAL); and the digital range, video's Y running from 16 to 235
+rather than 0 to 255, which, if a decoder takes it for full range, lifts
+black and washes a picture out.
 
 ---
 
@@ -488,8 +494,12 @@ own small step, proven like any refactor.
       down in NOTES, the code's comments or Claude's notes (searched 1-1);
       the nearest is a plan from 10-5, never built as far as we can tell:
       sticky error flags the MCU can read and clear, for an ACK that
-      comes late and for a new cycle while the last is still open. To
-      list here when remembered. Undecided whether to touch
+      comes late and for a new cycle while the last is still open.
+      Nelson (1-1): those are the two, conditions the bridge neither
+      detects nor handles, which might leave it in an inconsistent state
+      if they ever happened (say the console closing a cycle early);
+      never seen, and at today's bus speed it works. The one component
+      he's least happy with, written quickly. Undecided whether to touch
       something so fundamental this late: it has good tests (an
       integration test reads through it all the way to the flash), and a
       fix would need a long soak before it could be trusted. It would feel
