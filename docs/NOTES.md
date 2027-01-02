@@ -3,6 +3,44 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2027-01-01, evening: PAL's color, measured
+
+The afternoon's conclusion rested on an adapter that adjusts its own
+levels. So: the color bars (software/bars) on the scope, one whole line
+captured as data (the SDS1104X-E saves CSV: 70,000 samples at 1 ns), and
+scripts/composite.py decoding it, the way the standards define the
+signal: brightness against the sync's depth, color against the burst's
+amplitude, hue against the burst's phase. No TV, no adapter. The
+captures are in ~/Claude/hicart-crash/waveform/ (CB-NTSC, CB-PAL,
+CB-PAL-2), unterminated.
+
+- NTSC (the -03): textbook. Color 0.94 to 1.03 of the standard on every
+  bar, flat; hue within 7 degrees (most within 2); brightness 0.92 of the
+  standard, the same on every bar; black on the blanking level (no setup).
+- PAL (the (P)-01): hue within 6 degrees on both captures (they caught
+  the two phases of PAL's switching line, and both decode). White right
+  on (0.99, 1.02). But color above the standard, and growing with the
+  bar's brightness: 1.08 on blue up to 1.78 on yellow; the burst 1.35
+  times the sync's depth (the standard: equal); the colored bars a little
+  dark (0.78 to 0.94). Color that grows with brightness is differential
+  gain: the console's video chip, not anything the software sets (Mario
+  goes through the same chip, and its sync and burst measured the same
+  heights as ours).
+
+So the PAL signal isn't short of color anywhere: it has more than the
+standard, with the right hues. The paleness through the adapter is the
+adapter. Still to do: the same captures terminated in 75 ohms, as a TV
+loads the output (the PAL console's sync, 340 mV unterminated against
+the NTSC console's 640, makes us want to see it loaded); the parts are
+here.
+
+Two things on the way. Averaging on the scope cancels the color (the
+subcarrier isn't locked to the lines): captures are single, in normal
+acquisition. And the PAL bench's 1 MHz noise on the video came in over
+the dev board's USB and JTAG cables: with both unplugged, a clean signal
+(CB-PAL-2). A ground loop through the bench; the gift board has neither
+cable.
+
 ## 2027-01-01, afternoon: PAL's pale color is the console and the adapter, not us
 
 On the PAL console our picture looked washed out through the capture
