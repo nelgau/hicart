@@ -77,10 +77,6 @@ GIFT-BOARD.md has the design; this is the order.
 - [x] Run the BOM through JLC's own BOM tool: every part matched; the
       4k7 (R3, R26) pointed at an empty LCSC listing and moved to
       C105871, the same Yageo part (12-14, 12-15)
-- [ ] Next revision: single-sided or not. Rev A kept the dev board's
-      layout (minus the parts not needed); a tighter, single-sided board
-      is open, starting with where the FPGA's decoupling can go if it
-      can't sit under the BGA
 - [x] Lay out the gift board: move the FPGA and the SD socket, add the
       EEPROM, keep the DNP power pad and the Tag-Connect pads (12-14)
 - [x] The fab outputs from one command (`make fab`; `make check`
@@ -113,7 +109,7 @@ GIFT-BOARD.md has the design; this is the order.
       verified; and on the first power cycle the configuration LED lit
       and it booted to the title, then the Vines. JLC built a board that
       works, the 25 MHz oscillator with it (NOTES, "the gift board boots")
-- [ ] Soak-test the gift boards, then one into a shell, and the region
+- [x] Soak-test the gift boards, then one into a shell, and the region
       test on both consoles with it inside. Begun 12-30, night: in the
       second NTSC console it boots, then crashes, memory going bad all
       over (NOTES, "the gift board crashes in the second NTSC console");
@@ -121,7 +117,11 @@ GIFT-BOARD.md has the design; this is the order.
       (12-30, Nelson: "I would love to just see it with my own eyes"). The fit, tried bare (12-30):
       perfect, the post landing in its keepout with room to spare (the
       keepout was very conservative, and could shrink next time)
-- [ ] JLC's production files: compare them with what we sent (holes,
+      Done 1-1: the -09's crash was the boot (Nintendo's IPL3 now); the
+      gift board soaked overnight in the -03 on the title, then booted in
+      its shell in the PAL console. Left: the shelled cart in an NTSC
+      console, a minute's check; and a longer soak before it ships
+- [x] JLC's production files: compare them with what we sent (holes,
       outline, tabs, the offset fiducial, copper, mask), then confirm
       the parts placement, then the photo confirmation. Compared (12-19):
       all as sent, but for their usual changes and the mask at 1:1
@@ -149,15 +149,6 @@ GIFT-BOARD.md has the design; this is the order.
       JLC's mask is laser-imaged now, and every opening is set 1:1 with
       their copper whatever we draw; the expansion is the fab's to set
       (NOTES, "JLC's production files, and the mask at 1:1")
-- [ ] Next revision: the board's global solder mask expansion at 0
-      (rev A keeps 0.05, so its files stay the same bytes)
-- [ ] Next revision: a smaller board, repacked, the FPGA's pins free to
-      change for it (rev A kept every assignment but the EEPROM's, so
-      the first JLC board would test only their assembly); and with it,
-      the cart's interrupt to the console (edge pin 44) routed to an FPGA
-      pin. The player polls by design and won't use it (GIFT-BOARD.md,
-      "No cart IRQ"), but a board that's re-laid anyway should have it
-      (12-29, Nelson: it would bug him to have had the chance and not)
 - [x] Next revision: which way the board faces (decided 12-30). Rev A's
       parts face the back of the console, and that's right: the shell is
       built and opened from the back, so the parts you reach for (the SD
@@ -165,8 +156,6 @@ GIFT-BOARD.md has the design; this is the order.
       in the shell's front half (GIFT-BOARD.md, "Which way the board
       faces"). Nothing flips, and the edge fingers' footprint stays as it
       is; what was reversed was only the layer names
-- [ ] Next revision: a line on the silkscreen by the edge, saying which
-      way the board goes in (its parts toward the shell's removable half)
 - [ ] Programming a board on the desk, not in a console: 3.3 V from a
       bench supply, current limited, never with the board in a console.
       Into J4 (GND and 3V3) it needs something in its bare holes: no
@@ -186,8 +175,6 @@ Small things from the order, any spare hour:
       `gift-panel-draft`, and the other merged ones (12-17)
 - [x] `jlc-cpl.py`: its error messages give the wrong line numbers
       (they counted only the rows kept, not the file's lines; 12-18)
-- [ ] A `make drc`, and later a JLC rules file citing their capability
-      table
 - [x] A script that compares a fab's production files with ours, layer
       by layer and hole by hole, and reports every change; run before
       every confirmation (the 12-19 comparison, made repeatable):
@@ -196,13 +183,38 @@ Small things from the order, any spare hour:
       it catches a shrunk opening, a missing hole, a moved pad, a missing
       layer and an altered upload (12-19). Copper pours, tracks and
       silkscreen wait for a v2, by rendering
-- [ ] Someday: the board scripts (check-production.py, jlc-cpl.py,
-      make-panel.py) into one shared tools repo, written generic, so the
-      next board doesn't copy them
 - [ ] A bare board from this order under the microscope: the BGA's mask
       openings against their pads, seen for ourselves
 
+If there's a rev B (1-1: rev A works, and may well be the board that
+ships; Nelson half wants to lay out another anyway):
+
+- [ ] Next revision: single-sided or not. Rev A kept the dev board's
+      layout (minus the parts not needed); a tighter, single-sided board
+      is open, starting with where the FPGA's decoupling can go if it
+      can't sit under the BGA
+- [ ] Next revision: the board's global solder mask expansion at 0
+      (rev A keeps 0.05, so its files stay the same bytes)
+- [ ] Next revision: a smaller board, repacked, the FPGA's pins free to
+      change for it (rev A kept every assignment but the EEPROM's, so
+      the first JLC board would test only their assembly); and with it,
+      the cart's interrupt to the console (edge pin 44) routed to an FPGA
+      pin. The player polls by design and won't use it (GIFT-BOARD.md,
+      "No cart IRQ"), but a board that's re-laid anyway should have it
+      (12-29, Nelson: it would bug him to have had the chance and not)
+- [ ] Next revision: a line on the silkscreen by the edge, saying which
+      way the board goes in (its parts toward the shell's removable half)
+- [ ] A `make drc`, and later a JLC rules file citing their capability
+      table
+- [ ] Someday: the board scripts (check-production.py, jlc-cpl.py,
+      make-panel.py) into one shared tools repo, written generic, so the
+      next board doesn't copy them
+
 ### 3. The hardware Claude, phase 1
+
+Set aside (1-1): the second bench and the two of us at it covered most
+of what it was for, and little hardware work is left. Had the JLC boards
+come sooner, more would have been handed to it. The items stay, in case.
 
 A Claude Code agent on the Mac mini, under its own user, that runs the
 bench and reports. Phase 1 runs only what's built from master: it doesn't
@@ -285,17 +297,18 @@ console.
 - [x] A source of the seed that needs no EEPROM, so the dev board has one
       too (12-29): measured a ring oscillator, then OSCG, which needs no
       loop of ours (NOTES, "the seed from the ECP5's own oscillator")
-- [ ] To talk about (12-29, Nelson unsure): whether the title's order of
-      scenes should change each launch too, not only where it starts.
-      Today it's one order, found with SCENE_ORDER_SEED, which the build
-      checks works for the dissolves (scripts/title/scene_order.py)
+- [ ] For fun, not a blocker (1-1: it works well as it is): whether the
+      title's order of scenes should change each launch too, not only
+      where it starts. Today it's one order, found with SCENE_ORDER_SEED,
+      which the build checks works for the dissolves
+      (scripts/title/scene_order.py)
 - [x] Test the PAL console itself (it boots, its games play, through the
       capture adapter) before its return window closes (1-13): it works
       (12-21)
-- [ ] The whole loop on the PAL console, Alex's kind: a wrong start
+- [x] The whole loop on the PAL console, Alex's kind: a wrong start
       corrected, and remembered
-- [ ] Setting up the gift: its first power-on on the PAL console saves
-      PAL, so Alex's first boot just works
+      (1-1: seen many times, the dev board and the gift board moved
+      between the consoles all day)
 - [x] A way to choose the starting region from the bench, to start wrong
       on purpose (12-22): `make send REGION=ntsc` or `pal`. Only where
       it starts: a refusal still flips it and saves the flip. Without
@@ -314,7 +327,7 @@ console.
       Before power: beep the cable end to end, pin 8 to pin 8 and not to 7.
       Built 12-29 and on the dev board for good: the bench's board is
       dev_b now (bench.env)
-- [ ] The platform as a shared base with a subclass per board (Rev A, the
+- [x] The platform as a shared base with a subclass per board (Rev A, the
       gift board). The base, Rev A and Rev B (Rev A with the EEPROM's
       adapter) done (12-19, `platform/base.py`, `dev_a.py`, `dev_b.py`);
       the gift board's done too (12-19, `gift_a.py`, checked against the
@@ -332,11 +345,10 @@ console.
       console never checks; our ROM leaves it 0, as libdragon does, and
       a ROM patched to say PAL booted on the NTSC console (NOTES, "the
       ROM's header and the region")
-- [ ] A bench script for the tedious part: set the region, power-cycle,
-      read the log, report boot or no boot, for each case
-- [ ] Before the gift board ships: its last boot in the PAL console, so
-      Alex's first power-on isn't the one that learns the region (the
-      first boot after a change of region fails, by design) (1-1)
+- [ ] Setting up the gift: before it ships, its last boot in the PAL
+      console, so it has saved PAL and Alex's first power-on isn't the one
+      that learns the region (the first boot after a change of region
+      fails, by design) (1-1)
 - [ ] Someday, for fun: tell the console's region before the CIC's hello,
       by measuring a clock at the cart slot that comes from the console's
       crystal, if one reaches the slot (PAL and NTSC consoles run from
@@ -465,6 +477,12 @@ own small step, proven like any refactor.
       never used) and its tests: out
 - [x] `debug.pmod` to `debug.probes`, out through a board's `probes`
       pins; `hicart.debug` a module (12-19)
+- [ ] The PI bridge's known bugs (Nelson, 1-1: written down in NOTES
+      somewhere; to find and list here). Undecided whether to touch
+      something so fundamental this late: it has good tests (an
+      integration test reads through it all the way to the flash), and a
+      fix would need a long soak before it could be trusted. It would feel
+      good to have it right
 - [ ] The probe pins as plain outputs (`dir="o"`, no `oe`):
       changes the buffers, so checked on the bench
 - [x] The CIC cleaned up (12-20): its processor named `cpu`, not `mcu`;
