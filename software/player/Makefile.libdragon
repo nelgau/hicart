@@ -10,7 +10,8 @@ include $(N64_INST)/include/n64.mk
 
 # The code, by what it's for (each module's .h beside its .c):
 #   src/core/     what the whole program shares: boot, newlib's pool
-#                 (src/core/main.c is the product's main)
+#                 (src/core/main.c is the product's main; bars_main.c
+#                 the color bars', HI_BARS=1)
 #   src/vines/    what plays the Vines: the player, a Vine's decoder and its
 #                 sync, the renderer, the speaker, the feed, the lap's order
 #   src/title/    the 3D title: its scenes, their changes, the lettering
@@ -31,7 +32,7 @@ include $(N64_INST)/include/n64.mk
 # its mailbox (CART_PARTS: the card, src/sd/sd_cart.c, and the launch's seed,
 # src/core/seed_cart.c), or stand-ins for ares (FAKE_PARTS: the simulated
 # card, src/sd/sd_fake.c, and no seed, src/core/seed_fake.c).
-CORE    = $(filter-out src/core/main.c $(CART_PARTS) $(FAKE_PARTS),$(wildcard src/core/*.c))
+CORE    = $(filter-out src/core/main.c src/core/bars_main.c $(CART_PARTS) $(FAKE_PARTS),$(wildcard src/core/*.c))
 VINES   = $(wildcard src/vines/*.c)
 # core/ and vines/ were one folder until 12-28, linked in the order of their
 # files' names; they still are, so moving them changed nothing in a ROM.
@@ -208,7 +209,17 @@ ifeq ($(IPL3),nintendo)
 $(ROM_DIR)/hicart.z64: N64_ROM_HEADER = ../libdragon/boot/bin/ipl3_nintendo.z64
 endif
 $(ROM_DIR)/hicart.z64: $(BUILD_DIR)/hicart.dfs
-$(ELF_DIR)/hicart.elf: $(call objs,src/core/main.c $(SCREENS) $(PARTS) $(CART_PARTS))
+# HI_BARS=1: a build for measuring the picture, not for Alex: its main
+# (src/core/bars_main.c) goes straight from boot to the color bars
+# (src/screens/bars.h) and stays there. The product's main is untouched.
+HI_BARS ?=
+CART_MAIN = $(if $(HI_BARS),src/core/bars_main.c,src/core/main.c)
+BARS_STAMP = $(BUILD_DIR)/bars.stamp
+$(BARS_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(HI_BARS)' | cmp -s - $@ || echo '$(HI_BARS)' > $@
+$(ELF_DIR)/hicart.elf: $(BARS_STAMP)
+$(ELF_DIR)/hicart.elf: $(call objs,$(CART_MAIN) $(SCREENS) $(PARTS) $(CART_PARTS))
 
 $(ROM_DIR)/hicart-fake.z64: N64_ROM_TITLE="Home Invader 64 SD"
 $(ROM_DIR)/hicart-fake.z64: N64_TOOLFILES += --align 4096 $(SD_IMAGE)
