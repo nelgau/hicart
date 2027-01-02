@@ -28,7 +28,12 @@ adapter (added 1-1): PAL's washed-out color (under way, branch
 `pal-area`); how the Vines' color is reproduced, on both standards; and
 audio against video, on the scope (a "flash and beep" Vine: one frame
 white, a tone starting on the same frame, the gap measured at the
-connectors).
+connectors). For the Vines' color, the whole chain at once (Nelson, 1-1:
+black level and gamma, never checked): a test Vine of bars and a gray
+ramp, mastered and carded exactly as the Vines are, played by the player,
+its line captured on the scope and read by scripts/composite.py. Black,
+white, the ramp's steps and the colors against what went in tell us
+whether mastering, the video decoder's conversion and the VI keep them.
 
 ---
 
@@ -214,7 +219,9 @@ ships; Nelson half wants to lay out another anyway):
 
 Set aside (1-1): the second bench and the two of us at it covered most
 of what it was for, and little hardware work is left. Had the JLC boards
-come sooner, more would have been handed to it. The items stay, in case.
+come sooner, more would have been handed to it. The items stay, in case:
+where it could still earn its keep is a pass at the player's
+performance on the real console (Nelson, 1-1), which we haven't done.
 
 A Claude Code agent on the Mac mini, under its own user, that runs the
 bench and reports. Phase 1 runs only what's built from master: it doesn't
@@ -477,8 +484,12 @@ own small step, proven like any refactor.
       never used) and its tests: out
 - [x] `debug.pmod` to `debug.probes`, out through a board's `probes`
       pins; `hicart.debug` a module (12-19)
-- [ ] The PI bridge's known bugs (Nelson, 1-1: written down in NOTES
-      somewhere; to find and list here). Undecided whether to touch
+- [ ] The PI bridge's known bugs (Nelson, 1-1). Not found written
+      down in NOTES, the code's comments or Claude's notes (searched 1-1);
+      the nearest is a plan from 10-5, never built as far as we can tell:
+      sticky error flags the MCU can read and clear, for an ACK that
+      comes late and for a new cycle while the last is still open. To
+      list here when remembered. Undecided whether to touch
       something so fundamental this late: it has good tests (an
       integration test reads through it all the way to the flash), and a
       fix would need a long soak before it could be trusted. It would feel
