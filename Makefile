@@ -63,6 +63,7 @@ TESTROM ?= roms/sm64.z64
 BITSTREAM = gateware/build/$(BOARD)/top.bit
 PLAYER_ROM = software/player/build/hicart.z64
 BRINGUP_ROM = software/bringup/hicart.z64
+BARS_ROM = software/bars/bars.z64
 IBOOT = scripts/set_power_state.sh --host $(IBOOT_HOST)
 YKUSH = ykushcmd ykushxs -s $(YKUSH_SERIAL)
 
@@ -82,6 +83,7 @@ help:
 	@echo "  make flash-player       the player's ROM to flash at $(ROM_OFFSET) (built first if needed)"
 	@echo "                          (it boots with Nintendo's IPL3, from roms/sm64.z64; IPL3=libdragon not to)"
 	@echo "  make flash-bringup      the bring-up's ROM, the same way"
+	@echo "  make flash-bars         the color bars' ROM, the same way"
 	@echo "  make flash-testrom      a test ROM (TESTROM=$(TESTROM))"
 	@echo "  make flash-gateware     the bitstream to flash at 0, for the cart to start alone"
 	@echo "                          (each flash-* checks the flash first, and writes only"
@@ -95,7 +97,7 @@ help:
 	@echo "                          on, the bitstream sent, console on. For a board JTAG"
 	@echo "                          can't reach; power-cycle is enough for the rest"
 	@echo "  make run-player         flash the player, send the bitstream, power-cycle;"
-	@echo "                          run-bringup, run-testrom the same"
+	@echo "                          run-bringup, run-bars, run-testrom the same"
 	@echo "  make log                the console's log, as it arrives (scripts/log.py);"
 	@echo "                          LOG_ARGS=\"--save FILE --until TEXT --seconds N\""
 	@echo ""
@@ -106,6 +108,8 @@ help:
 	@echo "  make gateware-test      the gateware's tests (seconds)"
 	@echo "  make gateware-test-full ...with the CIC test too (minutes)"
 	@echo "  make bringup            the bring-up's ROM"
+	@echo "  make bars               the color bars' ROM (software/bars), for measuring"
+	@echo "                          the picture"
 	@echo "  make ramtest            the RAM test's ROM (software/ramtest): to the cart with"
 	@echo "                          make run-testrom TESTROM=software/ramtest/ramtest.z64"
 	@echo "  make title              the title alone (SCENE=house/003b); title-emulate,"
@@ -118,7 +122,7 @@ help:
 
 # Inside the projects.
 
-.PHONY: firmware gateware gateware-test gateware-test-full bringup ramtest player title
+.PHONY: firmware gateware gateware-test gateware-test-full bringup ramtest bars player title
 firmware:
 	$(MAKE) -C firmware/cic
 	$(MAKE) -C firmware/mcu
@@ -132,6 +136,8 @@ bringup:
 	$(MAKE) -C software/bringup build
 ramtest:
 	$(MAKE) -C software/ramtest build
+bars:
+	$(MAKE) -C software/bars build
 # The title alone, the player's (software/player/Makefile, "The title
 # alone"): SCENE=house/003b, SCENES="...", CFLAGS_EXTRA as there.
 title:
@@ -161,7 +167,7 @@ player-%: FORCE
 
 FLASH = scripts/flash-if-changed.sh
 
-.PHONY: send flash-gateware flash-player flash-bringup flash-testrom no-forced-region
+.PHONY: send flash-gateware flash-player flash-bringup flash-bars flash-testrom no-forced-region
 send: gateware
 	ecpprog $(ECPPROG_DEVICE) -S $(BITSTREAM)
 # A bitstream file as it is, to the FPGA's RAM: an experiment's, say.
@@ -178,6 +184,8 @@ flash-player: player
 	$(FLASH) $(PLAYER_ROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
 flash-bringup: bringup
 	$(FLASH) $(BRINGUP_ROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
+flash-bars: bars
+	$(FLASH) $(BARS_ROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
 flash-testrom: $(TESTROM)
 	$(FLASH) $(TESTROM) ecpprog $(ECPPROG_DEVICE) -o $(ROM_OFFSET)
 
@@ -241,8 +249,8 @@ log:
 	$(call needs,BOARD_SERIAL,the log)
 	uv run --project gateware --locked python scripts/log.py --serial $(BOARD_SERIAL) --baud $(BOARD_BAUD) $(LOG_ARGS)
 
-.PHONY: run-player run-bringup run-testrom
-run-player run-bringup run-testrom: run-%:
+.PHONY: run-player run-bringup run-bars run-testrom
+run-player run-bringup run-bars run-testrom: run-%:
 	$(MAKE) flash-$*
 	$(MAKE) send
 	$(MAKE) power-cycle

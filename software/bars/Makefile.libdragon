@@ -1,0 +1,34 @@
+V = 0
+SOURCE_DIR = src
+BUILD_DIR = build
+
+LIBDRAGON_PREVIEW = 2
+include $(N64_INST)/include/n64.mk
+
+SRCS = $(wildcard $(SOURCE_DIR)/*.c)
+OBJS = $(SRCS:$(SOURCE_DIR)/%.c=$(BUILD_DIR)/%.o)
+
+.PHONY: all
+all: bars.z64
+
+.PHONY: clean
+clean:
+	rm -rf $(BUILD_DIR) *.z64
+
+bars.z64: N64_ROM_TITLE="hicart color bars"
+$(BUILD_DIR)/bars.elf: $(OBJS)
+
+# IPL3=nintendo (the Makefile's default): the ROM's boot is the libdragon
+# fork's ipl3_nintendo, Nintendo's IPL3 put in after, by the Makefile.
+ifeq ($(IPL3),nintendo)
+N64_ROM_HEADER = ../libdragon/boot/bin/ipl3_nintendo.z64
+endif
+IPL3_STAMP = $(BUILD_DIR)/ipl3.stamp
+$(IPL3_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(IPL3)' | cmp -s - $@ || echo '$(IPL3)' > $@
+bars.z64: $(IPL3_STAMP)
+.PHONY: FORCE
+FORCE:
+
+-include $(wildcard $(BUILD_DIR)/*.d)
