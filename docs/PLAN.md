@@ -19,27 +19,11 @@ as we learn, and the wording below is a description, not a commitment.
    Alex's PAL console and on NTSC ones.
 5. **The title screen and the label.** One concept, about Alex and his
    Vines. For days that want a change of pace.
+6. **The picture and the sound, measured.** On the scope, not judged
+   through the capture adapter (added 1-1).
 
 Small things, any spare hour: the repeat's timing, the pre-roll delay,
 the bit-rate headroom (SD, decode, drawing).
-
-The picture and the sound, measured, not judged through the capture
-adapter (added 1-1): PAL's washed-out color (under way, branch
-`pal-area`); how the Vines' color is reproduced, on both standards; and
-audio against video, on the scope (a "flash and beep" Vine: one frame
-white, a tone starting on the same frame, the gap measured at the
-connectors). For the Vines' color, the whole chain at once (Nelson, 1-1:
-black level and gamma, never checked): a test Vine of bars and a gray
-ramp, mastered and carded exactly as the Vines are, played by the player,
-its line captured on the scope and read by scripts/composite.py. Black,
-white, the ramp's steps and the colors against what went in tell us
-whether mastering, the video decoder's conversion and the VI keep them.
-Two subtleties about black to look at (Nelson remembers one from post):
-setup, black raised 7.5 IRE above blanking in North American NTSC (the
-N64 measured none on 1-1: its black sits on the blanking level, as in
-Japan and PAL); and the digital range, video's Y running from 16 to 235
-rather than 0 to 255, which, if a decoder takes it for full range, lifts
-black and washes a picture out.
 
 ---
 
@@ -475,6 +459,38 @@ console.
         the top of the backing, set the top edge and corners, then the
         rest)
   - [ ] Then the real design, with the title
+
+### 6. The picture and the sound, measured
+
+On the scope and with scripts/composite.py, not through the capture
+adapter, which adjusts its own levels (NOTES, "PAL's pale color is the
+console and the adapter, not us", and "PAL's color, measured").
+
+- [x] PAL's washed-out color (1-1): not ours. The PAL signal has more
+      color than the standard, with the right hues; the paleness is the
+      adapter. The color bars kept as their own ROM, software/bars
+- [ ] The same captures terminated, as a TV loads the output: the 50-ohm
+      feed-through on the scope's input (the ratios don't care whether
+      it's 50 or 75), the BNC-to-RCA adapters arriving Sunday 1-3. To
+      see whether the PAL console's differential gain and its small sync
+      are real under load
+- [ ] The Vines' color through the whole chain (Nelson, 1-1: black level
+      and gamma, never checked): a test Vine of bars and a gray ramp,
+      mastered and carded exactly as the Vines are, played by the player,
+      its line captured and decoded. Black, white, the ramp's steps and
+      the colors against what went in show whether mastering, the video
+      decoder's conversion and the VI keep them. Two ways black goes
+      wrong, to look for: setup (black 7.5 IRE above blanking in North
+      American NTSC; the N64 measured none, as in Japan and PAL), and the
+      digital range (video's Y from 16 to 235, not 0 to 255: taken for
+      full range, it lifts black and washes the picture out)
+- [ ] Audio against video: a "flash and beep" Vine (one frame white, a
+      tone starting on the same frame), the gap between them measured at
+      the connectors, on both standards
+- [ ] Someday, if it matters: whether the adapter tags PAL and NTSC with
+      different color spaces or ranges (a couple of seconds recorded from
+      each, the files' tags read), and whether its webcam controls can
+      turn its automatic levels off
 
 ### The gateware, tidied (any spare hour)
 
