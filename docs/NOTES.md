@@ -49,8 +49,12 @@ itself as a webcam), where Mario's didn't. Measured, matched captures of
 the same title scene: PAL about 63% of NTSC's saturation (four scenes);
 the Vines about 69%. Mario's title screen loses about 21% through the
 same adapter. The captures and the measurements are in
-~/Claude/hicart-crash/video/; the experiments are on branch `pal-area`,
-each behind a switch, off by default, not merged.
+~/Claude/hicart-crash/video/. The experiments below (HI_PAL_AREA,
+HI_VI_DUMP, HI_GAMMA, bars drawn over the title) were switches on a
+branch, `pal-area`, never merged, and retired the same day: each found
+its place or its answer. The bars became their own ROM (software/bars),
+with the register dump built in; the picture's area and gamma were ruled
+out; the results are here.
 
 What we ruled out, in order:
 
