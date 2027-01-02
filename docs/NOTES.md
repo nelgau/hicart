@@ -3,6 +3,98 @@
 Running notes: what we tried, what we measured, what we decided.
 Newest entries at the top.
 
+## 2027-01-01, afternoon: PAL's pale color is the console and the adapter, not us
+
+On the PAL console our picture looked washed out through the capture
+adapter (the cheap composite one, a MacroSilicon chip that presents
+itself as a webcam), where Mario's didn't. Measured, matched captures of
+the same title scene: PAL about 63% of NTSC's saturation (four scenes);
+the Vines about 69%. Mario's title screen loses about 21% through the
+same adapter. The captures and the measurements are in
+~/Claude/hicart-crash/video/; the experiments are on branch `pal-area`,
+each behind a switch, off by default, not merged.
+
+What we ruled out, in order:
+
+- The burst. A first lead, from Perfect Dark's decompiled libultra
+  (BURST(58, 30, 4, 69)), was wrong for Mario: Super Mario 64's own (the
+  sm64 decompilation, EU build) is libdragon's. On the scope (10x probe
+  on the RCA plug, unterminated, the scope's PAL video trigger, burst
+  measured on its band at half height with persistence on): ours, sync
+  4.68 us, sync to burst 5.19 us, burst 2.81 us (13 cycles, the
+  subcarrier about 4.46 MHz to cursor precision, so PAL's 4.43); Mario's
+  4.68, 5.20, 2.82. The same.
+- The VI's timing. Every timing register libdragon sets for PAL equals
+  SM64's osViModePalLan1: burst 0404233a, vSync 271, hSync 00150c69,
+  leap 0c6f0c6e, hStart 00800300, vBurst 0009026b. HI_VI_DUMP read
+  them back from the hardware: the same. (I first read the line length
+  as different; it isn't, libdragon's encoding has a -1.) Two things
+  differ: the picture's area and VI_CTRL.
+- The picture's area: Nintendo's runs from half-line 95 to 569,
+  libdragon's from 45 to 621 (why the adapter captured Mario's frame
+  shorter). HI_PAL_AREA letterboxed ours into it: saturation unchanged
+  (0.360 against 0.364).
+- Gamma: SM64's VI_CTRL (0x311e) has gamma and gamma dither on, ours off.
+  HI_GAMMA turned them on: paler on both consoles, and PAL still 62% of
+  NTSC (Nelson's point: the ratio is what counts). Ours off is right.
+- The title's drawing: the Vines (32 bits, no dither) are pale too.
+
+What the signal shows:
+
+- Full-strength color bars (HI_BARS=1, 75%, full height, so any line
+  will do) through the same adapter: NTSC and PAL within 1-2% on every
+  bar. On the scope, PAL: burst 468 mV, yellow 1.22 V, red 1.18 V, cyan
+  1.5 V (red and cyan should match; unterminated, a photo's reading,
+  left for now).
+- At the same scale (500 mV a division), the PAL console's sync and
+  white are about half as tall as the NTSC console's, the burst and the
+  color about the same. Mario's sync and burst on the PAL console are
+  the heights ours are: it's the console. (A ripple on the early PAL
+  traces was the probe's cable picking up something; moved, gone.)
+- Pastel bars (HI_BARS=2: each bar's brightness, a quarter of its
+  color): on PAL the captured pastels are 0.23-0.28 of the full bars, a
+  quarter, so weak color isn't trimmed (no coring). What's different on
+  PAL is brightness: at the same color, brighter, blacks lifted (white
+  197 against 174, black 22 against 11). Brighter with the same color
+  reads as paler.
+- The adapter adjusts its levels to what's on the screen: the same
+  black, (0, 0, 0), captures at 0 under the full bars and 11 under the
+  pastels on NTSC, 10 and 22 on PAL. So its absolute levels mean little;
+  only the same screen on both consoles compares fairly.
+
+So, as far as we can measure, our PAL signal is Mario's, and the
+paleness is this console's levels (a small sync, so a decoder turns the
+brightness up and not the color) and this adapter's processing. Not a
+bug of ours. The final word is a display we trust, Mario and ours one
+after the other on it (calibration doesn't matter for that). Left open:
+whether the adapter tags PAL and NTSC with different color spaces or
+ranges (a couple of seconds recorded from each, the files' tags read);
+whether its webcam controls can turn its automatic levels off; red
+against cyan on the scope.
+
+On the way: after `make flash-player` the FPGA isn't configured again
+until something does it; on the dev board, powered over USB, a console
+power cycle doesn't, so it's `make run-player` (flash, send,
+power-cycle). And the first boot after a change of region fails by
+design (that's how the cart learns it): the gift board's last boot
+before it ships goes in the PAL console (PLAN, "Region switching").
+
+## 2027-01-01, late morning: both soaks held overnight, and PAL boots
+
+The -09, the dev board on the Vines with Nintendo's boot: up from 4:30
+pm on the 31st to about 10:50 am, no fault in the log
+(player-09-nintendo-boot-3.log). Leaving the Vines for the title, the
+player printed "rdp: 1948619 frames lent, 1948619 released": every
+frame given back, about 18 hours at 30 a second. The -03, the gift board
+from flash, on the title from about 7 pm: still running and answering
+in the morning.
+
+The PAL console is an NUS-CPU(P)-01 (two RAM chips, like the -03). The
+gift board, in its shell, from its own flash, booted in it (its first
+boot failed, as it does after a change of region; the second booted),
+and so did the dev board: "TV: PAL, 49.920 Hz". The region switching
+works. What was left was the color (the entry above).
+
 ## 2026-12-31, evening: the player holds in the -09 with Nintendo's IPL3
 
 The cart's ROM booting with Nintendo's IPL3 (`make run-player
